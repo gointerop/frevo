@@ -5771,7 +5771,7 @@ the graph node `fix-fhirpath-quantity-unit-comparison`.
 
 **State of the checkout.** Worktrees: main and `C:/gointerop/git/frevo-change`
 only. Local branch `worktree-agent-a9e71bab4ceeac10d` was kept (37 old commits
-from the add-fhirpath work, not pushed); delete it once someone confirms #28's
+from the add-fhirpath work, pushed to origin on 2026-12-15); delete it once someone confirms #28's
 squash covers them. Cargo target dirs `C:/gointerop/git/frevo-gate-target` and
 `frevo-gate-target-ctl` are build caches and safe to delete. The empty folder
 `C:/gi` is left for the owner to delete. Windows Application Control (os error
