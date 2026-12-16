@@ -1,4 +1,112 @@
-CHANGES_REQUESTED
+APPROVED
+
+Seventh review of `add-config-application-yaml`, at `6371b90` over `c74a00c`.
+I checked the following against `harness/config-roundtrip/hapi-8.12.0-results.json`
+(453 cases) and the pinned starter (`hapi-fhir-jpaserver-starter` at
+`377e6eba`, fetched shallowly into a scratch directory because `reference/` is
+not cloned in this checkout):
+- the edited config.read.007 and config.error.008;
+- design.md section 2, "The version suffix …", and section 6a;
+- proposal.md, spec.md, tasks.md tasks 2, 3, 25 and 26;
+- `register-entries.md`, `docs/tech-debt.md`;
+- `tasks/blockers.md`, entries of 2026-12-16;
+- the `run.py` / `make_cases.py` changes.
+
+I also ran two of the new cases on the unchanged pinned image
+`hapiproject/hapi:v8.12.0-2@sha256:0ff86aac…` (its own `Application`), using
+`run.py`'s own `run_container` and `config_lines`. My containers carried the
+label `dev.frevo.spec-review=1`, and I removed them afterwards.
+
+## The sixth review's finding
+
+1. **Version-dependent class names: resolved.**
+   - The eight cases `config.read.007-{e,f}-{dstu2,dstu3,r4b,r5}` are in the
+     record. Each one is a `./application.yaml` of `hapi.fhir.fhir_version:
+     <V>` plus the `${nope}` line, and each has exit 1 on the real
+     `Application`.
+   - **`scheduling_disabled`.** I substituted `<V>` = `R4`, `Dstu2`,
+     `Dstu3`, `R4B` and `R5` into config.read.007's ten-line block. For all
+     five cases (`-f` and its four version cases) the result equals the
+     record's exception lines exactly. `'mySystemDao<V>'` occurs in exactly
+     three of the lines, as the delta says.
+   - **`custom-bean-packages`.** The config.error.008 row with
+     `FhirServerConfig<V>` substituted appears in each `-e` case's `WARN`
+     line and first exception line. That is two occurrences per case.
+   - Once the one name is masked, all five versions' config lines are
+     identical, for both `-e` and `-f`. This bears out "every other line …
+     is the same at every version".
+   - **Upstream.** `FhirServerConfig{Dstu2,Dstu3,R4,R4B,R5}` each import
+     `StarterJpaConfig` under `On<V>Condition`. That condition reads
+     `hapi.fhir.fhir_version` through
+     `FhirVersionEnum.forVersionString(… .toUpperCase())`.
+     `StarterJpaConfig.java:109` holds the `@ComponentScan` read. So `<V>`
+     follows the version gate that is on, which config.gate.002 already
+     defines for every spelling. That matches design.md ("Frevo writes `<V>`
+     from the version gate that is on").
+   - **Live image.** On config.read.007-e-r4b (8 lines) and
+     config.read.007-f-dstu2 (16 lines), the config lines equal the record
+     exactly.
+   - tasks.md task 2 no longer claims that no record gap remains without
+     evidence. Task 3 now owes a test per version case.
+
+## The sixth review's notes
+
+- **The 2026-11-23 owner rule** is now recorded in `tasks/blockers.md`
+  (entry of 2026-12-16), with each group's owning change. Task 25 adds the
+  graph notes if the lead's chore PR has not. Resolved.
+- **`DEBT-0022`** names F-15 and F-16 as start-up failures. The text in
+  `docs/tech-debt.md` and in `register-entries.md` is identical, and
+  `check-registries.sh` reports that the registers agree. Resolved.
+- **Pointers into `design.md` after archive** are added to task 26. Resolved.
+
+## Changes since `c74a00c`, other than the above
+
+- **The record.** I compared the 445 cases common to the old and new records
+  field by field.
+  - Ignoring raw `stdout` and the `Bindable@<hex>` hash, the only
+    differences are the declared `random` paths of config.placeholder.010
+    and -b.
+  - `application`, `probe`, `exit`, `config_lines` and `document` are
+    otherwise unchanged.
+  - `application_failures` is unchanged at 66 and `runner_disagreements` is
+    `[]`.
+  - `self_test` reports 453 cases with 0 differing.
+  - The `system_properties` changes (`os.version`,
+    `java.vm.compressedOopsMode`) depend on the host. No scenario or test
+    asserts them, and the README now says that they depend on the host.
+- **`run.py`.**
+  - The OOM and docker-error retry discards only runs that did not complete.
+  - `Bindable@<hex>` is masked only in the two-run comparison, not in the
+    record. That agrees with config.collection.002 and `DEV-0033`'s
+    normaliser text.
+  - Neither change alters what is recorded for a completed run.
+- **Scenario IDs.** There are 232, unique, the same set as at `c74a00c`.
+  `scenario-coverage.sh --change add-config-application-yaml` reports 232
+  covered, 0 uncovered and 0 unresolved.
+
+## What I could not check
+
+- The full `reference/` trees (`hapi-fhir`, Spring) are not cloned here. I
+  fetched only the starter at its pinned SHA.
+- `BaseSchedulerServiceImpl`'s read and the version-specific system DAO bean
+  names are confirmed by the record and by my live run, not by reading
+  `hapi-fhir` source.
+
+## Notes (not blocking)
+
+- **The versioned names are recorded only for valid versions.**
+  config.read.007's `<V>` covers the five versions the version gates
+  recognise.
+  - With a version no gate knows (config.gate.004), `StarterJpaConfig` is
+    not imported. So `custom-bean-packages` and `scheduling_disabled` are
+    never read, and HAPI fails elsewhere (F-18).
+  - config.read.007's WHEN excludes that combination, so this needs no
+    change. The implementer should not emit a `<V>` failure there.
+
+---
+
+## History: sixth review (CHANGES_REQUESTED at `c74a00c`)
+
 
 Sixth review of `add-config-application-yaml`, at `c74a00c` (the proposer's
 answer) over `8d0f442` (every case on both runners; 445 cases). I checked
