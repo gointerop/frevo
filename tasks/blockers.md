@@ -6866,7 +6866,7 @@ output through the logging system, which this change does not port:
 Each needs a scenario with recorded cases, or a `DEV` entry naming Frevo's fixed console
 form; none is in the record, and no existing test or case sets these keys.
 
-## 2026-12-16 - `add-config-application-yaml` - task 22: config.perf.001 and .002 miss their budgets; the bench's counting allocator owes an ADR
+## 2026-12-16 - `add-config-application-yaml` - task 22: config.perf.001 and .002 (decisions 1 and 2 done, box 22 ticked; decision 3, the ADR, open)
 
 **Raised by** the implementer of task 22, at `7f937a1` (bench, fixture and
 workloads) and the commit after it (records). Box 22 is **not** ticked.
@@ -6947,3 +6947,47 @@ ADR, which cannot be written on a `change/*` branch.
 
 Re-run `cargo bench -p frevo-config --bench config_micro` (and with
 `-- --out bench/micro/baseline.json`) after 1 and 2, then tick box 22.
+
+**Update, 2026-12-16, at `b3d8cb1` (implementer, task 22 closed).** Decisions 1
+and 2 were done as implementation work in `frevo-config`, behaviour unchanged
+(`cargo test -p frevo-config`, oracle tests included, passes):
+
+- Each property source's mapped view (`sources::mapped::Mappings`) is built
+  once per source and shared; the binder builds a name's canonical form once
+  per lookup instead of once per source; an empty source answers without
+  building candidates; `ConfigurationPropertyName`'s canonical form is built
+  in one buffer and its equality runs the element-wise test first.
+- `frevo_config::config` is design.md section 10's typed path: an immutable
+  `Config` and one compile-time-resolved `Key` per `AppProperties` property
+  (`config::app::*`); `BeanValue::read(key)` is a slot load. `config-get` now
+  measures it; the read by name is recorded beside it, ungraded, as
+  `by_name_median_us`. **Left:** keys for the nested classes
+  (`AppProperties$Cors`, ...) and the other eight beans (they read by name, or
+  through a `Key::new` the consumer declares); typed reads of the named reads
+  and gates beyond `Config::reads`/`Config::gates`; and the generic
+  `bind::<T>(prefix)` of section 10, which belongs to the consuming change.
+
+**The measurement environment was the larger cause.** Profiling with `perf`
+and `strace` showed that a start makes about 170 `statx` calls (Spring
+Boot's location search: `file:./`, `file:./config/`, `file:./config/*/` and
+`/app/extra-classes/` for every name, extension and profile, as HAPI does),
+and on Docker Desktop's 9p bind mount of the Windows checkout each costs
+about 57 us: some 10 ms of the 14.5 ms recorded. The unchanged code at
+`661c2a8`, run from a clean export into the container's own file system,
+already took 4.64 ms. The `config-*` rows are now recorded that way (clean
+`git archive` of the commit into the container, main `.git` mounted
+read-only, `GIT_DIR`/`GIT_WORK_TREE` set so `commit` and `worktree_dirty`
+are right), and `bench/micro/README.md` says so. Median of five cold runs:
+
+| Workload | `661c2a8`, bind mount | `661c2a8`, container fs | `b3d8cb1`, container fs (results / baseline) | `b3d8cb1`, bind mount | Budget |
+|---|---:|---:|---:|---:|---|
+| `config-load-packaged` | 14.46 ms | 4.64 ms | 2.68 ms / 2.73 ms | 12.6 ms | <= 5 ms: passes |
+| `config-get` | 10.8 ns (by name) | 10.6 ns (by name) | 0.85 ns / 0.91 ns typed, 0 allocations; by name 10.0 ns | 0.87 ns | <= 5 ns, zero allocations: passes |
+
+On the bind mount config.perf.001 still fails, and cannot pass without
+dropping file-system checks HAPI makes. If the owner holds that the bind
+mount is the reference environment for this workload, the budget or the
+fixture's location needs a ruling; the budget is not changed here.
+
+Decision 3 (an ADR for the bench-only counting allocator, on a `chore/*`
+branch) is still open.

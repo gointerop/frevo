@@ -396,7 +396,7 @@ reads `APPROVED`.
   over every `bound` key of `keys.md` set to a non-default value asserts that
   startup writes nothing about it, as HAPI writes nothing. Satisfies
   config.unknown.007.
-- [ ] **22. Benchmarks.** Add `config-load-packaged` and `config-get` to
+- [x] **22. Benchmarks.** Add `config-load-packaged` and `config-get` to
   `bench/micro/workloads.yaml` with the fixture
   `bench/micro/fixtures/config-all-keys.yaml`; record results and baseline.
   Satisfies config.perf.001-.003.
