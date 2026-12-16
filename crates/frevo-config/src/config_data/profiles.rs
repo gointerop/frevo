@@ -1019,6 +1019,7 @@ mod tests {
     #[test]
     fn documents_activate_by_profile_and_platform() {
         // covers: config.profile.006, config.profile.014
+        // DEV-0031
         let on = |p: &[&str]| Activate {
             on_cloud_platform: None,
             on_profile: Some(p.iter().map(|&s| s.to_owned()).collect()),

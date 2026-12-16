@@ -188,6 +188,7 @@ fn the_lookup_matches_the_recorded_spring_boot() {
 }
 
 // covers: config.relaxed.007
+// DEV-0032
 #[test]
 fn two_relaxed_spellings_in_one_source_fail() {
     let mut map = crate::value::OriginTrackedMap::new();

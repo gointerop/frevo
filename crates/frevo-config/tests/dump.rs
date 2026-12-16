@@ -128,6 +128,7 @@ fn the_email_password_is_redacted() {
 }
 
 // covers: config.dump.006
+// DEV-0033
 #[test]
 fn a_failure_prints_no_document() {
     let r = parity("config.dump.006");

@@ -312,6 +312,7 @@ fn failure(id: &str) -> BeanBindFailure {
 }
 
 // covers: config.dump.002, config.key.004, config.key.005, config.key.006, config.key.007
+// DEBT-0022
 #[test]
 fn every_recorded_case_binds_as_hapi_binds_it() {
     let cases = record()["cases"].as_object().expect("cases");
@@ -387,6 +388,7 @@ fn the_packaged_files_differences_from_the_class_defaults() {
 }
 
 // covers: config.key.005, config.key.006, config.key.007
+// DEBT-0022
 #[test]
 fn every_bound_key_round_trips() {
     for id in ["all-keys.yaml", "all-keys.env", "all-keys-kebab.yaml"] {
@@ -566,6 +568,7 @@ fn unknown_keys_bind_to_nothing() {
 }
 
 // covers: config.unknown.005, config.unknown.006, config.unknown.008
+// DEBT-0026
 #[test]
 fn setter_less_properties_fail_when_their_value_changes() {
     for id in [
@@ -684,6 +687,7 @@ fn the_email_password_is_redacted() {
 }
 
 // covers: config.unknown.005
+// DEBT-0026
 #[test]
 fn a_getter_only_scalar_binds_its_current_value() {
     let s = sources(&[&[("hapi.fhir.cr.cql.runtime.enable_validation", "false")]]);

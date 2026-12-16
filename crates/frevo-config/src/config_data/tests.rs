@@ -606,6 +606,7 @@ fn the_packaged_profiles_apply() {
 /// when no platform is detected (the standing rule that HAPI's behaviour prevails;
 /// `tasks/blockers.md`, task 12 findings).
 // covers: config.profile.014
+// DEV-0031
 #[test]
 fn on_cloud_platform_documents_activate_only_for_none() {
     assert_eq!(

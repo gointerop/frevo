@@ -186,6 +186,7 @@ mod tests {
     use super::*;
 
     // covers: config.gate.002, config.gate.003, config.gate.004
+    // DEBT-0023
     #[test]
     fn for_version_string_as_hapi_defines_it() {
         let cases = [
@@ -224,6 +225,7 @@ mod tests {
     }
 
     // covers: config.gate.007, config.gate.008, config.gate.010
+    // DEBT-0022
     #[test]
     fn on_property_matches_as_spring_boot_matches() {
         assert!(property_matches(Some("no"), ""));

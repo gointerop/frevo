@@ -310,6 +310,7 @@ fn compare(id: &str) -> Option<String> {
 // covers: config.error.001, config.error.002, config.error.003, config.error.004
 // covers: config.error.005, config.error.006, config.error.007, config.error.008
 // covers: config.error.009, config.error.010, config.dump.006
+// DEV-0033
 #[test]
 fn every_failing_case_prints_hapis_config_lines() {
     let cases = record()["cases"].as_object().expect("cases");
@@ -330,6 +331,7 @@ fn every_failing_case_prints_hapis_config_lines() {
 }
 
 // covers: config.error.002, config.dump.006
+// DEV-0033
 #[test]
 fn the_failure_analysis_output_line_by_line() {
     let f = failure("config.error.002", launch_case("config.error.002"));
@@ -367,6 +369,7 @@ fn the_failure_analysis_output_line_by_line() {
 }
 
 // covers: config.error.007, config.error.008
+// DEV-0033
 #[test]
 fn the_run_failed_output_before_the_context_has_no_pid_and_no_name() {
     let f = failure("config.yaml.003", launch_case("config.yaml.003"));
@@ -397,6 +400,7 @@ fn the_run_failed_output_before_the_context_has_no_pid_and_no_name() {
 }
 
 // covers: config.error.008
+// DEV-0033
 #[test]
 fn the_condition_report_line() {
     let f = failure("config.unknown.005", launch_case("config.unknown.005"));
@@ -458,6 +462,7 @@ fn an_invalid_config_data_value_is_reported_as_a_binding_failure() {
 }
 
 // covers: config.error.008
+// DEV-0033
 #[test]
 fn the_application_name_and_group_fields_follow_the_logging_system() {
     // `LoggingSystemProperties`: `spring.application.group` is a field too, and
@@ -518,6 +523,7 @@ fn the_application_name_and_group_fields_follow_the_logging_system() {
 }
 
 // covers: config.error.001, config.dump.006
+// DEV-0033
 #[test]
 fn a_valid_configuration_starts_and_a_jvm_failure_writes_only_to_standard_error() {
     let launched = launch_files(&[], &[]);

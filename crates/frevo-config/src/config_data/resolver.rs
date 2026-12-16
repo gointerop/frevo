@@ -736,6 +736,7 @@ mod tests {
     #[test]
     fn file_references() {
         // covers: config.source.020, config.source.026, config.source.027
+        // DEV-0031
         let refs =
             references_for_file(&location("conf/noext[.yaml]"), "conf/noext[.yaml]", None).unwrap();
         assert_eq!(refs[0].resource_location, "conf/noext");

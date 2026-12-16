@@ -241,6 +241,7 @@ fn agrees(id: &str) -> Result<bool, String> {
 // covers: config.read.001, config.read.002, config.read.003, config.read.004
 // covers: config.read.005, config.read.006, config.read.007, config.read.008
 // covers: config.gate.001, config.gate.018, config.gate.019, config.placeholder.011
+// DEBT-0022
 #[test]
 fn every_recorded_case_reads_gates_and_fails_as_hapi_does() {
     let cases = record()["cases"].as_object().expect("cases");
@@ -320,6 +321,7 @@ fn the_gates_reported() {
 }
 
 // covers: config.gate.003
+// DEBT-0023
 #[test]
 fn an_empty_version_turns_on_dstu2() {
     let id = "config.coerce.020";

@@ -473,6 +473,7 @@ mod tests {
     }
 
     // covers: config.placeholder.004, config.placeholder.009
+    // DEBT-0024
     #[test]
     fn lenient_parsing_keeps_unresolvable_placeholders() {
         assert_eq!(lenient("${nope3}", &[]), "${nope3}");

@@ -403,11 +403,15 @@ reads `APPROVED`.
 
 ## Phase D — records
 
-- [ ] **23. Registers.** The coordinator appends
+- [x] **23. Registers.** The coordinator appends
   [`register-entries.md`](register-entries.md) — `DEV-0031`, `DEV-0032` to
   `docs/deviations.md` and `DEBT-0022` to `DEBT-0026` to `docs/tech-debt.md`;
   every test of a scenario that cites one also carries the entry's ID in a
   comment; `harness/scripts/check-registries.sh` passes.
+  Done: the entries were already in `docs/deviations.md` and `docs/tech-debt.md`,
+  identical to `register-entries.md` (`DEV-0033` included); ID comments added to
+  every test in `crates/frevo-config/` tagged with a scenario that cites an entry;
+  `check-registries.sh` passes.
 - [ ] **24. Provenance and notices.** A `docs/provenance.md` row per ported
   starter, hapi-fhir and clinical-reasoning file and for the three packaged
   YAML files; confirm `NOTICE` already carries the starter's Apache-2.0

@@ -123,6 +123,7 @@ fn several_invalid_values() {
 }
 
 // covers: config.error.007
+// DEV-0033
 #[test]
 fn the_run_failed_output() {
     let r = parity("config.error.007");
@@ -148,6 +149,7 @@ fn the_run_failed_output() {
 }
 
 // covers: config.error.008
+// DEV-0033
 #[test]
 fn the_config_related_log_lines_around_a_failure() {
     // before logging is initialised: no process id, no application name, the ERROR line only
@@ -219,6 +221,7 @@ fn the_config_related_log_lines_around_a_failure() {
 }
 
 // covers: config.error.008
+// DEV-0033
 #[test]
 fn the_warn_line_per_failure_kind() {
     let partition = scan_wrapper("common/PartitionModeConfigurer.class");
@@ -418,6 +421,7 @@ fn import_failure(fhir_version: &str) -> String {
 }
 
 // covers: config.error.008
+// DEV-0033
 #[test]
 fn the_four_other_properties_beans_as_recorded() {
     let boolean = |v: &str| {
@@ -511,6 +515,7 @@ fn the_four_other_properties_beans_as_recorded() {
 }
 
 // covers: config.error.008
+// DEV-0033
 #[test]
 fn the_first_failure_of_several_is_reported() {
     let partition = scan_wrapper("common/PartitionModeConfigurer.class");
@@ -572,6 +577,7 @@ fn the_first_failure_of_several_is_reported() {
 }
 
 // covers: config.error.009
+// DEV-0033
 #[test]
 fn stack_frames_and_non_config_log_lines_are_not_reproduced() {
     for id in [

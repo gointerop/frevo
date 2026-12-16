@@ -192,6 +192,7 @@ const SAMPLE: &str = concat!(
 );
 
 // covers: config.oracle.003
+// DEV-0033
 #[test]
 fn failures_are_compared_on_the_config_related_lines() {
     // the comparator: timestamps and pid masked, every logger kept, tab-led frames and the

@@ -527,6 +527,7 @@ fn document(case: &str) -> &'static Value {
 }
 
 // covers: config.key.003, config.unknown.005
+// DEBT-0026
 #[test]
 fn the_other_beans_class_defaults_are_hapis() {
     let properties = document("config.key.001-v");
@@ -588,6 +589,7 @@ fn package_contents_is_a_byte_array() {
 }
 
 // covers: config.relaxed.004
+// DEBT-0025
 #[test]
 fn compiler_properties_are_named_by_their_methods() {
     assert!(CQL_COMPILER_PROPERTIES.property("error-level").is_none());
@@ -612,6 +614,7 @@ fn compiler_properties_are_named_by_their_methods() {
 }
 
 // covers: config.unknown.005
+// DEBT-0026
 #[test]
 fn enable_validation_has_no_setter() {
     let p = CQL_RUNTIME_PROPERTIES
