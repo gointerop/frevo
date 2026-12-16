@@ -31,6 +31,9 @@
 //!
 //! - [`startup`]: the thirteen named reads and the twenty-five gates, with HAPI's startup
 //!   order of conditions, binds and reads, and the failure it stops with first (task 18).
+//! - [`failure`]: a whole start from the process inputs, and the failure output HAPI
+//!   prints when it stops: the console log lines, the failure analysis and the run-failed
+//!   chain, exit status 1 (task 19).
 #![forbid(unsafe_code)]
 
 pub mod binder;
@@ -38,6 +41,7 @@ pub mod config_data;
 pub mod convert;
 pub mod descriptor;
 pub mod exception;
+pub mod failure;
 pub mod java_text;
 pub mod name;
 pub mod origin;

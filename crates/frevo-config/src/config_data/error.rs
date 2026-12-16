@@ -1,5 +1,5 @@
 // Derived from spring-boot/spring-boot-project/spring-boot/src/main/java/org/springframework/boot/context/config/{ConfigDataNotFoundFailureAnalyzer,ConfigDataLocationNotFoundException,ConfigDataResourceNotFoundException,InactiveConfigDataAccessException,InvalidConfigDataPropertyException}.java
-// at 7d7b3ac12735161f9c096ce6cb415bdd9fc4a0f4.
+// and .../boot/diagnostics/analyzer/BindFailureAnalyzer.java at 7d7b3ac12735161f9c096ce6cb415bdd9fc4a0f4.
 // Original work Copyright 2012-present the original author or authors, licensed under the
 // Apache License, Version 2.0.
 // Modified by the Frevo authors: the exceptions are values, and a not-found exception is
@@ -10,9 +10,11 @@
 use std::fmt;
 
 use super::location::{ConfigDataLocation, OPTIONAL_PREFIX};
+use crate::convert::{EnumType, JavaType, convert};
 use crate::exception::JavaException;
 use crate::origin::Origin;
 use crate::sources::mapped::AmbiguousPropertyError;
+use crate::value::JavaValue;
 use crate::yaml::YamlError;
 
 /// A startup failure while config data is loaded, before the application context exists
@@ -79,6 +81,65 @@ pub struct InvalidValue {
     pub origin: Origin,
     /// The Java type it should convert to.
     pub target: &'static str,
+}
+
+/// `ConfigDataNotFoundAction`, as the converter sees it.
+static NOT_FOUND_ACTION: EnumType = EnumType {
+    class: "org.springframework.boot.context.config.ConfigDataNotFoundAction",
+    constants: &["FAIL", "IGNORE"],
+};
+
+/// `CloudPlatform`, as the converter sees it.
+static CLOUD_PLATFORM: EnumType = EnumType {
+    class: "org.springframework.boot.cloud.CloudPlatform",
+    constants: &super::profiles::CloudPlatform::NAMES,
+};
+
+impl InvalidValue {
+    /// The type conversion was asked for.
+    fn java_type(&self) -> Option<JavaType> {
+        match self.target {
+            "java.lang.Boolean" => Some(JavaType::Boolean),
+            t if t == NOT_FOUND_ACTION.class => Some(JavaType::Enum(&NOT_FOUND_ACTION)),
+            t if t == CLOUD_PLATFORM.class => Some(JavaType::Enum(&CLOUD_PLATFORM)),
+            _ => None,
+        }
+    }
+
+    /// `BindFailureAnalyzer.analyzeGenericBindException` for the `BindException` whose
+    /// cause is the `ConversionFailedException` of the resolved value: the failure-analysis
+    /// form of config.error.002, with the enum action for an enum target.
+    #[must_use]
+    pub fn analysis(&self) -> FailureAnalysis {
+        let error = self
+            .java_type()
+            .and_then(|t| convert(&JavaValue::String(self.converted.clone()), &t).err());
+        let (reason, valid) = match &error {
+            Some(e) => (e.reason(), e.valid_values()),
+            None => (
+                format!(
+                    "org.springframework.boot.context.properties.bind.BindException: Failed to \
+                     bind properties under '{}' to {}",
+                    self.property, self.target
+                ),
+                Vec::new(),
+            ),
+        };
+        let mut action = String::from("Update your application's configuration");
+        if !valid.is_empty() {
+            action.push_str(". The following values are valid:\n");
+            for v in valid {
+                action.push_str(&format!("\n    {v}"));
+            }
+        }
+        FailureAnalysis {
+            description: format!(
+                "Failed to bind properties under '{}' to {}:\n\n    Property: {}\n    Value: \"{}\"\n    Origin: {}\n    Reason: {reason}",
+                self.property, self.target, self.property, self.value, self.origin
+            ),
+            action,
+        }
+    }
 }
 
 impl fmt::Display for InvalidValue {

@@ -6788,3 +6788,80 @@ as HAPI behaves (owner's standing rule):
    (config.relaxed.007), so its scope should say this.
 9. Each read is evaluated once per startup and its answer is reused. HAPI reads a key
    again in each condition, which matters only for `random.*` values.
+
+## 2026-12-16 - `add-config-application-yaml` - findings from task 19 (open, owed to the proposer)
+
+Task 19 is in `crates/frevo-config/src/failure/` (`launch`, `Launch`, `Effective`, `Failure`,
+`Stage`, `LogEvent`). `launch` runs a whole start from the process inputs in HAPI's order
+(the JVM's option variables, the arguments and `SPRING_APPLICATION_JSON`, the config data,
+the logging system's application name, then the context refresh of task 18), and a
+`Failure` renders the console lines HAPI writes for it (`Failure::stdout`, exit status
+`Failure::EXIT_STATUS` = 1). It is ported from Spring Boot 3.5.14 (`SpringApplication.reportFailure`,
+`LoggingFailureAnalysisReporter`, `LoggingSystemProperties`, `EnclosedInSquareBracketsConverter`,
+`ExtendedWhitespaceThrowableProxyConverter`, `defaults.xml`, `ConditionEvaluationReportLogger`;
+`7d7b3ac1`) and Spring Framework 6.2.19 (`AbstractApplicationContext.refresh`,
+`ConversionFailedException`, `ObjectUtils`/`StringUtils`; `6214eae8`). The unit test
+`failure::tests::every_failing_case_prints_hapis_config_lines` launches all 113 failing cases
+of the record and compares the rendered output, reduced as `tests/common/mod.rs`
+`assert_parity` reduces both sides (config.oracle.003), with HAPI's: all 113 agree, Frevo
+writes no line outside the compared set, and standard error holds only HAPI's JVM-option
+notices. Printing and the process exit are task 20's (the parts of config.error.001, .009 and
+config.dump.006 that need the binary).
+
+**A. HAPI behaviour the approved spec does not cover** (implemented as HAPI does, owner's
+standing rule; owed to the proposer, with scenarios and recorded cases):
+1. **`spring.application.group` is a log-line field too.** The console pattern is
+   `--- %esb(){APPLICATION_NAME}%esb{APPLICATION_GROUP}[%15.15t]`, so a set group prints
+   `[<group>] ` after `[<name>] `. config.error.008 names only the application name.
+2. **`logging.include-application-name` and `logging.include-application-group`.** Each is
+   read as a `Boolean` (Spring's `StringToBooleanConverter`, default `true`); `false` drops
+   its field. A value that does not convert fails before the context, in the run-failed form
+   with no process id: `org.springframework.core.convert.ConversionFailedException: Failed to
+   convert from type [java.lang.String] to type [java.lang.Boolean] for value [maybe]`,
+   `Caused by: java.lang.IllegalArgumentException: Invalid boolean value 'maybe'` (derived
+   from the sources, not recorded).
+3. **The application name is read leniently.** `LoggingSystemProperties` reads it through a
+   `PropertySourcesPropertyResolver` with `ignoreUnresolvableNestedPlaceholders`, after the
+   config data: `${nope}` prints `[${nope}] `, an empty value prints no field, a YAML number
+   prints its Java text, and a circular reference fails before the context in the run-failed
+   form (`PlaceholderResolutionException: Circular placeholder reference
+   'spring.application.name' …`), with no process id, because `PID` is set after the name.
+4. **Invalid configuration-data values** (`spring.config.on-not-found`, `spring.profiles.validate`,
+   `spring.config.activate.on-cloud-platform`; task 11 A.2, task 12 B.1 and B.7) are reported
+   in the failure-analysis form that `BindFailureAnalyzer` gives: `Failed to bind properties
+   under '<name>' to <type>:`, `Value:` the raw value, `Reason:` the conversion failure of the
+   resolved value, and for the two enums the action listing the valid values
+   (`FAIL`, `IGNORE`; `AZURE_APP_SERVICE` … `SAP`). `InvalidValue::analysis` in
+   `src/config_data/error.rs`. Unrecorded.
+
+**B. Choices made where the spec is silent** (to confirm or correct):
+1. **`DEV-0032`'s output form.** The entry says only "a report naming both spellings and
+   their origins". Frevo writes it in the run-failed form: the `ERROR … Application run
+   failed` line, a blank line, and the `AmbiguousPropertyError` message as the only exception
+   lines (no class name, as SnakeYAML's are written), with no `WARN` or `INFO` line; with the
+   process id and application name when it is met during the refresh, without them when it is
+   met while the environment is prepared. The entry's **Chosen behaviour** should say so.
+2. **Timestamps are written in UTC (`…Z`).** HAPI writes the JVM's default time zone (`TZ`).
+   The image runs in UTC and the oracle masks timestamps, so nothing compared differs; a
+   deployment that sets `TZ` would see `Z` where HAPI prints an offset. A `DEV` entry or a
+   `TZ` reading is owed if that matters.
+3. **`ConversionError::to_exception`** (`src/convert/mod.rs`, task 14) leaves out Spring
+   6.2's ` for value [<value>]` suffix of `ConversionFailedException`'s message. No output
+   prints that message today (the failure analysis uses the root cause), so it was not
+   changed; `src/failure/mod.rs` builds the full message where it prints one.
+
+**C. HAPI behaviour not implemented: a decision is needed.** These change HAPI's failure
+output through the logging system, which this change does not port:
+- `logging.pattern.console`, `logging.pattern.level`, `logging.pattern.dateformat`,
+  `logging.pattern.correlation`, `logging.threshold.console`, `logging.charset.console`, and
+  the same as `-D` system properties (`CONSOLE_LOG_PATTERN`, `LOG_LEVEL_PATTERN`, …) through
+  `JAVA_TOOL_OPTIONS`: HAPI's lines take that pattern; Frevo always writes the default one.
+- `logging.level.*`: `logging.level.root: off` (or `org.springframework.boot: off`) silences
+  HAPI's failure output, and an invalid level fails the start with its own binding failure.
+- `logging.config`: a different logback file, or a missing one (a startup failure).
+- `debug: true` or `--debug`: HAPI logs the full condition-evaluation report instead of the
+  `INFO` line.
+- `spring.main.*` binding failures (`spring.main.banner-mode: bogus`) fail HAPI's start
+  before the context; `spring.main.*` is owned by `add-server-skeleton`.
+Each needs a scenario with recorded cases, or a `DEV` entry naming Frevo's fixed console
+form; none is in the record, and no existing test or case sets these keys.

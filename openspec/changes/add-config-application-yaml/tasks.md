@@ -380,7 +380,7 @@ reads `APPROVED`.
   and `tests/placeholder.rs` need the `frevo-config effective` binary (task
   20). HAPI behaviour the delta does not state is in `tasks/blockers.md`
   ("findings from task 18").
-- [ ] **19. Failure output and early exit.** Design.md section 6a: standard
+- [x] **19. Failure output and early exit.** Design.md section 6a: standard
   output, the logback console line form, the failure-analysis and run-failed
   forms per failure kind, the preceding `WARN` line with HAPI's exception
   text and the `INFO` line for exactly the kinds of config.error.008's table,

@@ -281,6 +281,23 @@ impl PropertySources {
         }
     }
 
+    /// `PropertySourcesPropertyResolver.getProperty(key)` with
+    /// `setIgnoreUnresolvableNestedPlaceholders(true)`, as `LoggingSystemProperties` reads
+    /// `spring.application.name`: the raw value, a `String`'s placeholders resolved
+    /// leniently, any other value unchanged.
+    ///
+    /// # Errors
+    ///
+    /// A circular placeholder, a malformed `random.*` range, `DEV-0032`.
+    pub fn get_value_leniently(&self, key: &str) -> Result<Option<JavaValue>, PlaceholderError> {
+        match self.property_value(key)? {
+            Some(JavaValue::String(text)) => Ok(Some(JavaValue::String(
+                self.resolve_placeholders_leniently(&text)?,
+            ))),
+            other => Ok(other),
+        }
+    }
+
     /// `resolveRequiredPlaceholders(text)`: strict, each placeholder's value as
     /// `getPropertyAsRawString` gives it.
     ///
