@@ -309,7 +309,7 @@ reads `APPROVED`.
   `implementation-guides` refers to `src/descriptor/package_installation_spec.rs`,
   which has no properties until task 16. HAPI behaviour the delta does not state
   is in `tasks/blockers.md` ("findings from task 15").
-- [ ] **16. Descriptor tables for the other eight classes.** `CdsHooksProperties`,
+- [x] **16. Descriptor tables for the other eight classes.** `CdsHooksProperties`,
   `CrProperties` (with `TerminologyServerClientSettings` from
   clinical-reasoning `ccba474a`), `CareGapsProperties`, `CqlProperties`,
   `CqlCompilerProperties`, `CqlRuntimeProperties`,
@@ -319,6 +319,17 @@ reads `APPROVED`.
   derived getters; enum constant lists for every enum-typed property.
   Satisfies config.key.003, .009, .010, .012, config.relaxed.004,
   config.unknown.005, .008, config.gate.024.
+  Done in `src/descriptor/`: `cds_hooks.rs`, `cr.rs` (the seven `cr/` classes),
+  `clinical_reasoning.rs` (`TerminologyServerClientSettings`, `RetrieveSettings`,
+  `TerminologySettings`), `cql_translator.rs` (the three translator enums),
+  `package_installation_spec.rs` (now with its thirteen properties) and `elasticsearch.rs`,
+  each with its provenance header; `PROPERTIES_BEANS` and `ELASTICSEARCH_BEAN` in
+  `src/descriptor.rs` name the beans and prefixes, and the new `Quirk::Flattens` reports
+  `CqlTerminologyProperties`' four modes in place of its setter-only properties (design.md
+  section 8). Unit tests in `src/descriptor/tests.rs` compare the tables with
+  `harness/config-roundtrip/schema.tsv` and with the record's documents (`config.key.001-v`
+  for all eight beans, `config.key.009`, `config.key.012`); all agree. HAPI behaviour the
+  delta does not state is in `tasks/blockers.md` ("findings from task 16").
 - [ ] **17. The binder.** Design.md section 5.2: lookup, collections whole
   from one source, maps merged, objects created only when something beneath
   binds, scalar-for-object handling, setter-less check, index gaps, two beans

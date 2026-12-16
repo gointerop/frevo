@@ -1,6 +1,8 @@
 //! The descriptor tables of the starter's properties classes (design.md section 5.1): the
-//! types, one static table per class ([`app_properties`], task 15; the other eight classes
-//! and [`package_installation_spec`], task 16), which the binder of task 17 walks.
+//! types, one static table per class ([`app_properties`], task 15; [`cds_hooks`], [`cr`],
+//! [`clinical_reasoning`], [`cql_translator`], [`package_installation_spec`] and
+//! [`elasticsearch`], task 16), and the beans HAPI binds with their prefixes
+//! ([`PROPERTIES_BEANS`], [`ELASTICSEARCH_BEAN`]), which the binder of task 17 walks.
 //!
 //! A table is data, not code: per bean property its canonical name, its Java type
 //! ([`JavaType`], which also drives conversion, [`crate::convert`]), how it is reached
@@ -31,10 +33,41 @@
 use crate::convert::JavaType;
 
 pub mod app_properties;
+pub mod cds_hooks;
+pub mod clinical_reasoning;
+pub mod cql_translator;
+pub mod cr;
+pub mod elasticsearch;
 pub mod package_installation_spec;
 
 #[cfg(test)]
 mod tests;
+
+/// The starter's nine `@ConfigurationProperties` beans, each with the prefix it is bound at,
+/// in the order the effective-configuration document lists them (design.md section 8). The
+/// prefixes overlap: a key beneath `hapi.fhir.cr.cql.compiler` binds `CrProperties`,
+/// `CqlProperties` and `CqlCompilerProperties` alike (config.error.008).
+pub static PROPERTIES_BEANS: [(&str, &BeanDescriptor); 9] = [
+    ("hapi.fhir", &app_properties::APP_PROPERTIES),
+    ("hapi.fhir.cdshooks", &cds_hooks::CDS_HOOKS_PROPERTIES),
+    ("hapi.fhir.cr", &cr::CR_PROPERTIES),
+    ("hapi.fhir.cr.caregaps", &cr::CARE_GAPS_PROPERTIES),
+    ("hapi.fhir.cr.cql", &cr::CQL_PROPERTIES),
+    ("hapi.fhir.cr.cql.compiler", &cr::CQL_COMPILER_PROPERTIES),
+    ("hapi.fhir.cr.cql.runtime", &cr::CQL_RUNTIME_PROPERTIES),
+    (
+        "hapi.fhir.cr.cql.terminology",
+        &cr::CQL_TERMINOLOGY_PROPERTIES,
+    ),
+    ("hapi.fhir.cr.cql.data", &cr::CQL_DATA),
+];
+
+/// Spring Boot's `ElasticsearchProperties` and its prefix, bound only by the `elasticsearch`
+/// gate's condition (config.gate.020, config.gate.024) and not reported in the document.
+pub static ELASTICSEARCH_BEAN: (&str, &BeanDescriptor) = (
+    "spring.elasticsearch",
+    &elasticsearch::ELASTICSEARCH_PROPERTIES,
+);
 
 /// One properties class: `AppProperties`, a nested class such as `AppProperties$Cors`,
 /// `CrProperties`, and so on, and Spring Boot's `ElasticsearchProperties`.
@@ -55,12 +88,30 @@ impl BeanDescriptor {
     /// The properties with a getter, which the effective-configuration document reports
     /// (config.dump.002): every property but [`Access::SetterOnly`] and
     /// [`Access::DerivedGetter`] ones, each under the name it is reported as
-    /// ([`Quirk::ReportedAs`]).
+    /// ([`Quirk::ReportedAs`]); then, for a derived getter with [`Quirk::Flattens`], each
+    /// name it lists with the setter-only property that supplies its value (design.md
+    /// section 8).
     pub fn reported(&self) -> impl Iterator<Item = (&'static str, &'static PropertyDescriptor)> {
-        self.properties.iter().filter_map(|p| match p.access {
+        let properties = self.properties;
+        let own = properties.iter().filter_map(|p| match p.access {
             Access::GetterAndSetter | Access::GetterOnly => Some((p.reported_name(), p)),
             Access::SetterOnly | Access::DerivedGetter => None,
-        })
+        });
+        let flattened = properties
+            .iter()
+            .filter_map(|p| match p.quirk {
+                Some(Quirk::Flattens(names)) => Some(names),
+                _ => None,
+            })
+            .flatten()
+            .map(move |&(reported, source)| {
+                let p = properties
+                    .iter()
+                    .find(|p| p.name == source)
+                    .unwrap_or_else(|| panic!("{source}: no such property to flatten"));
+                (reported, p)
+            });
+        own.chain(flattened)
     }
 
     /// The property with canonical name `name`.
@@ -135,11 +186,15 @@ pub enum Access {
     SetterOnly,
     /// A getter only. A bound value that differs from the current one fails with `No
     /// setter found for property: <name>` (config.unknown.005, .006); a collection is
-    /// bound into the existing instance, which needs no setter (config.collection.006).
+    /// bound into the existing instance, which needs no setter (config.collection.006), and
+    /// so is a nested object the getter returns every time (`ElasticsearchProperties`'
+    /// `restclient`, [`ClassDefault::NewBean`]).
     GetterOnly,
     /// A getter that returns a new object on every call and has no setter: binding
     /// anything beneath it fails with `No setter found` (config.unknown.008). Not
-    /// reported in the effective-configuration document.
+    /// reported in the effective-configuration document, unless it has
+    /// [`Quirk::Flattens`]. Its type is the [`JavaType::Bean`] it returns and its default
+    /// [`ClassDefault::NewBean`], so the binder can tell whether anything beneath it binds.
     DerivedGetter,
 }
 
@@ -182,4 +237,11 @@ pub enum Quirk {
     /// property does (`getRemoteTerminologyServicesMap` and
     /// `setRemote_terminology_service`; keys.md section 1, config.unknown.006).
     ReportedAs(&'static str),
+    /// A derived getter whose object the document reports in place of the bean's own
+    /// properties: each pair is a name the object's getter reports and the setter-only
+    /// property of this bean whose value it returns
+    /// (`CqlTerminologyProperties.getTerminologySettings()`, whose
+    /// `valueset-pre-expansion-mode` is the field of `setValueSetPreExpansionMode`;
+    /// design.md section 8).
+    Flattens(&'static [(&'static str, &'static str)]),
 }

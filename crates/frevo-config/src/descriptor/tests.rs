@@ -446,3 +446,506 @@ fn properties_are_in_java_bean_binder_order() {
         );
     }
 }
+
+// ---------------------------------------------------------------------------------------
+// Task 16: the other eight classes, `PackageInstallationSpec` and `ElasticsearchProperties`.
+// ---------------------------------------------------------------------------------------
+
+use super::cds_hooks::CDS_HOOKS_PROPERTIES;
+use super::clinical_reasoning::{RETRIEVE_SETTINGS, TERMINOLOGY_SETTINGS};
+use super::cql_translator::ERROR_SEVERITY;
+use super::cr::{
+    CQL_COMPILER_PROPERTIES, CQL_DATA, CQL_PROPERTIES, CQL_RUNTIME_PROPERTIES,
+    CQL_TERMINOLOGY_PROPERTIES, CR_PROPERTIES,
+};
+use super::elasticsearch::ELASTICSEARCH_PROPERTIES;
+use super::package_installation_spec::PACKAGE_INSTALLATION_SPEC;
+
+/// Every table reachable from the nine beans and `ElasticsearchProperties`.
+fn all_beans() -> Vec<&'static BeanDescriptor> {
+    fn add(bean: &'static BeanDescriptor, out: &mut Vec<&'static BeanDescriptor>) {
+        if out.iter().any(|b| std::ptr::eq(*b, bean)) {
+            return;
+        }
+        out.push(bean);
+        for p in bean.properties {
+            match p.ty {
+                JavaType::Bean(b) | JavaType::Map(&JavaType::Bean(b)) => add(b, out),
+                _ => {}
+            }
+        }
+    }
+    let mut out = Vec::new();
+    for (_, bean) in PROPERTIES_BEANS.iter().chain([&ELASTICSEARCH_BEAN]) {
+        add(bean, &mut out);
+    }
+    out
+}
+
+// covers: config.key.003, config.key.009
+#[test]
+fn the_other_classes_agree_with_the_image_schema() {
+    // Every schema row `AppProperties`' own test leaves out: `CdsHooksProperties`,
+    // `CrProperties` and what it holds, and `PackageInstallationSpec` beneath
+    // `implementation-guides`.
+    let schema: BTreeMap<_, _> = schema()
+        .into_iter()
+        .filter(|(k, _)| !app_properties_path(k))
+        .collect();
+    let mut ours = BTreeMap::new();
+    walk("hapi.fhir.cdshooks", &CDS_HOOKS_PROPERTIES, &mut ours);
+    walk("hapi.fhir.cr", &CR_PROPERTIES, &mut ours);
+    let mut app = BTreeMap::new();
+    walk("hapi.fhir", &APP_PROPERTIES, &mut app);
+    ours.extend(app.into_iter().filter(|(k, _)| !app_properties_path(k)));
+
+    let theirs: BTreeSet<_> = schema.keys().collect();
+    let mine: BTreeSet<_> = ours.keys().collect();
+    assert_eq!(
+        mine.difference(&theirs).collect::<Vec<_>>(),
+        Vec::<&&String>::new(),
+        "properties the image does not have"
+    );
+    assert_eq!(
+        theirs.difference(&mine).collect::<Vec<_>>(),
+        Vec::<&&String>::new(),
+        "properties the tables miss"
+    );
+    for (path, (ty, setter, constants)) in &ours {
+        let (s_ty, s_setter, s_constants) = &schema[path];
+        // Here every setter takes the type its getter returns.
+        assert_eq!(ty, s_ty, "{path}: type");
+        assert_eq!(setter, s_setter, "{path}: setter");
+        assert_eq!(constants, s_constants, "{path}: enum constants");
+    }
+}
+
+fn document(case: &str) -> &'static Value {
+    let case = hapi(case);
+    assert_eq!(case["exit"], json!(0), "the recorded case starts");
+    &case["document"]["properties"]
+}
+
+// covers: config.key.003, config.unknown.005
+#[test]
+fn the_other_beans_class_defaults_are_hapis() {
+    let properties = document("config.key.001-v");
+    let recorded: BTreeSet<_> = properties
+        .as_object()
+        .expect("properties")
+        .keys()
+        .map(String::as_str)
+        .collect();
+    let ours: BTreeSet<_> = PROPERTIES_BEANS.iter().map(|(prefix, _)| *prefix).collect();
+    assert_eq!(ours, recorded, "the document's beans");
+    for (prefix, bean) in &PROPERTIES_BEANS[1..] {
+        assert_eq!(defaults(bean), properties[*prefix], "{prefix}");
+    }
+}
+
+// covers: config.key.009
+#[test]
+fn implementation_guide_defaults_are_hapis() {
+    // `hapi.fhir.implementationguides.x.name: x`.
+    let mut recorded =
+        document("config.key.009")["hapi.fhir"]["implementation-guides"]["x"].clone();
+    let name = recorded.as_object_mut().expect("an entry").remove("name");
+    assert_eq!(name, Some(json!("x")));
+    let mut expected = defaults(&PACKAGE_INSTALLATION_SPEC);
+    assert_eq!(
+        expected.as_object_mut().expect("an object").remove("name"),
+        Some(Value::Null)
+    );
+    assert_eq!(expected, recorded);
+    // `installResourceTypes`, `fetch_dependencies` and `reloadExisting` have setters.
+    for name in [
+        "install-resource-types",
+        "fetch-dependencies",
+        "reload-existing",
+    ] {
+        let p = PACKAGE_INSTALLATION_SPEC.property(name).expect(name);
+        assert_eq!(p.access, Access::GetterAndSetter, "{name}");
+    }
+}
+
+// covers: config.key.012
+#[test]
+fn package_contents_is_a_byte_array() {
+    let p = PACKAGE_INSTALLATION_SPEC
+        .property("package-contents")
+        .expect("package-contents");
+    assert_eq!(
+        (p.ty, p.access, p.default),
+        (
+            JavaType::ByteArray,
+            Access::GetterAndSetter,
+            ClassDefault::Null
+        )
+    );
+    assert_eq!(p.ty.to_string(), "byte[]");
+    let doc = &document("config.key.012")["hapi.fhir"]["implementation-guides"]["x"];
+    assert_eq!(doc["package-contents"], json!([65, 66]));
+}
+
+// covers: config.relaxed.004
+#[test]
+fn compiler_properties_are_named_by_their_methods() {
+    assert!(CQL_COMPILER_PROPERTIES.property("error-level").is_none());
+    let p = CQL_COMPILER_PROPERTIES
+        .property("error-severity-level")
+        .expect("error-severity-level");
+    assert_eq!(p.ty, JavaType::Enum(&ERROR_SEVERITY));
+    assert_eq!(p.default, ClassDefault::Enum("Info"));
+    assert_eq!(ERROR_SEVERITY.constants, ["Info", "Warning", "Error"]);
+    // The `Boolean` fields are reached through `boolean` getters and setters.
+    for p in CQL_COMPILER_PROPERTIES.properties {
+        assert!(
+            matches!(
+                p.ty,
+                JavaType::PrimitiveBoolean | JavaType::String | JavaType::Enum(_)
+            ),
+            "{}: {}",
+            p.name,
+            p.ty
+        );
+    }
+}
+
+// covers: config.unknown.005
+#[test]
+fn enable_validation_has_no_setter() {
+    let p = CQL_RUNTIME_PROPERTIES
+        .property("enable-validation")
+        .expect("enable-validation");
+    assert_eq!(
+        (p.ty, p.access, p.default, p.quirk),
+        (
+            JavaType::PrimitiveBoolean,
+            Access::GetterOnly,
+            ClassDefault::Boolean(false),
+            None
+        )
+    );
+    assert!(!CQL_RUNTIME_PROPERTIES.cglib);
+    assert!(
+        CQL_RUNTIME_PROPERTIES
+            .reported()
+            .any(|(name, _)| name == "enable-validation")
+    );
+}
+
+// covers: config.unknown.008
+#[test]
+fn the_derived_getters() {
+    let derived: Vec<_> = all_beans()
+        .into_iter()
+        .flat_map(|b| b.properties.iter().map(move |p| (b, p)))
+        .filter(|(_, p)| p.access == Access::DerivedGetter)
+        .map(|(b, p)| (b.class, b.cglib, p.name, p.ty.to_string(), p.default))
+        .collect();
+    let retrieve = RETRIEVE_SETTINGS.class.to_owned();
+    let terminology = TERMINOLOGY_SETTINGS.class.to_owned();
+    assert_eq!(
+        derived,
+        [
+            (
+                "ca.uhn.fhir.jpa.starter.cr.CqlProperties",
+                true,
+                "retrieve-settings",
+                retrieve.clone(),
+                ClassDefault::NewBean
+            ),
+            (
+                "ca.uhn.fhir.jpa.starter.cr.CqlData",
+                true,
+                "retrieve-settings",
+                retrieve,
+                ClassDefault::NewBean
+            ),
+            (
+                "ca.uhn.fhir.jpa.starter.cr.CqlTerminologyProperties",
+                true,
+                "terminology-settings",
+                terminology,
+                ClassDefault::NewBean
+            ),
+        ]
+    );
+    // Not reported, except through `Quirk::Flattens`.
+    for bean in [&CQL_PROPERTIES, &CQL_DATA, &CQL_TERMINOLOGY_PROPERTIES] {
+        assert!(
+            bean.reported()
+                .all(|(name, _)| !name.ends_with("-settings")),
+            "{}",
+            bean.class
+        );
+    }
+    // Exactly these three classes are bound as CGLIB proxies.
+    let proxied: Vec<_> = all_beans()
+        .into_iter()
+        .filter(|b| b.cglib)
+        .map(|b| b.class)
+        .collect();
+    assert_eq!(
+        proxied,
+        [
+            "ca.uhn.fhir.jpa.starter.cr.CqlProperties",
+            "ca.uhn.fhir.jpa.starter.cr.CqlData",
+            "ca.uhn.fhir.jpa.starter.cr.CqlTerminologyProperties",
+        ]
+    );
+}
+
+#[test]
+fn terminology_properties_flatten_their_settings() {
+    // The document reports what `getTerminologySettings()` returns: `TerminologySettings`'
+    // four getters, each the value of one of the four setter-only properties.
+    let Some(Quirk::Flattens(pairs)) = CQL_TERMINOLOGY_PROPERTIES
+        .property("terminology-settings")
+        .and_then(|p| p.quirk)
+    else {
+        panic!("terminology-settings flattens");
+    };
+    let settings: Vec<_> = TERMINOLOGY_SETTINGS.reported().map(|(n, _)| n).collect();
+    assert_eq!(
+        pairs
+            .iter()
+            .map(|(reported, _)| *reported)
+            .collect::<Vec<_>>(),
+        settings
+    );
+    let setter_only: BTreeSet<_> = CQL_TERMINOLOGY_PROPERTIES
+        .properties
+        .iter()
+        .filter(|p| p.access == Access::SetterOnly)
+        .map(|p| p.name)
+        .collect();
+    assert_eq!(
+        pairs
+            .iter()
+            .map(|(_, source)| *source)
+            .collect::<BTreeSet<_>>(),
+        setter_only
+    );
+    for &(reported, source) in pairs {
+        let wrapped = TERMINOLOGY_SETTINGS.property(reported).expect(reported);
+        let own = CQL_TERMINOLOGY_PROPERTIES.property(source).expect(source);
+        assert_eq!(
+            (own.ty, own.default),
+            (wrapped.ty, wrapped.default),
+            "{source}"
+        );
+    }
+    assert_eq!(
+        pairs[3],
+        (
+            "valueset-pre-expansion-mode",
+            "value-set-pre-expansion-mode"
+        )
+    );
+    let reported: Vec<_> = CQL_TERMINOLOGY_PROPERTIES
+        .reported()
+        .map(|(name, p)| (name, p.name))
+        .collect();
+    assert_eq!(reported.len(), 4);
+}
+
+// covers: config.key.010
+#[test]
+fn bound_cql_keys_the_starter_never_reads_are_bound() {
+    for (bean, name) in [
+        (&CQL_COMPILER_PROPERTIES, "translator-format"),
+        (&CQL_PROPERTIES, "use-embedded-libraries"),
+    ] {
+        let p = bean.property(name).expect(name);
+        assert_eq!(p.access, Access::GetterAndSetter, "{name}");
+    }
+}
+
+/// `(path, type, default)` of every property beneath `bean`.
+fn flat(prefix: &str, bean: &BeanDescriptor, out: &mut Vec<(String, String, ClassDefault)>) {
+    for p in bean.properties {
+        let path = format!("{prefix}.{}", p.name);
+        match p.ty {
+            JavaType::Bean(b) => flat(&path, b, out),
+            ty => out.push((path, ty.to_string(), p.default)),
+        }
+    }
+}
+
+// covers: config.gate.024
+#[test]
+fn elasticsearch_properties_and_defaults() {
+    let (prefix, bean) = ELASTICSEARCH_BEAN;
+    assert_eq!(prefix, "spring.elasticsearch");
+    assert_eq!(
+        bean.class,
+        "org.springframework.boot.autoconfigure.elasticsearch.ElasticsearchProperties"
+    );
+    let mut ours = Vec::new();
+    flat(prefix, bean, &mut ours);
+    ours.sort_by(|a, b| a.0.cmp(&b.0));
+    let s = |path: &str, ty: &str, default| {
+        (
+            format!("spring.elasticsearch.{path}"),
+            ty.to_owned(),
+            default,
+        )
+    };
+    let duration = "java.time.Duration";
+    let mut expected = vec![
+        s(
+            "uris",
+            "java.util.List<java.lang.String>",
+            ClassDefault::Strings(&["http://localhost:9200"]),
+        ),
+        s("username", "java.lang.String", ClassDefault::Null),
+        s("password", "java.lang.String", ClassDefault::Null),
+        s(
+            "connection-timeout",
+            duration,
+            ClassDefault::DurationMillis(1_000),
+        ),
+        s(
+            "socket-timeout",
+            duration,
+            ClassDefault::DurationMillis(30_000),
+        ),
+        s("socket-keep-alive", "boolean", ClassDefault::Boolean(false)),
+        s("path-prefix", "java.lang.String", ClassDefault::Null),
+        s(
+            "restclient.sniffer.interval",
+            duration,
+            ClassDefault::DurationMillis(300_000),
+        ),
+        s(
+            "restclient.sniffer.delay-after-failure",
+            duration,
+            ClassDefault::DurationMillis(60_000),
+        ),
+        s(
+            "restclient.ssl.bundle",
+            "java.lang.String",
+            ClassDefault::Null,
+        ),
+    ];
+    expected.sort_by(|a, b| a.0.cmp(&b.0));
+    assert_eq!(ours, expected);
+    // `restclient`, `sniffer` and `ssl` are final fields: bound into, never set.
+    let nested: Vec<_> = all_beans()
+        .into_iter()
+        .flat_map(|b| b.properties)
+        .filter(|p| p.access == Access::GetterOnly && matches!(p.ty, JavaType::Bean(_)))
+        .map(|p| (p.name, p.default))
+        .collect();
+    assert_eq!(
+        nested,
+        [
+            ("restclient", ClassDefault::NewBean),
+            ("sniffer", ClassDefault::NewBean),
+            ("ssl", ClassDefault::NewBean),
+        ]
+    );
+}
+
+#[test]
+fn every_default_of_every_table_fits_its_type() {
+    for bean in all_beans() {
+        let mut names = BTreeSet::new();
+        for p in bean.properties {
+            assert!(names.insert(p.name), "{}: {} twice", bean.class, p.name);
+            let fits = match (p.default, p.ty) {
+                (ClassDefault::Null, ty) => !ty.is_primitive(),
+                (ClassDefault::Boolean(_), JavaType::Boolean | JavaType::PrimitiveBoolean)
+                | (ClassDefault::Integer(_), JavaType::Integer | JavaType::PrimitiveInt)
+                | (ClassDefault::Long(_), JavaType::Long | JavaType::PrimitiveLong)
+                | (ClassDefault::String(_), JavaType::String)
+                | (ClassDefault::DurationMillis(_), JavaType::Duration)
+                | (ClassDefault::EmptyMap, JavaType::Map(_))
+                | (ClassDefault::NewBean, JavaType::Bean(_)) => true,
+                (ClassDefault::Enum(c), JavaType::Enum(e)) => e.constants.contains(&c),
+                (ClassDefault::Strings(elements), JavaType::List(t) | JavaType::Set(t)) => {
+                    elements.is_empty() || *t == JavaType::String
+                }
+                _ => false,
+            };
+            assert!(
+                fits,
+                "{}: {} = {:?} for {}",
+                bean.class, p.name, p.default, p.ty
+            );
+        }
+    }
+}
+
+#[test]
+fn the_other_tables_are_in_java_bean_binder_order() {
+    let names = |bean: &BeanDescriptor| bean.properties.iter().map(|p| p.name).collect::<Vec<_>>();
+    // `is` getters, then `get` getters, then setter-only properties, each sorted by method
+    // name (`setValueSetPreExpansionMode` before `setValuesetExpansionMode`: `S` < `s`).
+    assert_eq!(
+        names(&CQL_TERMINOLOGY_PROPERTIES),
+        [
+            "terminology-settings",
+            "code-lookup-mode",
+            "value-set-pre-expansion-mode",
+            "valueset-expansion-mode",
+            "valueset-membership-mode",
+        ]
+    );
+    assert_eq!(
+        names(&CDS_HOOKS_PROPERTIES),
+        ["enabled", "client-id-header-name"]
+    );
+    assert_eq!(
+        names(&CQL_PROPERTIES),
+        [
+            "compiler",
+            "data",
+            "namespaces",
+            "retrieve-settings",
+            "runtime",
+            "terminology",
+            "use-embedded-libraries",
+        ]
+    );
+    assert_eq!(
+        names(&PACKAGE_INSTALLATION_SPEC)[..5],
+        [
+            "dry-run",
+            "fetch-dependencies",
+            "overwrite-content-not-present-code-systems",
+            "reload-existing",
+            "additional-resource-folders",
+        ]
+    );
+    assert_eq!(
+        names(&CQL_COMPILER_PROPERTIES)[16..],
+        [
+            "verify-only",
+            "compatibility-level",
+            "error-severity-level",
+            "signature-level",
+            "translator-format",
+        ]
+    );
+    assert_eq!(
+        names(&ELASTICSEARCH_PROPERTIES)[..2],
+        ["socket-keep-alive", "connection-timeout"]
+    );
+    // A setter-only property is first seen in the setter pass, after every getter.
+    for bean in all_beans() {
+        let first = bean
+            .properties
+            .iter()
+            .position(|p| p.access == Access::SetterOnly)
+            .unwrap_or(bean.properties.len());
+        assert!(
+            bean.properties[first..]
+                .iter()
+                .all(|p| p.access == Access::SetterOnly),
+            "{}: setter-only properties come last",
+            bean.class
+        );
+    }
+}

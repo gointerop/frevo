@@ -6578,3 +6578,61 @@ the bound value. Recorded in the module documentation only.
 `ca.uhn.fhir.jpa.packages.PackageInstallationSpec` and has no properties yet; task 16 fills it
 (config.key.009, .012), and its schema rows (`hapi.fhir.implementation-guides.<key>.*`) are the
 only `hapi.fhir.*` rows the task 15 test leaves out.
+
+## 2026-12-16 - `add-config-application-yaml` - findings from task 16 (open, owed to the proposer)
+
+Task 16 restates the other eight properties classes, `PackageInstallationSpec`, the three
+clinical-reasoning classes they hold and Spring Boot's `ElasticsearchProperties` as descriptor
+tables in `crates/frevo-config/src/descriptor/{cds_hooks,cr,clinical_reasoning,cql_translator,package_installation_spec,elasticsearch}.rs`,
+with `PROPERTIES_BEANS` (the nine beans and their prefixes) and `ELASTICSEARCH_BEAN` in
+`src/descriptor.rs`. Every source is pinned in `reference/PINS.md` (starter `377e6eba`,
+hapi-fhir `7ab4c7c7`, clinical-reasoning `ccba474a`, clinical_quality_language `c41c21f5`,
+Spring Boot `7d7b3ac1`). Unit tests compare the tables with `harness/config-roundtrip/schema.tsv`
+(every `hapi.fhir.cdshooks.*`, `hapi.fhir.cr.*` and `hapi.fhir.implementation-guides.<key>.*`
+row: type, setter, enum constants; no type differs) and with the record's documents
+(`config.key.001-v` for all eight other beans, `config.key.009`, `config.key.012`); all agree.
+HAPI behaviour the delta does not state, implemented as HAPI behaves:
+
+**A. `CqlTerminologyProperties` binds `value-set-pre-expansion-mode` and reports
+`valueset-pre-expansion-mode`.** Its setter is `setValueSetPreExpansionMode`, so the bean
+property is `value-set-pre-expansion-mode`; `getTerminologySettings()` copies it into
+`TerminologySettings.valuesetPreExpansionMode`, which the document reports. Both spellings bind
+(dashes do not separate words in a property name), so nothing observable is lost; the table
+carries the mapping as the new `Quirk::Flattens`, which `BeanDescriptor::reported` uses to
+report the four modes in place of the bean's own (design.md section 8). Owed: nothing, unless
+the proposer wants keys.md section 2 to name the setter's spelling.
+
+**B. Only three beans carry the CGLIB suffix in the tables.** `CqlProperties`, `CqlData` and
+`CqlTerminologyProperties` are recorded with `$$SpringCGLIB$$0` (config.unknown.008);
+`AppProperties` is recorded without it (config.unknown.006). The other five
+(`CdsHooksProperties`, `CrProperties`, `CareGapsProperties`, `CqlCompilerProperties`,
+`CqlRuntimeProperties`) are `@Configuration` classes too, but no recorded failure names one of
+them as a bean (a bean-level description needs a setter-less or derived property of the bean's
+own, and the only one, `CqlRuntimeProperties.enable-validation`, fails first in
+`cqlProperties`, config.unknown.005). The tables carry `cglib: false` for them; whether HAPI
+proxies them is not observable while HAPI's bean order holds. Owed: nothing unless task 17's
+bean order lets `cqlRuntimeProperties` fail on its own.
+
+**C. `PackageInstallationSpec`'s collection getters create their collection.**
+`getDependencyExcludes`, `getInstallResourceTypes` and `getAdditionalResourceFolders` replace a
+`null` field with a new empty `ArrayList`/`HashSet`, so a new entry reports `[]` (as
+config.key.009 states and the record shows); the tables say `ClassDefault::Strings(&[])`.
+`setDependencyExcludes` and `setReloadExisting` return `void`, not `this` (design.md section 5.1
+says the class's setters are fluent); `JavaBeanBinder` accepts either, so this is not
+observable. Owed: nothing.
+
+**D. Primitive accessors over `Boolean` fields.** `CqlCompilerProperties`' and
+`CqlRuntimeProperties`' fields are `Boolean`, but every accessor is `boolean`, so the property
+type is primitive, and an empty value for any of them fails to start with `A null value cannot
+be assigned to a primitive type` (task 14 findings), where `cr.cql.use-embedded-libraries`
+(`Boolean` accessors) keeps its default. The same holds for every
+`TerminologyServerClientSettings` `int`/`long` and for `PackageInstallationSpec`'s four
+booleans. No case is recorded for an empty value of these. Owed: a case if the proposer wants
+the primitive set stated per class.
+
+**E. `ElasticsearchProperties.restclient`, `.sniffer` and `.ssl` are `final` fields with a
+getter only.** The binder binds into the instance the getter returns (the same object each
+call), so they need no setter; the tables carry them as `Access::GetterOnly` with
+`ClassDefault::NewBean`. config.gate.024 names only their leaf properties, which agree.
+`TerminologyServerClientSettings`' no-argument constructor is package-private; the binder never
+needs it, because `CrProperties` initialises the property with `getDefault()`. Owed: nothing.
