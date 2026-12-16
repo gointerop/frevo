@@ -6991,3 +6991,10 @@ fixture's location needs a ruling; the budget is not changed here.
 
 Decision 3 (an ADR for the bench-only counting allocator, on a `chore/*`
 branch) is still open.
+
+## 2026-12-16 - `add-config-application-yaml` - Jackson provenance, NOTICE part closed (pin still owed)
+
+`NOTICE` now reproduces Jackson's `META-INF/NOTICE` (from
+`jackson-core-2.21.6.jar` in the pinned image), so the `NOTICE` item of the
+task 10 entry "Jackson provenance" is done. Still owed to a chore branch: the
+Jackson 2.21.6 pin in `reference/PINS.md`.
