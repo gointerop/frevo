@@ -19,7 +19,8 @@
 //! 3. `systemProperties`, the JVM's system properties ([`jvm`]);
 //! 4. `systemEnvironment`, the environment variables, as set.
 //!
-//! The configuration documents (task 11) and `random` (task 13) follow. A
+//! `random` ([`crate::placeholder::random`], consulted only by placeholder resolution) and
+//! the configuration documents (task 11) follow. A
 //! [`PropertySource`] answers literal lookups as Spring's `PropertySource.getProperty`
 //! does; [`mapped::ConfigurationPropertySource`] adds the relaxed lookup the binder and
 //! the named reads use.

@@ -30,7 +30,7 @@ pub enum ConfigDataFailure {
     /// A relaxed name is spelled two ways in one source (`DEV-0032`).
     Ambiguous(AmbiguousPropertyError),
     /// A configuration-data property has a value its type does not accept.
-    InvalidValue(InvalidValue),
+    InvalidValue(Box<InvalidValue>),
     /// A bind handler rejected a bound value: the failure-analysis form of
     /// config.error.002 that `BindFailureAnalyzer` prints (config.profile.015).
     BindFailed(Box<BindFailure>),
@@ -65,13 +65,16 @@ pub struct FailureAnalysis {
     pub action: String,
 }
 
-/// A value of `spring.config.on-not-found` that is not a `ConfigDataNotFoundAction`.
+/// A configuration-data property whose value its type does not accept (a
+/// `spring.config.on-not-found` that is not a `ConfigDataNotFoundAction`, say).
 #[derive(Clone, Debug, PartialEq)]
 pub struct InvalidValue {
     /// The property, canonically (`spring.config.on-not-found`).
     pub property: String,
-    /// The value as written.
+    /// The value as written (the failure analysis's `Value:`).
     pub value: String,
+    /// The value after its placeholders are resolved: what conversion was given.
+    pub converted: String,
     /// Where it was written.
     pub origin: Origin,
     /// The Java type it should convert to.
@@ -174,13 +177,27 @@ impl NotFound {
     }
 }
 
-/// `org.springframework.boot.context.config.InactiveConfigDataAccessException`.
+/// `org.springframework.boot.context.config.InactiveConfigDataAccessException`'s class.
+pub(crate) const INACTIVE_ACCESS: &str =
+    "org.springframework.boot.context.config.InactiveConfigDataAccessException";
+
+/// `org.springframework.boot.context.config.InactiveConfigDataAccessException`, thrown.
 pub(crate) fn inactive_access(
     source: &str,
     resource: Option<&str>,
     property: &str,
     origin: Option<&Origin>,
 ) -> ConfigDataFailure {
+    ConfigDataFailure::RunFailed(inactive_exception(source, resource, property, origin))
+}
+
+/// `new InactiveConfigDataAccessException(propertySource, location, propertyName, origin)`.
+pub(crate) fn inactive_exception(
+    source: &str,
+    resource: Option<&str>,
+    property: &str,
+    origin: Option<&Origin>,
+) -> JavaException {
     let mut message = format!("Inactive property source '{source}");
     if let Some(resource) = resource {
         message.push_str(&format!("' imported from location '{resource}"));
@@ -189,10 +206,19 @@ pub(crate) fn inactive_access(
     if let Some(origin) = origin {
         message.push_str(&format!(" [origin: {origin}]"));
     }
-    ConfigDataFailure::RunFailed(JavaException::new(
-        "org.springframework.boot.context.config.InactiveConfigDataAccessException",
-        message,
-    ))
+    JavaException::new(INACTIVE_ACCESS, message)
+}
+
+/// `catch (BindException ex) { if (ex.getCause() instanceof InactiveConfigDataAccessException
+/// inactive) throw inactive; }`: where Spring Boot rethrows an inactive access that a
+/// binder wrapped (`createActivationContext`, `withProfiles`).
+pub(crate) fn unwrap_inactive(failure: ConfigDataFailure) -> ConfigDataFailure {
+    match failure {
+        ConfigDataFailure::BindFailed(f) if f.reason.class == INACTIVE_ACCESS => {
+            ConfigDataFailure::RunFailed(f.reason)
+        }
+        other => other,
+    }
 }
 
 /// `org.springframework.boot.context.config.InvalidConfigDataPropertyException`.

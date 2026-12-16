@@ -6348,3 +6348,100 @@ the proposer, with scenarios and recorded cases):
   placeholders; profile values are not resolved yet.
 - Task 19: render `ConfigDataFailure::BindFailed` (`BindFailure::analysis()` gives the
   description and action of config.error.002's form) and the two new `InvalidValue` targets.
+
+## 2026-12-16 - `add-config-application-yaml` - findings from task 13 (open, owed to the proposer)
+
+Task 13 ports placeholder resolution in `crates/frevo-config/src/placeholder/` (Spring
+Framework 6.2.19's `PlaceholderParser`, `PlaceholderResolutionException`,
+`AbstractPropertyResolver`; Spring Boot 3.5.14's `PropertySourcesPlaceholdersResolver`,
+`ConfigurationPropertySourcesPropertyResolver`, `RandomValuePropertySource`) and wires it
+into config data loading (`ConfigDataEnvironmentContributorPlaceholdersResolver` in
+`src/config_data/mod.rs`), read from the pinned sources (`7d7b3ac1`, `6214eae8`). The two
+"Task 13" items owed by the task 11 and task 12 entries above are done. The unit tests in
+`src/placeholder/tests.rs` agree with every `config.placeholder.*` case of the record. None
+of the behaviour below has a recorded case; each is implemented as HAPI does (owner's
+standing rule) and is owed to the proposer, with scenarios and recorded cases.
+
+**A. HAPI behaviour the approved spec does not cover:**
+1. **Placeholders in `spring.config.*` and `spring.profiles.*`.** They are resolved leniently
+   before the value is converted or split. `spring.config.location`,
+   `.additional-location`, `.import` (initial), `.name` and `.on-not-found` resolve against
+   the sources HAPI has before any file is read. A document's `spring.config.import` and
+   `spring.config.activate.*`, the profile lists and groups, `spring.profiles.validate` and
+   `spring.main.cloud-platform` resolve against the contributors. The order is the relaxed
+   view of the initial sources, then each contributor's source looked up literally, in
+   precedence order. The first value wins, and `random` comes after `systemEnvironment`.
+   So `base: extra` with `spring.config.import: ${base}.yaml` in the same document imports
+   `extra.yaml`.
+2. **A placeholder value in a document that is not active fails.** If the name is set in
+   any document that is not active (wherever that document ranks), startup fails. An import
+   that is not yet bound is first bound with itself as the active contributor, to decide.
+   The failure is the `BindException` of the property being bound: `Failed to bind
+   properties under 'spring.config.import' to
+   java.util.List<org.springframework.boot.context.config.ConfigDataLocation>`, `Reason:
+   org.springframework.boot.context.config.InactiveConfigDataAccessException: Inactive
+   property source '…' imported from location '…' cannot contain property '<name>'
+   [origin: …]`. For `spring.main.cloud-platform` and the profile binders, Spring Boot
+   unwraps this and fails in the run-failed form with the
+   `InactiveConfigDataAccessException`.
+3. **Circular references and random ranges in config data fail as bind failures.** A
+   circular placeholder, or a malformed `random.*` range, fails with
+   `Failed to bind properties under '<name>' to <type>` (an indexed element is named as
+   `name[i]` with its element type), where the reason is the root cause. Two unbound
+   documents whose `spring.config.*` placeholders each need the other bound send HAPI into
+   unbounded recursion. Frevo fails with the run-failed line `java.lang.StackOverflowError`.
+   The exact HAPI output is not recorded.
+4. **The environment's own reads resolve strictly.** `Environment.getProperty` of
+   `spring.profiles.active`, `spring.profiles.default` and `spring.main.cloud-platform` is
+   strict. An unresolvable placeholder fails in the run-failed form with
+   `org.springframework.util.PlaceholderResolutionException: Could not resolve placeholder
+   '<name>' in value "<value>"`.
+5. **Named reads and the binder look names up differently.** `Environment.getProperty(key)`
+   finds a valid configuration property name by the relaxed rules only, and any other name
+   literally only. The binder's placeholder resolver tries the relaxed rules, then each
+   source literally. The difference reaches the named reads of task 18.
+6. **`-Dspring.placeholder.escapeCharacter.default`** (through `JAVA_TOOL_OPTIONS` or
+   `JDK_JAVA_OPTIONS`) sets the escape character of the environment's strict resolution:
+   the named reads, the conditions, and the profile and cloud-platform reads above. It does
+   not affect the binder, which always uses `\`. An empty value disables escaping. A value of
+   two or more UTF-16 units fails startup with `java.lang.IllegalArgumentException: Value
+   [<v>] for property [spring.placeholder.escapeCharacter.default] must be a single
+   character or an empty string`, and U+0000 fails with `… must not be Character.MIN_VALUE`.
+   Frevo reports this failure from config data loading in the run-failed form. HAPI
+   throws while constructing the environment, before logging is configured, so its output
+   form is not recorded.
+7. **`random.*` beyond config.placeholder.010.**
+   - A range is whatever lies between `random.int` (or `random.long`) plus one character
+     and the last character, so `random.int<1,5>` is `[1, 5)`.
+   - The bounds are parsed by `Integer.parseInt` or `Long.parseLong` with no trimming.
+     `random.int[5, 6]` fails with `NumberFormatException: For input string: " 6"`.
+   - A bound of 0 or less fails with `IllegalStateException: Bound must be positive.`, and
+     min >= max fails with `Lower bound must be less than upper bound.`.
+   - `random.int()` fails with `ArrayIndexOutOfBoundsException: Index 0 out of bounds for
+     length 0`, and `random.integer` fails with `For input string: "ge"`.
+   - Any other `random.<x>` is 32 lower-case hex digits.
+   - `random` ranks above every configuration file, so `random.x` set in
+     `application.yaml` is never seen by a placeholder.
+   - Each resolution draws a new value, so the bound value and the named read of one key
+     differ (recorded in config.placeholder.010-b).
+8. A value that is not a `String` (a YAML integer or boolean) is never resolved. A
+   placeholder that resolves to a non-`String` value is replaced by its `String.valueOf`.
+
+**B. Owed by later tasks:**
+- Task 17 (binder): resolve with `PropertySources::resolve_placeholders` over the final
+  sources. Task 18 (named reads, gates): use `PropertySources::environment(..)` and
+  `get_property` (strict).
+- Task 19: render the new `BindFailed` reasons above and use `InvalidValue::converted` (the
+  resolved value conversion was given) where a conversion message quotes the value, keeping
+  `InvalidValue::value` (the raw value) for the `Value:` line.
+
+**C. A question about task 12's code (not changed here).** HAPI's
+`ApplicationServletEnvironment.doGetActiveProfilesProperty()` and
+`doGetDefaultProfilesProperty()` return `null`. So `AbstractEnvironment.getActiveProfiles()`
+never splits or validates the property itself. `Invalid profile []: must contain text` comes
+from `setActiveProfiles(profiles.getActive())` in `applyToEnvironment`, over the final active
+profiles. `profiles.rs` (`environment_profiles`) models it on the environment's value instead.
+That gives the same result for the recorded cases (arguments). It would differ for
+`spring.profiles.active: a,,b` written in `application.yaml` with
+`spring.profiles.validate: false`: HAPI fails there, and as read Frevo does not. This is
+unrecorded, so a case is owed.

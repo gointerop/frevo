@@ -22,7 +22,7 @@ fn harness() -> PathBuf {
     Path::new(env!("CARGO_MANIFEST_DIR")).join("../../harness/config-roundtrip")
 }
 
-fn record() -> &'static Value {
+pub(crate) fn record() -> &'static Value {
     static RECORD: OnceLock<Value> = OnceLock::new();
     RECORD.get_or_init(|| {
         let text = std::fs::read_to_string(harness().join("hapi-8.12.0-results.json"))
@@ -31,7 +31,7 @@ fn record() -> &'static Value {
     })
 }
 
-fn hapi(id: &str) -> &'static Value {
+pub(crate) fn hapi(id: &str) -> &'static Value {
     &record()["cases"][id]
 }
 
@@ -63,12 +63,27 @@ fn lines(path: &Path) -> Vec<String> {
 }
 
 /// The outcome of loading one case.
-struct Loaded {
-    id: String,
-    outcome: Result<ConfigDataEnvironment, ConfigDataFailure>,
+pub(crate) struct Loaded {
+    pub(crate) id: String,
+    pub(crate) outcome: Result<ConfigDataEnvironment, ConfigDataFailure>,
 }
 
-fn load_case(id: &str) -> Loaded {
+/// The process of the pinned image as the unit tests run it.
+pub(crate) fn image_process() -> ProcessInfo {
+    ProcessInfo {
+        user_dir: "/app".into(),
+        user_home: "/root".into(),
+        user_name: "root".into(),
+        pid: 1,
+    }
+}
+
+pub(crate) fn load_case(id: &str) -> Loaded {
+    load_case_as(id, image_process())
+}
+
+/// Loads a case as a process with these process-dependent system properties.
+pub(crate) fn load_case_as(id: &str, process: ProcessInfo) -> Loaded {
     static COUNTER: AtomicUsize = AtomicUsize::new(0);
     let dir = harness().join("cases").join(id);
     let base = std::env::temp_dir().join("frevo-config-unit").join(format!(
@@ -92,12 +107,7 @@ fn load_case(id: &str) -> Loaded {
     let inputs = ProcessInputs {
         args: lines(&dir.join("args")),
         env: env.clone(),
-        process: ProcessInfo {
-            user_dir: "/app".into(),
-            user_home: "/root".into(),
-            user_name: "root".into(),
-            pid: 1,
-        },
+        process,
     };
     let sources = sources::assemble(&inputs)
         .outcome
@@ -128,7 +138,7 @@ const BEANS: [&str; 9] = [
 ];
 
 /// A scalar property's value in a recorded document.
-fn document_value<'a>(doc: &'a Value, property: &str) -> &'a Value {
+pub(crate) fn document_value<'a>(doc: &'a Value, property: &str) -> &'a Value {
     let bean = BEANS
         .iter()
         .find(|b| property.starts_with(&format!("{b}.")))
@@ -160,14 +170,14 @@ const PROPERTIES: [&str; 10] = [
 ];
 
 impl Loaded {
-    fn env(&self) -> &ConfigDataEnvironment {
+    pub(crate) fn env(&self) -> &ConfigDataEnvironment {
         match &self.outcome {
             Ok(env) => env,
             Err(e) => panic!("{}: config data fails to load:\n{e}", self.id),
         }
     }
 
-    fn failure(&self) -> &ConfigDataFailure {
+    pub(crate) fn failure(&self) -> &ConfigDataFailure {
         match &self.outcome {
             Ok(_) => panic!("{}: config data loads, HAPI fails", self.id),
             Err(e) => e,
@@ -679,4 +689,176 @@ fn profile_names_are_rejected_before_profile_files_resolve() {
              digit or allowed char ('-', '_', '.', '+', '@')"
         )
     );
+}
+
+/// Loads `files` (relative to the working directory) with these arguments and variables.
+fn load_files(
+    files: &[(&str, &str)],
+    args: &[&str],
+    env: &[(&str, &str)],
+) -> Result<ConfigDataEnvironment, ConfigDataFailure> {
+    static COUNTER: AtomicUsize = AtomicUsize::new(0);
+    let dir = std::env::temp_dir().join("frevo-config-unit").join(format!(
+        "placeholders-{}-{}",
+        std::process::id(),
+        COUNTER.fetch_add(1, Ordering::SeqCst)
+    ));
+    let _ = std::fs::remove_dir_all(&dir);
+    for (name, content) in files {
+        let path = dir.join(name);
+        std::fs::create_dir_all(path.parent().expect("a parent")).expect("mkdir");
+        std::fs::write(path, content).expect("write");
+    }
+    std::fs::create_dir_all(&dir).expect("mkdir");
+    let env: Vec<(String, String)> = env
+        .iter()
+        .map(|(k, v)| ((*k).to_owned(), (*v).to_owned()))
+        .collect();
+    let sources = sources::assemble(&ProcessInputs {
+        args: args.iter().map(|&a| a.to_owned()).collect(),
+        env: env.clone(),
+        process: image_process(),
+    })
+    .outcome
+    .expect("sources");
+    let outcome = load(
+        &sources,
+        &LoadContext {
+            fs: FileSystem::at(None, dir.clone()),
+            environment: env,
+        },
+    );
+    let _ = std::fs::remove_dir_all(&dir);
+    outcome
+}
+
+fn loaded_names(env: &ConfigDataEnvironment) -> Vec<String> {
+    env.sources.iter().map(|s| s.name().to_owned()).collect()
+}
+
+fn loads(env: &ConfigDataEnvironment, file: &str) -> bool {
+    loaded_names(env)
+        .iter()
+        .any(|n| n.contains(&format!("file [{file}]")))
+}
+
+/// Placeholders in `spring.config.*` values, which the spec does not state
+/// (`tasks/blockers.md`, task 13 findings): resolved as HAPI resolves them.
+// covers: config.placeholder.001, config.placeholder.002
+#[test]
+fn config_data_properties_resolve_their_placeholders() {
+    let extra = ("extra.yaml", "hapi.fhir.default_page_size: 12\n");
+    let other = ("other.yaml", "hapi.fhir.default_page_size: 13\n");
+    // a document's import, with a default and from the environment
+    let app = (
+        "application.yaml",
+        "spring.config.import: ${EXTRA_FILE:extra.yaml}\n",
+    );
+    let env = load_files(&[app, extra, other], &[], &[]).expect("loads");
+    assert!(loads(&env, "extra.yaml") && !loads(&env, "other.yaml"));
+    let env =
+        load_files(&[app, extra, other], &[], &[("EXTRA_FILE", "other.yaml")]).expect("loads");
+    assert!(loads(&env, "other.yaml") && !loads(&env, "extra.yaml"));
+    // a value of the same document (the contributor being bound is active)
+    let app = (
+        "application.yaml",
+        "base: extra\nspring.config.import: ${base}.yaml\n",
+    );
+    assert!(loads(
+        &load_files(&[app, extra], &[], &[]).expect("loads"),
+        "extra.yaml"
+    ));
+    // the initial locations, from the arguments, against the environment
+    let conf = ("c/application.yaml", "hapi.fhir.max_page_size: 3\n");
+    let env = load_files(
+        &[conf],
+        &["--spring.config.location=${CONF}"],
+        &[("CONF", "file:./c/")],
+    )
+    .expect("loads");
+    assert!(loads(&env, "c/application.yaml"));
+    // the profiles, from a document's value
+    let app = (
+        "application.yaml",
+        "spring.profiles.active: ${PROFILE:dev}\n",
+    );
+    let dev = ("application-dev.yaml", "hapi.fhir.max_page_size: 4\n");
+    let env = load_files(&[app, dev], &[], &[]).expect("loads");
+    assert_eq!(env.profiles.active(), ["dev"]);
+    assert!(loads(&env, "application-dev.yaml"));
+    let env = load_files(&[app, dev], &["--spring.profiles.active=${NOPE:x}"], &[]).expect("loads");
+    assert_eq!(env.profiles.active(), ["x"]);
+}
+
+/// A placeholder whose value is in a document that is not active fails, and a circular
+/// one fails as the bind failure of the property being bound.
+// covers: config.placeholder.007
+#[test]
+fn config_data_placeholders_fail_as_hapi_fails() {
+    let app = (
+        "application.yaml",
+        "spring.config.import: optional:${where}.yaml\n---\nspring.config.activate.on-profile: p\nwhere: extra\n",
+    );
+    let Err(ConfigDataFailure::BindFailed(f)) = load_files(&[app], &[], &[]) else {
+        panic!("fails");
+    };
+    assert_eq!(f.name, "spring.config.import");
+    assert_eq!(
+        f.target,
+        "java.util.List<org.springframework.boot.context.config.ConfigDataLocation>"
+    );
+    assert_eq!(f.reason.class, error::INACTIVE_ACCESS);
+    assert!(
+        f.reason
+            .message
+            .as_deref()
+            .is_some_and(|m| m.contains("cannot contain property 'where' [origin: ")),
+        "{f:?}"
+    );
+    let app = (
+        "application.yaml",
+        "spring.config.import: ${spring.config.import}\n",
+    );
+    let Err(ConfigDataFailure::BindFailed(f)) = load_files(&[app], &[], &[]) else {
+        panic!("fails");
+    };
+    assert_eq!(
+        f.reason.to_java_string(),
+        "org.springframework.util.PlaceholderResolutionException: Circular placeholder reference \
+         'spring.config.import' in value \"${spring.config.import}\" <-- \"${spring.config.import}\""
+    );
+    // the environment's read of the active profiles is strict
+    let Err(ConfigDataFailure::RunFailed(e)) =
+        load_files(&[], &["--spring.profiles.active=${nope}"], &[])
+    else {
+        panic!("fails");
+    };
+    assert_eq!(
+        e.chain(),
+        [
+            "org.springframework.util.PlaceholderResolutionException: Could not resolve placeholder \
+          'nope' in value \"${nope}\""
+        ]
+    );
+    // two unbound documents whose properties ask each other: HAPI's stack overflows
+    let app = (
+        "application.yaml",
+        "spring.config.import: optional:${b}.yaml\na: p\n---\nspring.config.activate.on-profile: ${a}\nb: y\n",
+    );
+    let Err(ConfigDataFailure::RunFailed(e)) = load_files(&[app], &[], &[]) else {
+        panic!("fails");
+    };
+    assert_eq!(e.chain(), ["java.lang.StackOverflowError"]);
+    // an escape character of more than one character fails before anything is read
+    let Err(ConfigDataFailure::RunFailed(e)) = load_files(
+        &[],
+        &[],
+        &[(
+            "JAVA_TOOL_OPTIONS",
+            "-Dspring.placeholder.escapeCharacter.default=ab",
+        )],
+    ) else {
+        panic!("fails");
+    };
+    assert!(e.chain()[0].starts_with("java.lang.IllegalArgumentException: Value [ab]"));
 }

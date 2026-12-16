@@ -1,11 +1,11 @@
-// Derived from spring-boot/spring-boot-project/spring-boot/src/main/java/org/springframework/boot/context/config/{ConfigDataEnvironment,ConfigDataEnvironmentContributors,ConfigDataEnvironmentContributor,ConfigDataImporter,ConfigDataProperties,ConfigDataLocationBindHandler,ConfigDataNotFoundAction}.java
+// Derived from spring-boot/spring-boot-project/spring-boot/src/main/java/org/springframework/boot/context/config/{ConfigDataEnvironment,ConfigDataEnvironmentContributors,ConfigDataEnvironmentContributor,ConfigDataImporter,ConfigDataProperties,ConfigDataLocationBindHandler,ConfigDataNotFoundAction,ConfigDataEnvironmentContributorPlaceholdersResolver}.java
 // at 7d7b3ac12735161f9c096ce6cb415bdd9fc4a0f4.
 // Original work Copyright 2012-present the original author or authors, licensed under the
 // Apache License, Version 2.0.
 // Modified by the Frevo authors: the immutable contributor tree is an arena mutated in place
 // (Spring replaces a node by an equal one with new children), there is no bootstrap context,
-// placeholders in configuration-data properties are not yet resolved (task 13), and no
-// cloud platform activates an `on-cloud-platform` document other than `none` (`DEV-0031`).
+// and no cloud platform activates an `on-cloud-platform` document other than `none`
+// (`DEV-0031`).
 
 //! Configuration data: the files Spring Boot loads, from which locations, in which order
 //! (design.md section 3.2; config.source.001-.022, .026-.030).
@@ -34,6 +34,17 @@
 //! The contributor tree is iterated as Spring's `ContributorIterator` does: for each
 //! contributor, its children imported after profile activation, then those imported
 //! before, then itself. That order is the precedence of the documents.
+//!
+//! Every `spring.config.*` and `spring.profiles.*` value has its placeholders resolved
+//! before it is used. The initial locations, `spring.config.name` and
+//! `spring.config.on-not-found` resolve against the sources HAPI has before any file is
+//! read; a document's own properties, the profiles and the cloud platform resolve against
+//! the contributors as `ConfigDataEnvironmentContributorPlaceholdersResolver` does: the
+//! relaxed view of the initial sources, then each contributor literally in precedence
+//! order, the first value winning, where a value in a document that is not active fails
+//! with `InactiveConfigDataAccessException` ([`ContributorPlaceholders`]).
+//! `Environment.getProperty` of `spring.profiles.active`, `.default` and
+//! `spring.main.cloud-platform` resolves strictly.
 
 pub mod bind;
 pub mod error;
@@ -43,22 +54,26 @@ pub mod resolver;
 pub mod resource;
 
 #[cfg(test)]
-mod tests;
+pub(crate) mod tests;
 
+use std::cell::RefCell;
 use std::collections::HashSet;
 use std::path::PathBuf;
 use std::sync::Arc;
 
 use crate::exception::JavaException;
 use crate::name::ConfigurationPropertyName;
+use crate::placeholder::{self, ParseError, PlaceholderParser, PropertySources};
 use crate::sources::mapped::ConfigurationPropertySource;
 use crate::sources::{PropertySource, TEST_ROOT_VARIABLE};
+use crate::value::JavaValue;
 
 pub use error::{BindFailure, ConfigDataFailure, FailureAnalysis, InvalidValue};
 pub use location::ConfigDataLocation;
 pub use profiles::Profiles;
 pub use resource::FileSystem;
 
+use bind::{Placeholders, Unresolved};
 use error::NotFound;
 use profiles::{Activate, ActivationContext, CloudPlatform, ProfilesValidator};
 use resolver::{ConfigData, ConfigDataResource, ConfigDataResourceKey, ResolveError, Resolvers};
@@ -73,6 +88,16 @@ pub const IMPORT_PROPERTY: &str = "spring.config.import";
 pub const ON_NOT_FOUND_PROPERTY: &str = "spring.config.on-not-found";
 /// `spring.config.name`.
 pub const CONFIG_NAME_PROPERTY: &str = "spring.config.name";
+
+/// The Java types config data binds to, as bind failures name them.
+const STRING: &str = "java.lang.String";
+const STRING_ARRAY: &str = "java.lang.String[]";
+const LOCATION: &str = "org.springframework.boot.context.config.ConfigDataLocation";
+const LOCATION_ARRAY: &str = "org.springframework.boot.context.config.ConfigDataLocation[]";
+const LOCATION_LIST: &str =
+    "java.util.List<org.springframework.boot.context.config.ConfigDataLocation>";
+const NOT_FOUND_ACTION: &str = "org.springframework.boot.context.config.ConfigDataNotFoundAction";
+const CLOUD_PLATFORM: &str = "org.springframework.boot.cloud.CloudPlatform";
 
 /// `ConfigDataEnvironment.DEFAULT_SEARCH_LOCATIONS`.
 const DEFAULT_SEARCH_LOCATIONS: [&str; 2] = [
@@ -298,6 +323,13 @@ struct Environment {
     nodes: Vec<Contributor>,
     resolvers: Resolvers,
     importer: Importer,
+    /// The initial sources, for placeholders: the binder's resolver, and the attached
+    /// relaxed source the contributors' resolver asks first.
+    initial: PropertySources,
+    /// The initial sources as `Environment.getProperty` reads them.
+    environment: PropertySources,
+    /// The unbound imports whose properties are being bound, innermost last.
+    binding: RefCell<Vec<usize>>,
 }
 
 const ROOT: usize = 0;
@@ -325,9 +357,15 @@ impl Environment {
         let existing = configuration_sources(sources);
         let initial: Vec<&ConfigurationPropertySource> =
             existing.iter().map(AsRef::as_ref).collect();
-        let not_found_action = not_found_action(&initial)?;
+        // `new ApplicationServletEnvironment()`: its property resolver reads the default
+        // escape character first.
+        let environment =
+            PropertySources::environment(sources).map_err(ConfigDataFailure::RunFailed)?;
+        // `Binder.get(environment)`: placeholders resolved against the initial sources.
+        let placeholders = PropertySources::of_configuration_sources(existing.clone());
+        let not_found_action = not_found_action(&initial, &placeholders)?;
         let resolvers = Resolvers {
-            config_names: config_names(&initial)?,
+            config_names: config_names(&initial, &placeholders)?,
             fs: context.fs.clone(),
             environment: context.environment.clone(),
         };
@@ -353,7 +391,7 @@ impl Environment {
             }
         };
         initial_import(
-            initial_locations(&initial, IMPORT_PROPERTY, &[])?,
+            initial_locations(&initial, &placeholders, IMPORT_PROPERTY, &[])?,
             &mut nodes,
         );
         for property in [ADDITIONAL_LOCATION_PROPERTY, LOCATION_PROPERTY] {
@@ -362,7 +400,7 @@ impl Environment {
             } else {
                 &[]
             };
-            for location in initial_locations(&initial, property, default)?
+            for location in initial_locations(&initial, &placeholders, property, default)?
                 .into_iter()
                 .rev()
             {
@@ -378,7 +416,29 @@ impl Environment {
                 loaded: HashSet::new(),
                 loaded_locations: HashSet::new(),
             },
+            initial: placeholders,
+            environment,
+            binding: RefCell::new(Vec::new()),
         })
+    }
+
+    /// `new ConfigDataEnvironmentContributorPlaceholdersResolver(contributors,
+    /// activationContext, activeContributor, failOnResolveFromInactiveContributor)` over
+    /// the contributors in `order`.
+    fn placeholders<'a>(
+        &'a self,
+        order: &[usize],
+        context: Option<&'a ActivationContext>,
+        active: Option<usize>,
+        fail_on_inactive: bool,
+    ) -> ContributorPlaceholders<'a> {
+        ContributorPlaceholders {
+            env: self,
+            order: order.to_vec(),
+            context,
+            active,
+            fail_on_inactive,
+        }
     }
 
     /// The contributors in `ContributorIterator` order.
@@ -407,9 +467,6 @@ impl Environment {
         mut self,
         sources: &[Arc<PropertySource>],
     ) -> Result<ConfigDataEnvironment, ConfigDataFailure> {
-        let environment = configuration_sources(sources);
-        let environment: Vec<&ConfigurationPropertySource> =
-            environment.iter().map(AsRef::as_ref).collect();
         // processInitial, then createActivationContext, whose cloud-platform deduction
         // binds `spring.main.cloud-platform` with the inactive-source check, then
         // processWithoutProfiles.
@@ -417,10 +474,19 @@ impl Environment {
         let cloud_platform = {
             let order = self.iterate();
             let name = bind::name(profiles::CLOUD_PLATFORM_PROPERTY);
-            self.check_inactive(&order, None, &name)?;
+            let placeholders = self.placeholders(&order, None, None, true);
             let enforced =
-                bind::find(&self.binder_sources(&order), &name)?.map(|p| p.value.to_java_string());
-            let property = bind::find(&environment, &name)?.map(|p| p.value.to_java_string());
+                bind::bind_value(&self.binder_sources(&order), &name, &placeholders, STRING)
+                    .and_then(|bound| {
+                        self.check_inactive(&order, None, &name)?;
+                        Ok(bound)
+                    })
+                    .map_err(error::unwrap_inactive)?
+                    .map(|(_, value)| value);
+            let property = self
+                .environment
+                .get_property(profiles::CLOUD_PLATFORM_PROPERTY)
+                .map_err(profiles::environment_failure)?;
             CloudPlatform::deduce(enforced.as_deref(), property.as_deref(), sources)
         };
         let initial = ActivationContext {
@@ -436,15 +502,25 @@ impl Environment {
         // profile-specific file is resolved (config.profile.015).
         let profiles = {
             let order = self.iterate();
-            let included = self.included_profiles(&order, &initial)?;
-            let binder_sources = self.binder_sources(&order);
-            let validator = ProfilesValidator::get(&binder_sources)?;
-            self.check_inactive(
-                &order,
-                Some(&initial),
-                &bind::name(profiles::VALIDATE_PROFILES),
-            )?;
-            Profiles::bind(&environment, &binder_sources, &included, validator)?
+            let placeholders = self.placeholders(&order, Some(&initial), None, true);
+            let bound = (|| {
+                let included = self.included_profiles(&order, &initial, &placeholders)?;
+                let binder_sources = self.binder_sources(&order);
+                let validator = ProfilesValidator::get(&binder_sources, &placeholders)?;
+                self.check_inactive(
+                    &order,
+                    Some(&initial),
+                    &bind::name(profiles::VALIDATE_PROFILES),
+                )?;
+                Profiles::bind(
+                    &self.environment,
+                    &binder_sources,
+                    &placeholders,
+                    &included,
+                    validator,
+                )
+            })();
+            bound.map_err(error::unwrap_inactive)?
         };
         let with_profiles = ActivationContext {
             cloud_platform,
@@ -470,6 +546,7 @@ impl Environment {
         &self,
         order: &[usize],
         context: &ActivationContext,
+        placeholders: &ContributorPlaceholders<'_>,
     ) -> Result<Vec<String>, ConfigDataFailure> {
         let include = bind::name(profiles::INCLUDE_PROFILES);
         let mut result: Vec<String> = Vec::new();
@@ -479,9 +556,9 @@ impl Environment {
                 continue;
             };
             let sources = [cps];
-            let validator = ProfilesValidator::get(&sources)?;
+            let validator = ProfilesValidator::get(&sources, placeholders)?;
             let Some(includes) =
-                validator.bind_list(&sources, &include, profiles::LIST_OF_STRING)?
+                validator.bind_list(&sources, &include, placeholders, profiles::LIST_OF_STRING)?
             else {
                 continue;
             };
@@ -561,7 +638,7 @@ impl Environment {
                 return Ok(());
             };
             if self.nodes[id].kind == Kind::UnboundImport {
-                self.bind_properties(id)?;
+                self.bind_properties(id, context)?;
                 continue;
             }
             let imports = self.nodes[id].imports().to_vec();
@@ -609,60 +686,113 @@ impl Environment {
         ids
     }
 
-    /// `withBoundProperties`: binds the document's `spring.config.*` from it alone.
-    fn bind_properties(&mut self, id: usize) -> Result<(), ConfigDataFailure> {
-        let ignore_imports = self.nodes[id].ignore_imports;
-        let cps = self.nodes[id]
-            .configuration_source
-            .clone()
-            .expect("an import has a property source");
-        let sources = [cps.as_ref()];
-        let imports = bind::bind_list(&sources, &bind::name(IMPORT_PROPERTY))?.map(|elements| {
-            elements
-                .iter()
-                .filter_map(|e| location_of(e).map(|l| l.with_origin(Some(e.origin.clone()))))
-                .collect::<Vec<_>>()
-        });
-        let on_profile =
-            bind::bind_list(&sources, &bind::name("spring.config.activate.on-profile"))?
-                .map(|elements| elements.into_iter().map(|e| e.value).collect::<Vec<_>>());
-        let on_cloud_platform = match bind::find(
-            &sources,
-            &bind::name("spring.config.activate.on-cloud-platform"),
-        )? {
-            None => None,
-            Some(p) => {
-                let value = p.value.to_java_string();
-                match bind::lenient_enum(&value, &CloudPlatform::NAMES) {
-                    Ok(name) => name.and_then(CloudPlatform::of),
-                    Err(()) => {
-                        return Err(ConfigDataFailure::InvalidValue(InvalidValue {
-                            property: "spring.config.activate.on-cloud-platform".to_owned(),
-                            value,
-                            origin: p.origin,
-                            target: "org.springframework.boot.cloud.CloudPlatform",
-                        }));
-                    }
-                }
-            }
-        };
-        let activate = (on_profile.is_some() || on_cloud_platform.is_some()).then_some(Activate {
-            on_cloud_platform,
-            on_profile,
-        });
-        let properties = (imports.is_some() || activate.is_some()).then(|| DataProperties {
-            imports: if ignore_imports {
-                Vec::new()
-            } else {
-                imports.unwrap_or_default()
-            },
-            activate,
-        });
+    /// `withBoundProperties`: binds the document's `spring.config.*` from it alone, its
+    /// placeholders resolved against the contributors with this one active.
+    fn bind_properties(
+        &mut self,
+        id: usize,
+        context: Option<&ActivationContext>,
+    ) -> Result<(), ConfigDataFailure> {
+        let properties = self.bound_properties(id, context)?;
         let c = &mut self.nodes[id];
         c.kind = Kind::BoundImport;
         c.properties = properties;
         c.children = [None, None];
         Ok(())
+    }
+
+    /// The `ConfigDataProperties` `withBoundProperties` binds for an unbound import.
+    ///
+    /// Binding resolves placeholders, which may ask whether another unbound import is
+    /// active, which binds that one too. Where two imports ask each other, Spring Boot
+    /// recurses until the stack overflows; Frevo fails as it does.
+    fn bound_properties(
+        &self,
+        id: usize,
+        context: Option<&ActivationContext>,
+    ) -> Result<Option<DataProperties>, ConfigDataFailure> {
+        if self.binding.borrow().contains(&id) {
+            return Err(ConfigDataFailure::RunFailed(JavaException {
+                class: "java.lang.StackOverflowError".to_owned(),
+                message: None,
+                cause: None,
+            }));
+        }
+        self.binding.borrow_mut().push(id);
+        let result = self.bind_data_properties(id, context);
+        self.binding.borrow_mut().pop();
+        result
+    }
+
+    /// `ConfigDataProperties.get(binder)` over the contributor's own source.
+    fn bind_data_properties(
+        &self,
+        id: usize,
+        context: Option<&ActivationContext>,
+    ) -> Result<Option<DataProperties>, ConfigDataFailure> {
+        let ignore_imports = self.nodes[id].ignore_imports;
+        let cps = self.nodes[id]
+            .configuration_source
+            .clone()
+            .expect("an import has a property source");
+        let order = self.iterate();
+        let placeholders = self.placeholders(&order, context, Some(id), true);
+        let sources = [cps.as_ref()];
+        let imports = bind::bind_list(
+            &sources,
+            &bind::name(IMPORT_PROPERTY),
+            &placeholders,
+            LOCATION_LIST,
+            LOCATION,
+        )?
+        .map(|elements| {
+            elements
+                .iter()
+                .filter_map(|e| location_of(e).map(|l| l.with_origin(Some(e.origin.clone()))))
+                .collect::<Vec<_>>()
+        });
+        let on_profile = bind::bind_list(
+            &sources,
+            &bind::name("spring.config.activate.on-profile"),
+            &placeholders,
+            STRING_ARRAY,
+            STRING,
+        )?
+        .map(|elements| elements.into_iter().map(|e| e.value).collect::<Vec<_>>());
+        let on_cloud_platform = match bind::bind_value(
+            &sources,
+            &bind::name("spring.config.activate.on-cloud-platform"),
+            &placeholders,
+            CLOUD_PLATFORM,
+        )? {
+            None => None,
+            Some((p, value)) => match bind::lenient_enum(&value, &CloudPlatform::NAMES) {
+                Ok(name) => name.and_then(CloudPlatform::of),
+                Err(()) => {
+                    return Err(ConfigDataFailure::InvalidValue(Box::new(InvalidValue {
+                        property: "spring.config.activate.on-cloud-platform".to_owned(),
+                        value: p.value.to_java_string(),
+                        converted: value,
+                        origin: p.origin,
+                        target: CLOUD_PLATFORM,
+                    })));
+                }
+            },
+        };
+        let activate = (on_profile.is_some() || on_cloud_platform.is_some()).then_some(Activate {
+            on_cloud_platform,
+            on_profile,
+        });
+        Ok(
+            (imports.is_some() || activate.is_some()).then(|| DataProperties {
+                imports: if ignore_imports {
+                    Vec::new()
+                } else {
+                    imports.unwrap_or_default()
+                },
+                activate,
+            }),
+        )
     }
 
     /// `withChildren(importPhase, children)`.
@@ -837,28 +967,43 @@ impl Environment {
 /// `binder.bind("spring.config.on-not-found", ConfigDataNotFoundAction.class)`.
 fn not_found_action(
     sources: &[&ConfigurationPropertySource],
+    placeholders: &dyn Placeholders,
 ) -> Result<NotFoundAction, ConfigDataFailure> {
-    let Some(property) = bind::find(sources, &bind::name(ON_NOT_FOUND_PROPERTY))? else {
+    let Some((property, value)) = bind::bind_value(
+        sources,
+        &bind::name(ON_NOT_FOUND_PROPERTY),
+        placeholders,
+        NOT_FOUND_ACTION,
+    )?
+    else {
         return Ok(NotFoundAction::Fail);
     };
-    let value = property.value.to_java_string();
     match bind::lenient_enum(&value, &["FAIL", "IGNORE"]) {
         Ok(Some("IGNORE")) => Ok(NotFoundAction::Ignore),
         Ok(_) => Ok(NotFoundAction::Fail),
-        Err(()) => Err(ConfigDataFailure::InvalidValue(InvalidValue {
+        Err(()) => Err(ConfigDataFailure::InvalidValue(Box::new(InvalidValue {
             property: ON_NOT_FOUND_PROPERTY.to_owned(),
-            value,
+            value: property.value.to_java_string(),
+            converted: value,
             origin: property.origin,
-            target: "org.springframework.boot.context.config.ConfigDataNotFoundAction",
-        })),
+            target: NOT_FOUND_ACTION,
+        }))),
     }
 }
 
 /// `StandardConfigDataLocationResolver.getConfigNames(binder)`.
 fn config_names(
     sources: &[&ConfigurationPropertySource],
+    placeholders: &dyn Placeholders,
 ) -> Result<Vec<String>, ConfigDataFailure> {
-    let Some(elements) = bind::bind_list(sources, &bind::name(CONFIG_NAME_PROPERTY))? else {
+    let Some(elements) = bind::bind_list(
+        sources,
+        &bind::name(CONFIG_NAME_PROPERTY),
+        placeholders,
+        STRING_ARRAY,
+        STRING,
+    )?
+    else {
         return Ok(vec!["application".to_owned()]);
     };
     let names: Vec<String> = elements.into_iter().map(|e| e.value).collect();
@@ -888,10 +1033,18 @@ fn config_names(
 /// bind handler (so with no origins).
 fn initial_locations(
     sources: &[&ConfigurationPropertySource],
+    placeholders: &dyn Placeholders,
     property: &str,
     default: &[&str],
 ) -> Result<Vec<ConfigDataLocation>, ConfigDataFailure> {
-    let Some(elements) = bind::bind_list(sources, &bind::name(property))? else {
+    let Some(elements) = bind::bind_list(
+        sources,
+        &bind::name(property),
+        placeholders,
+        LOCATION_ARRAY,
+        LOCATION,
+    )?
+    else {
         return Ok(default
             .iter()
             .filter_map(|l| ConfigDataLocation::of(l))
@@ -910,4 +1063,124 @@ fn initial_locations(
             })
         })
         .collect()
+}
+
+/// `ConfigDataEnvironmentContributorPlaceholdersResolver`: placeholders in config data
+/// properties, resolved leniently against the contributors.
+///
+/// A placeholder's value is, in this order, the first of: the relaxed view of the initial
+/// sources (the attached `configurationProperties` source, which is the first existing
+/// contributor), then each contributor's source literally, in precedence order, with
+/// `random` after `systemEnvironment`. A contributor that is not active does not count;
+/// when `fail_on_inactive`, one that has the name at all fails with
+/// `InactiveConfigDataAccessException`, wherever it ranks. An import not yet bound is
+/// active if, bound with itself as the active contributor, its `spring.config.activate.*`
+/// says so.
+struct ContributorPlaceholders<'a> {
+    env: &'a Environment,
+    order: Vec<usize>,
+    context: Option<&'a ActivationContext>,
+    active: Option<usize>,
+    fail_on_inactive: bool,
+}
+
+impl ContributorPlaceholders<'_> {
+    /// `resolvePlaceholder(placeholder)`.
+    fn lookup(&self, placeholder: &str) -> Result<Option<String>, Unresolved> {
+        let env = self.env;
+        let mut result: Option<JavaValue> =
+            match ConfigurationPropertyName::of_if_valid(placeholder) {
+                Some(name) => env.initial.find_relaxed(&name)?,
+                None => None,
+            };
+        // `random` ranks after `systemEnvironment`, or after the last existing source.
+        let existing: Vec<usize> = self
+            .order
+            .iter()
+            .copied()
+            .filter(|&id| env.nodes[id].kind == Kind::Existing)
+            .collect();
+        let random_after = existing
+            .iter()
+            .copied()
+            .find(|&id| {
+                env.nodes[id]
+                    .source
+                    .as_ref()
+                    .is_some_and(|s| s.is_system_environment())
+            })
+            .or_else(|| existing.last().copied());
+        for &id in &self.order {
+            let c = &env.nodes[id];
+            if let Some(source) = &c.source {
+                let mut value = source.get_property(placeholder).cloned();
+                if value.is_some() && !self.is_active(id)? {
+                    if self.fail_on_inactive {
+                        let resource = c
+                            .resource
+                            .as_ref()
+                            .map(|r| r.to_config_string(&env.resolvers.fs));
+                        return Err(Unresolved::Cause(error::inactive_exception(
+                            source.name(),
+                            resource.as_deref(),
+                            placeholder,
+                            Some(&source.origin(placeholder)),
+                        )));
+                    }
+                    value = None;
+                }
+                if result.is_none() {
+                    result = value;
+                }
+            }
+            if Some(id) == random_after {
+                let value = placeholder::random_value(placeholder)?;
+                if result.is_none() {
+                    result = value;
+                }
+            }
+        }
+        Ok(result.map(|v| v.to_java_string()))
+    }
+
+    /// `isActive(contributor)`.
+    fn is_active(&self, id: usize) -> Result<bool, Unresolved> {
+        if Some(id) == self.active {
+            return Ok(true);
+        }
+        let c = &self.env.nodes[id];
+        let active = if c.kind == Kind::UnboundImport {
+            let properties = self
+                .env
+                .bound_properties(id, self.context)
+                .map_err(Unresolved::Fatal)?;
+            match properties.as_ref().and_then(|p| p.activate.as_ref()) {
+                None => Ok(true),
+                Some(activate) => activate.is_active(self.context),
+            }
+        } else {
+            c.is_active(self.context)
+        };
+        // A malformed profile expression is thrown inside the binder, which wraps it.
+        active.map_err(|e| match e {
+            ConfigDataFailure::RunFailed(e) => Unresolved::Cause(e),
+            other => Unresolved::Fatal(other),
+        })
+    }
+}
+
+impl Placeholders for ContributorPlaceholders<'_> {
+    fn resolve(&self, value: &JavaValue) -> Result<JavaValue, Unresolved> {
+        let JavaValue::String(text) = value else {
+            return Ok(value.clone());
+        };
+        let mut resolver = |key: &str| self.lookup(key);
+        PlaceholderParser::lenient()
+            .replace_placeholders(text, &mut resolver)
+            .map(JavaValue::String)
+            .map_err(|e| match e {
+                ParseError::Resolution(e) => Unresolved::Cause(e.to_exception()),
+                ParseError::Resolver(e) => e,
+            })
+    }
 }

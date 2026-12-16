@@ -6,9 +6,8 @@
 // licensed under the Apache License, Version 2.0.
 // Modified by the Frevo authors: a document with `on-cloud-platform` set to a platform other
 // than `none` never activates (`DEV-0031`); there are no programmatically set profiles and
-// no additional profiles from `SpringApplication`; placeholders in profile values are not
-// yet resolved (task 13); a profile expression is parsed into a tree instead of nested
-// predicates.
+// no additional profiles from `SpringApplication`; a profile expression is parsed into a
+// tree instead of nested predicates.
 
 //! The profiles config data loading activates documents and profile files with
 //! (design.md section 3.2; config.profile.001-.018).
@@ -27,10 +26,11 @@ use regex::Regex;
 
 use crate::exception::JavaException;
 use crate::name::{ConfigurationPropertyName, Form};
+use crate::placeholder::{PlaceholderError, PropertySources};
 use crate::sources::PropertySource;
 use crate::sources::mapped::{ConfigurationPropertySource, PropertyState};
 
-use super::bind;
+use super::bind::{self, Placeholders};
 use super::error::{BindFailure, ConfigDataFailure};
 use super::location::{delimited_list, has_text, is_java_whitespace, java_trim};
 
@@ -96,9 +96,13 @@ pub(crate) struct ProfilesValidator {
 impl ProfilesValidator {
     /// `ProfilesValidator.get(binder)`: `spring.profiles.validate` from `sources`, `true`
     /// when unset.
-    pub(crate) fn get(sources: &[&ConfigurationPropertySource]) -> Result<Self, ConfigDataFailure> {
+    pub(crate) fn get(
+        sources: &[&ConfigurationPropertySource],
+        placeholders: &dyn Placeholders,
+    ) -> Result<Self, ConfigDataFailure> {
         Ok(Self {
-            validate: bind::bind_boolean(sources, &bind::name(VALIDATE_PROFILES))?.unwrap_or(true),
+            validate: bind::bind_boolean(sources, &bind::name(VALIDATE_PROFILES), placeholders)?
+                .unwrap_or(true),
         })
     }
 
@@ -165,9 +169,10 @@ impl ProfilesValidator {
         self,
         sources: &[&ConfigurationPropertySource],
         root: &ConfigurationPropertyName,
+        placeholders: &dyn Placeholders,
         target: &'static str,
     ) -> Result<Option<Vec<String>>, ConfigDataFailure> {
-        let Some(elements) = bind::bind_list(sources, root)? else {
+        let Some(elements) = bind::bind_list(sources, root, placeholders, target, STRING)? else {
             return Ok(None);
         };
         let failure = |e: &bind::Element, name: String, target: &'static str, reason| {
@@ -200,6 +205,7 @@ impl ProfilesValidator {
     fn bind_groups(
         self,
         sources: &[&ConfigurationPropertySource],
+        placeholders: &dyn Placeholders,
     ) -> Result<Vec<(String, Vec<String>)>, ConfigDataFailure> {
         let root = bind::name(GROUP_PROFILES);
         // `MapBinder.bindAggregate`: with nothing beneath the name anywhere, a value set on
@@ -237,7 +243,9 @@ impl ProfilesValidator {
                 if groups.iter().any(|(k, _)| *k == key) {
                     continue;
                 }
-                if let Some(members) = self.bind_list(sources, &entry, LIST_OF_STRING)? {
+                if let Some(members) =
+                    self.bind_list(sources, &entry, placeholders, LIST_OF_STRING)?
+                {
                     groups.push((key, members));
                 }
             }
@@ -281,12 +289,14 @@ impl Profiles {
     /// `new Profiles(environment, binder, additionalProfiles)`.
     ///
     /// `environment` is the sources HAPI has before any file is read, which
-    /// `Environment.getProperty` asks; `binder` is every contributor, inactive documents
-    /// included: the lists are bound with the validator as their handler, which replaces
-    /// the binder's inactive-source check. `additional` is the included profiles.
+    /// `Environment.getProperty` asks (resolving placeholders strictly); `binder` is every
+    /// contributor, inactive documents included, with its `placeholders`: the lists are
+    /// bound with the validator as their handler, which replaces the binder's
+    /// inactive-source check. `additional` is the included profiles.
     pub(crate) fn bind(
-        environment: &[&ConfigurationPropertySource],
+        environment: &PropertySources,
         binder: &[&ConfigurationPropertySource],
+        placeholders: &dyn Placeholders,
         additional: &[String],
         validator: ProfilesValidator,
     ) -> Result<Self, ConfigDataFailure> {
@@ -294,26 +304,29 @@ impl Profiles {
             "Invalid profile property value found in additional profiles".to_owned()
         })?;
         let mut profiles = Self {
-            groups: validator.bind_groups(binder)?,
+            groups: validator.bind_groups(binder, placeholders)?,
             active: Vec::new(),
             default: Vec::new(),
         };
-        let active = Self::profiles(environment, binder, validator, Type::Active)?;
+        let active = Self::profiles(environment, binder, placeholders, validator, Type::Active)?;
         profiles.active = profiles.expand(unique(additional.iter().cloned().chain(active)));
-        let default = Self::profiles(environment, binder, validator, Type::Default)?;
+        let default = Self::profiles(environment, binder, placeholders, validator, Type::Default)?;
         profiles.default = profiles.expand(unique(default));
         Ok(profiles)
     }
 
     /// `getProfiles(environment, binder, validator, type)`.
     fn profiles(
-        environment: &[&ConfigurationPropertySource],
+        environment: &PropertySources,
         binder: &[&ConfigurationPropertySource],
+        placeholders: &dyn Placeholders,
         validator: ProfilesValidator,
         kind: Type,
     ) -> Result<Vec<String>, ConfigDataFailure> {
         let name = bind::name(kind.name());
-        let value = bind::find(environment, &name)?.map(|p| p.value.to_java_string());
+        let value = environment
+            .get_property(kind.name())
+            .map_err(environment_failure)?;
         let has_length = value.as_deref().is_some_and(|v| !v.is_empty());
         let property_profiles = match value.as_deref() {
             Some(v) if has_length => unique(delimited_list(&trim_all_whitespace(v), ",")),
@@ -327,7 +340,7 @@ impl Profiles {
         })?;
         let environment_profiles = environment_profiles(value.as_deref(), kind)?;
         let bound = validator
-            .bind_list(binder, &name, SET_OF_STRING)?
+            .bind_list(binder, &name, placeholders, SET_OF_STRING)?
             .map(unique);
         let default = kind.default_value();
         // `hasProgrammaticallySetProfiles`: never true for Frevo, which sets no profile
@@ -402,6 +415,15 @@ impl Profiles {
             .collect::<Result<Vec<_>, _>>()
             .map_err(ConfigDataFailure::RunFailed)?;
         Ok(parsed.iter().any(|e| e.matches(&|p| self.is_accepted(p))))
+    }
+}
+
+/// A failure of `Environment.getProperty`, thrown out of config data loading: the run-failed
+/// form, or `DEV-0032`.
+pub(crate) fn environment_failure(e: PlaceholderError) -> ConfigDataFailure {
+    match e {
+        PlaceholderError::Ambiguous(a) => ConfigDataFailure::Ambiguous(a),
+        other => ConfigDataFailure::RunFailed(other.to_exception().expect("a Spring exception")),
     }
 }
 
@@ -770,10 +792,24 @@ mod tests {
         ProfilesValidator { validate }
     }
 
+    fn no_placeholders() -> PropertySources {
+        PropertySources::new(&[])
+    }
+
     fn bind(binder: &[&ConfigurationPropertySource], additional: &[&str]) -> Profiles {
         let additional: Vec<String> = additional.iter().map(|&s| s.to_owned()).collect();
-        let v = ProfilesValidator::get(binder).unwrap();
-        Profiles::bind(&[], binder, &additional, v).unwrap()
+        let none = no_placeholders();
+        let v = ProfilesValidator::get(binder, &none).unwrap();
+        Profiles::bind(&none, binder, &none, &additional, v).unwrap()
+    }
+
+    fn environment(entries: &[(&str, &str)]) -> PropertySources {
+        PropertySources::new(&[Arc::new(PropertySource::strings(
+            "s",
+            entries
+                .iter()
+                .map(|(k, v)| ((*k).to_owned(), (*v).to_owned())),
+        ))])
     }
 
     #[test]
@@ -856,16 +892,49 @@ mod tests {
             ),
         ] {
             let env = source(&[("spring.profiles.active", value)]);
+            let resolver = environment(&[("spring.profiles.active", value)]);
             let Err(ConfigDataFailure::RunFailed(e)) =
-                Profiles::bind(&[&env], &[&env], &[], validator(false))
+                Profiles::bind(&resolver, &[&env], &resolver, &[], validator(false))
             else {
                 panic!("{value} fails");
             };
             assert_eq!(e.chain(), [line]);
         }
         let env = source(&[("spring.profiles.active", " a , b ")]);
-        let p = Profiles::bind(&[&env], &[&env], &[], validator(true)).unwrap();
+        let resolver = environment(&[("spring.profiles.active", " a , b ")]);
+        let p = Profiles::bind(&resolver, &[&env], &resolver, &[], validator(true)).unwrap();
         assert_eq!(p.active(), ["a", "b"]);
+    }
+
+    // covers: config.placeholder.001, config.placeholder.011
+    #[test]
+    fn profile_values_resolve_their_placeholders() {
+        let entries = [
+            ("spring.profiles.active", "${P:a},b"),
+            ("P", "x"),
+            ("spring.profiles.default", "${D:dd}"),
+        ];
+        let env = source(&entries);
+        let resolver = environment(&entries);
+        let p = Profiles::bind(&resolver, &[&env], &resolver, &[], validator(true)).unwrap();
+        assert_eq!(p.active(), ["x", "b"]);
+        assert_eq!(p.default_profiles(), ["dd"]);
+        // the environment's own read is strict
+        let entries = [("spring.profiles.active", "${nope}")];
+        let env = source(&entries);
+        let resolver = environment(&entries);
+        let Err(ConfigDataFailure::RunFailed(e)) =
+            Profiles::bind(&resolver, &[&env], &resolver, &[], validator(true))
+        else {
+            panic!("fails");
+        };
+        assert_eq!(
+            e.chain(),
+            [
+                "org.springframework.util.PlaceholderResolutionException: Could not resolve \
+              placeholder 'nope' in value \"${nope}\""
+            ]
+        );
     }
 
     #[test]
@@ -874,9 +943,12 @@ mod tests {
             ("spring.profiles.active[0]", "a"),
             ("spring.profiles.active[1]", "b c"),
         ]);
-        let Err(ConfigDataFailure::BindFailed(f)) =
-            validator(true).bind_list(&[&s], &bind::name(ACTIVE_PROFILES), SET_OF_STRING)
-        else {
+        let Err(ConfigDataFailure::BindFailed(f)) = validator(true).bind_list(
+            &[&s],
+            &bind::name(ACTIVE_PROFILES),
+            &no_placeholders(),
+            SET_OF_STRING,
+        ) else {
             panic!("fails");
         };
         assert_eq!(f.name, "spring.profiles.active[1]");
@@ -888,7 +960,9 @@ mod tests {
     #[test]
     fn a_group_value_that_is_not_a_map_fails_to_convert() {
         let s = source(&[("spring.profiles.group", "x")]);
-        let Err(ConfigDataFailure::BindFailed(f)) = validator(true).bind_groups(&[&s]) else {
+        let Err(ConfigDataFailure::BindFailed(f)) =
+            validator(true).bind_groups(&[&s], &no_placeholders())
+        else {
             panic!("fails");
         };
         assert_eq!(f.name, "spring.profiles.group");
@@ -900,7 +974,9 @@ mod tests {
         );
         // Ignored when some source has a group beneath it.
         let g = source(&[("spring.profiles.group.g", "a")]);
-        let groups = validator(true).bind_groups(&[&s, &g]).unwrap();
+        let groups = validator(true)
+            .bind_groups(&[&s, &g], &no_placeholders())
+            .unwrap();
         assert_eq!(groups, [("g".to_owned(), vec!["a".to_owned()])]);
     }
 

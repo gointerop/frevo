@@ -18,10 +18,12 @@
 //!   environment sources, and the relaxed lookup with its name mappers (task 10).
 //! - [`exception`]: Java exception chains as Spring Boot's failure output prints them.
 //! - [`config_data`]: the configuration files Spring Boot loads, from which locations and
-//!   imports, in which order, with the packaged files as `classpath:` (task 11).
+//!   imports, in which order, with the packaged files as `classpath:` (task 11), and the
+//!   profiles (task 12).
+//! - [`placeholder`]: `${...}` resolution, lenient for the binder and strict for named
+//!   reads, with the `random` source (task 13).
 //!
-//! Profiles, placeholders, conversion, the binder and the named reads and gates (tasks 12
-//! to 18) build on these.
+//! Conversion, the binder and the named reads and gates (tasks 14 to 18) build on these.
 #![forbid(unsafe_code)]
 
 pub mod config_data;
@@ -29,6 +31,7 @@ pub mod exception;
 pub mod java_text;
 pub mod name;
 pub mod origin;
+pub mod placeholder;
 pub mod properties;
 pub mod sources;
 pub mod value;

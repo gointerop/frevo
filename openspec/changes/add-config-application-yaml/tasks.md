@@ -255,9 +255,24 @@ reads `APPROVED`.
   behaviour the delta does not state, are in `tasks/blockers.md` ("findings
   from task 12"). The scenario tests in `tests/profile.rs` need the
   `frevo-config effective` binary and pass once task 20 exists.
-- [ ] **13. Placeholders.** Lenient and strict resolution, defaults, nesting,
+- [x] **13. Placeholders.** Lenient and strict resolution, defaults, nesting,
   escaping, circular detection, `random.*`, the JVM's system properties.
   Satisfies config.placeholder.001-.013.
+  Done in `src/placeholder/` (`parser.rs`: Spring Framework 6.2.19's
+  `PlaceholderParser` and `PlaceholderResolutionException`; `random.rs`:
+  `RandomValuePropertySource`; `mod.rs`: `PropertySources`, with the binder's
+  lenient `resolve_placeholders` and the environment's strict `get_property`),
+  and in `src/config_data/` (`bind.rs` resolves every `spring.config.*` and
+  `spring.profiles.*` value before converting or splitting it; `mod.rs` ports
+  `ConfigDataEnvironmentContributorPlaceholdersResolver`; `profiles.rs` reads
+  `spring.profiles.active` and `.default` through the strict environment).
+  Unit tests in `src/placeholder/tests.rs` load every `config.placeholder.*`
+  case of the record and agree with HAPI's bound values, reasons, failure
+  lines and named reads; config.placeholder.012 and .013 against the record's
+  system properties. The scenario tests in `tests/placeholder.rs` need the
+  binder, conversion, failure output and the `frevo-config effective` binary
+  (tasks 14 to 20). HAPI behaviour the delta does not state is in
+  `tasks/blockers.md` ("findings from task 13").
 - [ ] **14. Conversion.** Boolean, Integer, Long, String, enum (exact,
   lenient, boolean-to-`ON`/`OFF`, ordinal), comma lists, sets, empty handling,
   and every failure text the spec quotes, verbatim with Java type names.
