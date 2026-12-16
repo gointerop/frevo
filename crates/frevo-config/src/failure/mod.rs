@@ -287,6 +287,40 @@ pub struct Effective {
     pub started: Started,
 }
 
+impl Effective {
+    /// The effective-configuration document of `frevo-config effective` (config.dump.001):
+    /// one JSON object with `profiles` (`active` in activation order, `default`),
+    /// `properties` (the nine beans, the e-mail password redacted; config.dump.002-.005),
+    /// `reads` and `gates`.
+    #[must_use]
+    pub fn to_json(&self) -> String {
+        let profiles = &self.environment.profiles;
+        let mut out = String::from("{\"profiles\":{\"active\":");
+        string_array(&mut out, profiles.active());
+        out.push_str(",\"default\":");
+        string_array(&mut out, profiles.default_profiles());
+        out.push_str("},\"properties\":");
+        out.push_str(&self.started.properties.to_json());
+        out.push_str(",\"reads\":");
+        out.push_str(&self.started.reads.to_json());
+        out.push_str(",\"gates\":");
+        out.push_str(&self.started.gates.to_json());
+        out.push('}');
+        out
+    }
+}
+
+fn string_array(out: &mut String, items: &[String]) {
+    out.push('[');
+    for (i, item) in items.iter().enumerate() {
+        if i > 0 {
+            out.push(',');
+        }
+        crate::binder::write_json_string(out, item);
+    }
+    out.push(']');
+}
+
 /// A start's result.
 #[derive(Clone, Debug)]
 pub struct Launch {

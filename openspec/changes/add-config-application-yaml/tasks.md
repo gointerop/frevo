@@ -388,7 +388,7 @@ reads `APPROVED`.
   no logback status line and no non-config log line (`DEV-0033`, approved by the owner on 2026-11-22), origins, exit status `1`, nothing
   started before configuration succeeds. Satisfies config.error.001-.010,
   config.dump.006.
-- [ ] **20. `frevo-config effective`.** The binary target, named
+- [x] **20. `frevo-config effective`.** The binary target, named
   `frevo-config` (the tests use `CARGO_BIN_EXE_frevo-config`, design.md
   section 11), the document of config.dump.001-.006, redaction of the e-mail
   password.
