@@ -5794,3 +5794,7 @@ and resume step 1 locally, or (b) approve a `chore/` PR adding a
 `workflow_dispatch` job that runs both runners on a Linux runner and uploads
 `hapi-8.12.0-results.json` as an artifact for the oracle-builder to check and
 commit. Steps 2-5 of the RESUME POINT are unchanged and wait on step 1.
+
+**Owner decision (2026-12-16).** Option (a): the owner is installing Docker
+Desktop on this machine. Once `docker ps` works, resume step 1 locally from
+`C:/gointerop/git/frevo-change`.
