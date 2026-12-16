@@ -6538,3 +6538,43 @@ proposer, with scenarios and recorded cases where one is missing):
     - A YAML `!!binary` is its signed bytes joined with commas as text, and its first byte as
       a number.
     - A `!!timestamp` is its `Date.toString()` as text and its epoch milliseconds as a `Long`.
+
+## 2026-12-16 - `add-config-application-yaml` - findings from task 15 (open, owed to the proposer)
+
+Task 15 restates `AppProperties` and its ten nested classes as descriptor tables in
+`crates/frevo-config/src/descriptor/app_properties.rs`, read from the starter at `377e6eba`
+and ordered as Spring Boot 3.5.14's `JavaBeanBinder.BeanProperties` finds them (`7d7b3ac1`).
+Unit tests (`src/descriptor/tests.rs`) compare the tables with `harness/config-roundtrip/schema.tsv`
+(every path, setter or not, enum constants) and with the record's class-default documents
+(`config.key.001-v`, `config.key.002`); all agree. HAPI behaviour the delta does not state,
+implemented as HAPI behaves:
+
+**A. Two properties are typed by their setter, not their getter.**
+`getStore_resource_in_lucene_index_enabled()` and
+`getMark_resources_for_reindexing_upon_search_parameter_change()` return `boolean`, but their
+setters take `Boolean`. `JavaBeanBinder.BeanProperty.getType()` uses the setter's parameter, so
+the binder converts to `java.lang.Boolean`: an empty value leaves the property as it is
+(config.coerce.005), where the `boolean` setters (`delete-enabled`, `enable-index-of-type`, ...)
+fail with `A null value cannot be assigned to a primitive type` (task 14 findings), and a
+conversion failure names `java.lang.Boolean`. `schema.tsv` prints the getter's `boolean`; the
+test lists exactly these two differences. No case is recorded. Owed: a sentence in the delta
+and two cases (an empty value and `x` for one of them).
+
+**B. `Partitioning`'s first property is `request-tenant-partitioning-mode`.** The class has
+both `isRequest_tenant_partitioning_mode()` and `getRequest_tenant_partitioning_mode()`; the
+`is` pass runs before the `get` pass, so the property comes first, before
+`allow-references-across-partitions`, and the `get` getter replaces the `is` one. The order
+decides which property a bind failure names when two `partitioning` values are invalid (the
+binder stops at the first). No case is recorded. Owed: nothing unless the proposer wants the
+order stated; a two-failure case would settle it.
+
+**C. Setter behaviour the binder cannot observe, not carried as a quirk.** The `Cors` list
+getters return `defaultIfNull(field, DEFAULT_...)` and `Subscription.setCross_partition_enabled`
+stores `Boolean.TRUE.equals(value)`; Spring's binder never sets `null`, so both store and return
+the bound value. Recorded in the module documentation only.
+
+**D. For task 16.** `implementation-guides` refers to
+`src/descriptor/package_installation_spec.rs`, which names
+`ca.uhn.fhir.jpa.packages.PackageInstallationSpec` and has no properties yet; task 16 fills it
+(config.key.009, .012), and its schema rows (`hapi.fhir.implementation-guides.<key>.*`) are the
+only `hapi.fhir.*` rows the task 15 test leaves out.

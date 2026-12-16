@@ -1,6 +1,6 @@
 //! The descriptor tables of the starter's properties classes (design.md section 5.1): the
-//! types tasks 15 and 16 fill with one static table per class, and the binder of task 17
-//! walks.
+//! types, one static table per class ([`app_properties`], task 15; the other eight classes
+//! and [`package_installation_spec`], task 16), which the binder of task 17 walks.
 //!
 //! A table is data, not code: per bean property its canonical name, its Java type
 //! ([`JavaType`], which also drives conversion, [`crate::convert`]), how it is reached
@@ -30,6 +30,12 @@
 
 use crate::convert::JavaType;
 
+pub mod app_properties;
+pub mod package_installation_spec;
+
+#[cfg(test)]
+mod tests;
+
 /// One properties class: `AppProperties`, a nested class such as `AppProperties$Cors`,
 /// `CrProperties`, and so on, and Spring Boot's `ElasticsearchProperties`.
 #[derive(Debug, PartialEq, Eq)]
@@ -46,6 +52,17 @@ pub struct BeanDescriptor {
 }
 
 impl BeanDescriptor {
+    /// The properties with a getter, which the effective-configuration document reports
+    /// (config.dump.002): every property but [`Access::SetterOnly`] and
+    /// [`Access::DerivedGetter`] ones, each under the name it is reported as
+    /// ([`Quirk::ReportedAs`]).
+    pub fn reported(&self) -> impl Iterator<Item = (&'static str, &'static PropertyDescriptor)> {
+        self.properties.iter().filter_map(|p| match p.access {
+            Access::GetterAndSetter | Access::GetterOnly => Some((p.reported_name(), p)),
+            Access::SetterOnly | Access::DerivedGetter => None,
+        })
+    }
+
     /// The property with canonical name `name`.
     #[must_use]
     pub fn property(&self, name: &str) -> Option<&PropertyDescriptor> {
@@ -70,12 +87,51 @@ pub struct PropertyDescriptor {
     pub quirk: Option<Quirk>,
 }
 
+impl PropertyDescriptor {
+    /// A property with no quirk.
+    #[must_use]
+    pub const fn new(
+        name: &'static str,
+        ty: JavaType,
+        access: Access,
+        default: ClassDefault,
+    ) -> Self {
+        Self {
+            name,
+            ty,
+            access,
+            default,
+            quirk: None,
+        }
+    }
+
+    /// The same property with `quirk`.
+    #[must_use]
+    pub const fn with_quirk(self, quirk: Quirk) -> Self {
+        Self {
+            quirk: Some(quirk),
+            ..self
+        }
+    }
+
+    /// The name the effective-configuration document reports the property's getter under.
+    #[must_use]
+    pub fn reported_name(&self) -> &'static str {
+        match self.quirk {
+            Some(Quirk::ReportedAs(name)) => name,
+            _ => self.name,
+        }
+    }
+}
+
 /// How a bean property is reached.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Access {
     /// A getter and a setter.
     GetterAndSetter,
-    /// A setter only: bound, never read back by a getter (`CqlTerminologyProperties`).
+    /// A setter only: bound, never read back by a getter of its own
+    /// (`CqlTerminologyProperties`; `AppProperties.remote-terminology-service`, whose field
+    /// another property's getter returns, [`Quirk::ReportedAs`]).
     SetterOnly,
     /// A getter only. A bound value that differs from the current one fails with `No
     /// setter found for property: <name>` (config.unknown.005, .006); a collection is
@@ -105,7 +161,7 @@ pub enum ClassDefault {
     /// A `java.time.Duration` of this many milliseconds.
     DurationMillis(i64),
     /// A `List` or `Set` with these elements, in insertion order (empty for `new
-    /// ArrayList<>()`).
+    /// ArrayList<>()` and `new HashSet<>()`, whatever the element type).
     Strings(&'static [&'static str]),
     /// An empty `Map`.
     EmptyMap,
@@ -120,4 +176,10 @@ pub enum Quirk {
     /// The setter stores `null` for `0` (`setReuse_cached_search_results_millis`,
     /// config.key.008).
     ZeroIsNull,
+    /// A getter with no setter that returns the field of another, setter-only property,
+    /// named here: the document reports this getter's value under that name and not under
+    /// its own, while binding beneath this property's own name fails as any setter-less
+    /// property does (`getRemoteTerminologyServicesMap` and
+    /// `setRemote_terminology_service`; keys.md section 1, config.unknown.006).
+    ReportedAs(&'static str),
 }

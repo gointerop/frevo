@@ -24,8 +24,8 @@
 //!   reads, with the `random` source (task 13).
 //! - [`convert`]: a source's value to a property's Java type, with Spring's failure texts
 //!   (task 14).
-//! - [`descriptor`]: the types of the properties classes' descriptor tables (tasks 15 and
-//!   16) and the binder's contract (task 17).
+//! - [`descriptor`]: the properties classes' descriptor tables, `AppProperties`' (task 15)
+//!   and the other eight classes' (task 16), and the binder's contract (task 17).
 //!
 //! The binder and the named reads and gates (tasks 17 and 18) build on these.
 #![forbid(unsafe_code)]

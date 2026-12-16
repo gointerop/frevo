@@ -293,11 +293,22 @@ reads `APPROVED`.
   effective` binary (tasks 17 and 20). HAPI behaviour the delta does not state, including
   the empty-value failure of primitive properties, is in `tasks/blockers.md` ("findings
   from task 14").
-- [ ] **15. Descriptor tables for `AppProperties`.** Every property, nested
+- [x] **15. Descriptor tables for `AppProperties`.** Every property, nested
   class and quirk of design.md section 5.1, with a provenance header naming
   `AppProperties.java` at `377e6eba` and stating it was modified. Satisfies
   config.key.001, .002, .008, .010 (the `AppProperties` part),
   config.collection.006, config.unknown.006.
+  Done in `src/descriptor/app_properties.rs` (`APP_PROPERTIES` and the ten nested
+  classes, the eight enum types), in `JavaBeanBinder`'s order, with
+  `Quirk::ZeroIsNull`, the five getter-only collections, and the new
+  `Quirk::ReportedAs` for `getRemoteTerminologyServicesMap`, which returns the
+  field of the setter-only `remote-terminology-service`. Unit tests in
+  `src/descriptor/tests.rs` compare the tables with
+  `harness/config-roundtrip/schema.tsv` and with the record's class-default
+  documents (`config.key.001-v`, `config.key.002`); all agree.
+  `implementation-guides` refers to `src/descriptor/package_installation_spec.rs`,
+  which has no properties until task 16. HAPI behaviour the delta does not state
+  is in `tasks/blockers.md` ("findings from task 15").
 - [ ] **16. Descriptor tables for the other eight classes.** `CdsHooksProperties`,
   `CrProperties` (with `TerminologyServerClientSettings` from
   clinical-reasoning `ccba474a`), `CareGapsProperties`, `CqlProperties`,
