@@ -84,6 +84,14 @@ pub(crate) fn load_case(id: &str) -> Loaded {
 
 /// Loads a case as a process with these process-dependent system properties.
 pub(crate) fn load_case_as(id: &str, process: ProcessInfo) -> Loaded {
+    try_load_case_as(id, process).unwrap_or_else(|e| panic!("{id}: the sources assemble: {e:?}"))
+}
+
+/// Loads a case, or gives the failure of the sources HAPI has before any file is read.
+pub(crate) fn try_load_case_as(
+    id: &str,
+    process: ProcessInfo,
+) -> Result<Loaded, sources::SourceFailure> {
     static COUNTER: AtomicUsize = AtomicUsize::new(0);
     let dir = harness().join("cases").join(id);
     let base = std::env::temp_dir().join("frevo-config-unit").join(format!(
@@ -109,19 +117,23 @@ pub(crate) fn load_case_as(id: &str, process: ProcessInfo) -> Loaded {
         env: env.clone(),
         process,
     };
-    let sources = sources::assemble(&inputs)
-        .outcome
-        .unwrap_or_else(|e| panic!("{id}: the sources assemble: {e:?}"));
+    let sources = match sources::assemble(&inputs).outcome {
+        Ok(sources) => sources,
+        Err(e) => {
+            let _ = std::fs::remove_dir_all(&base);
+            return Err(e);
+        }
+    };
     let context = LoadContext {
         fs: FileSystem::at(Some(root), workdir),
         environment: env,
     };
     let outcome = load(&sources, &context);
     let _ = std::fs::remove_dir_all(&base);
-    Loaded {
+    Ok(Loaded {
         id: id.to_owned(),
         outcome,
-    }
+    })
 }
 
 /// The nine bean prefixes of config.dump.002, longest first.

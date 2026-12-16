@@ -2,7 +2,7 @@
 //! types, one static table per class ([`app_properties`], task 15; [`cds_hooks`], [`cr`],
 //! [`clinical_reasoning`], [`cql_translator`], [`package_installation_spec`] and
 //! [`elasticsearch`], task 16), and the beans HAPI binds with their prefixes
-//! ([`PROPERTIES_BEANS`], [`ELASTICSEARCH_BEAN`]), which the binder of task 17 walks.
+//! ([`PROPERTIES_BEANS`], [`ELASTICSEARCH_BEAN`]), which [`crate::binder`] walks.
 //!
 //! A table is data, not code: per bean property its canonical name, its Java type
 //! ([`JavaType`], which also drives conversion, [`crate::convert`]), how it is reached
@@ -10,7 +10,8 @@
 //! Every table is a `static`, so a nested class is referenced as
 //! `JavaType::Bean(&CORS)` and an enum as `JavaType::Enum(&FHIR_VERSION)`.
 //!
-//! The binder's contract (task 17), stated here so that the tables carry what it needs:
+//! The binder's contract ([`crate::binder`], task 17), stated here so that the tables carry
+//! what it needs:
 //!
 //! - It binds a [`BeanDescriptor`] at a prefix over the final property sources, asking
 //!   for each property `prefix.name` (design.md section 5.2), in the order of

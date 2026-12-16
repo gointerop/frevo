@@ -14,11 +14,12 @@
 //! Each class is a `@ConfigurationProperties` bean of its own and is also held, as a new
 //! instance, by the class above it, so a key such as `hapi.fhir.cr.cql.compiler.verify-only`
 //! binds twice: `CrProperties` at `hapi.fhir.cr` (whose `CareGapsProperties` is
-//! `care-gaps`), `CareGapsProperties` at `hapi.fhir.cr.caregaps` (no dash: that bean and
-//! `CrProperties.care-gaps` never see the same keys), `CqlProperties` at `hapi.fhir.cr.cql`,
-//! `CqlCompilerProperties` at `hapi.fhir.cr.cql.compiler`, `CqlRuntimeProperties` at
-//! `hapi.fhir.cr.cql.runtime`, `CqlTerminologyProperties` at `hapi.fhir.cr.cql.terminology`
-//! and `CqlData` at `hapi.fhir.cr.cql.data` ([`super::PROPERTIES_BEANS`]).
+//! `care-gaps`), `CareGapsProperties` at `hapi.fhir.cr.caregaps` (the same keys as
+//! `CrProperties.care-gaps`: a dash does not separate words in a name), `CqlProperties` at
+//! `hapi.fhir.cr.cql`, `CqlCompilerProperties` at `hapi.fhir.cr.cql.compiler`,
+//! `CqlRuntimeProperties` at `hapi.fhir.cr.cql.runtime`, `CqlTerminologyProperties` at
+//! `hapi.fhir.cr.cql.terminology` and `CqlData` at `hapi.fhir.cr.cql.data`
+//! ([`super::PROPERTIES_BEANS`]).
 //!
 //! The order is `JavaBeanBinder`'s (see [`super::app_properties`]). The quirks of design.md
 //! section 5.1 that are these classes':

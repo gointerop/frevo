@@ -330,12 +330,30 @@ reads `APPROVED`.
   `harness/config-roundtrip/schema.tsv` and with the record's documents (`config.key.001-v`
   for all eight beans, `config.key.009`, `config.key.012`); all agree. HAPI behaviour the
   delta does not state is in `tasks/blockers.md` ("findings from task 16").
-- [ ] **17. The binder.** Design.md section 5.2: lookup, collections whole
+- [x] **17. The binder.** Design.md section 5.2: lookup, collections whole
   from one source, maps merged, objects created only when something beneath
   binds, scalar-for-object handling, setter-less check, index gaps, two beans
   on overlapping prefixes. Satisfies config.collection.001-.005,
   config.object.001-.005, config.unknown.001-.004, config.key.004-.007,
   config.dump.002.
+  Done in `src/binder/`: `mod.rs` ports Spring Boot 3.5.14's `Binder`, `JavaBeanBinder`,
+  `IndexedElementsBinder`, `CollectionBinder`, `ArrayBinder`, `MapBinder` and the two bind
+  handlers the starter uses; `error.rs` holds `BindException`, `BindFailureAnalyzer`'s and
+  `UnboundConfigurationPropertyFailureAnalyzer`'s analyses; `value.rs` holds the bound value
+  tree and the document's `properties` member, with the password redaction of
+  config.dump.005. `bind_all` binds `AppProperties` and `ElasticsearchProperties` as the
+  starter's conditions do (no bind handler), then the other eight beans as
+  `ConfigurationPropertiesBinder` does, in HAPI's creation order. Unit tests in
+  `src/binder/tests.rs` bind every case of the record: all 335 cases HAPI starts that no
+  deviation decides agree with HAPI's `properties` member by member, and all 63 that fail
+  binding a properties object print HAPI's failure analysis line for line and fail in
+  HAPI's bean; the five deviation cases follow `DEV-0031` and `DEV-0032`. Binding the
+  packaged files plus `all-keys.yaml` takes a median of 1.2 ms (release build), within
+  config.perf.001's 5 ms for load and bind; task 22 measures the workload. The scenario
+  tests need the `frevo-config effective` binary (task 20). `src/config_data/bind.rs`
+  still binds `spring.config.*` and `spring.profiles.*` while config data loads, before
+  the sources are final. HAPI behaviour the delta does not state is in
+  `tasks/blockers.md` ("findings from task 17").
 - [ ] **18. Named reads and gates.** The thirteen reads with their lookup
   rules and strict placeholders; the twenty-five gates with the starter's and
   HAPI's predicates, including `forVersionString`, the raw tester prefix scan

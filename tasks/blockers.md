@@ -6636,3 +6636,78 @@ call), so they need no setter; the tables carry them as `Access::GetterOnly` wit
 `ClassDefault::NewBean`. config.gate.024 names only their leaf properties, which agree.
 `TerminologyServerClientSettings`' no-argument constructor is package-private; the binder never
 needs it, because `CrProperties` initialises the property with `getDefault()`. Owed: nothing.
+
+## 2026-12-16 - `add-config-application-yaml` - findings from task 17 (open, owed to the proposer)
+
+Task 17 ports the binder in `crates/frevo-config/src/binder/` (Spring Boot 3.5.14's `Binder`,
+`JavaBeanBinder`, `IndexedElementsBinder`, `CollectionBinder`, `ArrayBinder`, `MapBinder`,
+`IgnoreTopLevelConverterNotFoundBindHandler`, `ConfigurationPropertiesBinder.getBindHandler`,
+`BindFailureAnalyzer`, `UnboundConfigurationPropertyFailureAnalyzer`; `7d7b3ac1`), and the
+starter's condition binders (`OnPartitionModeEnabled`, `OnCorsPresent`, `ElasticConfigCondition`
+through `EnvironmentHelper.getConfiguration`; `377e6eba`). The unit tests in
+`src/binder/tests.rs` bind every case of the record: the 335 cases HAPI starts that no deviation
+decides agree with HAPI's `properties` member, and the 63 that fail binding a properties object
+agree with HAPI's failure analysis and failing bean. HAPI behaviour the delta does not state,
+implemented as HAPI behaves (owner's standing rule), owed to the proposer with scenarios and
+recorded cases where one is missing:
+
+**A. Two binders, two handlers.** `AppProperties` is first bound by the starter's conditions
+(`Binder.get(environment).bind("hapi.fhir", AppProperties.class)`, while the components are
+scanned) and `ElasticsearchProperties` by `ElasticConfigCondition`, with no bind handler and no
+instance; the other eight beans by `ConfigurationPropertiesBinder` into their instance, with
+`IgnoreTopLevelConverterNotFoundBindHandler` and `NO_DIRECT_PROPERTY` for
+`@ConfigurationProperties` classes. So a value at a bean's own prefix (`hapi.fhir.cr: x`,
+`hapi.fhir.cr.cql: x`) is ignored for the eight, while for the two condition-bound classes it is
+converted and fails with `ConverterNotFoundException` when nothing binds beneath the prefix (recorded
+for `spring.elasticsearch:` in config.gate.024-i; `hapi.fhir:` with nothing beneath, which needs
+`spring.config.location` to drop the packaged file, is not recorded). This is also why the
+`AppProperties` failure names the bare class while the CGLIB proxies are named for the beans.
+
+**B. The bean failure order.** `AppProperties` fails first, then `ElasticsearchProperties`, then
+the eight beans in the order `cdsHooksProperties`, `careGapsProperties`, `cqlCompilerProperties`,
+`cqlData`, `cqlTerminologyProperties`, `cqlProperties`, `cqlRuntimeProperties`, `crProperties`
+(`binder::BEAN_ORDER`). The record fixes careGaps, compiler and data before `cqlProperties`, and
+`cqlProperties` before `crProperties` and `cqlRuntimeProperties`. It does not fix
+`cqlTerminologyProperties` against `cqlProperties` and `crProperties`, which all bind an invalid
+`hapi.fhir.cr.cql.terminology.code_lookup_mode`: the description is the same either way, but the
+`WARN` line's bean name is not. Owed: a recorded case (`code_lookup_mode: Bogus`), and task 18/19
+must keep the ES binding between `AppProperties` and the eight (config.error.008's `order-*`
+cases).
+
+**C. Map entries bind from every source.** An entry's key is fixed by the first source that has a
+name beneath it, and the entry is then bound over all sources, so one entry's fields merge across
+sources (`tester.home.name` in `application.yaml`, `tester.home.server_address` from the packaged
+file). An entry whose fields bind nothing is not added, so `tester.x.no_such: 1` leaves `tester`
+`null`. A JSON `{}` at a map property (`SPRING_APPLICATION_JSON={"hapi":{"fhir":{"tester":{}}}}`)
+gives an empty map, not `null`. None of these is recorded.
+
+**D. Collections.**
+- An empty value at a list's own name in a higher source is an empty list and hides every lower
+  source (`hapi.fhir.logical_urls: ""` over the packaged file's list).
+- Indexed elements stop at the first element that converts to `null`. The elements after it fail
+  as unbound, as after a gap: `search_prefetch_thresholds` (a `List<Integer>`) with `[0]: 1`,
+  an empty `[1]` and `[2]: 3` fails with `The elements
+  [hapi.fhir.searchprefetchthresholds[1],hapi.fhir.searchprefetchthresholds[2]] were left
+  unbound.`
+- An unbound failure lists every unbound element of that source, sorted by name, each with its own
+  `Reason:` line.
+
+None of these is recorded beyond config.collection.002; `src/binder/tests.rs`
+(`unrecorded_rules_as_spring_boot_binds_them`) checks C and D.
+
+**E. Setter-less properties.** A getter-only collection, map or object is bound into the
+instance the getter returns, so it binds without a setter (config.collection.006,
+`ElasticsearchProperties.restclient`). A getter-only map whose getter returns `null` fails
+(config.unknown.006). A getter-only scalar fails unless the value equals the current one
+(config.unknown.005). If `remote_terminology_service` had bound before
+`remote_terminology_services_map`, the second would merge into the first's map without failing.
+`JavaBeanBinder`'s order puts the getter-only property first, so it always fails. Nothing is owed.
+
+**F. Not ported.** Spring Boot treats `java.lang.String` as a JavaBean when a name lies beneath
+a `String` property. `hapi.fhir.server_address.empty: true` would bind `String.isEmpty()` as a
+setter-less property, and `hapi.fhir.server_address.bytes: 1` would fail with `No setter found
+for property: bytes`. Frevo binds nothing beneath a `String` property. This is unrecorded and
+absurd, so a decision is owed: port it, or record it as a deviation.
+
+**G. The `Bindable@<hex>` hash** of config.collection.002 is an FNV-1a hash of the bound name in
+Frevo. The oracle masks it (config.oracle.003).

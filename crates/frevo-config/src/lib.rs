@@ -26,10 +26,13 @@
 //!   (task 14).
 //! - [`descriptor`]: the properties classes' descriptor tables, `AppProperties`' (task 15)
 //!   and the other eight classes' (task 16), and the binder's contract (task 17).
+//! - [`binder`]: the properties objects bound over the final sources as Spring Boot's
+//!   `Binder` binds them, and their effective-configuration form (task 17).
 //!
-//! The binder and the named reads and gates (tasks 17 and 18) build on these.
+//! The named reads and gates (task 18) build on these.
 #![forbid(unsafe_code)]
 
+pub mod binder;
 pub mod config_data;
 pub mod convert;
 pub mod descriptor;

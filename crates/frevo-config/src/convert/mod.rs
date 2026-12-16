@@ -394,6 +394,13 @@ pub fn convert(value: &JavaValue, target: &JavaType) -> Result<Option<Converted>
     convert_source(Source::Value(value), *target)
 }
 
+/// `BindConverter.canConvert(value, type)`: whether a converter exists from the value's class
+/// to `target` (`MapBinder`'s scalar-value test, config.collection.005).
+#[must_use]
+pub fn can_convert_value(value: &JavaValue, target: &JavaType) -> bool {
+    can_convert(Source::Value(value), *target)
+}
+
 fn convert_source(
     source: Source<'_>,
     target: JavaType,
