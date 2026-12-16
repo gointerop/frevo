@@ -1740,8 +1740,10 @@ semantics.
   `--spring.application.json=…` starts)
 - **AND** the flattened JSON ranks below the arguments and above the system
   properties wherever it came from; an empty object adds no source
-- **AND** two relaxed spellings in one source fail as config.relaxed.007 does
-  (`DEV-0032`)
+- **AND** two relaxed spellings in one source fail as config.relaxed.007 does,
+  where HAPI starts with the spelling `HashSet` order puts first; this
+  extension of `DEV-0032` awaits the owner's confirmation
+  (`register-entries.md`) and until then is not an approved deviation
 - **AND** oracle: `config-roundtrip`, recordable; cases owed (task 27)
 
 #### Scenario: [config.args.015] SPRING_APPLICATION_JSON is parsed as Jackson 2.21.6 parses it

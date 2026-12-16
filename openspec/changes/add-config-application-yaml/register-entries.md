@@ -24,14 +24,12 @@ ruling: no `DEV` entry for matching HAPI).
 
 ## Proposed changes of 2026-12-16 (for the owner; not yet confirmed)
 
-`DEV-0034` to `DEV-0038` are approved as `docs/deviations.md` holds them,
-except for the `DEV-0037` correction below. The proposer does not edit
-`docs/deviations.md`; the texts below are proposals for the coordinator and
-the owner. `docs/deviations.md` already carries an extended `DEV-0032` whose
-`Reviewed:` line ("scope and output form stated 2026-12-16") records no owner
-approval and whose HAPI parenthetical is wrong; it should be replaced by the
-text below once the owner confirms the extension, or reverted to the approved
-2026-11-22 scope if not.
+`docs/deviations.md` already carries the `DEV-0031` narrowing and the
+`DEV-0037` correction below, and `DEV-0032` is back at its approved
+2026-11-22 scope. The only open item is the `DEV-0032` extension, which
+awaits the owner's confirmation; the proposer does not edit
+`docs/deviations.md`. The `DEV-0031` and `DEV-0037` texts are kept below as
+the record of what was applied.
 
 **`DEV-0031`, narrowed to the real platforms** (config.source.020, .041,
 config.profile.014, .019). Add config.source.041 to **Scenario IDs**. Replace
