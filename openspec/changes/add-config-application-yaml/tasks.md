@@ -392,7 +392,7 @@ reads `APPROVED`.
   `frevo-config` (the tests use `CARGO_BIN_EXE_frevo-config`, design.md
   section 11), the document of config.dump.001-.006, redaction of the e-mail
   password.
-- [ ] **21. Silent acceptance of keys this build does not act on.** A test
+- [x] **21. Silent acceptance of keys this build does not act on.** A test
   over every `bound` key of `keys.md` set to a non-default value asserts that
   startup writes nothing about it, as HAPI writes nothing. Satisfies
   config.unknown.007.
