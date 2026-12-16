@@ -237,12 +237,24 @@ reads `APPROVED`.
   - Placeholders in `spring.config.*` are task 13's (`src/config_data/bind.rs`).
   - HAPI behaviour the spec does not state, and three owner decisions, are in
     `tasks/blockers.md` ("findings from task 11").
-- [ ] **12. Profiles.** `active`, `include`, `group`, `default`; profile files
+- [x] **12. Profiles.** `active`, `include`, `group`, `default`; profile files
   and `on-profile` documents with `!`, `&`, `|` expressions; ordering; the
   invalid-in-profile-resource failure; `on-cloud-platform` never matching
   (`DEV-0031`); profile-name validation and `spring.profiles.validate`; the
   legacy `spring.profiles` key; profile-control keys in profile-specific
   files. Satisfies config.profile.001-.018.
+  Done in `src/config_data/profiles.rs` (`Profiles`, `ProfilesValidator`,
+  `CloudPlatform`, `Activate`, the `ProfilesParser` port) and
+  `src/config_data/mod.rs` (included profiles, cloud-platform deduction), with
+  unit tests; `src/config_data/tests.rs` loads every `config.profile.*` case
+  of the record and agrees with HAPI's profiles, values and failure lines
+  (config.profile.014 against `DEV-0031`). Validation runs before any
+  profile-specific file is resolved. `on-cloud-platform: none` activates when
+  no platform is detected, as HAPI does, by the owner's standing rule; the
+  narrowing of `DEV-0031` and config.profile.014 it needs, and the HAPI
+  behaviour the delta does not state, are in `tasks/blockers.md` ("findings
+  from task 12"). The scenario tests in `tests/profile.rs` need the
+  `frevo-config effective` binary and pass once task 20 exists.
 - [ ] **13. Placeholders.** Lenient and strict resolution, defaults, nesting,
   escaping, circular detection, `random.*`, the JVM's system properties.
   Satisfies config.placeholder.001-.013.

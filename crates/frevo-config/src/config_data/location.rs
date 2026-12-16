@@ -160,7 +160,7 @@ pub(crate) fn is_line_terminator(c: char) -> bool {
 
 /// `Character.isWhitespace(char)` for a Basic Multilingual Plane character, as
 /// `StringUtils.hasText` tests it.
-fn is_java_whitespace(c: char) -> bool {
+pub(crate) fn is_java_whitespace(c: char) -> bool {
     matches!(
         c,
         '\t' | '\n' | '\u{B}' | '\u{C}' | '\r' | '\u{1C}'..='\u{1F}' | ' ' | '\u{1680}'

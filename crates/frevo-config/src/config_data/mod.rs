@@ -4,7 +4,8 @@
 // Apache License, Version 2.0.
 // Modified by the Frevo authors: the immutable contributor tree is an arena mutated in place
 // (Spring replaces a node by an equal one with new children), there is no bootstrap context,
-// and placeholders in configuration-data properties are not yet resolved (task 13).
+// placeholders in configuration-data properties are not yet resolved (task 13), and no
+// cloud platform activates an `on-cloud-platform` document other than `none` (`DEV-0031`).
 
 //! Configuration data: the files Spring Boot loads, from which locations, in which order
 //! (design.md section 3.2; config.source.001-.022, .026-.030).
@@ -53,13 +54,13 @@ use crate::name::ConfigurationPropertyName;
 use crate::sources::mapped::ConfigurationPropertySource;
 use crate::sources::{PropertySource, TEST_ROOT_VARIABLE};
 
-pub use error::{ConfigDataFailure, FailureAnalysis, InvalidValue};
+pub use error::{BindFailure, ConfigDataFailure, FailureAnalysis, InvalidValue};
 pub use location::ConfigDataLocation;
 pub use profiles::Profiles;
 pub use resource::FileSystem;
 
 use error::NotFound;
-use profiles::{Activate, ActivationContext};
+use profiles::{Activate, ActivationContext, CloudPlatform, ProfilesValidator};
 use resolver::{ConfigData, ConfigDataResource, ConfigDataResourceKey, ResolveError, Resolvers};
 
 /// `spring.config.location`.
@@ -209,15 +210,15 @@ impl Contributor {
         }
     }
 
-    /// `isActive(activationContext)`.
-    fn is_active(&self, context: Option<&ActivationContext>) -> bool {
+    /// `isActive(activationContext)`; fails on a malformed `on-profile` expression.
+    fn is_active(&self, context: Option<&ActivationContext>) -> Result<bool, ConfigDataFailure> {
         if self.kind == Kind::UnboundImport {
-            return false;
+            return Ok(false);
         }
-        self.properties
-            .as_ref()
-            .and_then(|p| p.activate.as_ref())
-            .is_none_or(|a| a.is_active(context))
+        match self.properties.as_ref().and_then(|p| p.activate.as_ref()) {
+            None => Ok(true),
+            Some(activate) => activate.is_active(context),
+        }
     }
 
     fn imports(&self) -> &[ConfigDataLocation] {
@@ -406,36 +407,102 @@ impl Environment {
         mut self,
         sources: &[Arc<PropertySource>],
     ) -> Result<ConfigDataEnvironment, ConfigDataFailure> {
+        let environment = configuration_sources(sources);
+        let environment: Vec<&ConfigurationPropertySource> =
+            environment.iter().map(AsRef::as_ref).collect();
         // processInitial, then createActivationContext, whose cloud-platform deduction
-        // binds `spring.main.cloud-platform` with the inactive-source check (the value is
-        // never used: no platform is detected, `DEV-0031`), then processWithoutProfiles.
+        // binds `spring.main.cloud-platform` with the inactive-source check, then
+        // processWithoutProfiles.
         self.process_imports(None)?;
-        let order = self.iterate();
-        self.check_inactive(&order, None, &bind::name("spring.main.cloud-platform"))?;
-        let initial = ActivationContext::default();
+        let cloud_platform = {
+            let order = self.iterate();
+            let name = bind::name(profiles::CLOUD_PLATFORM_PROPERTY);
+            self.check_inactive(&order, None, &name)?;
+            let enforced =
+                bind::find(&self.binder_sources(&order), &name)?.map(|p| p.value.to_java_string());
+            let property = bind::find(&environment, &name)?.map(|p| p.value.to_java_string());
+            CloudPlatform::deduce(enforced.as_deref(), property.as_deref(), sources)
+        };
+        let initial = ActivationContext {
+            cloud_platform,
+            profiles: None,
+        };
         self.process_imports(Some(&initial))?;
-        // withProfiles: everything loaded so far, inactive documents included. Only
+        // withProfiles: everything loaded so far, inactive documents included. The
+        // included profiles come first, each document's from it alone; then only
         // `spring.profiles.validate` is bound with the binder's inactive-source check
-        // (`ProfilesValidator.get`); the profile lists are bound with the validator as
-        // their handler, which replaces it.
+        // (`ProfilesValidator.get`), and the profile lists are bound with the validator as
+        // their handler, which replaces it. A rejected name fails here, before any
+        // profile-specific file is resolved (config.profile.015).
         let profiles = {
             let order = self.iterate();
+            let included = self.included_profiles(&order, &initial)?;
+            let binder_sources = self.binder_sources(&order);
+            let validator = ProfilesValidator::get(&binder_sources)?;
             self.check_inactive(
                 &order,
                 Some(&initial),
-                &bind::name("spring.profiles.validate"),
+                &bind::name(profiles::VALIDATE_PROFILES),
             )?;
-            let binder_sources: Vec<&ConfigurationPropertySource> = order
-                .iter()
-                .filter_map(|&id| self.nodes[id].configuration_source.as_deref())
-                .collect();
-            Profiles::bind(&binder_sources)?
+            Profiles::bind(&environment, &binder_sources, &included, validator)?
         };
         let with_profiles = ActivationContext {
+            cloud_platform,
             profiles: Some(profiles),
         };
         self.process_imports(Some(&with_profiles))?;
         self.apply(sources, with_profiles)
+    }
+
+    /// The configuration property sources of the contributors in `order`: a binder over
+    /// every contributor, inactive ones included.
+    fn binder_sources(&self, order: &[usize]) -> Vec<&ConfigurationPropertySource> {
+        order
+            .iter()
+            .filter_map(|&id| self.nodes[id].configuration_source.as_deref())
+            .collect()
+    }
+
+    /// `getIncludedProfiles`: `spring.profiles.include` of every contributor, bound from it
+    /// alone with a validator of its own `spring.profiles.validate`; a document that is not
+    /// active must not set it.
+    fn included_profiles(
+        &self,
+        order: &[usize],
+        context: &ActivationContext,
+    ) -> Result<Vec<String>, ConfigDataFailure> {
+        let include = bind::name(profiles::INCLUDE_PROFILES);
+        let mut result: Vec<String> = Vec::new();
+        for &id in order {
+            let c = &self.nodes[id];
+            let Some(cps) = c.configuration_source.as_deref() else {
+                continue;
+            };
+            let sources = [cps];
+            let validator = ProfilesValidator::get(&sources)?;
+            let Some(includes) =
+                validator.bind_list(&sources, &include, profiles::LIST_OF_STRING)?
+            else {
+                continue;
+            };
+            if !c.is_active(Some(context))? {
+                for name in [include.clone(), bind::name("spring.profiles.include[0]")] {
+                    if let Some(property) = cps.get(&name).map_err(ConfigDataFailure::Ambiguous)? {
+                        return Err(error::inactive_access(
+                            c.source.as_ref().map_or("", |s| s.name()),
+                            c.resource
+                                .as_ref()
+                                .map(|r| r.to_config_string(&self.resolvers.fs))
+                                .as_deref(),
+                            &name.to_string(),
+                            Some(&property.origin),
+                        ));
+                    }
+                }
+            }
+            result = profiles::unique(result.into_iter().chain(includes));
+        }
+        Ok(result)
     }
 
     /// `InactiveSourceChecker.onSuccess`, for a binder over every contributor: when some
@@ -446,16 +513,12 @@ impl Environment {
         context: Option<&ActivationContext>,
         name: &ConfigurationPropertyName,
     ) -> Result<(), ConfigDataFailure> {
-        let sources: Vec<&ConfigurationPropertySource> = order
-            .iter()
-            .filter_map(|&id| self.nodes[id].configuration_source.as_deref())
-            .collect();
-        if bind::find(&sources, name)?.is_none() {
+        if bind::find(&self.binder_sources(order), name)?.is_none() {
             return Ok(());
         }
         for &id in order {
             let c = &self.nodes[id];
-            if c.is_active(context) {
+            if c.is_active(context)? {
                 continue;
             }
             let Some(cps) = &c.configuration_source else {
@@ -483,11 +546,17 @@ impl Environment {
     ) -> Result<(), ConfigDataFailure> {
         let phase = Phase::get(context);
         loop {
-            let next = self.iterate().into_iter().find(|&id| {
+            // `getNextToProcess`: `isActive` is asked before `hasUnprocessedImports`.
+            let mut next = None;
+            for id in self.iterate() {
                 let c = &self.nodes[id];
-                c.kind == Kind::UnboundImport
-                    || (c.is_active(context) && c.has_unprocessed_imports(phase))
-            });
+                if c.kind == Kind::UnboundImport
+                    || (c.is_active(context)? && c.has_unprocessed_imports(phase))
+                {
+                    next = Some(id);
+                    break;
+                }
+            }
             let Some(id) = next else {
                 return Ok(());
             };
@@ -557,12 +626,26 @@ impl Environment {
         let on_profile =
             bind::bind_list(&sources, &bind::name("spring.config.activate.on-profile"))?
                 .map(|elements| elements.into_iter().map(|e| e.value).collect::<Vec<_>>());
-        let on_cloud_platform = bind::find(
+        let on_cloud_platform = match bind::find(
             &sources,
             &bind::name("spring.config.activate.on-cloud-platform"),
-        )?
-        .map(|p| p.value.to_java_string())
-        .filter(|v| !location::java_trim(v).is_empty());
+        )? {
+            None => None,
+            Some(p) => {
+                let value = p.value.to_java_string();
+                match bind::lenient_enum(&value, &CloudPlatform::NAMES) {
+                    Ok(name) => name.and_then(CloudPlatform::of),
+                    Err(()) => {
+                        return Err(ConfigDataFailure::InvalidValue(InvalidValue {
+                            property: "spring.config.activate.on-cloud-platform".to_owned(),
+                            value,
+                            origin: p.origin,
+                            target: "org.springframework.boot.cloud.CloudPlatform",
+                        }));
+                    }
+                }
+            }
+        };
         let activate = (on_profile.is_some() || on_cloud_platform.is_some()).then_some(Activate {
             on_cloud_platform,
             on_profile,
@@ -649,7 +732,7 @@ impl Environment {
         let mut all: Vec<Arc<PropertySource>> = sources.to_vec();
         for &id in &order {
             let c = &self.nodes[id];
-            if c.kind == Kind::BoundImport && c.is_active(Some(&context)) {
+            if c.kind == Kind::BoundImport && c.is_active(Some(&context))? {
                 if let Some(source) = &c.source {
                     all.push(source.clone());
                 }
@@ -729,7 +812,7 @@ impl Environment {
         let mut mandatory: Vec<ConfigDataLocation> = Vec::new();
         for &id in order {
             let c = &self.nodes[id];
-            if c.is_active(Some(context)) {
+            if c.is_active(Some(context))? {
                 for location in c.imports() {
                     if !location.is_optional() && !mandatory.contains(location) {
                         mandatory.push(location.clone());

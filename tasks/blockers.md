@@ -6265,3 +6265,86 @@ entry covers it yet:**
   conversion of non-`String` values are not done. A YAML integer under
   `spring.config.import` is taken as one location, where HAPI's converter would
   fail.
+
+## 2026-12-16 - `add-config-application-yaml` - findings from task 12 (open, owed to the proposer)
+
+Task 12 ports Spring Boot 3.5.14's profiles in
+`crates/frevo-config/src/config_data/profiles.rs` (`Profiles`, `ProfilesValidator`,
+`CloudPlatform`, `ConfigDataProperties.Activate`) and Spring Framework 6.2.19's
+`ProfilesParser` and `AbstractEnvironment` profile methods, read from the pinned sources
+(`7d7b3ac1`, `6214eae8`). The unit tests in `src/config_data/tests.rs` load every
+`config.profile.*` case of the record and compare the profiles and values with HAPI's
+document, or the failure with HAPI's lines (the failure-analysis lines of
+config.profile.015 included); config.profile.014 is checked against `DEV-0031`.
+Validation now runs before any profile-specific file is resolved, so
+config.profile.015-c reports `Profile 'a/b' must contain ...` as HAPI does.
+
+**A. `on-cloud-platform: none`, applied from the standing rule (owed to the proposer).**
+Finding B.3 of the task 11 entry asked the owner to confirm or narrow `DEV-0031`. It was
+settled without a new owner ruling, from the owner's standing rule that HAPI 8.12.0's
+behaviour prevails in any doubt: a document with `spring.config.activate.on-cloud-platform:
+none` activates when no platform is detected, as HAPI does (`ConfigDataProperties.Activate`:
+`onCloudPlatform == (cloudPlatform != null ? cloudPlatform : NONE)`). To decide "no platform"
+as HAPI does, `ConfigDataActivationContext.deduceCloudPlatform` is ported: a
+`spring.main.cloud-platform` that names a constant (`equalsIgnoreCase`) is enforced, and
+otherwise the six platforms are detected from the sources HAPI has before any file is read
+(`VCAP_APPLICATION`/`VCAP_SERVICES`, `DYNO`, `HC_LANDSCAPE`, `NOMAD_ALLOC_ID`,
+`KUBERNETES_SERVICE_HOST` with `_PORT` or any `X_SERVICE_HOST` with `X_SERVICE_PORT` in the
+environment, the four `WEBSITE_*` variables). So a `none` document does not apply on
+Kubernetes, as in HAPI. A document for any other platform still never activates
+(`DEV-0031`). The proposer owes:
+- `DEV-0031` (`register-entries.md` and `docs/deviations.md`): narrow "An `on-cloud-platform`
+  document never activates, on any platform" to the real platforms, and state that `none`
+  matches HAPI;
+- the delta: config.profile.014's title and THEN ("on-cloud-platform documents never
+  activate", "the document never applies, on any platform"), and a scenario with recorded
+  cases for `none` with and without a detected platform and with `spring.main.cloud-platform`.
+
+**B. HAPI behaviour the approved spec does not cover** (implemented as HAPI does; owed to
+the proposer, with scenarios and recorded cases):
+1. An `on-cloud-platform` value that is not a `CloudPlatform` constant (lenient: `kubernetes`,
+   `Cloud-Foundry`) is a binding failure, `InvalidValue` with target
+   `org.springframework.boot.cloud.CloudPlatform`; task 19 renders it.
+2. A malformed `on-profile` expression fails in the run-failed form with
+   `java.lang.IllegalArgumentException: Malformed profile expression [a & b | c]` (mixed
+   operators without parentheses, `()`) or `Invalid profile expression [ ]: must contain
+   text`. It fails only once the profiles are known, only for a document whose platform
+   condition passes, and every expression of a document is parsed before any is matched.
+   `(a)(b)` means `a | b`; a trailing `a &` means `a`.
+3. `spring.profiles.include` in a document that is not active when profiles are computed
+   (an `on-profile` document) fails with `InactiveConfigDataAccessException` for
+   `spring.profiles.include` or `spring.profiles.include[0]`.
+4. Includes are collected from every contributor in precedence order (all of them, not the
+   first that has it), each bound from its own document with a validator built from that
+   document's own `spring.profiles.validate`. So `--spring.profiles.validate=false` does not
+   exempt an include written in `application.yaml`: `include: -x` there fails with `Failed
+   to bind properties under 'spring.profiles.include' to java.util.List<java.lang.String>`.
+   An include its own document exempts but the combined validator rejects fails with
+   `Invalid profile property value found in additional profiles`.
+5. An indexed profile list fails under the element: `Failed to bind properties under
+   'spring.profiles.active[1]' to java.lang.String`, `Property: spring.profiles.active[1]`.
+6. With validation off, `AbstractEnvironment` still refuses, in the environment's value of
+   `spring.profiles.active` or `.default`, an empty name (`a,,b`: `IllegalArgumentException:
+   Invalid profile []: must contain text`) and one starting with `!` (`Invalid profile [!x]:
+   must not begin with ! operator`), in the run-failed form.
+7. `spring.profiles.validate` converts with Spring's `StringToBooleanConverter` (`true`,
+   `on`, `yes`, `1`, `false`, `off`, `no`, `0`, trimmed, any case; blank is unset). Another
+   value is a binding failure, `InvalidValue` with target `java.lang.Boolean` (task 14 owns
+   conversion, task 19 rendering).
+8. Groups: a key's members come from the highest-ranked source that names the key (bound
+   over every source); groups expand recursively, depth first, each name once (so cycles end),
+   and they expand the default profiles too. A value on `spring.profiles.group` itself, when
+   no source has anything beneath it, fails with `Failed to bind properties under
+   'spring.profiles.group' to org.springframework.util.MultiValueMap<java.lang.String,
+   java.lang.String>` and `Reason: org.springframework.core.convert.ConverterNotFoundException:
+   No converter found capable of converting from type [java.lang.String] to type [...]`. That
+   text is read from the sources, not recorded.
+9. Profile names are checked with `Character.isLetterOrDigit` over UTF-16 indexes, so
+   letters and decimal digits of any script are allowed and a supplementary character fails
+   on its low surrogate.
+
+**C. Owed by later tasks:**
+- Task 13: `Environment.getProperty("spring.profiles.active")` and the include binder resolve
+  placeholders; profile values are not resolved yet.
+- Task 19: render `ConfigDataFailure::BindFailed` (`BindFailure::analysis()` gives the
+  description and action of config.error.002's form) and the two new `InvalidValue` targets.

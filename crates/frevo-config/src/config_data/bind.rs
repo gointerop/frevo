@@ -19,7 +19,7 @@ use crate::name::ConfigurationPropertyName;
 use crate::origin::Origin;
 use crate::sources::mapped::{ConfigurationProperty, ConfigurationPropertySource};
 
-use super::error::ConfigDataFailure;
+use super::error::{ConfigDataFailure, InvalidValue};
 use super::location::{delimited_list, java_trim};
 
 /// One bound element of a list.
@@ -29,6 +29,11 @@ pub(crate) struct Element {
     pub value: String,
     /// The origin of the property it came from.
     pub origin: Origin,
+    /// The name of the property it came from: the list's own name for a
+    /// comma-separated value, `name[i]` for an indexed element.
+    pub name: ConfigurationPropertyName,
+    /// That property's whole value, as a failure analysis prints it (`Value: "a b"`).
+    pub property_value: String,
 }
 
 /// `ConfigurationPropertyName.of` for the fixed names config data binds.
@@ -71,11 +76,15 @@ pub(crate) fn bind_list(
                     .map(|part| Element {
                         value: java_trim(part).to_owned(),
                         origin: property.origin.clone(),
+                        name: root.clone(),
+                        property_value: text.to_owned(),
                     })
                     .collect(),
                 None => vec![Element {
                     value: property.value.to_java_string(),
                     origin: property.origin.clone(),
+                    name: root.clone(),
+                    property_value: property.value.to_java_string(),
                 }],
             };
             return Ok(Some(elements));
@@ -91,6 +100,8 @@ pub(crate) fn bind_list(
             elements.push(Element {
                 value: property.value.to_java_string(),
                 origin: property.origin,
+                name: element_name,
+                property_value: property.value.to_java_string(),
             });
         }
         if !elements.is_empty() {
@@ -100,20 +111,29 @@ pub(crate) fn bind_list(
     Ok(None)
 }
 
-/// Binds `name` as a `Set<String>`: the list, each value kept once, first position.
-pub(crate) fn bind_set(
+/// Binds `name` as a `Boolean` with Spring's `StringToBooleanConverter` (`true`, `on`,
+/// `yes`, `1` and `false`, `off`, `no`, `0`, trimmed, in any case); `None` when no source
+/// has it or its value is blank.
+pub(crate) fn bind_boolean(
     sources: &[&ConfigurationPropertySource],
-    root: &ConfigurationPropertyName,
-) -> Result<Option<Vec<String>>, ConfigDataFailure> {
-    Ok(bind_list(sources, root)?.map(|elements| {
-        let mut set: Vec<String> = Vec::with_capacity(elements.len());
-        for e in elements {
-            if !set.contains(&e.value) {
-                set.push(e.value);
-            }
-        }
-        set
-    }))
+    name: &ConfigurationPropertyName,
+) -> Result<Option<bool>, ConfigDataFailure> {
+    let Some(property) = find(sources, name)? else {
+        return Ok(None);
+    };
+    let text = property.value.to_java_string();
+    let value = java_trim(&text).to_lowercase();
+    match value.as_str() {
+        "" => Ok(None),
+        "true" | "on" | "yes" | "1" => Ok(Some(true)),
+        "false" | "off" | "no" | "0" => Ok(Some(false)),
+        _ => Err(ConfigDataFailure::InvalidValue(InvalidValue {
+            property: name.to_string(),
+            value: text,
+            origin: property.origin,
+            target: "java.lang.Boolean",
+        })),
+    }
 }
 
 /// `LenientObjectToEnumConverterFactory`: the constant whose name equals the value, else
@@ -182,12 +202,6 @@ mod tests {
             Vec::<String>::new()
         );
         assert!(bind_list(&[], &n).unwrap().is_none());
-        let set = bind_set(
-            &[&source(&[("spring.profiles.active", "a,b,a")])],
-            &name("spring.profiles.active"),
-        )
-        .unwrap();
-        assert_eq!(set.unwrap(), ["a", "b"]);
     }
 
     #[test]

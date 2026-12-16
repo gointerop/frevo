@@ -242,6 +242,24 @@ impl Loaded {
                 assert_eq!(analysis.description, at("Description:"), "{}", self.id);
                 assert_eq!(analysis.action, at("Action:"), "{}", self.id);
             }
+            ConfigDataFailure::BindFailed(failure) => {
+                let analysis = failure.analysis();
+                let from = recorded
+                    .iter()
+                    .position(|l| l == "Description:")
+                    .unwrap_or_else(|| panic!("{}: HAPI's Description:", self.id));
+                let to = recorded
+                    .iter()
+                    .position(|l| l == "Action:")
+                    .unwrap_or_else(|| panic!("{}: HAPI's Action:", self.id));
+                assert_eq!(
+                    analysis.description,
+                    recorded[from + 2..to - 1].join("\n"),
+                    "{}",
+                    self.id
+                );
+                assert_eq!(analysis.action, recorded[to + 2], "{}", self.id);
+            }
             ConfigDataFailure::RunFailed(e) => {
                 assert!(
                     recorded[0].ends_with(
@@ -498,6 +516,167 @@ fn the_loaded_sources_follow_the_given_ones() {
         env.sources.last().map(|s| s.name()),
         Some(
             "Config resource 'class path resource [application.yaml]' via location 'optional:classpath:/'"
+        )
+    );
+}
+
+/// Every `config.profile` case: loaded as HAPI loads it, or failing as HAPI fails. The
+/// profiles are checked against HAPI's document, the raw values against its bound ones.
+// covers: config.profile.001, config.profile.002, config.profile.003, config.profile.004
+// covers: config.profile.005, config.profile.006, config.profile.007, config.profile.008
+// covers: config.profile.009, config.profile.010, config.profile.011, config.profile.012
+// covers: config.profile.013, config.profile.015, config.profile.016, config.profile.017
+// covers: config.profile.018
+#[test]
+fn every_profile_case_loads_as_hapi_loads_it() {
+    let ids: Vec<String> = record()["cases"]
+        .as_object()
+        .expect("cases")
+        .keys()
+        .filter(|id| id.starts_with("config.profile."))
+        // DEV-0031: HAPI applies the Kubernetes document, Frevo does not (the test below).
+        .filter(|id| id.as_str() != "config.profile.014")
+        .cloned()
+        .collect();
+    assert!(ids.len() >= 30, "the record's config.profile cases");
+    for id in ids {
+        let loaded = load_case(&id);
+        if hapi_loads(&id) {
+            loaded.agrees();
+        } else {
+            loaded.fails_as_hapi();
+        }
+    }
+}
+
+/// The values the packaged profile files set, as HAPI binds them (config.profile.001,
+/// .002): the comparison above checks only the common properties.
+// covers: config.profile.001, config.profile.002, config.profile.003
+#[test]
+fn the_packaged_profiles_apply() {
+    let cds = load_case("config.profile.001");
+    for (property, value) in [
+        ("hapi.fhir.cdshooks.enabled", "true"),
+        ("hapi.fhir.allow-external-references", "true"),
+        (
+            "hapi.fhir.cr.cql.terminology.valueset-pre-expansion-mode",
+            "REQUIRE",
+        ),
+    ] {
+        assert_eq!(cds.raw(property).as_deref(), Some(value), "{property}");
+    }
+    let elastic = load_case("config.profile.002");
+    assert_eq!(
+        elastic
+            .raw("hapi.fhir.search-index-full-text-enabled")
+            .as_deref(),
+        Some("true")
+    );
+    let external = load_case("config.profile.003");
+    assert_eq!(
+        external.raw("hapi.fhir.cdshooks.enabled").as_deref(),
+        Some("false")
+    );
+}
+
+/// `DEV-0031`: HAPI applies an `on-cloud-platform: kubernetes` document on Kubernetes;
+/// Frevo never does. An `on-cloud-platform: none` document applies, as in HAPI, exactly
+/// when no platform is detected (the standing rule that HAPI's behaviour prevails;
+/// `tasks/blockers.md`, task 12 findings).
+// covers: config.profile.014
+#[test]
+fn on_cloud_platform_documents_activate_only_for_none() {
+    assert_eq!(
+        text_of(document_value(
+            &hapi("config.profile.014")["document"],
+            "hapi.fhir.default-page-size"
+        )),
+        Some("7".to_owned()),
+        "HAPI applies the document"
+    );
+    let loaded = load_case("config.profile.014");
+    // Not loaded, so the class default 20 of config.profile.014 applies.
+    assert_eq!(loaded.raw("hapi.fhir.default-page-size"), None);
+    assert_eq!(
+        text_of(document_value(
+            &hapi("config.key.001-v")["document"],
+            "hapi.fhir.default-page-size"
+        )),
+        Some("20".to_owned())
+    );
+    assert_eq!(loaded.raw("hapi.fhir.max-page-size").as_deref(), Some("1"));
+
+    let none = |env: &[(&str, &str)], args: &[&str]| -> Option<String> {
+        let dir = std::env::temp_dir().join(format!(
+            "frevo-config-unit-none-{}-{}",
+            std::process::id(),
+            env.len() + args.len() * 10
+        ));
+        std::fs::create_dir_all(&dir).expect("dir");
+        std::fs::write(
+            dir.join("application.yaml"),
+            "hapi.fhir.default_page_size: 1\n---\nspring.config.activate.on-cloud-platform: none\nhapi.fhir.default_page_size: 9\n",
+        )
+        .expect("write");
+        let env: Vec<(String, String)> = env
+            .iter()
+            .map(|(k, v)| ((*k).to_owned(), (*v).to_owned()))
+            .collect();
+        let sources = sources::assemble(&ProcessInputs {
+            args: args.iter().map(|&a| a.to_owned()).collect(),
+            env: env.clone(),
+            process: ProcessInfo {
+                user_dir: "/app".into(),
+                user_home: "/root".into(),
+                user_name: "root".into(),
+                pid: 1,
+            },
+        })
+        .outcome
+        .expect("sources");
+        let loaded = load(
+            &sources,
+            &LoadContext {
+                fs: FileSystem::at(None, dir.clone()),
+                environment: env,
+            },
+        )
+        .expect("loads");
+        let _ = std::fs::remove_dir_all(&dir);
+        let name = bind::name("hapi.fhir.default-page-size");
+        loaded.sources.iter().find_map(|s| {
+            ConfigurationPropertySource::new(s.clone())
+                .get(&name)
+                .expect("unambiguous")
+                .map(|p| p.value.to_java_string())
+        })
+    };
+    assert_eq!(none(&[], &[]).as_deref(), Some("9"));
+    let k8s = [
+        ("KUBERNETES_SERVICE_HOST", "10.0.0.1"),
+        ("KUBERNETES_SERVICE_PORT", "443"),
+    ];
+    assert_eq!(none(&k8s, &[]).as_deref(), Some("1"));
+    assert_eq!(
+        none(&k8s, &["--spring.main.cloud-platform=none"]).as_deref(),
+        Some("9")
+    );
+}
+
+/// Profile validation fails before any profile-specific file is resolved: HAPI reports the
+/// rejected name, not the location `application-a/b` would make (config.profile.015-c).
+// covers: config.profile.015
+#[test]
+fn profile_names_are_rejected_before_profile_files_resolve() {
+    let ConfigDataFailure::RunFailed(e) = load_case("config.profile.015-c").outcome.unwrap_err()
+    else {
+        panic!("the run-failed form");
+    };
+    assert_eq!(
+        e.chain().last().map(String::as_str),
+        Some(
+            "Caused by: java.lang.IllegalStateException: Profile 'a/b' must contain a letter, \
+             digit or allowed char ('-', '_', '.', '+', '@')"
         )
     );
 }

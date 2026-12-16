@@ -31,6 +31,9 @@ pub enum ConfigDataFailure {
     Ambiguous(AmbiguousPropertyError),
     /// A configuration-data property has a value its type does not accept.
     InvalidValue(InvalidValue),
+    /// A bind handler rejected a bound value: the failure-analysis form of
+    /// config.error.002 that `BindFailureAnalyzer` prints (config.profile.015).
+    BindFailed(Box<BindFailure>),
 }
 
 impl fmt::Display for ConfigDataFailure {
@@ -43,6 +46,10 @@ impl fmt::Display for ConfigDataFailure {
             Self::Yaml(e) => e.fmt(f),
             Self::Ambiguous(e) => e.fmt(f),
             Self::InvalidValue(e) => e.fmt(f),
+            Self::BindFailed(e) => {
+                let analysis = e.analysis();
+                write!(f, "{}\n{}", analysis.description, analysis.action)
+            }
         }
     }
 }
@@ -78,6 +85,44 @@ impl fmt::Display for InvalidValue {
             "Failed to bind properties under '{}' to {}: value \"{}\" from {}",
             self.property, self.target, self.value, self.origin
         )
+    }
+}
+
+/// A `BindException` whose cause is not a conversion failure, as `BindFailureAnalyzer`
+/// reports it: the profile validator's rejection of a profile name.
+#[derive(Clone, Debug, PartialEq)]
+pub struct BindFailure {
+    /// The name being bound when the handler failed (`spring.profiles.active`, or
+    /// `spring.profiles.active[1]` for an indexed element).
+    pub name: String,
+    /// The Java type it was bound to (`java.util.Set<java.lang.String>`).
+    pub target: &'static str,
+    /// The property the value came from, canonically.
+    pub property: String,
+    /// That property's value.
+    pub value: String,
+    /// Where it was written.
+    pub origin: Origin,
+    /// The root cause, printed as `Reason:`.
+    pub reason: JavaException,
+}
+
+impl BindFailure {
+    /// `BindFailureAnalyzer.analyzeGenericBindException`.
+    #[must_use]
+    pub fn analysis(&self) -> FailureAnalysis {
+        FailureAnalysis {
+            description: format!(
+                "Failed to bind properties under '{}' to {}:\n\n    Property: {}\n    Value: \"{}\"\n    Origin: {}\n    Reason: {}",
+                self.name,
+                self.target,
+                self.property,
+                self.value,
+                self.origin,
+                self.reason.to_java_string()
+            ),
+            action: "Update your application's configuration".to_owned(),
+        }
     }
 }
 
