@@ -160,10 +160,19 @@ reads `APPROVED`.
   `frevo-config effective` binary and pass once task 20 exists. Residual
   scanner differences (yaml-rust2 scans YAML 1.2) are listed in
   `src/yaml/events.rs` for the oracle.
-- [ ] **8. Java number and boolean text.** Rendering of YAML ints, big ints,
+- [x] **8. Java number and boolean text.** Rendering of YAML ints, big ints,
   floats (JDK 21 `Double.toString` layout over shortest digits) and booleans
   as `String` values. Satisfies config.yaml.004-.006, config.coerce.013,
   config.coerce.023.
+  Done in `src/java_text.rs` (`double_to_string`) and `src/value.rs`
+  (`JavaValue::to_java_string`), with unit tests per scenario in
+  `src/yaml/mod.rs` and `src/java_text.rs`. Checked against JDK 21.0.13's
+  `Double.toString` over 633,073 doubles (random bit patterns, every binade
+  edge, powers of ten and their neighbours, small decimals): 0 differ. The
+  check found that Rust's shortest digits break a tie between two shortest
+  candidates upwards where Java takes the even digit (121 of the 633,073,
+  for example `-2.1198642986157812E11`); the digits are now rounded half to
+  even from the exact expansion.
 - [ ] **9. Properties files.** `OriginTrackedPropertiesLoader` syntax:
   separators, comments, escapes, continuation, `#---` documents, origins.
   Satisfies config.properties.001-.007.

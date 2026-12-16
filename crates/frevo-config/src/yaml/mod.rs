@@ -241,6 +241,89 @@ mod tests {
         );
     }
 
+    // covers: config.yaml.005, config.yaml.006
+    #[test]
+    fn big_numbers_read_as_long_biginteger_and_e_notation() {
+        let m = one(
+            "l: [99999999999, -9223372036854775808, 0x1_0000_0000_0000_0000, -0, 0b0, 1e7, 1.5e-4, 0.001, 9999999.0, 6.02e23, 190:20:30.15, -.Inf]\n",
+        );
+        let got: Vec<_> = (0..12)
+            .map(|i| value(&m, &format!("l[{i}]")).to_java_string())
+            .collect();
+        assert_eq!(
+            got,
+            [
+                "99999999999",
+                "-9223372036854775808",
+                "18446744073709551616",
+                "0",
+                "0",
+                "1.0E7",
+                "1.5E-4",
+                "0.001",
+                "9999999.0",
+                "6.02E23",
+                "685230.15",
+                "-Infinity"
+            ]
+        );
+        assert_eq!(value(&m, "l[0]"), JavaValue::Long(99_999_999_999));
+        assert_eq!(
+            value(&m, "l[2]"),
+            JavaValue::BigInteger("18446744073709551616".into())
+        );
+    }
+
+    // covers: config.coerce.013
+    #[test]
+    fn yaml_booleans_and_numbers_read_as_text() {
+        let cases = [
+            ("off", "false"),
+            ("yes", "true"),
+            ("1.10", "1.1"),
+            ("1.0", "1.0"),
+            ("0.8.0", "0.8.0"),
+            ("010", "8"),
+            ("0x1F", "31"),
+            ("1:20", "80"),
+            (".5", "0.5"),
+            ("1e3", "1000.0"),
+        ];
+        for (scalar, text) in cases {
+            let m = one(&format!("hapi.fhir.mdm_rules_json_location: {scalar}\n"));
+            assert_eq!(
+                value(&m, "hapi.fhir.mdm_rules_json_location").to_java_string(),
+                text,
+                "{scalar}"
+            );
+        }
+        let m = one("a: off\nb: 0.8.0\nc: 1:20\nd: 1e3\n");
+        assert_eq!(value(&m, "a"), JavaValue::Boolean(false));
+        assert_eq!(value(&m, "b"), JavaValue::String("0.8.0".into()));
+        assert_eq!(value(&m, "c"), JavaValue::Integer(80));
+        assert_eq!(value(&m, "d"), JavaValue::Double(1000.0));
+    }
+
+    // covers: config.coerce.023
+    #[test]
+    fn yaml_sequence_elements_read_as_text_individually() {
+        let m = one("hapi.fhir.supported_resource_types: [Patient, 1.10, yes, ~]\n");
+        let got: Vec<_> = (0..4)
+            .map(|i| {
+                value(&m, &format!("hapi.fhir.supported_resource_types[{i}]")).to_java_string()
+            })
+            .collect();
+        assert_eq!(got, ["Patient", "1.1", "true", ""]);
+        assert_eq!(
+            value(&m, "hapi.fhir.supported_resource_types[1]"),
+            JavaValue::Double(1.1)
+        );
+        assert_eq!(
+            value(&m, "hapi.fhir.supported_resource_types[2]"),
+            JavaValue::Boolean(true)
+        );
+    }
+
     // covers: config.yaml.007
     #[test]
     fn timestamps_quoted_and_str_tagged_scalars_stay_text() {

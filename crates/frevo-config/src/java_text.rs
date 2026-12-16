@@ -6,9 +6,9 @@
 
 /// `Double.toString(d)` as specified since JDK 19.
 ///
-/// The digits are the shortest decimal that rounds to `d` (when the shortest has one
-/// digit, the closest decimal of one or two digits), which is what Rust's shortest
-/// formatting computes apart from that one-digit case. The layout is Java's: plain
+/// The digits are the shortest decimal that rounds to `d`, the closest such on a choice
+/// and the even one on a tie (when the shortest has one digit, the closest decimal of
+/// one or two digits); see `shortest_digits`. The layout is Java's: plain
 /// notation with at least one fraction digit for `1e-3 <= |d| < 1e7`, otherwise
 /// `d.dddE<n>` with at least one fraction digit (config.yaml.006).
 #[must_use]
@@ -62,18 +62,68 @@ pub fn double_to_string(d: f64) -> String {
 }
 
 /// The significant digits (no leading or trailing zeros) and the decimal exponent of
-/// the first digit, for a finite positive `x`.
+/// the first digit, for a finite positive `x`, chosen as `Double.toString` specifies.
+///
+/// Let `m` be the length of the shortest decimal that rounds to `x` (Rust's shortest
+/// formatting finds it). Java takes, among the decimals of length `m` (of length 1 or 2
+/// when `m` is 1) that round to `x`, the one closest to `x`, and on a tie the one whose
+/// last digit is even. Rust's shortest output can resolve that tie the other way (for
+/// example `2.1198642986157812E11`, where Rust prints `...813`), so the closest
+/// candidate is computed from `x`'s exact decimal expansion, rounding half to even,
+/// and kept when it rounds back to `x`.
 fn shortest_digits(x: f64) -> (String, i32) {
     let (digits, exp) = split_scientific(&format!("{x:e}"));
-    if digits.len() == 1 {
-        // Java picks the closest decimal of length 1 or 2 when the shortest has
-        // length 1 (for example 4.9E-324, not 5.0E-324).
-        let two = format!("{x:.1e}");
-        if two.parse::<f64>().ok() == Some(x) {
-            return split_scientific(&two);
-        }
+    let n = digits.len().max(2);
+    // An f64's exact decimal expansion has at most 767 significant digits.
+    let (exact, exact_exp) = split_scientific(&format!("{x:.780e}"));
+    let (closest, closest_exp) = round_half_even(&exact, exact_exp, n);
+    if parse_digits(&closest, closest_exp) == Some(x) {
+        return (closest, closest_exp);
     }
     (digits, exp)
+}
+
+/// `digits` (significant, first digit non-zero) with first-digit exponent `exp`,
+/// rounded half to even to at most `n` significant digits, trailing zeros removed.
+fn round_half_even(digits: &str, exp: i32, n: usize) -> (String, i32) {
+    if digits.len() <= n {
+        return (digits.to_owned(), exp);
+    }
+    let (kept, rest) = digits.split_at(n);
+    let mut kept: Vec<u8> = kept.bytes().collect();
+    let first = rest.as_bytes()[0];
+    let beyond_half = rest.bytes().skip(1).any(|b| b != b'0');
+    let last_odd = kept.last().is_some_and(|b| (b - b'0') % 2 == 1);
+    let round_up = first > b'5' || (first == b'5' && (beyond_half || last_odd));
+    let mut exp = exp;
+    if round_up {
+        let mut i = kept.len();
+        loop {
+            if i == 0 {
+                kept.insert(0, b'1');
+                kept.pop();
+                exp += 1;
+                break;
+            }
+            i -= 1;
+            if kept[i] == b'9' {
+                kept[i] = b'0';
+            } else {
+                kept[i] += 1;
+                break;
+            }
+        }
+    }
+    while kept.len() > 1 && kept.last() == Some(&b'0') {
+        kept.pop();
+    }
+    (String::from_utf8(kept).unwrap_or_default(), exp)
+}
+
+/// The value of `d.ddd` times ten to `exp`, as the nearest `f64`.
+fn parse_digits(digits: &str, exp: i32) -> Option<f64> {
+    let (head, tail) = digits.split_at(1);
+    format!("{head}.{tail}e{exp}").parse().ok()
 }
 
 /// Splits Rust's `{:e}` form (`d.ddde<n>`) into trimmed digits and exponent.
@@ -167,6 +217,16 @@ mod tests {
             (f64::MIN_POSITIVE, "2.2250738585072014E-308"),
             (4.9e-324, "4.9E-324"),
             (2.0e22, "2.0E22"),
+            // Ties between two shortest candidates go to the even digit, as JDK 21
+            // prints them (Rust's shortest formatting prints ...813 and ...563).
+            (
+                f64::from_bits(0xc248_adb0_1bd2_ca00),
+                "-2.1198642986157812E11",
+            ),
+            (
+                f64::from_bits(0xc2a4_d156_87f1_cf20),
+                "-1.1444666235111562E13",
+            ),
         ] {
             assert_eq!(double_to_string(d), s, "{d:e}");
         }
