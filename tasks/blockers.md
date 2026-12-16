@@ -5776,3 +5776,21 @@ squash covers them. Cargo target dirs `C:/gointerop/git/frevo-gate-target` and
 `frevo-gate-target-ctl` are build caches and safe to delete. The empty folder
 `C:/gi` is left for the owner to delete. Windows Application Control (os error
 4551) can block fresh test executables locally; CI decides.
+
+## 2026-12-16 - `add-config-application-yaml` - RESUME POINT step 1 blocked: no Docker on this machine
+
+**What was tried.** Resumed from the 2026-11-24 RESUME POINT. The worktree
+`C:/gointerop/git/frevo-change` no longer existed (only `C:/gointerop/git/frevo`
+was present, and neither cargo target dir); it was recreated from
+`origin/change/add-config-application-yaml` at `f28934d`. Step 1 (record
+`config.read.007-e`/`-f` for DSTU2, DSTU3, R4B, R5) needs `run.py`, which runs
+the HAPI 8.12.0 image in containers. `docker` is not installed here (not on
+PATH, no `C:\Program Files\Docker`, no service), and no workflow in
+`.github/workflows/` runs `harness/config-roundtrip`. Nothing was recorded; the
+WIP in `make_cases.py`/`run.py` is unchanged and still unverified.
+
+**Decision needed (owner).** Either (a) install Docker Desktop on this machine
+and resume step 1 locally, or (b) approve a `chore/` PR adding a
+`workflow_dispatch` job that runs both runners on a Linux runner and uploads
+`hapi-8.12.0-results.json` as an artifact for the oracle-builder to check and
+commit. Steps 2-5 of the RESUME POINT are unchanged and wait on step 1.
