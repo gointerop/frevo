@@ -14,6 +14,13 @@ description = "application.yaml-compatible configuration with the starter's hapi
 name = "frevo-config"
 path = "src/main.rs"
 
+# The `bench/micro/` configuration workloads (design.md section 9): `config-load-packaged`
+# and `config-get`. A plain `main` timed with `std::time::Instant`, as the model and path
+# benches are, so the workspace adds no dependency for it. See bench/micro/README.md.
+[[bench]]
+name = "config_micro"
+harness = false
+
 [dependencies]
 # The YAML event parser of ADR 0007; see src/yaml/events.rs, the only module that names it.
 yaml-rust2.workspace = true

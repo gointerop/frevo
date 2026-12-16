@@ -9,6 +9,7 @@ The workloads of `design.md` section 8 in
 | [`crates/frevo-model/benches/model_micro.rs`](../../crates/frevo-model/benches/model_micro.rs) | the five `model-*` workloads (six rows) | `model.perf.001` .. `.006`, `crates/frevo-model/tests/model_bytes_lazy_perf.rs` |
 | [`crates/frevo-model/benches/path_bytes.rs`](../../crates/frevo-model/benches/path_bytes.rs) | `path-eval-compiled`, `path-extract-patient` | `path.perf.002` .. `.004` and `.006`, `crates/frevo-path/tests/path_perf.rs` |
 | [`crates/frevo-path/benches/path_micro.rs`](../../crates/frevo-path/benches/path_micro.rs) | `path-compile`, `path-suite-wallclock` | `path.perf.001`, `.005` and `.006`, the same file |
+| [`crates/frevo-config/benches/config_micro.rs`](../../crates/frevo-config/benches/config_micro.rs) | `config-load-packaged`, `config-get` | `config.perf.001` .. `.003`, `crates/frevo-config/tests/perf.rs` |
 
 `model.perf.006` and `path.perf.006` are the regression policy of
 [`../targets.md`](../targets.md) over the rows.
@@ -29,14 +30,19 @@ cargo bench -p frevo-model --bench model_micro -- --no-write --diagnose  # print
 cargo bench -p frevo-model --bench model_micro -- --write-fixtures     # regenerate fixtures/ from the generator
 cargo bench -p frevo-model --bench path_bytes                          # path-eval-compiled, path-extract-patient
 cargo bench -p frevo-path  --bench path_micro                          # path-compile, path-suite-wallclock
+cargo bench -p frevo-config --bench config_micro                       # config-load-packaged, config-get
+cargo bench -p frevo-config --bench config_micro -- --no-write --diagnose  # print only: the median of each start stage
 ```
 
-The path benches take `--out <file>` and `--no-write` as `model_micro` does.
+The path and config benches take `--out <file>` and `--no-write` as `model_micro` does.
 Every bench writes through [`record.rs`](record.rs), which replaces the rows
-that bench owns and keeps every other row as it was, so the three can run in
-any order. Each row names the `bench`, `commit`, `worktree_dirty` flag and
-`measured_at` time it was taken with, because one file's rows can come from
-different runs.
+that bench owns and keeps every other row as it was, so the four can run in
+any order. Each row names the `bench`, `commit`, `worktree_dirty` flag,
+`measured_at` time and `environment` it was taken with, because one file's rows
+can come from different runs on different hosts. Rows recorded before the
+row-level `environment` existed (the `model-*` and `path-*` rows of
+2026-11-21) have none; theirs is Windows on the development host, as the
+top-level `environment` of that write said.
 
 Every bench refuses to run in a debug build. Every number in `results.json` and
 `baseline.json` is written by that binary; none is typed in.
@@ -67,6 +73,13 @@ the authoritative baseline is recorded on CI or the reference environment of
 `path_micro` that loads the suite, its inputs and the R4 package and runs all
 1,191 cases once. The run's per-status counts are recorded with it.
 
+`config-get` also records `allocations` (`config.perf.002`): `config_micro`
+installs a counting global allocator (the bench target's only `unsafe`, with
+its `// SAFETY:` justification; the bench checks the counter counts a known
+allocation before it trusts a zero), and the row's figure is every allocation
+counted over the measured operations, `operations` of them. Warm-up and batch
+calibration are not counted.
+
 `path-extract-patient` also records `untouched_elements_materialised`
 (`path.perf.004`): a second pass over a tracked resource logs every element an
 owned value was built for, and an element counts as touched when an expression
@@ -83,6 +96,7 @@ fetched rather than committed, like the tests' own fixture.
 |---|---|
 | `workloads.yaml` | the declaration: name, scenario, fixture, what it stresses, budget |
 | `fixtures/patient-4kib.json`, `fixtures/patient-64kib.json` | the committed documents; the bench fails if they drift from the tests' generator |
+| `fixtures/config-all-keys.yaml` | the 120-line configuration file of `config-load-packaged`: the values of the `config.key.005` corpus case (`harness/config-roundtrip/cases/all-keys.yaml`), nested, every nested object and map in full and the first top-level `hapi.fhir.*` scalars that fit, plus `spring.profiles.active: cds,elastic` |
 | `record.rs` | the shared writer the three benches include by path |
 | `results.json` | the measurement of the commit it names |
 | `baseline.json` | the measurement the regression policy compares against |
@@ -94,6 +108,10 @@ the scenario counts tokens).
 ## The baseline
 
 `baseline.json` is the measurement recorded for the previous commit on `main`.
+The `config-*` rows were first recorded on `change/add-config-application-yaml`
+when those workloads landed (task 22), in the reference environment of
+`bench/targets.md` (Docker Desktop on Windows, `rust:1-bookworm`), for the same
+reason.
 The first one was recorded on `change/add-fhirpath-and-codegen-r4` when these
 workloads landed (the model rows with task 27, the path rows with task 55), because `main` had no `bench/micro/` to measure; from then on
 it is re-recorded from `main` when a change that moves these numbers merges,
