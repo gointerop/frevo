@@ -6042,3 +6042,27 @@ placeholder.011, unknown.008, oracle.001) now pass under the replay.
 232/232 covered, 0 unresolved.
 
 **Next.** RESUME POINT step 5 (lead).
+
+## 2026-12-16 - `add-config-application-yaml` - findings from task 7 (open, not yet decided)
+
+**A. HAPI behaviour the approved spec does not cover** (implemented as HAPI does in
+`9211047`; owed to the proposer, with scenarios and recorded cases):
+1. Keys of an inline `<<` merge source are origin-tracked, so never equal plain
+   keys; a merged value can override an own key written before `<<`.
+2. A non-String key in a map under a sequence throws ClassCastException; a null
+   key with a path throws NullPointerException.
+3. Empty or whitespace-only keys contribute no prefix (`hasText`).
+4. Explicit `!!binary`, `!!set`, `!!omap`, `!!pairs`, `!!timestamp` and local
+   tags fail with "could not determine a constructor", or yield Java types.
+5. A tab after `:` is a SnakeYAML scanner error.
+6. Nesting deeper than 50 fails with "Nesting Depth exceeded max 50".
+7. Custom global tags under `tag:yaml.org,2002:` are refused.
+8. The non-specific `!` tag resolves implicitly, even on quoted scalars.
+
+**B. Known differences from HAPI in the YAML layer** (yaml-rust2 is YAML 1.2;
+full list in the `events.rs` and `source.rs` module docs; none appears in the
+recorded corpus): tabs HAPI refuses are accepted; `'a'#c` is refused; `"\/"` is
+accepted; NEL/LS/PS follow YAML 1.2; unmapped parse errors and some JDK
+exception texts differ; long-line snippets are not cut as SnakeYAML cuts them.
+CLAUDE.md section 1 makes an undocumented difference a bug: before the change is
+done, each is fixed or takes an owner-approved entry in `docs/deviations.md`.
