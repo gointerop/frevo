@@ -10,6 +10,7 @@
 //! - [`value`] and [`origin`]: the Java-typed, origin-tracked values a property source
 //!   holds, and the ordered map one loaded document becomes.
 //! - [`yaml`]: YAML documents as Spring Boot loads them (task 7).
+//! - [`properties`]: `.properties` documents as Spring Boot loads them (task 9).
 //! - [`java_text`]: Java's text forms of numbers and dates.
 //!
 //! Property sources, config data locations, profiles, placeholders, conversion, the
@@ -18,6 +19,7 @@
 
 pub mod java_text;
 pub mod origin;
+pub mod properties;
 pub mod value;
 pub mod yaml;
 

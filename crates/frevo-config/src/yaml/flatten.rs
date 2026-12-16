@@ -118,6 +118,7 @@ fn is_java_whitespace(c: char) -> bool {
 impl Flattener<'_> {
     fn origin(&self, start: usize) -> TextResourceOrigin {
         let (line, column) = self.source.position(start);
+        let column = i32::try_from(column).unwrap_or(i32::MAX);
         TextResourceOrigin::new(Arc::clone(self.resource), Some(Location { line, column }))
     }
 

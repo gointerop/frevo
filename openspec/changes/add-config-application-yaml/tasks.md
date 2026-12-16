@@ -173,9 +173,19 @@ reads `APPROVED`.
   candidates upwards where Java takes the even digit (121 of the 633,073,
   for example `-2.1198642986157812E11`); the digits are now rounded half to
   even from the exact expansion.
-- [ ] **9. Properties files.** `OriginTrackedPropertiesLoader` syntax:
+- [x] **9. Properties files.** `OriginTrackedPropertiesLoader` syntax:
   separators, comments, escapes, continuation, `#---` documents, origins.
   Satisfies config.properties.001-.007.
+  Done in `src/properties.rs` (`frevo_config::properties::load`), with unit
+  tests per scenario; the scenario tests in `tests/properties.rs` run through
+  the `frevo-config effective` binary and pass once task 20 exists. Ported as
+  Spring Boot 3.5.14 reads it, including what the delta does not state: `!---`
+  also separates documents, a separator right after a comment line with the
+  same prefix is a comment, a comment right after a separator reopens the
+  document before it, `name[]=a,b` expands to `name[0]`, `name[1]`, the file
+  is read as ISO-8859-1, and a malformed `\u` escape (also one read by the
+  separator check in a comment's first characters) fails with
+  `IllegalStateException: Malformed \uxxxx encoding.`
 - [ ] **10. Property sources and name mappers.** Command-line arguments
   (repeats joined, bare `--name`), `SPRING_APPLICATION_JSON`, the environment
   with both mappers on a case-sensitive environment, the uniform-form name

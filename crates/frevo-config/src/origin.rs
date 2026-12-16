@@ -23,8 +23,10 @@ use std::sync::Arc;
 pub struct Location {
     /// 0-based line.
     pub line: u32,
-    /// 0-based column, in code points.
-    pub column: u32,
+    /// 0-based column, in code points. A properties value that starts at a line break
+    /// has Spring's column `-1` (its `CharacterReader` resets the column there), which
+    /// renders as `0`.
+    pub column: i32,
 }
 
 impl fmt::Display for Location {
