@@ -412,10 +412,13 @@ reads `APPROVED`.
   identical to `register-entries.md` (`DEV-0033` included); ID comments added to
   every test in `crates/frevo-config/` tagged with a scenario that cites an entry;
   `check-registries.sh` passes.
-- [ ] **24. Provenance and notices.** A `docs/provenance.md` row per ported
+- [x] **24. Provenance and notices.** A `docs/provenance.md` row per ported
   starter, hapi-fhir and clinical-reasoning file and for the three packaged
   YAML files; confirm `NOTICE` already carries the starter's Apache-2.0
   notice.
+  Done: per-file rows in `docs/provenance.md`, "Derived `frevo-config` files", next
+  to the crate row; `NOTICE` carries the starter's Apache-2.0 notice. The packaged
+  files match the starter sources at the pin, except the one value Maven filters.
 - [ ] **25. Inventory and capability docs.** After task 6: point every
   configuration row of `docs/inventory.md` at its scenario IDs and set the
   status of the rows this change completes; answer the two open questions in

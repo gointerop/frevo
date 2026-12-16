@@ -216,6 +216,25 @@ codec files (`doc`, `mod`, `nav`, `path`, `pretty`, `scan`, `stored`,
 `tables`, `provisional_r4`) are independent: they cite HAPI only for a
 `Msg.code` or a layout convention they match, not for logic they port.
 
+## Derived `frevo-config` files
+
+One row per file ported from the starter, `hapi-fhir` or `clinical-reasoning`, and
+per packaged YAML file (`add-config-application-yaml`, task 24). The crate row above
+also lists the Spring, SnakeYAML, Jackson and CQL sources.
+
+| File | Upstream path | Pinned SHA | Notes |
+|---|---|---|---|
+| `crates/frevo-config/src/descriptor/app_properties.rs` | `hapifhir/hapi-fhir-jpaserver-starter` `src/main/java/ca/uhn/fhir/jpa/starter/AppProperties.java` | `377e6eba316920082e6a90551b488e4599a71eb8` | restated as descriptor tables |
+| `crates/frevo-config/src/descriptor/cds_hooks.rs` | `hapifhir/hapi-fhir-jpaserver-starter` `src/main/java/ca/uhn/fhir/jpa/starter/cdshooks/CdsHooksProperties.java` | `377e6eba316920082e6a90551b488e4599a71eb8` | restated as a descriptor table |
+| `crates/frevo-config/src/descriptor/cr.rs` | `hapifhir/hapi-fhir-jpaserver-starter` `src/main/java/ca/uhn/fhir/jpa/starter/cr/{CrProperties,CareGapsProperties,CqlProperties,CqlCompilerProperties,CqlRuntimeProperties,CqlTerminologyProperties,CqlData}.java` | `377e6eba316920082e6a90551b488e4599a71eb8` | restated as descriptor tables |
+| `crates/frevo-config/src/startup/mod.rs` | `hapifhir/hapi-fhir-jpaserver-starter` `src/main/java/ca/uhn/fhir/jpa/starter/` (the files listed in the file's header) and `hapifhir/hapi-fhir` `hapi-fhir-jpa/src/main/java/ca/uhn/fhir/jpa/sched/BaseSchedulerServiceImpl.java` | `377e6eba316920082e6a90551b488e4599a71eb8` (starter), `7ab4c7c7c49281496faa1b3c2498a652457669ae` (`hapi-fhir`) | configuration reads and binds only; also derives from Spring (crate row) |
+| `crates/frevo-config/src/startup/conditions.rs` | `hapifhir/hapi-fhir-jpaserver-starter` `src/main/java/ca/uhn/fhir/jpa/starter/{annotations/{OnDSTU2Condition,OnDSTU3Condition,OnR4Condition,OnR4BCondition,OnR5Condition},util/EnvironmentHelper}.java` and `hapifhir/hapi-fhir` `hapi-fhir-base/src/main/java/ca/uhn/fhir/context/FhirVersionEnum.java` | `377e6eba316920082e6a90551b488e4599a71eb8` (starter), `7ab4c7c7c49281496faa1b3c2498a652457669ae` (`hapi-fhir`) | gates as pure functions; also derives from Spring (crate row) |
+| `crates/frevo-config/src/descriptor/package_installation_spec.rs` | `hapifhir/hapi-fhir` `hapi-fhir-storage/src/main/java/ca/uhn/fhir/jpa/packages/PackageInstallationSpec.java` | `7ab4c7c7c49281496faa1b3c2498a652457669ae` | restated as a descriptor table |
+| `crates/frevo-config/src/descriptor/clinical_reasoning.rs` | `cqframework/clinical-reasoning` `cqf-fhir-utility/src/main/java/org/opencds/cqf/fhir/utility/client/TerminologyServerClientSettings.java`, `cqf-fhir-cql/src/main/java/org/opencds/cqf/fhir/cql/engine/{retrieve/RetrieveSettings,terminology/TerminologySettings}.kt` | `ccba474a2fba73329353b41d270f9d0001d6cb52` | restated as descriptor tables and enum lists |
+| `crates/frevo-config/packaged/application.yaml` | `hapifhir/hapi-fhir-jpaserver-starter` `src/main/resources/application.yaml` | `377e6eba316920082e6a90551b488e4599a71eb8` | as packaged in the pinned image, byte-identical to its `WEB-INF/classes/` copy; differs from the source file only where Maven filtering replaced `@project.artifactId@` |
+| `crates/frevo-config/packaged/application-cds.yaml` | `hapifhir/hapi-fhir-jpaserver-starter` `src/main/resources/application-cds.yaml` | `377e6eba316920082e6a90551b488e4599a71eb8` | as packaged in the pinned image, byte-identical to its `WEB-INF/classes/` copy |
+| `crates/frevo-config/packaged/application-elastic.yaml` | `hapifhir/hapi-fhir-jpaserver-starter` `src/main/resources/application-elastic.yaml` | `377e6eba316920082e6a90551b488e4599a71eb8` | as packaged in the pinned image, byte-identical to its `WEB-INF/classes/` copy |
+
 ## Derived harness files
 
 | File | Upstream path | Pinned SHA | Notes |
