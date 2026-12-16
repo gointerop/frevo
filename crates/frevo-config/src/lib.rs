@@ -22,11 +22,17 @@
 //!   profiles (task 12).
 //! - [`placeholder`]: `${...}` resolution, lenient for the binder and strict for named
 //!   reads, with the `random` source (task 13).
+//! - [`convert`]: a source's value to a property's Java type, with Spring's failure texts
+//!   (task 14).
+//! - [`descriptor`]: the types of the properties classes' descriptor tables (tasks 15 and
+//!   16) and the binder's contract (task 17).
 //!
-//! Conversion, the binder and the named reads and gates (tasks 14 to 18) build on these.
+//! The binder and the named reads and gates (tasks 17 and 18) build on these.
 #![forbid(unsafe_code)]
 
 pub mod config_data;
+pub mod convert;
+pub mod descriptor;
 pub mod exception;
 pub mod java_text;
 pub mod name;

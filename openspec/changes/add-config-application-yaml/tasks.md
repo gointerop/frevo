@@ -273,11 +273,26 @@ reads `APPROVED`.
   binder, conversion, failure output and the `frevo-config effective` binary
   (tasks 14 to 20). HAPI behaviour the delta does not state is in
   `tasks/blockers.md` ("findings from task 13").
-- [ ] **14. Conversion.** Boolean, Integer, Long, String, enum (exact,
+- [x] **14. Conversion.** Boolean, Integer, Long, String, enum (exact,
   lenient, boolean-to-`ON`/`OFF`, ordinal), comma lists, sets, empty handling,
   and every failure text the spec quotes, verbatim with Java type names.
   Satisfies
   config.coerce.001-.027.
+  Done in `src/convert/` (`frevo_config::convert::convert`, `JavaType`,
+  `Converted`, `ConversionError::reason` and `valid_values`; `number.rs`,
+  `duration.rs`), with unit tests:
+  - a recording of Spring Boot 3.5.14's own `Binder` over the pinned image's jars on
+    JDK 21, 422 rows, all of which agree (`src/convert/testdata/`);
+  - every `config.coerce.*` case of the record, its value or its `Reason:` and valid
+    values.
+
+  `src/descriptor.rs` holds the descriptor types for tasks 15 and 16 and the binder's
+  contract for task 17. Task 13's question C was a real defect: profile names are now
+  checked when they are applied to the environment (`Profiles::apply_to_environment`).
+  The scenario tests in `tests/coerce.rs` need the binder and the `frevo-config
+  effective` binary (tasks 17 and 20). HAPI behaviour the delta does not state, including
+  the empty-value failure of primitive properties, is in `tasks/blockers.md` ("findings
+  from task 14").
 - [ ] **15. Descriptor tables for `AppProperties`.** Every property, nested
   class and quirk of design.md section 5.1, with a provenance header naming
   `AppProperties.java` at `377e6eba` and stating it was modified. Satisfies

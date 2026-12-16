@@ -6445,3 +6445,96 @@ That gives the same result for the recorded cases (arguments). It would differ f
 `spring.profiles.active: a,,b` written in `application.yaml` with
 `spring.profiles.validate: false`: HAPI fails there, and as read Frevo does not. This is
 unrecorded, so a case is owed.
+
+## 2026-12-16 - `add-config-application-yaml` - findings from task 14 (open, owed to the proposer)
+
+Task 14 ports value conversion in `crates/frevo-config/src/convert/` (`mod.rs`: the converter
+Spring Boot 3.5.14's `BindConverter` resolves per source class and target type, and
+`BindFailureAnalyzer`'s reason and valid values; `number.rs`: `NumberUtils` with the JDK's
+`Integer`/`Long`/`Byte` parse and decode; `duration.rs`: `DurationStyle` and
+`java.time.Duration`), read from the pinned sources (`7d7b3ac1`, `6214eae8`). The behaviour was
+also recorded from Spring Boot's own `Binder` over the pinned image's `WEB-INF/lib` on JDK 21
+(`src/convert/testdata/spring-conversions-3.5.14.tsv`, 422 rows, recorded by
+`src/convert/testdata/ConvProbe.java`); every row agrees. Every `config.coerce.*` case of the
+record agrees too (`src/convert/tests.rs`). `src/descriptor.rs` holds the descriptor types for
+tasks 15 and 16 and states the binder's contract for task 17.
+
+**A. Task 13's question C is a real defect, now fixed.** HAPI's
+`ApplicationServletEnvironment` returns `null` from `doGetActiveProfilesProperty` and
+`doGetDefaultProfilesProperty`, so `Profiles.getProfiles` never sees programmatically set
+profiles. `AbstractEnvironment.validateProfile` runs only in
+`ConfigDataEnvironment.applyToEnvironment`: `setDefaultProfiles(getDefault())`, then
+`setActiveProfiles(getActive())`, after `checkForInvalidProperties`,
+`checkMandatoryLocations` and the contributors are applied. `profiles.rs` now does the
+same (`Profiles::apply_to_environment`, called from `config_data/mod.rs` `apply`). So
+`spring.profiles.active: a,,b` in `application.yaml` with `spring.profiles.validate: false`
+fails with `java.lang.IllegalArgumentException: Invalid profile []: must contain text` in the
+run-failed form, as HAPI does. The arguments case gives the same text as before, but later in
+the run: after a missing mandatory location, for example. The default profiles are checked
+before the active ones. The old in-crate unit test encoded the defect. It is replaced by
+`the_environment_refuses_empty_and_negated_names_when_they_are_applied`, which covers the
+value in the environment and the value only in a file. No case is recorded. Owed: a scenario
+and cases (`a,,b` and `!x` in `application.yaml` with validation off;
+`spring.profiles.default: ","`).
+
+**B. HAPI behaviour the approved spec does not cover** (implemented as HAPI does; owed to the
+proposer, with scenarios and recorded cases where one is missing):
+1. **An empty value for a primitive property fails.** This contradicts the requirement
+   sentence "SHALL keep a property's existing value when the configured value is empty and
+   the type is not text or a collection". For `boolean`, `int` and `long` (38, 6 and 1
+   properties in `schema.tsv`; `delete_enabled`, `cdshooks.enabled`, the CQL compiler
+   flags, `terminology_server_client_settings.*`), an empty value fails with `failed to convert
+   java.lang.String to boolean (caused by java.lang.IllegalArgumentException: A null value
+   cannot be assigned to a primitive type)`. The same failure comes from a JSON `[]` and
+   from an empty `byte[]` (`java.util.ArrayList<?>` or `byte[]` as the source). Spring Boot
+   recorded it. HAPI has no case.
+2. **Blank is not empty for numbers.** For `Integer`, `Long` and `int`, only the empty string
+   is `null`. `"  "` fails with `NumberFormatException: For input string: ""`. For `Boolean`,
+   enums and `Duration`, blank text is `null` too. config.coerce.011 states only `""` and
+   `~`.
+3. **Integer text.**
+   - Whitespace is `Character.isWhitespace`, so U+2003 is removed, and U+00A0 and U+2007 are
+     not (`For input string: " 5"`).
+   - Digits are `Character.digit`, so decimal digits of any script parse: `"٥٠"` is `50`.
+     Hexadecimal also accepts fullwidth letters.
+   - `"0x80000000"` fails with `For input string: "80000000" under radix 16`. `"0x-5"` fails
+     with `Sign character in wrong position`. `"+0x10"` fails, and `"- 5"` is `-5`.
+4. **Numbers to `Boolean`.** A `Long`, `Double` or `BigInteger` has no converter, the same as
+   the `Integer` of config.coerce.004. The message names the class:
+   `[java.lang.Long] to type [java.lang.Boolean]`, or `[boolean]` for a primitive.
+5. **Numbers to integers.**
+   - `Double` `NaN` is `0`. `-Infinity` and `1.0E10` overflow `Integer`.
+   - A `Double` bound to `Long` saturates silently: `1e30` is `9223372036854775807`. It is a
+     wrong answer rather than an error, but it is Spring's behaviour, not a deviation.
+   - A `BigInteger` outside the `long` range overflows both `Integer` and `Long`.
+   - The overflow message always names the boxed class
+     (`to target class [java.lang.Integer]`), also for `int`.
+6. **Enums.**
+   - The text `true` and `false` also match the constants `ON` and `OFF`, in any case (`"false"`,
+     `"FALSE"` and `off` are `OFF`). A Boolean `true` for an enum without `ON` fails with `No
+     enum constant <canonical name>.true`.
+   - Only an `Integer` is an ordinal. A YAML `Long` or `Double` has no converter. A negative
+     ordinal fails with `Index -1 out of bounds for length N`.
+   - The message quotes the trimmed value.
+7. **Collection elements.** An empty element of a `List<Integer>` or a `List` of an enum is
+   `null` (`"1,,2"` is `[1, null, 2]`). For `byte[]` it fails with the primitive `null`
+   failure, naming `byte`.
+8. **`byte[]` text** (config.key.012) uses `Byte.valueOf` and `Byte.decode`, so `0x7f` and
+   `#10` parse. `300` fails with `Value out of range. Value:"300" Radix:10`, and `0x80` with
+   `Value 128 out of range from input 0x80`.
+9. **`Duration`** (config.gate.024): the reason is the root cause.
+   - `5x` fails with `Unknown unit 'x'`. `PT` and `P1DT` fail with
+     `java.time.format.DateTimeParseException: Text cannot be parsed to a Duration`.
+   - `P9223372036854775807D` and `153722867280912931m` fail with
+     `java.lang.ArithmeticException: long overflow`. `-PT-9223372036854775808S` fails with
+     `Exceeds capacity of Duration: 9223372036854775808000000000`.
+   - `PT99999999999999999999S` fails with
+     `NumberFormatException: Error at index 18 in: "99999999999999999999"`.
+   - A YAML integer is milliseconds (`5` is `PT0.005S`). A YAML float fails as `'1.5' is not
+     a valid duration`.
+10. **Values that are not text or numbers.**
+    - A JSON `{}` has no converter to anything but a map (`[java.util.LinkedHashMap<?, ?>]`).
+    - A JSON `[]` is `""` as text, `[]` as a collection, and `null` otherwise.
+    - A YAML `!!binary` is its signed bytes joined with commas as text, and its first byte as
+      a number.
+    - A `!!timestamp` is its `Date.toString()` as text and its epoch milliseconds as a `Long`.

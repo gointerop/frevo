@@ -868,9 +868,12 @@ impl Environment {
                 }
             }
         }
+        // `setDefaultProfiles`, `setActiveProfiles`, after the contributors are applied.
+        let profiles = context.profiles.expect("profiles are known");
+        profiles.apply_to_environment()?;
         Ok(ConfigDataEnvironment {
             sources: all,
-            profiles: context.profiles.expect("profiles are known"),
+            profiles,
         })
     }
 

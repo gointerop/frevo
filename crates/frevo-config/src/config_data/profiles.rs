@@ -71,13 +71,8 @@ pub(crate) fn unique(items: impl IntoIterator<Item = String>) -> Vec<String> {
     out
 }
 
-/// Set equality of two lists without repeats.
-fn same_set(a: &[String], b: &[String]) -> bool {
-    a.len() == b.len() && a.iter().all(|x| b.contains(x))
-}
-
 /// `Character.isLetterOrDigit(codePoint)`: general categories `L*` and `Nd`.
-fn is_letter_or_digit(code_point: u32) -> bool {
+pub(crate) fn is_letter_or_digit(code_point: u32) -> bool {
     static PATTERN: OnceLock<Regex> = OnceLock::new();
     let Some(c) = char::from_u32(code_point) else {
         return false;
@@ -338,24 +333,16 @@ impl Profiles {
                 kind.name()
             )
         })?;
-        let environment_profiles = environment_profiles(value.as_deref(), kind)?;
         let bound = validator
             .bind_list(binder, &name, placeholders, SET_OF_STRING)?
             .map(unique);
-        let default = kind.default_value();
-        // `hasProgrammaticallySetProfiles`: never true for Frevo, which sets no profile
-        // on the environment, but computed as Spring Boot does.
-        let programmatic = !same_set(&default, &environment_profiles)
-            && (!has_length || !same_set(&property_profiles, &environment_profiles));
-        if programmatic {
-            return Ok(match (kind, bound) {
-                (Type::Active, Some(bound)) => {
-                    unique(environment_profiles.into_iter().chain(bound))
-                }
-                _ => environment_profiles,
-            });
-        }
-        Ok(bound.unwrap_or(default))
+        // `type.get(environment)` is the type's default here: HAPI's
+        // `ApplicationServletEnvironment` returns `null` from `doGetActiveProfilesProperty`
+        // and `doGetDefaultProfilesProperty`, and nothing has set a profile on the
+        // environment yet, so `hasProgrammaticallySetProfiles` is false and the bound
+        // profiles (or the default) are the result. The environment checks the names only
+        // when they are applied to it ([`Profiles::apply_to_environment`]).
+        Ok(bound.unwrap_or_else(|| kind.default_value()))
     }
 
     /// `expandProfiles(profiles)`: each profile followed by its group's members, depth
@@ -427,28 +414,32 @@ pub(crate) fn environment_failure(e: PlaceholderError) -> ConfigDataFailure {
     }
 }
 
-/// `type.get(environment)`: `AbstractEnvironment.doGetActiveProfiles` or
-/// `doGetDefaultProfiles`, which split the property themselves and refuse an empty name or
-/// one starting with `!` (`validateProfile`), even when the validator is off.
-fn environment_profiles(value: Option<&str>, kind: Type) -> Result<Vec<String>, ConfigDataFailure> {
-    let Some(value) = value.filter(|v| has_text(v)) else {
-        return Ok(kind.default_value());
-    };
-    let profiles = delimited_list(&trim_all_whitespace(value), ",");
-    for profile in &profiles {
-        let reason = if !has_text(profile) {
-            "must contain text"
-        } else if profile.starts_with('!') {
-            "must not begin with ! operator"
-        } else {
-            continue;
-        };
-        return Err(ConfigDataFailure::RunFailed(JavaException::new(
-            ILLEGAL_ARGUMENT,
-            format!("Invalid profile [{profile}]: {reason}"),
-        )));
+impl Profiles {
+    /// `applyToEnvironment`'s `setDefaultProfiles(getDefault())` then
+    /// `setActiveProfiles(getActive())`: `AbstractEnvironment.validateProfile` refuses an
+    /// empty name or one starting with `!`, even with `spring.profiles.validate` off and
+    /// wherever the name came from (`a,,b` in `application.yaml` too), in the run-failed
+    /// form.
+    ///
+    /// # Errors
+    ///
+    /// The first name refused, defaults first.
+    pub(crate) fn apply_to_environment(&self) -> Result<(), ConfigDataFailure> {
+        for profile in self.default.iter().chain(&self.active) {
+            let reason = if !has_text(profile) {
+                "must contain text"
+            } else if profile.starts_with('!') {
+                "must not begin with ! operator"
+            } else {
+                continue;
+            };
+            return Err(ConfigDataFailure::RunFailed(JavaException::new(
+                ILLEGAL_ARGUMENT,
+                format!("Invalid profile [{profile}]: {reason}"),
+            )));
+        }
+        Ok(())
     }
-    Ok(unique(profiles))
 }
 
 /// A parsed profile expression (`ProfilesParser`).
@@ -879,8 +870,9 @@ mod tests {
     }
 
     #[test]
-    fn environment_values_are_split_by_the_environment_too() {
-        // AbstractEnvironment refuses these even with the validator off.
+    fn the_environment_refuses_empty_and_negated_names_when_they_are_applied() {
+        // AbstractEnvironment refuses these even with the validator off, wherever they
+        // were written: in the environment's sources or only in a file the binder reads.
         for (value, line) in [
             (
                 "a,,b",
@@ -891,19 +883,24 @@ mod tests {
                 "java.lang.IllegalArgumentException: Invalid profile [!x]: must not begin with ! operator",
             ),
         ] {
-            let env = source(&[("spring.profiles.active", value)]);
-            let resolver = environment(&[("spring.profiles.active", value)]);
-            let Err(ConfigDataFailure::RunFailed(e)) =
-                Profiles::bind(&resolver, &[&env], &resolver, &[], validator(false))
-            else {
-                panic!("{value} fails");
-            };
-            assert_eq!(e.chain(), [line]);
+            let file = source(&[("spring.profiles.active", value)]);
+            for resolver in [
+                environment(&[("spring.profiles.active", value)]),
+                environment(&[]),
+            ] {
+                let p = Profiles::bind(&resolver, &[&file], &resolver, &[], validator(false))
+                    .expect("bound with the validator off");
+                let Err(ConfigDataFailure::RunFailed(e)) = p.apply_to_environment() else {
+                    panic!("{value} fails");
+                };
+                assert_eq!(e.chain(), [line]);
+            }
         }
         let env = source(&[("spring.profiles.active", " a , b ")]);
         let resolver = environment(&[("spring.profiles.active", " a , b ")]);
         let p = Profiles::bind(&resolver, &[&env], &resolver, &[], validator(true)).unwrap();
         assert_eq!(p.active(), ["a", "b"]);
+        assert_eq!(p.apply_to_environment(), Ok(()));
     }
 
     // covers: config.placeholder.001, config.placeholder.011
