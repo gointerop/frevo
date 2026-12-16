@@ -91,6 +91,13 @@ nodes:
       Owes typed binding of the server.* keys (and the matching startup
       failures, for example server.port: abc) that add-config-application-yaml
       only loads. Owner ruling 2026-11-22.
+      Owes, from add-config-application-yaml, HAPI 8.12.0's start-up failure
+      (or a registered deviation) for F-1 (custom_interceptor_classes names a
+      class not on the class path), F-3 (empty logger.name), F-17 (server.port
+      conversion), F-18 (no FhirContext without a version gate) and F-20 (the
+      bean cycle without spring.main.allow-circular-references). (design.md
+      section 7 of add-config-application-yaml; owner rule of 2026-11-23,
+      tasks/blockers.md entry of 2026-12-16.)
 
   - id: fix-fhirpath-quantity-unit-comparison
     phase: 1
@@ -119,6 +126,10 @@ nodes:
       HAPI's HFJ_* schema (making the migrator trivial and the query planner
       constrained) or use a native schema plus a converter. See
       docs/capabilities/store.md.
+      Owes, from add-config-application-yaml, HAPI 8.12.0's start-up failure
+      (or a registered deviation) for F-13 (unreachable database host).
+      (design.md section 7 of add-config-application-yaml; owner rule of
+      2026-11-23, tasks/blockers.md entry of 2026-12-16.)
 
   - id: add-store-crud
     phase: 2
@@ -145,6 +156,12 @@ nodes:
     crates: [frevo-store]
     depends_on: [add-store-crud]
     oracles: [differential]
+    notes: >
+      Owes, from add-config-application-yaml, HAPI 8.12.0's start-up failure
+      (or a registered deviation) for F-2 (invalid
+      auto_version_reference_at_paths path). (design.md section 7 of
+      add-config-application-yaml; owner rule of 2026-11-23, tasks/blockers.md
+      entry of 2026-12-16.)
 
   - id: add-store-conditional-and-integrity
     phase: 2
@@ -171,6 +188,13 @@ nodes:
     crates: [frevo-store]
     depends_on: [add-store-crud]
     oracles: [differential]
+    notes: >
+      Owes, from add-config-application-yaml, HAPI 8.12.0's start-up failure
+      (or a registered deviation) for F-5 (filesystem binary storage without a
+      base directory) and F-16 (binary_storage_mode file-system wires no
+      storage bean, DEBT-0022). (design.md section 7 of
+      add-config-application-yaml; owner rule of 2026-11-23, tasks/blockers.md
+      entry of 2026-12-16.)
 
   - id: add-partitioning
     phase: 2
@@ -190,6 +214,11 @@ nodes:
     crates: [frevo-search]
     depends_on: [add-store-crud]
     oracles: [differential]
+    notes: >
+      Owes, from add-config-application-yaml, HAPI 8.12.0's start-up failure
+      (or a registered deviation) for F-7 (page size not greater than 0).
+      (design.md section 7 of add-config-application-yaml; owner rule of
+      2026-11-23, tasks/blockers.md entry of 2026-12-16.)
 
   - id: add-search-chaining
     phase: 3
@@ -230,6 +259,12 @@ nodes:
     crates: [frevo-search]
     depends_on: [add-search-core]
     oracles: [differential]
+    notes: >
+      Owes, from add-config-application-yaml, HAPI 8.12.0's start-up failure
+      (or a registered deviation) for F-6, F-11, F-12 and F-14 (Elasticsearch
+      without hosts, unreachable or unknown host). (design.md section 7 of
+      add-config-application-yaml; owner rule of 2026-11-23, tasks/blockers.md
+      entry of 2026-12-16.)
 
   - id: add-search-special
     phase: 3
@@ -255,6 +290,11 @@ nodes:
     crates: [frevo-package]
     depends_on: [add-store-crud]
     oracles: [differential]
+    notes: >
+      Owes, from add-config-application-yaml, HAPI 8.12.0's start-up failure
+      (or a registered deviation) for F-9 and F-10 (blank package id or
+      version). (design.md section 7 of add-config-application-yaml; owner
+      rule of 2026-11-23, tasks/blockers.md entry of 2026-12-16.)
 
   - id: add-validator-core
     phase: 4
@@ -329,6 +369,11 @@ nodes:
     crates: [frevo-subscription]
     depends_on: [add-search-core, add-jobs-engine]
     oracles: [differential]
+    notes: >
+      Owes, from add-config-application-yaml, HAPI 8.12.0's start-up failure
+      (or a registered deviation) for F-4 (subscription.email set without
+      host). (design.md section 7 of add-config-application-yaml; owner rule
+      of 2026-11-23, tasks/blockers.md entry of 2026-12-16.)
 
   - id: add-subscriptions-topic
     phase: 6
@@ -347,6 +392,12 @@ nodes:
     crates: [frevo-mdm]
     depends_on: [add-search-core, add-jobs-engine]
     oracles: [differential]
+    notes: >
+      Owes, from add-config-application-yaml, HAPI 8.12.0's start-up failure
+      (or a registered deviation) for F-15 (mdm-enabled binds true while the
+      MDM gate is off, DEBT-0022). (design.md section 7 of
+      add-config-application-yaml; owner rule of 2026-11-23, tasks/blockers.md
+      entry of 2026-12-16.)
 
   # ------------------------------------------------------------------ phase 7
   - id: add-cql-translator
@@ -397,6 +448,12 @@ nodes:
     crates: [frevo-cr, frevo-server]
     depends_on: [add-cr-apply]
     oracles: [differential]
+    notes: >
+      Owes, from add-config-application-yaml, HAPI 8.12.0's start-up failure
+      (or a registered deviation) for F-19, with add-mcp (this change owns the
+      ICdsServiceRegistry mcpCdsBridge requires). (design.md section 7 of
+      add-config-application-yaml; owner rule of 2026-11-23, tasks/blockers.md
+      entry of 2026-12-16.)
 
   # ------------------------------------------------------------------ phase 9
   - id: add-converters
@@ -473,6 +530,11 @@ nodes:
     crates: [frevo-server]
     depends_on: [add-openapi]
     oracles: [differential]
+    notes: >
+      Owes, from add-config-application-yaml, HAPI 8.12.0's start-up failure
+      (or a registered deviation) for F-8 (blank tester base URL). (design.md
+      section 7 of add-config-application-yaml; owner rule of 2026-11-23,
+      tasks/blockers.md entry of 2026-12-16.)
 
   - id: add-mcp
     phase: 9
@@ -481,6 +543,12 @@ nodes:
     crates: [frevo-mcp]
     depends_on: [add-search-core, add-cds-hooks]
     oracles: [mcp-conformance]
+    notes: >
+      Owes, from add-config-application-yaml, HAPI 8.12.0's start-up failure
+      (or a registered deviation) for F-19 (mcpCdsBridge without a CDS Hooks
+      registry; add-cds-hooks owns the registry). (design.md section 7 of
+      add-config-application-yaml; owner rule of 2026-11-23, tasks/blockers.md
+      entry of 2026-12-16.)
 
   - id: add-security-hooks
     phase: 9

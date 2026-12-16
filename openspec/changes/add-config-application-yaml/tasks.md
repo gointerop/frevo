@@ -433,6 +433,10 @@ reads `APPROVED`.
   `add-cds-hooks`), citing the owner rule of 2026-11-23 as recorded in
   `tasks/blockers.md` (entry of 2026-12-16, "the owner rule of 2026-11-23,
   recorded").
+  Partly done: the two questions of `docs/capabilities/config.md` are answered and
+  the `tasks/graph.yaml` notes of the twelve owning changes are added. Still owed,
+  after task 6: the scenario IDs and status of the configuration rows of
+  `docs/inventory.md` (the generator would overwrite them; it must emit them).
 - [ ] **26. Keep `keys.md` reachable after archiving.** `config.key.001`
   links `../../keys.md`, which stops resolving when the delta is promoted to
   `openspec/specs/config/spec.md`. Before `openspec archive`, rewrite that
