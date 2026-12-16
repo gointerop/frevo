@@ -6865,3 +6865,85 @@ output through the logging system, which this change does not port:
   before the context; `spring.main.*` is owned by `add-server-skeleton`.
 Each needs a scenario with recorded cases, or a `DEV` entry naming Frevo's fixed console
 form; none is in the record, and no existing test or case sets these keys.
+
+## 2026-12-16 - `add-config-application-yaml` - task 22: config.perf.001 and .002 miss their budgets; the bench's counting allocator owes an ADR
+
+**Raised by** the implementer of task 22, at `7f937a1` (bench, fixture and
+workloads) and the commit after it (records). Box 22 is **not** ticked.
+
+**Done.** `crates/frevo-config/benches/config_micro.rs` (`cargo bench -p
+frevo-config --bench config_micro`), the `config-load-packaged` and
+`config-get` workloads in `bench/micro/workloads.yaml`, the 120-line fixture
+`bench/micro/fixtures/config-all-keys.yaml` (the `config.key.005` corpus
+values, nested; it activates the packaged `cds` and `elastic` profiles so all
+three packaged files load), and both rows in `bench/micro/results.json` and
+`bench/micro/baseline.json`, written by the bench binary, not typed in.
+Recorded in the reference environment of `bench/targets.md` (Docker Desktop on
+Windows, `rust:1-bookworm`; the VM now reports 24 CPUs, not the 12 the
+targets name, and other containers were running), from a clean tree at
+`7f937a1`, five cold runs per recording. CI does not run `bench/`; following
+the repository's convention (`bench/micro/README.md`, "The baseline"), the
+first baseline is recorded on the change branch when the workloads land.
+`record.rs` now writes `environment` on every row, because these rows are
+Linux and the earlier `model-*`/`path-*` rows are Windows.
+
+**Measured** (median of five cold-run medians; `results.json` / `baseline.json`):
+
+| Workload | results | baseline | Budget | |
+|---|---:|---:|---|---|
+| `config-load-packaged` | 14.46 ms | 14.84 ms | <= 5 ms (config.perf.001) | **fails, ~2.9x** |
+| `config-get` | 10.8 ns, 0 allocations in 13,172,736 reads | 10.8 ns | <= 5 ns, zero allocations (config.perf.002) | **fails on time, ~2.2x**; allocations pass |
+| regression (config.perf.003) | | | <= baseline x 1.10 | passes |
+
+`cargo test -p frevo-config`: everything passes except
+`loading_the_packaged_configuration_is_within_5_ms` and
+`reading_a_bound_value_is_within_5_ns_and_allocates_nothing`, which fail on
+the measured medians above. The tests and the budgets are unchanged.
+
+**Where the load time goes** (`cargo bench -p frevo-config --bench
+config_micro -- --no-write --diagnose`, 21 samples): `sources::assemble`
+0.07 ms; `config_data::load` 12.2 ms; `PropertySources::environment` 0.7 ms;
+`startup::start` 1.5 ms (`binder::bind_all` 1.5 ms of it). Parsing the
+packaged `application.yaml` alone (`yaml::load`) is 0.32 ms, so YAML is not the
+cost. `perf` attributes most of the time to
+`sources::mapped::ConfigurationPropertySource::new` and `::get`, and under
+them `ConfigurationPropertyName`'s `Display`, `to_string_format`,
+`java_hash`, `element_units` and `ElementsParser::parse`: the mapped view of a
+source (every name parsed and mapped) is rebuilt for each bind during config
+data processing (`config_data/mod.rs:341`, `:680`, `config_data/bind.rs:266`,
+`:364`, `placeholder/mod.rs:145`), rather than built once per source and
+shared.
+
+**Where the read time goes.** `config-get` uses the only read path the crate
+has, `BoundProperties::bean("hapi.fhir")` then `BeanValue::get("default-page-size")`:
+a linear search over the nine beans and then over `AppProperties`'
+descriptor with string comparisons. design.md section 10 promises "a typed,
+immutable `Config` with one accessor per descriptor property"; no task in
+`tasks.md` builds it, and that accessor (or a property index resolved once)
+is what would make the read a field read.
+
+**Unsafe.** Counting allocations for config.perf.002 needs a global
+allocator, which in Rust is `unsafe impl GlobalAlloc`. The bench target
+(not the library, which keeps `#![forbid(unsafe_code)]`) has one, forwarding
+to `System` with a relaxed counter, with `// SAFETY:` comments and a
+self-check that the counter counts a known allocation before a zero is
+recorded. Constitution section 5 is met; the implementer rule also asks for an
+ADR, which cannot be written on a `change/*` branch.
+
+**Decisions needed.**
+
+1. A task (or tasks) to make the load meet 5 ms: build each source's mapped
+   view once and share it across config data processing, binding and the
+   reads. This is implementation work in `frevo-config` beyond task 22, and it
+   is the owner's or lead's to schedule; the oracle suite guards behaviour.
+2. A task to build design.md section 10's typed accessors (or a resolved
+   property index) so that `config-get` reads a field; until then the
+   workload measures the name lookup. Alternatively, confirm that the
+   workload should measure the name lookup and the proposer revisits the 5 ns
+   budget (the budget is not changed here).
+3. An ADR on a `chore/*` branch for the bench-only counting allocator, or a
+   ruling for a different way to count (a dev-dependency such as
+   `stats_alloc`, which would also need approval).
+
+Re-run `cargo bench -p frevo-config --bench config_micro` (and with
+`-- --out bench/micro/baseline.json`) after 1 and 2, then tick box 22.
