@@ -7,8 +7,8 @@ promotes into `openspec/specs/config/spec.md`:
 
 | Capability | Delta file | Scenarios |
 |---|---|---:|
-| `config` | [`specs/config/spec.md`](specs/config/spec.md) | 232 |
-| **Total** | | **232** |
+| `config` | [`specs/config/spec.md`](specs/config/spec.md) | 300 |
+| **Total** | | **300** |
 
 [`keys.md`](keys.md) is normative for the four scenarios that reference its
 tables (`config.key.001`, `.003`, `.004`, `.011`) and is otherwise the key
@@ -32,26 +32,26 @@ contiguous.
 
 | Area | What it covers | IDs | Count |
 |---|---|---|---:|
-| `config.dump` | the effective-configuration document and `frevo-config effective` | `001`-`006` | 6 |
-| `config.source` | packaged files, locations, imports, `optional:`, precedence across source kinds, JVM option variables, `/app/extra-classes/`, location syntax | `001`-`030` | 30 |
-| `config.yaml` | YAML structure, YAML 1.1 scalar resolution, flattening, YAML errors | `001`-`016` | 16 |
-| `config.properties` | `.properties` syntax | `001`-`007` | 7 |
-| `config.profile` | profiles, profile files and documents, the packaged `cds` and `elastic` profiles, `on-cloud-platform`, profile-name validation | `001`-`018` | 18 |
-| `config.env` | environment-variable name mapping | `001`-`014` | 14 |
-| `config.args` | command-line arguments, `spring.application.json` | `001`-`012` | 12 |
-| `config.placeholder` | `${...}` resolution, lenient and strict, `random.*`, JVM system properties | `001`-`013` | 13 |
+| `config.dump` | the effective-configuration document and `frevo-config effective` | `001`-`007` | 7 |
+| `config.source` | packaged files, locations, imports, `optional:`, precedence across source kinds, JVM option variables, `/app/extra-classes/`, location syntax | `001`-`040` | 40 |
+| `config.yaml` | YAML structure, YAML 1.1 scalar resolution, flattening, YAML errors | `001`-`025` | 25 |
+| `config.properties` | `.properties` syntax | `001`-`012` | 12 |
+| `config.profile` | profiles, profile files and documents, the packaged `cds` and `elastic` profiles, `on-cloud-platform`, profile-name validation | `001`-`027` | 27 |
+| `config.env` | environment-variable name mapping | `001`-`016` | 16 |
+| `config.args` | command-line arguments, `spring.application.json` | `001`-`015` | 15 |
+| `config.placeholder` | `${...}` resolution, lenient and strict, `random.*`, JVM system properties | `001`-`020` | 20 |
 | `config.relaxed` | relaxed property-name matching | `001`-`008` | 8 |
-| `config.coerce` | value conversion and empty-value handling | `001`-`027` | 27 |
-| `config.collection` | lists, sets and maps across sources | `001`-`006` | 6 |
-| `config.object` | when nested objects exist | `001`-`005` | 5 |
-| `config.unknown` | unknown, unbound, setter-less and not-yet-wired keys | `001`-`008` | 8 |
-| `config.error` | failure output and early exit | `001`-`010` | 10 |
-| `config.read` | keys the starter reads by name | `001`-`008` | 8 |
-| `config.gate` | the starter's bean conditions and HAPI's `scheduling_disabled` | `001`-`024` | 24 |
+| `config.coerce` | value conversion and empty-value handling | `001`-`037` | 37 |
+| `config.collection` | lists, sets and maps across sources | `001`-`008` | 8 |
+| `config.object` | when nested objects exist | `001`-`006` | 6 |
+| `config.unknown` | unknown, unbound, setter-less and not-yet-wired keys | `001`-`009` | 9 |
+| `config.error` | failure output and early exit | `001`-`013` | 13 |
+| `config.read` | keys the starter reads by name | `001`-`010` | 10 |
+| `config.gate` | the starter's bean conditions and HAPI's `scheduling_disabled` | `001`-`027` | 27 |
 | `config.key` | every key's defaults and round-trips; the inventory | `001`-`012` | 12 |
 | `config.oracle` | the `config-roundtrip` harness | `001`-`005` | 5 |
 | `config.perf` | load and access budgets | `001`-`003` | 3 |
-| **Total** | | | **232** |
+| **Total** | | | **300** |
 
 ## Revision after the owner's rulings of 2026-11-22
 
@@ -198,12 +198,56 @@ place**, keeping their subject:
 `config.oracle.001`'s record count is updated (453 cases). `DEBT-0022`'s cost
 now names the two splits that stop HAPI from starting (F-15, F-16).
 
+## Revision of 2026-12-16: behaviour implemented before it was specified
+
+**68 IDs were added**, each at the end of its area, none renumbered: the
+HAPI behaviour that tasks 7 and 9 to 19 implemented and recorded in
+`tasks/blockers.md` ("findings from task 7" to "findings from task 19"), one
+scenario for each owner-approved deviation `DEV-0034` to `DEV-0038`, and
+three YAML differences that are fixed (tasks 28 to 30):
+
+| Area | New IDs | Subject |
+|---|---|---|
+| `config.dump` | `007` | logging settings (`DEV-0035`) |
+| `config.source` | `031`-`040` | URL locations (`DEV-0034`), `env:`, `on-not-found`, extension matching, unknown schemes, empty list elements, `spring.config.name`, wildcard rules, duplicate resources, `_JAVA_OPTIONS` |
+| `config.yaml` | `017`-`025` | residual scanner differences (`DEV-0038`); tabs, `'a'#c`, `\/` (fixed); inline merge keys, keys inside sequences, empty keys, explicit tags, nesting depth |
+| `config.properties` | `008`-`012` | `!---` and comment prefixes, `[]` keys, ISO-8859-1, malformed `\u`, origin columns |
+| `config.profile` | `019`-`027` | `on-cloud-platform: none`, invalid activation values, inactive documents, expressions, includes, indexed lists, the environment's name check, groups, name characters |
+| `config.env` | `015`, `016` | `HashMap` name order, names with no element |
+| `config.args` | `013`-`015` | JVM refusals (`DEV-0037`), relaxed `spring.application.json` lookup, Jackson details |
+| `config.placeholder` | `014`-`020` | configuration-data values, inactive documents, bind failures, strict environment reads, the escape-character property, `random.*`, non-text values |
+| `config.coerce` | `028`-`037` | primitives, blank text, integer text, numbers to `Boolean` and integers, enums, list elements, `byte[]`, `Duration`, JSON and tagged values |
+| `config.collection` | `007`, `008` | map entries across sources, empty values and `null` elements |
+| `config.object` | `006` | a value at a bean's own prefix |
+| `config.unknown` | `009` | names beneath a `String` (`DEV-0036`) |
+| `config.error` | `011`-`013` | name and group fields, bean failure order, when the `INFO` line is written |
+| `config.read` | `009`, `010` | each condition re-reads its key; the two reads not made with every version gate off |
+| `config.gate` | `025`-`027` | `containsProperty` first, `custom-bean-packages` twice, Unicode case folding |
+
+**3 scenarios were edited in place**, keeping their subject:
+`config.profile.014` (narrowed to real platforms; `none` is
+config.profile.019), `config.gate.002` (`fhir-r4b` is a name comparison, task
+18 item 1) and `config.relaxed.007` (`DEV-0032`'s output form and its reach
+into reads and conditions; the entry's wording is the owner's). The
+requirement sentence of "Value conversion" now excludes primitives
+(config.coerce.028). design.md section 3.1's row 2 was wrong (the JSON ranks
+below the arguments wherever it came from, task 10 item 1) and is corrected;
+the delta's scenarios already agreed with HAPI.
+
+Every new scenario ends with an "oracle:" clause (the notation comment of
+the delta). Their cases are owed by task 27.
+
 ## Scenarios that carry a register entry
 
 | Entry | Scenarios |
 |---|---|
-| `DEV-0031` — `configtree:`, `.xml`, `on-cloud-platform` (narrowed) | `config.source.020`, `config.profile.014` |
-| `DEV-0032` — two non-kebab spellings in one source | `config.relaxed.007` |
+| `DEV-0031` — `configtree:`, `.xml`, `on-cloud-platform` for a real platform (narrowed again 2026-12-16: `none` matches HAPI) | `config.source.020`, `config.profile.014` |
+| `DEV-0032` — two non-kebab spellings in one source | `config.relaxed.007`, `config.args.014` |
+| `DEV-0034` — URL locations other than `file:` and `classpath:` refused | `config.source.031` |
+| `DEV-0035` — logging settings do not change the console output | `config.dump.007` |
+| `DEV-0036` — names beneath a `String` property bind nothing | `config.unknown.009` |
+| `DEV-0037` — JVM start refusals not reproduced | `config.args.013` |
+| `DEV-0038` — residual differences from SnakeYAML's scanner | `config.yaml.017` |
 | `DEV-0033` — failure output keeps only the config-related lines (no stack frames, no other log lines, no logback status lines); owner approved 2026-11-22; replacement text restated after the fourth review, still to be applied to `docs/deviations.md` | `config.dump.006`, `config.error.007`, `config.error.008`, `config.error.009`, `config.oracle.003` |
 | `DEBT-0022` — named reads split from binding | `config.read.002`, `config.read.005`, `config.gate.006`, `config.gate.007` |
 | `DEBT-0023` — empty `fhir_version` selects DSTU2 | `config.gate.003` |

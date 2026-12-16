@@ -453,3 +453,63 @@ reads `APPROVED`.
   `openspec/specs/config/spec.md`. `grep -n 'design\.md\|keys\.md'
   openspec/specs/config/spec.md` after the archive lists no bare relative
   reference.
+
+## Phase E — behaviour specified after implementation (revision of 2026-12-16)
+
+The delta now states the HAPI behaviour that tasks 7 and 9 to 19 implemented
+without a scenario (`tasks/blockers.md`, entries "findings from task 7" to
+"findings from task 19"), the five owner-approved deviations `DEV-0034` to
+`DEV-0038`, and three YAML differences that are fixed rather than
+registered. Task 27 is `oracle-builder` work and comes first; tasks 28 to 31
+are `implementer` work.
+
+- [ ] **27. Record the new cases and write their tests.** One
+  `harness/config-roundtrip/cases/` case per new scenario with a
+  configuration (several where a scenario groups variants, suffixed `-b`,
+  `-c`, …), recorded on both runners as task 2's are: config.dump.007;
+  config.source.031-.040; config.yaml.017-.025; config.properties.008-.012;
+  config.profile.019-.027; config.env.016 (config.env.015 is source-derived:
+  its test checks `src/sources/testdata/getenv-order.jsonl`); config.args.013
+  -.015; config.placeholder.014-.020; config.coerce.028-.037;
+  config.collection.007, .008; config.object.006; config.unknown.009;
+  config.error.011-.013; config.gate.025-.027; and the new clauses of
+  config.profile.014, config.gate.002 and config.relaxed.007. The cases of
+  config.dump.007, config.source.031, config.unknown.009, config.args.013
+  and config.yaml.017 record HAPI's result and assert the documented Frevo
+  result (`DEV-0035`, `DEV-0034`, `DEV-0036`, `DEV-0037`, `DEV-0038`), each
+  test carrying the entry's ID. Tests in `crates/frevo-config/tests/`, one
+  `// covers:` tag per scenario. Any record that contradicts a THEN clause
+  goes to `tasks/blockers.md` and the delta is corrected before task 31.
+- [ ] **28. Refuse tabs as SnakeYAML does.** In the event adapter, fail with
+  SnakeYAML's `while scanning for the next token` / `found character '\t(TAB)'
+  that cannot start any token. (Do not use \t(TAB) for indentation)` and the
+  tab's mark wherever SnakeYAML skips only spaces and yaml-rust2 accepts the
+  tab: before the first key of a line at column 1 (`<TAB>key: 1`), after a
+  quoted scalar, after a flow indicator. Remove the tab item from the
+  `events.rs` module documentation. Satisfies config.yaml.018.
+- [ ] **29. Accept a comment directly after a quoted scalar.** `'a'#c` and
+  `"a"#c` parse as the scalar `a` and a comment, as SnakeYAML scans them.
+  Satisfies config.yaml.019.
+- [ ] **30. Refuse the escape `\/`.** A double-quoted scalar holding `\/` fails
+  with `while scanning a double-quoted scalar`, `found unknown escape
+  character /(47)` and SnakeYAML's two marks; the accepted escapes are
+  exactly SnakeYAML's `ESCAPE_REPLACEMENTS` and `ESCAPE_CODES`. Satisfies
+  config.yaml.020.
+- [ ] **31. Reconcile with the records.** Make every test of task 27 pass.
+  Known points to check against the record: the JVM's text of the
+  `ClassCastException` and `NullPointerException` of config.yaml.022 (Frevo
+  writes `class <K> cannot be cast to class java.lang.String` with no module
+  clause, and an empty NPE message); the output form of the escape-character
+  failures of config.placeholder.018, which HAPI throws before logging is
+  configured; the `StackOverflowError` of config.placeholder.016; the
+  failure texts of config.error.011, config.gate.026 and config.profile.026,
+  which were read from the sources and not recorded. Satisfies the scenarios
+  of task 27.
+- [ ] **32. Re-read per condition; skip the two reads with no version gate.**
+  Record the cases of config.read.009 and .010 (oracle-builder, with tests
+  first), then change `src/startup/` so that each condition reads its key
+  again, as HAPI does (`random.*` drawn afresh per condition), and so that with
+  every version gate off `hapi.fhir.custom-bean-packages` and
+  `scheduling_disabled` are not read, as HAPI's real `Application` does not
+  read them (`tasks/blockers.md`, task 18 items 5 and 9). Satisfies
+  config.read.009, .010.

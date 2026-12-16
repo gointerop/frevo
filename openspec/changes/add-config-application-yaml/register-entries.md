@@ -22,6 +22,41 @@ ruling: no `DEV` entry for matching HAPI).
 
 ---
 
+## Proposed changes of 2026-12-16 (for the owner; not yet applied)
+
+`DEV-0034` to `DEV-0038` are in `docs/deviations.md` as the owner approved
+them and need no change. Two existing entries no longer describe what the
+delta specifies; the proposer does not edit `docs/deviations.md`, so the
+wording below is a proposal for the coordinator and the owner.
+
+**`DEV-0031`, narrowed to the real platforms** (config.profile.014, .019).
+Replace the title, item (3) of **HAPI 8.12.0 behaviour**, the last sentence
+of **Chosen behaviour** and the `on-cloud-platform` sentences of
+**Rationale** and **Normalizer impact**:
+
+- Title: `configtree:` and `.xml` configuration locations fail loudly;
+  `on-cloud-platform` for a real platform never matches
+- (3): Documents with `spring.config.activate.on-cloud-platform` naming a real
+  platform (`kubernetes`, `cloud_foundry`, `heroku`, `sap`, `nomad`,
+  `azure_app_service`), activated when Spring Boot detects that platform or
+  `spring.main.cloud-platform` enforces it. `on-cloud-platform: none` is not
+  part of this entry: Frevo activates it, as HAPI does, when no platform is
+  enforced or detected, with HAPI's detection rules (config.profile.019).
+- Chosen behaviour, last sentence: An `on-cloud-platform` document for a real
+  platform never activates, whatever is detected or enforced.
+
+**`DEV-0032`, scope and output form** (config.relaxed.007, config.args.014).
+Add config.args.014 to **Scenario IDs**, and to **Chosen behaviour**: the
+failure is also raised wherever a named read, a gate's condition or the
+`spring.application.json` lookup meets two such spellings in one source
+(HAPI's `ConfigurationPropertySourcesPropertyResolver` ignores the exception
+of the relaxed lookup and falls back to a literal one); the report is
+written in the run-failed form (`ERROR … Application run failed`, a blank
+line, the report as the only exception lines, with no class name and no
+`WARN` or `INFO` line), with the process id and application name when met
+during context refresh and without them when met while the environment is
+prepared.
+
 ## `docs/deviations.md`
 
 ```markdown

@@ -43,6 +43,17 @@ such scenarios state (config.key.001-.003, config.object.005) are the
 binder's output for those sources, not the configuration of a running HAPI
 server.
 
+Every scenario added on 2026-12-16 (config.dump.007 and the IDs after each
+area's last earlier one) ends with an "oracle:" clause that says how its
+expected values are established: "recordable" means a `config-roundtrip`
+case of that ID, recorded from the pinned image as every other case is, and
+"cases owed (task 27)" that the case is still to be recorded; a scenario
+that cites a `DEV-` entry is recorded and asserts Frevo's documented result
+instead of equality; "source-derived" names the pinned source a value was
+read from where no record can carry it. Until its case is recorded, a value
+in such a scenario stands as read from the pinned sources, and a record that
+disagrees corrects the scenario, as the O-1 to O-13 findings did.
+
 Unless a scenario says otherwise, the working directory contains only the
 files the scenario names, no `SPRING_*`, `HAPI_*` or `hapi.*` environment
 variable is set, no argument is given, and the packaged files of
@@ -161,6 +172,28 @@ oracle.
   is prepared, before the application context exists (config.error.008's
   pre-context failures: 2 lines in each of the other 396). The oracle strips
   and counts them on the HAPI side (config.oracle.003, `DEV-0033`)
+
+#### Scenario: [config.dump.007] logging settings do not change Frevo's console output
+
+- **WHEN** a source sets `logging.pattern.console`, `logging.pattern.level`,
+  `logging.pattern.dateformat`, `logging.pattern.correlation`,
+  `logging.threshold.console`, `logging.charset.console`, `logging.level.*`
+  or `logging.config`, or `JAVA_TOOL_OPTIONS` defines their system-property
+  forms (`-DCONSOLE_LOG_PATTERN=…`, `-DLOG_LEVEL_PATTERN=…`, …), or `debug:
+  true` or `--debug` is given
+- **THEN** Frevo's output, whether it starts or fails, is the output it writes
+  without them: the console form of config.error.008, the `INFO` line where
+  config.error.008's table has one, and nothing silenced (`DEV-0035`: HAPI's
+  lines take the configured pattern, `logging.level.root: off` silences the
+  failure report, an invalid level or a missing `logging.config` file fails
+  the start, and `debug` prints the condition-evaluation report in place of
+  the `INFO` line)
+- **AND** for example config.gate.005's configuration with `logging.level.root:
+  off` prints config.gate.005's lines and exits `1`, where HAPI exits `1` with
+  no failure report
+- **AND** oracle: `config-roundtrip`, recordable; the case records HAPI's
+  result and asserts Frevo's documented output instead of equality
+  (`DEV-0035`)
 
 ### Requirement: Configuration sources and locations
 
@@ -518,6 +551,151 @@ treating the starter's packaged files as the `classpath:` location.
   (config.source.003); the oracle, running the image's launcher, confirms the
   class-path order
 
+#### Scenario: [config.source.031] URL locations other than file: and classpath: are refused
+
+- **WHEN** a location or import is a URL with another protocol the JVM knows
+  (`--spring.config.import=http://host/a.yaml`, or `https:`, `jar:`, `ftp:`,
+  `nested:`), with or without `optional:`
+- **THEN** Frevo fails to start with the run-failed output of config.error.007
+  whose exception lines end with `java.lang.IllegalStateException: Config data
+  resource 'URL [http://host/a.yaml]' is not supported: Frevo reads file: and
+  classpath: resources only` (`DEV-0034`: HAPI fetches the resource, and skips
+  a missing one when the location is optional or a directory)
+- **AND** oracle: `config-roundtrip`, recordable; the case records HAPI's
+  result and asserts Frevo's documented failure instead of equality
+  (`DEV-0034`)
+
+#### Scenario: [config.source.032] env: locations load a variable's content
+
+- **WHEN** `SPRING_CONFIG_IMPORT=env:EXTRA` and `EXTRA` holds the text
+  `hapi.fhir.default_page_size=5`
+- **THEN** `default-page-size` = `5`: the content is read as a `.properties`
+  document (`SystemEnvironmentConfigDataLocationResolver`)
+- **AND** with `SPRING_CONFIG_IMPORT=env:EXTRA[.yaml]` and `EXTRA` holding
+  `hapi.fhir.default_page_size: 6` it is `6`
+- **AND** with `EXTRA` unset Frevo fails to start with the failure-analysis
+  output of config.error.002 whose description is `Config data location
+  'env:EXTRA' does not exist`, and `optional:env:EXTRA` starts
+- **AND** `env:EXTRA[.txt]` fails with the run-failed output of
+  config.error.007 whose exception lines end with
+  `java.lang.IllegalStateException: File extension 'txt' is not known to any
+  PropertySourceLoader`
+- **AND** oracle: `config-roundtrip`, recordable; cases owed (task 27)
+
+#### Scenario: [config.source.033] spring.config.on-not-found
+
+- **WHEN** `--spring.config.on-not-found=ignore` (matched leniently, so
+  `IGNORE` and `Ignore` too) and a mandatory location, import or directory is
+  missing (config.source.008, .016, .028)
+- **THEN** Frevo starts, each missing location or resource being a no-op as
+  if it were `optional:`
+- **AND** `fail` is the default behaviour; any other value
+  (`--spring.config.on-not-found=maybe`) fails to start with the
+  failure-analysis output of config.error.002: `Failed to bind properties
+  under 'spring.config.on-not-found' to
+  org.springframework.boot.context.config.ConfigDataNotFoundAction:`,
+  `Value: "maybe"`, `Origin: "spring.config.on-not-found" from property source
+  "commandLineArgs"`, a `Reason:` that is the enum conversion failure of
+  config.coerce.018 for that type, and the enum action listing `FAIL` and
+  `IGNORE`
+- **AND** oracle: `config-roundtrip`, recordable; cases owed (task 27)
+
+#### Scenario: [config.source.034] the file extension is matched case-insensitively, without a check for the dot
+
+- **WHEN** `SPRING_CONFIG_IMPORT` is `x.YAML`, `conf/fooyaml` or `yaml`
+- **THEN** `x.YAML` loads `./x.yaml`, and `conf/fooyaml` loads
+  `./conf/fo.yaml` (the loader's extension and one more character are cut
+  off, then `.yaml` appended)
+- **AND** `yaml` fails to start with the run-failed output of config.error.007
+  whose exception lines are `java.lang.IllegalStateException: Unable to load
+  config data from 'yaml'` and `Caused by:
+  java.lang.StringIndexOutOfBoundsException: begin 0, end -1, length 4`
+- **AND** oracle: `config-roundtrip`, recordable; cases owed (task 27)
+
+#### Scenario: [config.source.035] a location with an unknown scheme is a relative file name
+
+- **WHEN** `SPRING_CONFIG_IMPORT=foo:bar.yaml` and `./foo:bar.yaml` sets
+  `hapi.fhir.max_page_size: 7`
+- **THEN** `max-page-size` = `7`: only `classpath:` and the JVM's own URL
+  protocols are URLs (`file:`, and those of config.source.031)
+- **AND** oracle: `config-roundtrip`, recordable; cases owed (task 27)
+
+#### Scenario: [config.source.036] empty elements of a location list
+
+- **WHEN** `--spring.config.location=a.yaml,` (an initial location list with an
+  empty element)
+- **THEN** Frevo fails to start with the run-failed output of config.error.007
+  whose only exception line is `java.lang.NullPointerException`
+- **AND** in a document's `spring.config.import: a.yaml,` the empty element is
+  dropped and `a.yaml` is imported
+- **AND** an empty `--spring.config.location=` binds an empty list: no
+  location at all, not the defaults, so the packaged files are not loaded and
+  Frevo fails to start as config.gate.005 does
+- **AND** oracle: `config-roundtrip`, recordable; cases owed (task 27)
+
+#### Scenario: [config.source.037] invalid and empty spring.config.name
+
+- **WHEN** `--spring.config.name=a*`
+- **THEN** Frevo fails to start with the run-failed output of config.error.007
+  whose exception lines are `java.lang.IllegalArgumentException: Unable to
+  instantiate factory class
+  [org.springframework.boot.context.config.StandardConfigDataLocationResolver]
+  for factory type
+  [org.springframework.boot.context.config.ConfigDataLocationResolver]`,
+  `Caused by: java.lang.reflect.InvocationTargetException` and `Caused by:
+  java.lang.IllegalStateException: Config name 'a*' cannot contain '*'`
+- **AND** with an empty `--spring.config.name=` a directory location matches
+  no file: `./application.yaml` is not loaded
+- **AND** oracle: `config-roundtrip`, recordable; cases owed (task 27)
+
+#### Scenario: [config.source.038] wildcard location rules
+
+- **WHEN** a location of config.source.029's form is used
+- **THEN** subdirectories whose names start with `..` are skipped, and those
+  starting with one `.` (`.hidden`) are listed
+- **AND** a wildcard location that is not `optional:` and matches no
+  subdirectory fails to start with the failure-analysis output of
+  config.error.002 whose description is `Config data location '<location>'
+  does not exist`
+- **AND** a `classpath*:` location fails with the run-failed output of
+  config.error.007 whose exception lines end with `Location '<location>'
+  cannot use classpath wildcards`, and a pattern that does not end in `*/`
+  (`file:./conf/*x/`) with `Location '<location>' must end with '*/'`
+- **AND** oracle: `config-roundtrip`, recordable; cases owed (task 27)
+
+#### Scenario: [config.source.039] the same resource named twice loads once
+
+- **WHEN** `--spring.config.location=file:./a.yaml,file:./b.yaml,file:./a.yaml
+  --hapi.fhir.fhir_version=R4`, `a.yaml` setting `default_page_size: 1` and
+  `b.yaml` setting it to `2`
+- **THEN** `default-page-size` = `2`: the second `file:./a.yaml` is the same
+  resource and is not loaded again
+- **AND** resources are equal by their underlying file, so with
+  `/app/extra-classes/x.yaml` present `classpath:/x.yaml` and
+  `file:/app/extra-classes/x.yaml` are the same resource
+- **AND** oracle: `config-roundtrip`, recordable; cases owed (task 27)
+
+#### Scenario: [config.source.040] _JAVA_OPTIONS and the JVM option variables' edge cases
+
+- **WHEN** `_JAVA_OPTIONS=-Dhapi.fhir.default_page_size=8` with the variables of
+  config.source.023 also defining it
+- **THEN** `default-page-size` = `8`: the JVM reads `_JAVA_OPTIONS` after
+  `JDK_JAVA_OPTIONS`, `JAVA_TOOL_OPTIONS` and the ENTRYPOINT's own `-D`
+  options, so it wins over all three, and standard error ends with `Picked up
+  _JAVA_OPTIONS: <value>` after the notices of config.source.023
+- **AND** the ENTRYPOINT's `-Dloader.path` and the JVM's `java.class.path`
+  override a definition of either name in `JAVA_TOOL_OPTIONS` or
+  `JDK_JAVA_OPTIONS` (config.placeholder.012, .013)
+- **AND** a variable set to the empty string still prints its notice; `-D=v`
+  defines the empty name; tokens are separated by C `isspace` characters,
+  `\v` and `\f` included
+- **AND** an unmatched quote stops the start with exit status `1`: in
+  `JAVA_TOOL_OPTIONS` or `_JAVA_OPTIONS` standard error has `Unmatched quote in
+  <NAME>`, then the two `Error: …` lines the JVM prints; in `JDK_JAVA_OPTIONS`
+  it has `Error: Unmatched quote in environment variable JDK_JAVA_OPTIONS`
+  and no later notice
+- **AND** oracle: `config-roundtrip`, recordable; cases owed (task 27)
+
 ### Requirement: YAML documents
 
 `frevo-config` SHALL read YAML with the document structure and the YAML 1.1
@@ -679,6 +857,121 @@ and SHALL flatten it into properties the way Spring's `YamlProcessor` does.
 
   ```
 
+#### Scenario: [config.yaml.017] residual differences from SnakeYAML's YAML 1.1 scanner
+
+- **WHEN** a plain scalar holds U+0085, U+2028 or U+2029; or a YAML syntax
+  error falls on a line longer than SnakeYAML's 1023-character reader window;
+  or the parser fails in a way that has no SnakeYAML mapping
+- **THEN** Frevo scans these characters by YAML 1.2's rules (not as line
+  breaks), cuts the error snippet only by the 75-character rule, and reports
+  an unmapped failure in the parser's own text in SnakeYAML's layout of
+  config.yaml.003 (`DEV-0038`: SnakeYAML breaks lines at the three characters,
+  cuts the snippet at its window and has a message for every scanner
+  failure)
+- **AND** the tab, comment and `\/` cases of config.yaml.018 to .020 are not
+  part of this: they match SnakeYAML
+- **AND** oracle: `config-roundtrip`, recordable; the case records HAPI's
+  result and asserts Frevo's documented one instead of equality (`DEV-0038`)
+
+#### Scenario: [config.yaml.018] a tab where SnakeYAML looks for the next token is refused
+
+- **WHEN** a tab stands where SnakeYAML's scanner skips only spaces: before
+  the first token of a line (`<TAB>hapi:` at column 1, or tab indentation),
+  after `:` (`key:<TAB>value`), after a quoted scalar (`a: 'x'<TAB>`), or after
+  a flow indicator (`[<TAB>a]`, `{a: 1,<TAB>b: 2}`)
+- **THEN** Frevo fails to start with the run-failed output of config.error.007
+  whose lines after `Application run failed` and its blank line are, in the
+  form of config.yaml.003, `while scanning for the next token`, `found
+  character '\t(TAB)' that cannot start any token. (Do not use \t(TAB) for
+  indentation)` (a literal backslash and `t`), the mark line ` in 'reader',
+  line L, column C:` of the tab, the echoed source line, the caret line and a
+  final blank line
+- **AND** a tab inside or after a plain scalar, inside a quoted scalar, in a
+  comment or in a block scalar's content is accepted, as in SnakeYAML
+- **AND** oracle: `config-roundtrip`, recordable; cases owed (task 27)
+
+#### Scenario: [config.yaml.019] a comment directly after a quoted scalar is accepted
+
+- **WHEN** `./application.yaml` holds `hapi.fhir.server_address: 'a'#c` (or
+  `"a"#c`), with no space before `#`
+- **THEN** Frevo starts and `hapi.fhir.server-address` = `"a"`
+- **AND** oracle: `config-roundtrip`, recordable; case owed (task 27)
+
+#### Scenario: [config.yaml.020] the escape \/ is refused
+
+- **WHEN** `./application.yaml` holds `hapi.fhir.server_address: "a\/b"`
+- **THEN** Frevo fails to start with the run-failed output of config.error.007
+  whose lines are, in the form of config.yaml.003, `while scanning a
+  double-quoted scalar`, the mark of the opening `"`, `found unknown escape
+  character /(47)`, the mark of the `/`, and a final blank line
+- **AND** the escapes SnakeYAML accepts are `0 a b t <TAB> n v f r e <SPACE> "
+  \ N _ L P`, `x` with two, `u` with four and `U` with eight hexadecimal digits,
+  and an escaped line break
+- **AND** oracle: `config-roundtrip`, recordable; case owed (task 27)
+
+#### Scenario: [config.yaml.021] keys of an inline merge source are origin-tracked
+
+- **WHEN** a mapping merges an inline mapping (`m: {a: 2, <<: {a: 1}}`), as
+  opposed to an alias (config.yaml.009)
+- **THEN** the merged key `a` is never equal to the mapping's own key `a`
+  (it keeps its origin, the own key does not), so both entries are kept and
+  the later one wins when flattened: `m.a` is `1` for `{a: 2, <<: {a: 1}}`
+  and `2` for `{<<: {a: 1}, a: 2}`
+- **AND** with aliases the merge follows `SafeConstructor`: own keys win over
+  merged ones, earlier sources over later ones (`<<: [*a, *b]`)
+- **AND** a merge value that is a scalar fails with `expected a mapping or list
+  of mappings for merging, but found scalar`, and a sequence element that is
+  not a mapping with `expected a mapping for merging, but found sequence`
+- **AND** oracle: `config-roundtrip`, recordable; cases owed (task 27)
+
+#### Scenario: [config.yaml.022] a mapping inside a sequence needs text keys
+
+- **WHEN** a mapping that is an element of a sequence has a key that is not a
+  `java.lang.String` after construction: an integer or a boolean
+  (`l: [{1: a}]`), or a key merged in from an inline source
+  (`l: [{<<: {a: 1}}]`, config.yaml.021)
+- **THEN** Frevo fails to start with the run-failed output of config.error.007
+  whose exception line is the `java.lang.ClassCastException` that Spring's
+  flattening throws: `class <key class> cannot be cast to class
+  java.lang.String`, followed by the module clause the JVM appends, as the
+  record shows it
+- **AND** a `null` key there (`l: [{~: a}]`) fails with a
+  `java.lang.NullPointerException` line, as the record shows it
+- **AND** oracle: `config-roundtrip`, recordable; cases owed (task 27); the
+  exact JVM texts are taken from the record
+
+#### Scenario: [config.yaml.023] empty and whitespace-only keys contribute no prefix
+
+- **WHEN** a key is empty or only whitespace (`"": {hapi.fhir.max_page_size: 3}`,
+  `" ": {…}`)
+- **THEN** it adds no element to the names beneath it (`StringUtils.hasText`),
+  so `max-page-size` = `3`
+- **AND** oracle: `config-roundtrip`, recordable; cases owed (task 27)
+
+#### Scenario: [config.yaml.024] explicit tags
+
+- **WHEN** a value carries `!!binary`, `!!set`, `!!omap`, `!!pairs` or
+  `!!timestamp`
+- **THEN** it is constructed as SafeConstructor constructs it (`byte[]`, a
+  `LinkedHashSet`, a `LinkedHashMap`, a list of pairs, a `java.util.Date`), and
+  binds as config.coerce.037 states; a malformed one fails in the form of
+  config.yaml.003 with SnakeYAML's construction message
+- **AND** a local tag (`!foo x`) fails with `could not determine a constructor
+  for the tag !foo`, and a global tag under `tag:yaml.org,2002:` that
+  SnakeYAML does not define (`!!foo x`) with `Global tag is not allowed:
+  tag:yaml.org,2002:foo`, each with its mark lines, as config.yaml.003 lays
+  them out
+- **AND** the non-specific tag `!` resolves the scalar implicitly, even when
+  it is quoted: `- ! 010` and `- ! '010'` are both the integer `8`
+- **AND** oracle: `config-roundtrip`, recordable; cases owed (task 27)
+
+#### Scenario: [config.yaml.025] nesting deeper than 50 fails
+
+- **WHEN** a document nests collections more than 50 levels deep
+- **THEN** Frevo fails to start with the run-failed output of config.error.007
+  whose exception message is `Nesting Depth exceeded max 50`
+- **AND** oracle: `config-roundtrip`, recordable; case owed (task 27)
+
 ### Requirement: Properties files
 
 `frevo-config` SHALL read `.properties` configuration files with Spring Boot
@@ -731,6 +1024,73 @@ and SHALL flatten it into properties the way Spring's `YamlProcessor` does.
 
 - **WHEN** the line is `hapi.fhir.app_content_path=`
 - **THEN** `hapi.fhir.app-content-path` = `""`
+
+#### Scenario: [config.properties.008] document separators and comment prefixes
+
+- **WHEN** `./application.properties` is these five lines, with no profile
+  active: `spring.config.activate.on-profile=p`,
+  `hapi.fhir.default_page_size=5`, `! c`, a separator line `S`, and
+  `hapi.fhir.max_page_size=7`
+- **THEN** with `S` = `#---` the file is two documents (a separator after a
+  comment with the other prefix separates), the second applies and
+  `max-page-size` = `7`
+- **AND** with `S` = `!---` it is one document, activated only for `p`, and
+  `max-page-size` = `2147483647`: `!---` separates documents as `#---` does,
+  except straight after a comment line with the same prefix, where it is a
+  comment (likewise `#---` straight after a `#` comment)
+- **AND** a separator is exactly three `-` after `#` or `!` at column 1,
+  optionally followed by whitespace; `  #---`, `#----`, `#--- x` and `#--` are
+  comments
+- **AND** a comment line straight after a separator reopens the document
+  before it: `spring.config.activate.on-profile=p`, `#---`, `# c`,
+  `hapi.fhir.max_page_size=7` is one document, so `max-page-size` =
+  `2147483647` with no profile active; empty documents are dropped
+- **AND** oracle: `config-roundtrip`, recordable; cases owed (task 27)
+
+#### Scenario: [config.properties.009] a key ending [] expands to indexed elements
+
+- **WHEN** `./application.properties` holds
+  `hapi.fhir.supported_resource_types[]=Patient, Obs ,a\,b,,`
+- **THEN** `supported-resource-types` = `["Patient", "Obs ", "a,b", ""]`: the
+  value is split at unescaped commas into `[0]`, `[1]`, …, each element's
+  leading whitespace skipped and its trailing whitespace kept, and a final
+  empty element after the last comma dropped
+- **AND** `hapi.fhir.supported_resource_types[]=` gives `[""]`
+- **AND** oracle: `config-roundtrip`, recordable; cases owed (task 27)
+
+#### Scenario: [config.properties.010] a properties file is read as ISO-8859-1
+
+- **WHEN** `./application.properties` holds `hapi.fhir.server_address=café`
+  encoded in UTF-8
+- **THEN** `server-address` = `"cafÃ©"` (each byte one character), while
+  `hapi.fhir.server_address=café` gives `"café"`
+- **AND** oracle: `config-roundtrip`, recordable; cases owed (task 27)
+
+#### Scenario: [config.properties.011] a malformed \u escape fails to start
+
+- **WHEN** a key or value holds `\u` not followed by four hexadecimal digits
+  (`hapi.fhir.server_address=\u00g1`, `a=\u12`), or the first characters of a
+  comment line after its prefix and whitespace do (`# \uxyzw`), which Spring
+  reads to test for a separator
+- **THEN** Frevo fails to start with the run-failed output of config.error.007
+  whose exception line is `java.lang.IllegalStateException: Malformed \uxxxx
+  encoding.`
+- **AND** `#  x \uxyzw` (the escape later on the comment line) is skipped
+  unread and starts
+- **AND** oracle: `config-roundtrip`, recordable; cases owed (task 27)
+
+#### Scenario: [config.properties.012] origin columns follow Spring's count
+
+- **WHEN** a bound value from a `.properties` file fails to convert
+- **THEN** its `Origin:` column counts an escape sequence as one column and the
+  four digits of a `\uXXXX` escape as none:
+  `hapi.fhir.search_prefetch_thresholds[]=12,x` reports the `x` at
+  `1:43`
+- **AND** an empty value's origin is the next line at column `0`: line 1
+  `hapi.fhir.cr.cql.compiler.verify_only=` (a `boolean`, config.coerce.028)
+  reports `Origin: URL [file:application.properties] - 2:0`; at the end of a
+  file with no final line break the line is counted once more
+- **AND** oracle: `config-roundtrip`, recordable; cases owed (task 27)
 
 ### Requirement: Profiles
 
@@ -844,15 +1204,19 @@ documents as Spring Boot 3.5.14 does, including the starter's packaged `cds` and
   `spring.profiles.active: r`, and `SPRING_PROFILES_ACTIVE=q`
 - **THEN** Frevo starts and `profiles.active` = `["q"]`
 
-#### Scenario: [config.profile.014] on-cloud-platform documents never activate
+#### Scenario: [config.profile.014] on-cloud-platform documents for a real platform never activate
 
 - **WHEN** `./application.yaml` has a document with
   `spring.config.activate.on-cloud-platform: kubernetes` setting
   `hapi.fhir.default_page_size: 7`, and the environment has
   `KUBERNETES_SERVICE_HOST` and `KUBERNETES_SERVICE_PORT` set
-- **THEN** Frevo starts and `default-page-size` = `20`: the document never
-  applies, on any platform (`DEV-0031`: HAPI applies it when it detects
-  Kubernetes)
+- **THEN** Frevo starts and `default-page-size` = `20`: a document for a real
+  platform (`cloud_foundry`, `heroku`, `sap`, `nomad`, `kubernetes`,
+  `azure_app_service`) never applies, whatever is detected or set in
+  `spring.main.cloud-platform` (`DEV-0031`: HAPI applies it when it detects
+  or is told that platform)
+- **AND** `on-cloud-platform: none` is not part of this: it applies as in
+  HAPI (config.profile.019)
 
 #### Scenario: [config.profile.015] profile names are validated
 
@@ -899,6 +1263,152 @@ documents as Spring Boot 3.5.14 does, including the starter's packaged `cds` and
   resource [origin: URL [file:application-q.yaml] - 1:26]`
 - **AND** `spring.profiles.group.g: x` there starts, with `profiles.active` =
   `["q"]`
+
+#### Scenario: [config.profile.019] on-cloud-platform: none applies when no platform is detected
+
+- **WHEN** `./application.yaml` has a document with
+  `spring.config.activate.on-cloud-platform: none` (any case) setting
+  `hapi.fhir.default_page_size: 7`
+- **THEN** with no platform detected it applies: `default-page-size` = `7`
+- **AND** it does not apply (`20`) when a platform is detected from the
+  sources present before any file is read: `VCAP_APPLICATION` or
+  `VCAP_SERVICES` (Cloud Foundry), `DYNO` (Heroku), `HC_LANDSCAPE` (SAP),
+  `NOMAD_ALLOC_ID` (Nomad), `KUBERNETES_SERVICE_HOST` with
+  `KUBERNETES_SERVICE_PORT`, or any `<X>_SERVICE_HOST` with `<X>_SERVICE_PORT`,
+  in the environment (Kubernetes), or all four of `WEBSITE_SITE_NAME`,
+  `WEBSITE_INSTANCE_ID`, `WEBSITE_RESOURCE_GROUP` and `WEBSITE_SKU` (Azure App
+  Service)
+- **AND** `spring.main.cloud-platform` set before any file is read decides
+  instead of detection: a value naming a `CloudPlatform` constant, ignoring
+  case, is enforced (`none` applies the document even with
+  `KUBERNETES_SERVICE_HOST` and `_PORT` set; `kubernetes` does not apply it),
+  and any other value (`foo`) turns detection off, so the document applies
+- **AND** a document for a real platform still never activates
+  (config.profile.014, `DEV-0031`)
+- **AND** oracle: `config-roundtrip`, recordable; cases owed (task 27)
+
+#### Scenario: [config.profile.020] invalid on-cloud-platform and spring.profiles.validate values
+
+- **WHEN** a document has `spring.config.activate.on-cloud-platform: k8s` (a
+  value that matches no `CloudPlatform` constant leniently; `kubernetes` and
+  `Cloud-Foundry` do match)
+- **THEN** Frevo fails to start with the failure-analysis output of
+  config.error.002: `Failed to bind properties under
+  'spring.config.activate.on-cloud-platform' to
+  org.springframework.boot.cloud.CloudPlatform:`, `Value: "k8s"`, its origin,
+  the enum conversion `Reason:` of config.coerce.018 for that type, and the
+  enum action listing `AZURE_APP_SERVICE`, `CLOUD_FOUNDRY`, `HEROKU`,
+  `KUBERNETES`, `NOMAD`, `NONE`, `SAP`
+- **AND** `spring.profiles.validate` converts as config.coerce.002 does (`true`,
+  `on`, `yes`, `1`, `false`, `off`, `no`, `0`, trimmed, any case; blank is
+  unset); another value (`--spring.profiles.validate=maybe`) fails with the
+  failure-analysis output `Failed to bind properties under
+  'spring.profiles.validate' to java.lang.Boolean:` and config.coerce.003's
+  `Reason:`
+- **AND** in both, `Reason:` is the conversion failure of the value after
+  placeholder resolution (config.placeholder.014) and `Value:` the raw value
+- **AND** oracle: `config-roundtrip`, recordable; cases owed (task 27)
+
+#### Scenario: [config.profile.021] profile properties in documents that are not active
+
+- **WHEN** `./application.yaml` has a document `on-profile: q` holding
+  `spring.profiles.active: r`, no other source sets profiles, and `q` is not
+  active
+- **THEN** `profiles.active` = `["r"]`: while profiles are computed, the
+  binding of `spring.profiles.active` and `spring.profiles.default` sees
+  documents that are not active (config.profile.013 holds because a higher
+  source sets the profiles there)
+- **AND** `spring.main.cloud-platform` or `spring.profiles.validate` set in
+  such a document fails to start with the run-failed output of
+  config.error.007 whose exception line is
+  `org.springframework.boot.context.config.InactiveConfigDataAccessException:
+  Inactive property source '<source>' imported from location '<location>'
+  cannot contain property '<name>' [origin: <origin>]`
+- **AND** `spring.profiles.include` (or `spring.profiles.include[0]`) in such a
+  document fails the same way
+- **AND** oracle: `config-roundtrip`, recordable; cases owed (task 27)
+
+#### Scenario: [config.profile.022] malformed profile expressions
+
+- **WHEN** an `on-profile` value is `a & b | c` (operators mixed without
+  parentheses), `()`, or blank (`" "`)
+- **THEN** Frevo fails to start with the run-failed output of config.error.007
+  whose exception line is `java.lang.IllegalArgumentException: Malformed
+  profile expression [a & b | c]` (or `[()]`), or `Invalid profile expression
+  [ ]: must contain text`
+- **AND** it fails only once the profiles are known, only for a document whose
+  cloud-platform condition passes, and every expression of a document is
+  parsed before any is matched
+- **AND** `(a)(b)` means `a | b`, and a trailing `a &` means `a`
+- **AND** oracle: `config-roundtrip`, recordable; cases owed (task 27)
+
+#### Scenario: [config.profile.023] includes come from every document, each validated by its own setting
+
+- **WHEN** `spring.profiles.include` is set in more than one document or source
+- **THEN** every active contributor's includes are added, in precedence order,
+  not only the first source's
+- **AND** each is validated with the `spring.profiles.validate` of its own
+  document, so `--spring.profiles.validate=false` does not exempt
+  `spring.profiles.include: -x` written in `application.yaml`, which fails with
+  the failure-analysis output `Failed to bind properties under
+  'spring.profiles.include' to java.util.List<java.lang.String>:`
+- **AND** an include its own document exempts but the combined validation
+  rejects fails with the run-failed output of config.error.007 whose exception
+  lines are `java.lang.IllegalStateException: Invalid profile property value
+  found in additional profiles` and the `Caused by:` of config.profile.015
+- **AND** oracle: `config-roundtrip`, recordable; cases owed (task 27)
+
+#### Scenario: [config.profile.024] an invalid element of an indexed profile list
+
+- **WHEN** `--spring.profiles.active[0]=a --spring.profiles.active[1]=-x`
+- **THEN** Frevo fails to start with the failure-analysis output whose
+  description is `Failed to bind properties under 'spring.profiles.active[1]'
+  to java.lang.String:` and `Property: spring.profiles.active[1]`, with
+  config.profile.015's `Reason:` for `-x`
+- **AND** oracle: `config-roundtrip`, recordable; cases owed (task 27)
+
+#### Scenario: [config.profile.025] the environment refuses empty and negated names when profiles are applied
+
+- **WHEN** `--spring.profiles.validate=false` and the final active or default
+  profiles hold an empty name (`spring.profiles.active: a,,b` in
+  `application.yaml`, or `--spring.profiles.default=,`) or a name starting
+  with `!` (`!x`)
+- **THEN** Frevo fails to start with the run-failed output of config.error.007
+  whose exception line is `java.lang.IllegalArgumentException: Invalid profile
+  []: must contain text` or `java.lang.IllegalArgumentException: Invalid
+  profile [!x]: must not begin with ! operator`
+- **AND** the check runs after the config data is loaded and every mandatory
+  location checked, default profiles before active ones, so a missing
+  mandatory location is reported first
+- **AND** oracle: `config-roundtrip`, recordable; cases owed (task 27)
+
+#### Scenario: [config.profile.026] group expansion
+
+- **WHEN** profile groups are defined in several sources and refer to each
+  other
+- **THEN** a group's members come from the highest-ranked source that names
+  the group; groups expand recursively, depth first, each name once (so a
+  cycle ends), and the default profiles are expanded too
+- **AND** a value on `spring.profiles.group` itself, with no source holding a
+  name beneath it, fails with the failure-analysis output `Failed to bind
+  properties under 'spring.profiles.group' to
+  org.springframework.util.MultiValueMap<java.lang.String,
+  java.lang.String>:` and `Reason:
+  org.springframework.core.convert.ConverterNotFoundException: No converter
+  found capable of converting from type [java.lang.String] to type
+  [org.springframework.util.MultiValueMap<java.lang.String,
+  java.lang.String>]`
+- **AND** oracle: `config-roundtrip`, recordable; cases owed (task 27); the
+  failure text is derived from `Profiles.java` and the binder, not yet recorded
+
+#### Scenario: [config.profile.027] profile-name characters are Java letters and digits
+
+- **WHEN** a profile name holds letters or decimal digits of any script
+  (`prüfung`, `٥`)
+- **THEN** it is accepted (`Character.isLetterOrDigit` over UTF-16 units)
+- **AND** a name holding a supplementary character (`a😀`) fails as
+  config.profile.015 does, the check failing on its low surrogate
+- **AND** oracle: `config-roundtrip`, recordable; cases owed (task 27)
 
 ### Requirement: Environment variables
 
@@ -1017,6 +1527,31 @@ with Spring Boot 3.5.14's `SystemEnvironmentPropertyMapper` and
   any value of `/configs/x.yaml` is observable, so that the file is loaded is
   stated, not compared
 
+#### Scenario: [config.env.015] names are enumerated in Java HashMap order
+
+- **WHEN** the binder or a raw name scan enumerates the arguments or the
+  environment
+- **THEN** it meets their names in Java `HashMap` order, as
+  `CommandLineArgs.optionArgs` and `System.getenv()` hold them, not in the
+  order given; for the environment the hash is `Arrays.hashCode` of the name's
+  bytes and the map is filled from the last variable to the first, so of a
+  variable defined twice the first definition wins
+- **AND** oracle: source-derived from the JDK 21 `ProcessEnvironment` and
+  recorded in the pinned image (`crates/frevo-config/src/sources/testdata/getenv-order.jsonl`);
+  a duplicate variable cannot be set through the harness's container
+  environment, so that clause is not differential
+
+#### Scenario: [config.env.016] names with no element are never found
+
+- **WHEN** the environment has variables named `_` or `__`, or an argument or
+  system property has the empty name (`-D=v`)
+- **THEN** they map to no property and change nothing
+- **AND** a dotted variable name with a leading `--` keeps one dash in its
+  printed source spelling: `--spring.config.location` is printed as
+  `-spring.config.location`, while it still names `spring.config.location`
+  (config.env.014)
+- **AND** oracle: `config-roundtrip`, recordable; cases owed (task 27)
+
 ### Requirement: Command-line arguments and SPRING_APPLICATION_JSON
 
 `frevo-config` SHALL accept `--name=value` command-line arguments and a
@@ -1130,6 +1665,57 @@ semantics.
 
 - **WHEN** Frevo is started with `--hapi.fhir.server_address=a=b`
 - **THEN** `hapi.fhir.server-address` = `"a=b"`
+
+#### Scenario: [config.args.013] JVM start refusals from the option variables are not reproduced
+
+- **WHEN** `JDK_JAVA_OPTIONS=Main` (a main class), `JAVA_TOOL_OPTIONS=-Xbogus`
+  (an option the JVM does not know), or `-Djava.home=…` or
+  `-Djava.class.path=…` in an option variable
+- **THEN** Frevo reads only the `-D` tokens (config.source.024) and starts
+  (`DEV-0037`: HAPI's JVM refuses to start with `Error: Cannot specify main
+  class in environment variable JDK_JAVA_OPTIONS` or `Unrecognized option`,
+  or breaks on the two properties)
+- **AND** an unmatched quote still fails as the JVM does (config.source.040)
+- **AND** oracle: `config-roundtrip`, recordable; the case records HAPI's
+  result and asserts Frevo's documented one instead of equality (`DEV-0037`)
+
+#### Scenario: [config.args.014] spring.application.json is found by relaxed name first, and only the first is read
+
+- **WHEN** the JSON is given as `--Spring.Application.Json=…`,
+  `--spring.application.JSON=…` or the variable `Spring_Application_Json`
+- **THEN** it is read, each with its own `Origin:`, because Spring first asks
+  the relaxed view of every source for `spring.application.json`, then each
+  source literally for `spring.application.json` and `SPRING_APPLICATION_JSON`
+- **AND** `--spring.applicationJson`, `spring.application-json` and
+  `SPRING_APPLICATIONJSON` are not read
+- **AND** an empty first value passes the search on to the literal lookups
+- **AND** only the first JSON found is parsed: a lower one is ignored even when
+  it is malformed (`SPRING_APPLICATION_JSON={bad` with a valid
+  `--spring.application.json=…` starts)
+- **AND** the flattened JSON ranks below the arguments and above the system
+  properties wherever it came from; an empty object adds no source
+- **AND** two relaxed spellings in one source fail as config.relaxed.007 does
+  (`DEV-0032`)
+- **AND** oracle: `config-roundtrip`, recordable; cases owed (task 27)
+
+#### Scenario: [config.args.015] SPRING_APPLICATION_JSON is parsed as Jackson 2.21.6 parses it
+
+- **WHEN** `SPRING_APPLICATION_JSON` is blank, `null`, `{}`, `[]`, a malformed
+  text, a number of any size, or a valid object followed by other text
+- **THEN** a parse failure prints Jackson's own message and ` at [Source: …]`
+  location, as config.args.007; blank input fails with Jackson's `No content
+  to map due to end-of-input`; `null` at the root fails with a
+  `java.lang.NullPointerException` line not wrapped by Spring's
+  `JsonParseException`
+- **AND** an empty `{}` or `[]` below the root stays a value (an empty map or
+  list, config.coerce.037); an integer is an `Integer`, `Long` or `BigInteger`
+  by size; Jackson's stream limits apply (nesting depth 1000, number length
+  1000, name length 50000); text after the root object is ignored; a lone
+  surrogate escape prints as `?`
+- **AND** oracle: `config-roundtrip`, recordable; differential beyond the
+  recorded cases from `crates/frevo-config/src/sources/testdata/jackson-2.21.6.json`
+  (about 240 inputs recorded from Jackson 2.21.6 on JDK 21); cases owed
+  (task 27)
 
 ### Requirement: Placeholders
 
@@ -1287,6 +1873,117 @@ when the starter reads a key by name.
   (for example `java.class.path` `/app/main.war`), not to anything about
   Frevo's own build
 
+#### Scenario: [config.placeholder.014] placeholders in spring.config.* and spring.profiles.* values
+
+- **WHEN** `./application.yaml` holds `base: extra` and `spring.config.import:
+  ${base}.yaml`, and `./extra.yaml` sets `hapi.fhir.max_page_size: 7`
+- **THEN** `max-page-size` = `7`: placeholders in these values are resolved
+  leniently before the value is converted or split
+- **AND** `spring.config.location`, `.additional-location`, the initial
+  `.import`, `.name` and `.on-not-found` resolve against the sources present
+  before any file is read; a document's `spring.config.import` and
+  `spring.config.activate.*`, the profile lists and groups,
+  `spring.profiles.validate` and `spring.main.cloud-platform` resolve against
+  the loaded documents: the relaxed view of the initial sources first, then
+  each document's source literally, in precedence order, the first value
+  winning, with `random.*` after the environment
+- **AND** oracle: `config-roundtrip`, recordable; cases owed (task 27)
+
+#### Scenario: [config.placeholder.015] a placeholder resolved from a document that is not active fails
+
+- **WHEN** `spring.config.import: ${x}.yaml` is resolved and `x` is set in a
+  document that is not active (`on-profile: q`, `q` not active), wherever that
+  document ranks
+- **THEN** Frevo fails to start with the failure-analysis output of
+  config.error.002 for the property being bound: `Failed to bind properties
+  under 'spring.config.import' to
+  java.util.List<org.springframework.boot.context.config.ConfigDataLocation>:`
+  and `Reason:
+  org.springframework.boot.context.config.InactiveConfigDataAccessException:
+  Inactive property source '<source>' imported from location '<location>'
+  cannot contain property 'x' [origin: <origin>]`
+- **AND** an import that is not yet bound is first bound with itself as the
+  active document, to decide
+- **AND** for `spring.main.cloud-platform` and the profile properties the
+  `InactiveConfigDataAccessException` is unwrapped and printed in the
+  run-failed form of config.error.007
+- **AND** oracle: `config-roundtrip`, recordable; cases owed (task 27)
+
+#### Scenario: [config.placeholder.016] circular references and bad random ranges in configuration-data values
+
+- **WHEN** a `spring.config.*` or `spring.profiles.*` value holds a circular
+  placeholder or a malformed `random.*` range (config.placeholder.019)
+- **THEN** Frevo fails to start with the failure-analysis output `Failed to
+  bind properties under '<name>' to <type>:` (an indexed element named
+  `<name>[i]` with its element type) whose `Reason:` is the root cause
+  (config.placeholder.007's circular-reference text)
+- **AND** two unbound documents whose `spring.config.*` placeholders each need
+  the other bound fail with the run-failed output whose exception line is
+  `java.lang.StackOverflowError` (HAPI recurses without bound)
+- **AND** oracle: `config-roundtrip`, recordable; cases owed (task 27); the
+  `StackOverflowError` case is to be confirmed by its record
+
+#### Scenario: [config.placeholder.017] the environment's own reads resolve strictly
+
+- **WHEN** `spring.profiles.active`, `spring.profiles.default` or
+  `spring.main.cloud-platform` holds `${nope}` and no source sets `nope`
+- **THEN** Frevo fails to start with the run-failed output of config.error.007
+  whose exception line is
+  `org.springframework.util.PlaceholderResolutionException: Could not resolve
+  placeholder 'nope' in value "${nope}"`
+- **AND** such a read looks a name up by the relaxed rules when it is a valid
+  configuration property name and literally otherwise, while the binder's
+  resolver tries the relaxed rules, then each source literally; the named
+  reads of config.read.* resolve by the first rule
+- **AND** oracle: `config-roundtrip`, recordable; cases owed (task 27)
+
+#### Scenario: [config.placeholder.018] the escape character system property
+
+- **WHEN** `JAVA_TOOL_OPTIONS=-Dspring.placeholder.escapeCharacter.default=%`
+  and a named read or gate value holds `%${x}`
+- **THEN** the environment's strict resolution (named reads, gates, and the
+  reads of config.placeholder.017) treats `%` as the escape, while the binder
+  still uses `\` (config.placeholder.006)
+- **AND** an empty value disables escaping; a value of two or more UTF-16
+  units fails to start with `java.lang.IllegalArgumentException: Value [<v>]
+  for property [spring.placeholder.escapeCharacter.default] must be a single
+  character or an empty string`, and U+0000 with `… must not be
+  Character.MIN_VALUE`; Frevo writes these in the run-failed form of
+  config.error.007
+- **AND** oracle: `config-roundtrip`, recordable; cases owed (task 27). HAPI
+  throws these two while constructing its environment, before logging is
+  configured; the output form is to be taken from the record
+
+#### Scenario: [config.placeholder.019] random.* ranges and names
+
+- **WHEN** a placeholder names `random.int<range>`, `random.long<range>` or
+  another `random.<x>`
+- **THEN** the range is whatever lies between the name plus one character and
+  the last character (`random.int<1,5>` is `[1, 5)`); the bounds are parsed
+  with no trimming, so `random.int[5, 6]` fails with
+  `java.lang.NumberFormatException: For input string: " 6"`
+- **AND** a bound of 0 or less fails with `java.lang.IllegalStateException:
+  Bound must be positive.`, min >= max with `Lower bound must be less than upper
+  bound.`, `random.int()` with `java.lang.ArrayIndexOutOfBoundsException: Index
+  0 out of bounds for length 0`, and `random.integer` with
+  `java.lang.NumberFormatException: For input string: "ge"`; each in the
+  failure-analysis output of the property being bound
+- **AND** any other `random.<x>` is 32 lower-case hexadecimal digits; each
+  resolution draws a new value (config.placeholder.010-b)
+- **AND** `random` ranks above every configuration file, so `random.x` set in
+  `application.yaml` is never seen by a placeholder
+- **AND** oracle: `config-roundtrip`, recordable; cases owed (task 27)
+
+#### Scenario: [config.placeholder.020] only text is resolved
+
+- **WHEN** a YAML integer or boolean is bound (`hapi.fhir.default_page_size:
+  5`), or a placeholder resolves to such a value
+  (`hapi.fhir.server_address: x${hapi.fhir.default_page_size}` with
+  `default_page_size: 5`)
+- **THEN** a value that is not a `String` is never resolved, and a placeholder
+  that resolves to one is replaced by its `String.valueOf` (`"x5"`)
+- **AND** oracle: `config-roundtrip`, recordable; cases owed (task 27)
+
 ### Requirement: Relaxed property names
 
 `frevo-config` SHALL match a configured name to a starter property with Spring
@@ -1344,6 +2041,18 @@ property names (not its field names).
 - **AND** the oracle records both HAPI runs (cases `config.relaxed.007` and
   `config.relaxed.007-b`, `3` both times) as `DEV-0032`'s evidence; they are
   not compared with Frevo's run, which fails by design
+- **AND** the report is written in the run-failed form of config.error.007:
+  the `ERROR … Application run failed` line, a blank line, and the report as
+  the only exception lines, with no class name and no `WARN` or `INFO` line;
+  the log line has the process id and application name when the ambiguity is
+  met during context refresh and lacks them when it is met while the
+  environment is prepared (config.error.008)
+- **AND** Frevo fails the same way wherever a named read (config.read.*), a
+  gate's condition or a binding meets two such spellings in one source, where
+  HAPI's `ConfigurationPropertySourcesPropertyResolver` ignores the exception
+  of the relaxed lookup and falls back to a literal lookup (`DEV-0032`; the
+  entry's scope and output form are to be extended to say so, owner
+  approval pending)
 
 #### Scenario: [config.relaxed.008] map keys are matched case-insensitively but kept verbatim
 
@@ -1357,8 +2066,9 @@ property names (not its field names).
 
 `frevo-config` SHALL convert configured values to the starter's property types
 with Spring Boot 3.5.14's conversion rules, and SHALL keep a property's
-existing value when the configured value is empty and the type is not text or a
-collection.
+existing value when the configured value is empty and the type is not text, a
+collection or a primitive (`boolean`, `int`, `long`: an empty value fails,
+config.coerce.028).
 
 #### Scenario: [config.coerce.001] YAML booleans bind to Boolean
 
@@ -1538,6 +2248,133 @@ collection.
   ca.uhn.fhir.jpa.starter.AppProperties$BinaryStorageMode (caused by
   java.lang.ArrayIndexOutOfBoundsException: Index 7 out of bounds for length 2)`
 
+#### Scenario: [config.coerce.028] an empty value for a primitive property fails
+
+- **WHEN** a property whose bean type is `boolean`, `int` or `long` is set
+  empty (`hapi.fhir.delete_enabled: ""`, `hapi.fhir.cdshooks.enabled:`,
+  `hapi.fhir.cr.cql.compiler.verify_only:`), or to a JSON `[]`
+- **THEN** Frevo fails to start with the failure-analysis output whose
+  `Reason:` is `failed to convert java.lang.String to boolean (caused by
+  java.lang.IllegalArgumentException: A null value cannot be assigned to a
+  primitive type)` (`int`, `long`, and `java.util.ArrayList<?>` or `byte[]`
+  as the source for a JSON `[]` or an empty `byte[]`)
+- **AND** the type is the setter's parameter, not the getter's:
+  `store-resource-in-lucene-index-enabled` and
+  `mark-resources-for-reindexing-upon-search-parameter-change` have `boolean`
+  getters and `Boolean` setters, so an empty value keeps their value
+  (config.coerce.005) and a failure names `java.lang.Boolean`; every
+  `CqlCompilerProperties` and `CqlRuntimeProperties` property, every
+  `TerminologyServerClientSettings` `int`/`long` and the four
+  `PackageInstallationSpec` booleans are primitive, while
+  `cr.cql.use-embedded-libraries` is not
+- **AND** oracle: `config-roundtrip`, recordable; cases owed (task 27); the
+  conversion texts are recorded from Spring Boot's `Binder` in
+  `crates/frevo-config/src/convert/testdata/spring-conversions-3.5.14.tsv`
+
+#### Scenario: [config.coerce.029] blank text is not empty for numbers
+
+- **WHEN** an `Integer`, `Long` or `int` property is `"  "`
+- **THEN** Frevo fails to start with `Reason: failed to convert
+  java.lang.String to java.lang.Integer (caused by
+  java.lang.NumberFormatException: For input string: "")`; only the empty
+  string is `null` for these types
+- **AND** for `Boolean`, enum and `Duration` properties blank text is `null`
+  and keeps the value, as `""` does (config.coerce.005, .020)
+- **AND** oracle: `config-roundtrip`, recordable; cases owed (task 27)
+
+#### Scenario: [config.coerce.030] integer text: Java whitespace, digits and hexadecimal
+
+- **WHEN** an integer property's text holds U+2003, U+00A0 or U+2007, digits of
+  another script, or hexadecimal edge cases
+- **THEN** whitespace is `Character.isWhitespace`, so U+2003 is removed while
+  U+00A0 and U+2007 are not (`For input string: " 5"`); digits are
+  `Character.digit`, so `"٥٠"` is `50`, and hexadecimal accepts fullwidth
+  letters
+- **AND** `"0x80000000"` fails with `For input string: "80000000" under radix
+  16`, `"0x-5"` with `Sign character in wrong position`, `"+0x10"` fails, and
+  `"- 5"` is `-5`
+- **AND** oracle: `config-roundtrip`, recordable; cases owed (task 27)
+
+#### Scenario: [config.coerce.031] no number converts to Boolean
+
+- **WHEN** a `Boolean` property is a YAML integer too large for `Integer`
+  (`99999999999`), a float or a `BigInteger`
+- **THEN** Frevo fails to start as config.coerce.004 does, the message naming
+  the class (`[java.lang.Long] to type [java.lang.Boolean]`), or `[boolean]`
+  for a primitive property
+- **AND** oracle: `config-roundtrip`, recordable; cases owed (task 27)
+
+#### Scenario: [config.coerce.032] numbers to integer properties
+
+- **WHEN** an `Integer` or `Long` property is a YAML float or big integer
+- **THEN** `.nan` is `0`; `-.inf` and `1.0e10` overflow `Integer`
+  (config.coerce.010's form); a float bound to `Long` saturates silently
+  (`1e30` is `9223372036854775807`, Spring's behaviour); a big integer outside
+  the `long` range overflows both
+- **AND** the overflow message always names the boxed class (`to target class
+  [java.lang.Integer]`), also for an `int` property
+- **AND** oracle: `config-roundtrip`, recordable; cases owed (task 27)
+
+#### Scenario: [config.coerce.033] enum conversion details
+
+- **WHEN** an enum property is the text `true` or `false` in any case, a YAML
+  boolean, a YAML long or float, or a negative integer
+- **THEN** `true` and `false` text also match the constants `ON` and `OFF`
+  (`"false"`, `"FALSE"` and `off` are `OFF`); a YAML `true` for an enum
+  without `ON` fails with `No enum constant <canonical name>.true`
+- **AND** only a YAML `Integer` is an ordinal: a `Long` or `Double` fails with
+  config.coerce.004's `ConverterNotFoundException` form, and `-1` fails with
+  `Index -1 out of bounds for length N`
+- **AND** the `No enum constant` message quotes the trimmed value
+- **AND** oracle: `config-roundtrip`, recordable; cases owed (task 27)
+
+#### Scenario: [config.coerce.034] empty elements of a converted list
+
+- **WHEN** `hapi.fhir.search_prefetch_thresholds: "1,,2"` (a `List<Integer>`),
+  or an empty element in a list of an enum or a `byte[]`
+- **THEN** `search-prefetch-thresholds` = `[1, null, 2]`; for an enum list the
+  element is `null` too; for `byte[]` it fails with config.coerce.028's
+  primitive failure naming `byte`
+- **AND** oracle: `config-roundtrip`, recordable; cases owed (task 27)
+
+#### Scenario: [config.coerce.035] byte[] text uses Byte.valueOf and Byte.decode
+
+- **WHEN** `hapi.fhir.implementationguides.x.package_contents` (config.key.012)
+  is `"0x7f,#10"`, `"300"` or `"0x80"`
+- **THEN** `"0x7f,#10"` is `[127, 16]`; `"300"` fails with `Value out of range.
+  Value:"300" Radix:10`, and `"0x80"` with `Value 128 out of range from input
+  0x80`
+- **AND** oracle: `config-roundtrip`, recordable; cases owed (task 27)
+
+#### Scenario: [config.coerce.036] Duration failures report the root cause
+
+- **WHEN** a `Duration` property (config.gate.024) is `5x`, `PT`, `P1DT`,
+  `P9223372036854775807D`, `153722867280912931m`,
+  `-PT-9223372036854775808S`, `PT99999999999999999999S`, a YAML integer or a
+  YAML float
+- **THEN** `Reason:` is the root cause: `Unknown unit 'x'`;
+  `java.time.format.DateTimeParseException: Text cannot be parsed to a
+  Duration` for `PT` and `P1DT`; `java.lang.ArithmeticException: long
+  overflow` for the next two; `Exceeds capacity of Duration:
+  9223372036854775808000000000`; `java.lang.NumberFormatException: Error at
+  index 18 in: "99999999999999999999"`
+- **AND** a YAML integer is milliseconds (`5` is 5 ms), and a YAML float
+  fails as `'1.5' is not a valid duration`
+- **AND** oracle: `config-roundtrip`, recordable; cases owed (task 27)
+
+#### Scenario: [config.coerce.037] values that are neither text nor numbers
+
+- **WHEN** a property is bound from a JSON `{}` or `[]`, or a YAML `!!binary` or
+  `!!timestamp` value (config.args.015, config.yaml.024)
+- **THEN** a JSON `{}` has no converter to anything but a map
+  (`[java.util.LinkedHashMap<?, ?>]` in the `ConverterNotFoundException`
+  form); a JSON `[]` is `""` as text, `[]` as a collection and `null`
+  otherwise
+- **AND** a `!!binary` value is its signed bytes joined with commas as text,
+  and its first byte as a number; a `!!timestamp` is its `Date.toString()` as
+  text and its epoch milliseconds as a `Long`
+- **AND** oracle: `config-roundtrip`, recordable; cases owed (task 27)
+
 ### Requirement: Collections and maps across sources
 
 `frevo-config` SHALL merge collection and map properties across sources as
@@ -1600,6 +2437,38 @@ has any element; a map merges entry by entry.
   `custom-provider-classes` = `["c.D"]`, `local-base-urls` = `["http://l"]` and
   `auto-version-reference-at-paths` = `["Device.patient", "Observation.subject"]`
 
+#### Scenario: [config.collection.007] a map entry's fields bind from every source
+
+- **WHEN** `./application.yaml` sets `hapi.fhir.tester.home.name: N` and the
+  packaged file sets `tester.home.server_address`
+- **THEN** the entry `home` has `name` = `"N"` and the packaged
+  `server-address`: an entry's key is fixed by the first source that has a
+  name beneath it, and the entry is then bound over every source
+- **AND** an entry whose fields bind nothing is not added:
+  `--spring.config.location=file:./x.yaml` with `x.yaml` setting
+  `hapi.fhir.fhir_version: R4` and `hapi.fhir.tester.x.no_such: 1` leaves
+  `hapi.fhir.tester` = `null`
+- **AND** a JSON `{}` at a map property
+  (`SPRING_APPLICATION_JSON={"hapi":{"fhir":{"tester":{}}}}` with that
+  location) gives `hapi.fhir.tester` = `{}`, not `null`
+- **AND** oracle: `config-roundtrip`, recordable; cases owed (task 27)
+
+#### Scenario: [config.collection.008] empty values and null elements in lists
+
+- **WHEN** a higher source sets a list property to an empty value at its own
+  name (`hapi.fhir.logical_urls: ""` over the packaged list)
+- **THEN** the list is `[]` and hides every lower source
+- **AND** indexed elements stop at the first element that converts to `null`,
+  and the elements after it fail as unbound, as after a gap
+  (config.collection.002): `search_prefetch_thresholds[0]: 1`, an empty `[1]`
+  and `[2]: 3` fail with `Reason: The elements
+  [hapi.fhir.searchprefetchthresholds[1],hapi.fhir.searchprefetchthresholds[2]]
+  were left unbound.`
+- **AND** an unbound failure lists every unbound element of that source,
+  sorted by name, each with its own `Property:`, `Value:`, `Origin:` and
+  `Reason:` lines
+- **AND** oracle: `config-roundtrip`, recordable; cases owed (task 27)
+
 ### Requirement: Nested objects
 
 `frevo-config` SHALL create a nested properties object exactly when Spring Boot
@@ -1645,6 +2514,24 @@ has any element; a map merges entry by entry.
   `subscription.email`, `tester`, `implementation-guides`,
   `remote-terminology-service` and `allowed-bundle-types` are `null`
   (with the packaged file, `cors` and `tester` exist: config.source.002)
+
+#### Scenario: [config.object.006] a value at a bean's own prefix
+
+- **WHEN** a source holds a scalar at a properties bean's own prefix and
+  nothing else beneath it binds
+- **THEN** for the eight beans bound by `ConfigurationPropertiesBinder`
+  (`hapi.fhir.cr: x`, `hapi.fhir.cr.cql: x`, `hapi.fhir.cdshooks: x`, …) the
+  value is ignored and Frevo starts (config.error.008's `hapi.fhir.cr.caregaps:
+  abc`)
+- **AND** for the two classes the starter's conditions bind, `AppProperties`
+  and `ElasticsearchProperties`, it is converted and fails with
+  `ConverterNotFoundException` when nothing binds beneath the prefix: recorded
+  for `spring.elasticsearch:` (config.gate.024); for `hapi.fhir: x` with
+  `--spring.config.location` dropping the packaged file it fails with the
+  description `Failed to bind properties under 'hapi.fhir' to
+  ca.uhn.fhir.jpa.starter.AppProperties:`
+- **AND** oracle: `config-roundtrip`, recordable; the `hapi.fhir: x` case is
+  owed (task 27)
 
 ### Requirement: Unknown, unbound and setter-less keys
 
@@ -1763,6 +2650,17 @@ SHALL fail on a key whose property has no setter exactly when the starter does.
   `CqlTerminologyProperties`, and `<prefix>` `hapi.fhir.cr.cql.data`,
   `hapi.fhir.cr.cql` and `hapi.fhir.cr.cql.terminology`; it is followed by
   the `INFO` line of config.error.008 in all three
+
+#### Scenario: [config.unknown.009] names beneath a String property bind nothing
+
+- **WHEN** `hapi.fhir.server_address.empty: true` or
+  `hapi.fhir.server_address.bytes: 1` is set
+- **THEN** Frevo starts and binds nothing beneath the `String` property
+  (`DEV-0036`: HAPI treats `java.lang.String` as a JavaBean, binding
+  `String.isEmpty()` as a setter-less property, and fails for `bytes` with
+  `No setter found for property: bytes`)
+- **AND** oracle: `config-roundtrip`, recordable; the case records HAPI's
+  result and asserts Frevo's documented one instead of equality (`DEV-0036`)
 
 ### Requirement: Failure reporting
 
@@ -2021,6 +2919,62 @@ prints.
   hapi.fhir.implementationguides.x.package-contents`: the property itself in
   canonical form, the path down to the map entry as the source spelled it
 
+#### Scenario: [config.error.011] the application name and group fields of a log line
+
+- **WHEN** startup fails during context refresh
+- **THEN** each log line carries `[<spring.application.name>] ` and then
+  `[<spring.application.group>] ` when each is set (the console pattern
+  `%esb(){APPLICATION_NAME}%esb{APPLICATION_GROUP}`), so `spring.application.group:
+  g` adds `[g] ` after the name field
+- **AND** both are read after the config data, leniently: `${nope}` prints
+  `[${nope}] `, an empty value prints no field, and a YAML number prints its
+  Java text; a circular reference fails before the context in the run-failed
+  form with no process id: `org.springframework.util.PlaceholderResolutionException:
+  Circular placeholder reference 'spring.application.name' …`
+- **AND** `logging.include-application-name: false` or
+  `logging.include-application-group: false` drops its field; each converts as
+  config.coerce.002 does, default `true`, and a value that does not convert
+  (`maybe`) fails before the context in the run-failed form with no process
+  id, whose exception lines are
+  `org.springframework.core.convert.ConversionFailedException: Failed to
+  convert from type [java.lang.String] to type [java.lang.Boolean] for value
+  [maybe]` and `Caused by: java.lang.IllegalArgumentException: Invalid boolean
+  value 'maybe'`
+- **AND** oracle: `config-roundtrip`, recordable; cases owed (task 27); the
+  texts are derived from Spring Boot 3.5.14's `LoggingSystemProperties` and
+  `defaults.xml` (not in the `reference/` sparse checkout) and are to be
+  confirmed by their record
+
+#### Scenario: [config.error.012] which properties bean fails first
+
+- **WHEN** several properties beans have invalid values
+- **THEN** the failure reported is the first of `AppProperties`,
+  `ElasticsearchProperties`, then `cdsHooksProperties`, `careGapsProperties`,
+  `cqlCompilerProperties`, `cqlData`, `cqlTerminologyProperties`,
+  `cqlProperties`, `cqlRuntimeProperties`, `crProperties`, which agrees with
+  config.error.008's recorded pairs
+- **AND** an invalid `hapi.fhir.cr.cql.terminology.code_lookup_mode: Bogus`,
+  which `CqlTerminologyProperties`, `CqlProperties` and `CrProperties` all
+  bind, fails in `cqlTerminologyProperties` (the `WARN` line's bean name)
+- **AND** within `AppProperties.partitioning`, `request-tenant-partitioning-mode`
+  binds first, so with it and `allow-references-across-partitions` both
+  invalid the former is reported
+- **AND** oracle: `config-roundtrip`, recordable; the `code_lookup_mode` and
+  partitioning cases are owed (task 27)
+
+#### Scenario: [config.error.013] when the INFO line is written
+
+- **WHEN** startup fails during context refresh
+- **THEN** the `INFO` line of config.error.008 is written exactly when some
+  Spring Boot condition recorded an outcome before the failure; in the
+  starter's component scan the first is the `@ConditionalOnProperty` of
+  `common/validation/RepositoryValidationInterceptorFactoryDstu3`, after
+  `common/PartitionModeConfigurer` and before `cr/`, which gives no line for
+  the `cdshooks.enabled`, `fhir_version` and `AppProperties` failures and a
+  line for `cr.enabled`, as config.error.008's table records
+- **AND** oracle: `config-roundtrip`, the cases of config.error.008; the rule
+  is derived from `ConditionEvaluationReportLogger` and the scan order
+
 ### Requirement: Keys the starter reads by name
 
 `frevo-config` SHALL expose, as `reads`, the value of every key the starter
@@ -2171,6 +3125,35 @@ form, exact (plus the environment-variable variants) for a name that contains
   `scheduling-disabled: true` reads `null` (an underscore name is exact,
   config.read.002)
 
+#### Scenario: [config.read.009] each condition re-reads its key
+
+- **WHEN** a read's key holds a `random.*` placeholder that two of the
+  starter's conditions evaluate (for example `hapi.fhir.mdm_enabled:
+  ${random.value}`, or `hapi.fhir.cdshooks.enabled: ${random.int(2)}`, read by
+  gate `cdshooks` and gate `mcp-cdshooks`)
+- **THEN** each condition reads the key again and resolves the placeholder
+  afresh, as HAPI's conditions do, so two gates over one key may see
+  different values; Frevo does not evaluate a read once and reuse its answer
+- **AND** the `reads` member reports one such resolution
+- **AND** oracle: `config-roundtrip`, recordable; cases owed (task 32); a
+  random value is compared as config.oracle.002 marks it
+
+#### Scenario: [config.read.010] with every version gate off the custom-bean-packages and scheduling_disabled reads are not made
+
+- **WHEN** every version gate is off (config.gate.004: `fhir_version: r-4` or
+  `DSTU2_HL7ORG`) and `hapi.fhir.custom-bean-packages` or
+  `scheduling_disabled` is `${nope}` (config.read.007)
+- **THEN** Frevo does not fail on either read: HAPI's real `Application`
+  processes `hapi.fhir.custom-bean-packages` only inside a version
+  configuration's import, and reads `scheduling_disabled` only when its web
+  server starts, and with no version gate on it reaches neither
+- **AND** the outcome is the one the record of HAPI's real `Application`
+  holds for the case (config.oracle.001); where that is a failure the
+  configuration layer does not own (design.md section 7), it is graded as
+  config.oracle.001 grades `application_failures`
+- **AND** oracle: `config-roundtrip`, recorded from the real `Application`;
+  cases owed (task 32)
+
 ### Requirement: Starter gates
 
 `frevo-config` SHALL compute, as `gates`, each condition the starter evaluates
@@ -2209,6 +3192,12 @@ reaches, including where that answer disagrees with the bound property.
   `hapi.fhir.fhir-version` (config.coerce.018), so with `fhir_version: "4.0"`
   or `"4.0.1"` Frevo fails to start with that binding failure before any gate
   is reported, as HAPI does
+- **AND** `fhir-r4b` alone does not use this rule: `OnR4BCondition` is
+  `FhirVersionEnum.R4B.name().equals(read.toUpperCase())`, so only a read
+  that upper-cases to `R4B` turns it on. A text that `forVersionString` maps
+  to `R4B` without being `R4B` (`4.3`) does not bind to
+  `hapi.fhir.fhir-version` either (config.coerce.018), so the difference is
+  not observable; `fhir-r4b` is on for `R4B` and `r4b` and off otherwise
 
 #### Scenario: [config.gate.003] an empty version turns on DSTU2
 
@@ -2417,6 +3406,43 @@ reaches, including where that answer disagrees with the bound property.
   environment variable `spring.elasticsearch.connection-timeout=abc`, origin
   `System Environment Property "spring.elasticsearch.connection-timeout"`),
   `socket-keep-alive: maybe` and the empty `spring.elasticsearch:`
+
+#### Scenario: [config.gate.025] property conditions ask whether a source holds the name first
+
+- **WHEN** `SPRING_APPLICATION_JSON={"hapi":{"fhir":{"mdm_enabled":null}}}`
+  (a source that holds the name with no value)
+- **THEN** `@ConditionalOnProperty` finds the name held and reads the value
+  from the next source that has one; with none there is no value, so the
+  gates without a `havingValue` (`mdm`, `custom-content`, `app-content`) are
+  on
+- **AND** oracle: `config-roundtrip`, recordable; cases owed (task 27)
+
+#### Scenario: [config.gate.026] hapi.fhir.custom-bean-packages is resolved twice
+
+- **WHEN** `hapi.fhir.custom-bean-packages` holds `a.b; c.d` or an escaped
+  `\${x}` with `x` set
+- **THEN** the value is resolved leniently, split at `,`, `;`, space, tab and
+  line feed and trimmed (`a.b`, `c.d`), and each package is then resolved
+  strictly, so the escaped `${x}` left by the first pass is resolved in the
+  second
+- **AND** with no version gate on, a package that does not resolve fails with
+  the run-failed output whose exception lines are
+  `org.springframework.beans.factory.BeanDefinitionStoreException: Failed to
+  parse configuration class [ca.uhn.fhir.jpa.starter.Application]` and the
+  `Caused by:` `PlaceholderResolutionException`
+- **AND** oracle: `config-roundtrip`, recordable; cases owed (task 27); the
+  no-version-gate text is derived from Spring Framework's
+  `ConfigurationClassParser`, not yet recorded
+
+#### Scenario: [config.gate.027] case-insensitive gate comparisons fold Unicode
+
+- **WHEN** a gate compares ignoring case (config.gate.007, .008, .010) and the
+  read holds `falſe` (with U+017F LATIN SMALL LETTER LONG S), for example
+  `hapi.fhir.custom_content_path: falſe`
+- **THEN** it equals `false`, as Java's `equalsIgnoreCase` compares each pair
+  of UTF-16 units by upper case, then by the lower case of the upper case, so
+  gate `custom-content` is off
+- **AND** oracle: `config-roundtrip`, recordable; cases owed (task 27)
 
 ### Requirement: Every starter key and its defaults
 

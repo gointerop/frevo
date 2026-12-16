@@ -213,8 +213,8 @@ dependence.
 | # | Source | Name form | Origin text in a report |
 |---|---|---|---|
 | 1 | command-line `--name=value` (config.args) | as written | `"<name>" from property source "commandLineArgs"` |
-| 2 | `spring.application.json` / `SPRING_APPLICATION_JSON` JSON, flattened like YAML, placed just above the source that held it (so `--spring.application.json` ranks with the arguments, `-Dspring.application.json` above `SPRING_APPLICATION_JSON`) (config.args.006, .008, .009) | flattened JSON path | `"spring.application.json" from property source "<source>"` or `System Environment Property "SPRING_APPLICATION_JSON"` |
-| 3 | Java system properties: the JVM's own properties and `PID` (3.6), then the `-D` tokens of `JAVA_TOOL_OPTIONS`, then of `JDK_JAVA_OPTIONS` (later wins), tokenised with the JVM's quoting, other tokens ignored (config.source.023-.025) | as written | `"<name>" from property source "systemProperties"` |
+| 2 | `spring.application.json` / `SPRING_APPLICATION_JSON` JSON, flattened like YAML. Only the first value found is read: Spring asks the relaxed view of all sources for `spring.application.json` first, then each source in this table's order literally for `spring.application.json` and `SPRING_APPLICATION_JSON`, so `--spring.application.json` beats `-Dspring.application.json`, which beats the variable, and a lower one is ignored even when malformed. Wherever it came from, the flattened JSON is added before `servletConfigInitParams`, so it ranks here, below the arguments and above the system properties (config.args.006, .008, .009, .014) | flattened JSON path | `"spring.application.json" from property source "<source>"` or `System Environment Property "SPRING_APPLICATION_JSON"` |
+| 3 | Java system properties: the JVM's own properties and `PID` (3.6), then the `-D` tokens of `JAVA_TOOL_OPTIONS`, then of `JDK_JAVA_OPTIONS`, then the ENTRYPOINT's own options, then `_JAVA_OPTIONS` (later wins; `loader.path` and `java.class.path` are not overridden by the first two), tokenised with the JVM's quoting, other tokens ignored (config.source.023-.025, .040; `DEV-0037`) | as written | `"<name>" from property source "systemProperties"` |
 | 4 | OS environment (config.env) | as set | `System Environment Property "<NAME>"` |
 | 5 | `random.*` (only for placeholders) | `random.int`, … | — |
 | 6.. | configuration documents, in config-data order (3.2) | flattened key | `URL [file:<path>] - L:C` / `class path resource [<name>] - L:C` |
@@ -253,8 +253,10 @@ name shadows the same name there, while `application.properties`,
 other profiles are found there (config.source.017, .030). This is not a
 setting: it is where the image's class path is. `configtree:` and `.xml`
 locations fail to start with a message naming the location and the supported
-kinds, and `spring.config.activate.on-cloud-platform` never matches
-(`DEV-0031`).
+kinds, and `spring.config.activate.on-cloud-platform` naming a real platform
+never matches (`DEV-0031`); `none` matches when no platform is enforced or
+detected, as in HAPI (config.profile.019). URL locations other than `file:`
+and `classpath:` fail to start (`DEV-0034`, config.source.031).
 
 A named file location or import also loads `<file>-<profile>.<ext>` for each
 active profile (config.source.026); a location may carry an extension hint
@@ -330,7 +332,15 @@ every other name (`java.version`, `java.vendor`, `java.home`,
 `line.separator`, `loader.path`, …) takes the value recorded from the image,
 as a table generated from the oracle's record. The JVM-option notices
 (`NOTE: Picked up JDK_JAVA_OPTIONS: …`, `Picked up JAVA_TOOL_OPTIONS: …`) go
-to standard error first, as the JVM writes them (config.source.023).
+to standard error first, as the JVM writes them (config.source.023), and
+`Picked up _JAVA_OPTIONS: …` last (config.source.040).
+
+`APPLICATION_NAME` and `APPLICATION_GROUP` (the log-line fields of
+config.error.011) are not fixed values: Spring's `LoggingSystemProperties`
+sets them from `spring.application.name` and `spring.application.group`,
+read leniently after the config data, and only when set and not turned off by
+`logging.include-application-name` / `-group`. With the packaged file the
+name is `hapi-fhir-jpaserver-starter`, which is the recorded value.
 
 ## 4. YAML: the parser and the resolver (ADR 0007)
 
