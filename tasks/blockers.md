@@ -6066,3 +6066,20 @@ accepted; NEL/LS/PS follow YAML 1.2; unmapped parse errors and some JDK
 exception texts differ; long-line snippets are not cut as SnakeYAML cuts them.
 CLAUDE.md section 1 makes an undocumented difference a bug: before the change is
 done, each is fixed or takes an owner-approved entry in `docs/deviations.md`.
+
+## 2026-12-16 - `add-config-application-yaml` - findings from task 9 (open, owed to the proposer)
+
+HAPI behaviour in `OriginTrackedPropertiesLoader` that the spec does not cover,
+implemented as HAPI does in `cfcaf50`:
+1. `!---` separates documents as well as `#---`.
+2. A `#---` straight after a `#` comment line is a comment, not a separator (same
+   for `!---` after `!`); after a comment with the other prefix it separates.
+3. A comment line straight after a separator reopens the previous document.
+4. A key ending `[]` expands to indexed keys, split at unescaped commas.
+5. The file is read as ISO-8859-1.
+6. A malformed `\u` escape fails with `IllegalStateException: Malformed \uxxxx
+   encoding.`, even from the start of a comment line; task 19 needs its output.
+7. Origin columns follow Spring's count (an empty value can print `:0`).
+
+Unverified: the end-of-file line count assumes JDK 21 `LineNumberReader.read()`
+counts one more line after a non-terminator.
