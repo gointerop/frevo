@@ -29,7 +29,8 @@
 //! - [`binder`]: the properties objects bound over the final sources as Spring Boot's
 //!   `Binder` binds them, and their effective-configuration form (task 17).
 //!
-//! The named reads and gates (task 18) build on these.
+//! - [`startup`]: the thirteen named reads and the twenty-five gates, with HAPI's startup
+//!   order of conditions, binds and reads, and the failure it stops with first (task 18).
 #![forbid(unsafe_code)]
 
 pub mod binder;
@@ -43,6 +44,7 @@ pub mod origin;
 pub mod placeholder;
 pub mod properties;
 pub mod sources;
+pub mod startup;
 pub mod value;
 pub mod yaml;
 

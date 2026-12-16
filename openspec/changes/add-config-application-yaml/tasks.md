@@ -354,13 +354,32 @@ reads `APPROVED`.
   still binds `spring.config.*` and `spring.profiles.*` while config data loads, before
   the sources are final. HAPI behaviour the delta does not state is in
   `tasks/blockers.md` ("findings from task 17").
-- [ ] **18. Named reads and gates.** The thirteen reads with their lookup
+- [x] **18. Named reads and gates.** The thirteen reads with their lookup
   rules and strict placeholders; the twenty-five gates with the starter's and
   HAPI's predicates, including `forVersionString`, the raw tester prefix scan
   over every enumerable source (system properties included), the
   `ElasticsearchProperties` bind and `scheduling_disabled`'s case-sensitive
   test. Satisfies config.read.001-.008, config.gate.001-.024,
   config.placeholder.011.
+  Done in `src/startup/` (`frevo_config::startup::start`, `Reads`, `Gates`,
+  `StartupFailure`; `conditions.rs`), with HAPI's startup order: the component
+  scan's conditions by class path (strict reads, the `NullPointerException` of
+  a missing version, `AppProperties` at `PartitionModeConfigurer`,
+  `ElasticsearchProperties` at `ElasticsearchBootSvcImpl`), the custom bean
+  packages inside `FhirServerConfig<V>`'s import, the binary-storage bean
+  conditions, the eight properties beans, then `scheduling_disabled` with
+  `mySystemDao<V>`; each failure carries HAPI's `WARN` exception and whether
+  the `INFO` line follows. `src/binder/mod.rs` now binds in these steps
+  (`bind_app_condition`, `bind_elasticsearch_condition`,
+  `bind_properties_beans`), and `src/placeholder/mod.rs` adds
+  `contains_property` and the environment's lenient resolution. Unit tests in
+  `src/startup/tests.rs` agree with all 335 probe-started cases no deviation
+  decides (`reads` and `gates`) and with all 90 refresh failures of the real
+  `Application` (the `WARN` exception, the `INFO` line, and the exception lines
+  or failure analysis). The scenario tests in `tests/read.rs`, `tests/gate.rs`
+  and `tests/placeholder.rs` need the `frevo-config effective` binary (task
+  20). HAPI behaviour the delta does not state is in `tasks/blockers.md`
+  ("findings from task 18").
 - [ ] **19. Failure output and early exit.** Design.md section 6a: standard
   output, the logback console line form, the failure-analysis and run-failed
   forms per failure kind, the preceding `WARN` line with HAPI's exception

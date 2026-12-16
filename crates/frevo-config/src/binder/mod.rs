@@ -70,6 +70,7 @@ mod tests;
 use std::sync::Arc;
 
 pub use error::{BindCause, BindError, BindException, BindTarget};
+pub(crate) use value::write_string as write_json_string;
 pub use value::{BeanValue, Bound};
 
 use crate::convert::{self, Converted, JavaType};
@@ -888,23 +889,66 @@ const BEAN_ORDER: [&str; 8] = [
 ///
 /// The first bean that fails, with its `BindException` or `DEV-0032`.
 pub fn bind_all(sources: &PropertySources) -> Result<BoundProperties, BeanBindFailure> {
+    let app_condition = bind_app_condition(sources)?;
+    let elasticsearch = bind_elasticsearch_condition(sources)?;
+    bind_properties_beans(sources, app_condition, elasticsearch)
+}
+
+fn fail(
+    prefix: &'static str,
+    bean: &'static BeanDescriptor,
+    handler: Handler,
+) -> impl FnOnce(BindError) -> BeanBindFailure {
+    move |error| BeanBindFailure {
+        prefix,
+        bean,
+        handler,
+        error,
+    }
+}
+
+/// `AppProperties` as the starter's conditions bind it (`OnPartitionModeEnabled`,
+/// `OnCorsPresent`, `OnImplementationGuidesPresent`, `OnRemoteTerminologyPresent`):
+/// `Binder.get(environment).bind("hapi.fhir", AppProperties.class).orElse(null)`.
+///
+/// # Errors
+///
+/// Its `BindException`, or `DEV-0032`.
+pub fn bind_app_condition(sources: &PropertySources) -> Result<Option<BeanValue>, BeanBindFailure> {
+    let (prefix, app) = PROPERTIES_BEANS[0];
+    Binder::new(sources)
+        .bind_bean(prefix, app, Handler::Condition)
+        .map_err(fail(prefix, app, Handler::Condition))
+}
+
+/// `ElasticsearchProperties` as `ElasticConfigCondition` binds it (config.gate.020, .024).
+///
+/// # Errors
+///
+/// Its `BindException`, or `DEV-0032`.
+pub fn bind_elasticsearch_condition(
+    sources: &PropertySources,
+) -> Result<Option<BeanValue>, BeanBindFailure> {
+    let (prefix, es) = ELASTICSEARCH_BEAN;
+    Binder::new(sources)
+        .bind_bean(prefix, es, Handler::Condition)
+        .map_err(fail(prefix, es, Handler::Condition))
+}
+
+/// The eight `@ConfigurationProperties` beans other than `AppProperties`, bound by
+/// `ConfigurationPropertiesBinder` in HAPI's creation order once the conditions have bound
+/// `AppProperties` and `ElasticsearchProperties` (`app_condition`, `elasticsearch`).
+///
+/// # Errors
+///
+/// The first bean that fails.
+pub fn bind_properties_beans(
+    sources: &PropertySources,
+    app_condition: Option<BeanValue>,
+    elasticsearch: Option<BeanValue>,
+) -> Result<BoundProperties, BeanBindFailure> {
     let binder = Binder::new(sources);
-    let fail = |prefix, bean, handler| {
-        move |error| BeanBindFailure {
-            prefix,
-            bean,
-            handler,
-            error,
-        }
-    };
     let (app_prefix, app) = PROPERTIES_BEANS[0];
-    let app_condition = binder
-        .bind_bean(app_prefix, app, Handler::Condition)
-        .map_err(fail(app_prefix, app, Handler::Condition))?;
-    let (es_prefix, es) = ELASTICSEARCH_BEAN;
-    let elasticsearch = binder
-        .bind_bean(es_prefix, es, Handler::Condition)
-        .map_err(fail(es_prefix, es, Handler::Condition))?;
     let mut others: Vec<(&'static str, BeanValue)> = Vec::with_capacity(BEAN_ORDER.len());
     for prefix in BEAN_ORDER {
         let (prefix, bean) = *PROPERTIES_BEANS

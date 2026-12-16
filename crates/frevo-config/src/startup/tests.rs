@@ -1,0 +1,466 @@
+//! Unit tests of the named reads, the gates and HAPI's startup order against the
+//! `config-roundtrip` record (`harness/config-roundtrip/hapi-8.12.0-results.json`).
+//!
+//! Each case is loaded as the config data tests load it and started over the loaded sources
+//! ([`start`]). A case HAPI's probe starts is compared on its document's `reads` and `gates`
+//! members (the case's `random` reads masked, as config.oracle.004 does). A case HAPI's real
+//! `Application` fails during context refresh is compared on its config-related lines: the
+//! `WARN` line's exception, whether the `INFO` line is there, and either the run-failed
+//! exception lines (config.error.007) or the failure analysis (config.error.002). The
+//! rendering of those lines is task 19's; the scenario tests in `tests/` need the binary.
+
+use std::collections::BTreeMap;
+use std::path::Path;
+
+use serde_json::{Value, json};
+
+use super::*;
+use crate::config_data::tests::{hapi, image_process, record, try_load_case_as};
+
+/// A case's `case.yaml` list field.
+fn case_list(id: &str, field: &str) -> Vec<String> {
+    let path = Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("../../harness/config-roundtrip/cases")
+        .join(id)
+        .join("case.yaml");
+    let text = std::fs::read_to_string(path).unwrap_or_default();
+    text.lines()
+        .filter(|l| !l.starts_with('#'))
+        .filter_map(|l| l.split_once(':'))
+        .filter(|(k, _)| k.trim() == field)
+        .flat_map(|(_, v)| {
+            v.split(',')
+                .map(|s| s.trim().to_owned())
+                .filter(|s| !s.is_empty())
+                .collect::<Vec<_>>()
+        })
+        .collect()
+}
+
+/// The outcome of starting a case.
+enum Outcome {
+    /// The sources or the config data do not load: not this module's.
+    NotLoaded(String),
+    Started(Box<Started>),
+    Failed(StartupFailure),
+}
+
+fn start_case(id: &str) -> Outcome {
+    let loaded = match try_load_case_as(id, image_process()) {
+        Ok(loaded) => loaded,
+        Err(e) => return Outcome::NotLoaded(format!("sources: {e:?}")),
+    };
+    let env = match &loaded.outcome {
+        Ok(env) => env,
+        Err(e) => return Outcome::NotLoaded(format!("config data: {e}")),
+    };
+    let sources = PropertySources::environment(&env.sources).expect("the environment");
+    match start(&sources) {
+        Ok(s) => Outcome::Started(Box::new(s)),
+        Err(f) => Outcome::Failed(f),
+    }
+}
+
+fn started(id: &str) -> Started {
+    match start_case(id) {
+        Outcome::Started(s) => *s,
+        Outcome::Failed(f) => panic!("{id}: fails: {f:?}"),
+        Outcome::NotLoaded(e) => panic!("{id}: {e}"),
+    }
+}
+
+fn refresh_failure(id: &str) -> RefreshFailure {
+    match start_case(id) {
+        Outcome::Failed(StartupFailure::Refresh(f)) => *f,
+        Outcome::Failed(f) => panic!("{id}: {f:?}"),
+        Outcome::Started(_) => panic!("{id}: starts"),
+        Outcome::NotLoaded(e) => panic!("{id}: {e}"),
+    }
+}
+
+fn masked(id: &str, mut reads: Value) -> Value {
+    for path in case_list(id, "random") {
+        if let Some(name) = path.strip_prefix("reads:") {
+            if let Some(v) = reads.get_mut(name) {
+                if v.is_string() {
+                    *v = json!("<random>");
+                }
+            }
+        }
+    }
+    reads
+}
+
+/// HAPI's config-related lines of a refresh failure.
+struct HapiFailure {
+    warn: String,
+    info: bool,
+    /// The run-failed exception lines, or the failure analysis from `Description:` on.
+    exception: Option<Vec<String>>,
+    analysis: Option<Vec<String>>,
+}
+
+fn hapi_failure(id: &str) -> Option<HapiFailure> {
+    let lines: Vec<&str> = hapi(id)["config_lines"]
+        .as_array()?
+        .iter()
+        .filter_map(Value::as_str)
+        .collect();
+    let marker = "cancelling refresh attempt: ";
+    let warn = lines
+        .iter()
+        .find_map(|l| l.split_once(marker))?
+        .1
+        .to_owned();
+    let info = lines
+        .iter()
+        .any(|l| l.contains(".s.b.a.l.ConditionEvaluationReportLogger"));
+    let exception = lines
+        .iter()
+        .position(|l| l.ends_with(": Application run failed"))
+        .map(|i| lines[i + 2..].iter().map(|l| (*l).to_owned()).collect());
+    let analysis = lines
+        .iter()
+        .position(|l| *l == "Description:")
+        .map(|i| lines[i..].iter().map(|l| (*l).to_owned()).collect());
+    Some(HapiFailure {
+        warn,
+        info,
+        exception,
+        analysis,
+    })
+}
+
+/// The failure analysis as Spring Boot's reporter prints it.
+fn analysis_lines(f: &BeanBindFailure) -> Vec<String> {
+    let BindError::Bind(e) = &f.error else {
+        panic!("a BindException");
+    };
+    let analysis = e.analysis();
+    let mut lines = vec!["Description:".to_owned(), String::new()];
+    lines.extend(analysis.description.split('\n').map(str::to_owned));
+    lines.extend([String::new(), "Action:".to_owned(), String::new()]);
+    lines.extend(analysis.action.split('\n').map(str::to_owned));
+    lines
+}
+
+fn mask_hash(line: &str) -> String {
+    match line.find("Bindable@") {
+        Some(i) => {
+            let rest = &line[i + "Bindable@".len()..];
+            let end = rest
+                .find(|c: char| !c.is_ascii_hexdigit())
+                .unwrap_or(rest.len());
+            format!("{}Bindable@<hex>{}", &line[..i], &rest[end..])
+        }
+        None => line.to_owned(),
+    }
+}
+
+/// Compares one case with the record; `Ok(false)` when it is not this module's to judge.
+fn agrees(id: &str) -> Result<bool, String> {
+    let h = hapi(id);
+    if !case_list(id, "deviation").is_empty() {
+        return Ok(false);
+    }
+    let document = &h["document"];
+    if h["exit"] == json!(0) {
+        let outcome = start_case(id);
+        let s = match outcome {
+            Outcome::Started(s) => s,
+            Outcome::Failed(f) => return Err(format!("{id}: fails; HAPI starts: {f:?}")),
+            Outcome::NotLoaded(e) => return Err(format!("{id}: not loaded: {e}")),
+        };
+        let ours: Value = serde_json::from_str(&s.reads.to_json()).expect("JSON");
+        let (theirs, ours) = (masked(id, document["reads"].clone()), masked(id, ours));
+        if theirs != ours {
+            return Err(format!(
+                "{id}: reads differ\n  HAPI:  {theirs}\n  frevo: {ours}"
+            ));
+        }
+        let ours: Value = serde_json::from_str(&s.gates.to_json()).expect("JSON");
+        if document["gates"] != ours {
+            return Err(format!(
+                "{id}: gates differ\n  HAPI:  {}\n  frevo: {ours}",
+                document["gates"]
+            ));
+        }
+        return Ok(true);
+    }
+    let Some(theirs) = hapi_failure(id) else {
+        return Ok(false);
+    };
+    let f = match start_case(id) {
+        Outcome::Failed(StartupFailure::Refresh(f)) => f,
+        Outcome::Failed(f) => return Err(format!("{id}: {f:?}")),
+        Outcome::Started(_) => return Err(format!("{id}: starts; HAPI fails")),
+        Outcome::NotLoaded(e) => return Err(format!("{id}: not loaded: {e}")),
+    };
+    let warn = f.exception.to_java_string();
+    if warn != theirs.warn {
+        return Err(format!(
+            "{id}: WARN differs\n  HAPI:  {}\n  frevo: {warn}",
+            theirs.warn
+        ));
+    }
+    if f.condition_report != theirs.info {
+        return Err(format!(
+            "{id}: INFO line: HAPI {}, frevo {}",
+            theirs.info, f.condition_report
+        ));
+    }
+    match (&f.bind, theirs.exception, theirs.analysis) {
+        (None, Some(lines), _) => {
+            let ours = f.exception.chain();
+            if ours != lines {
+                return Err(format!(
+                    "{id}: exception lines differ\n  HAPI:  {lines:#?}\n  frevo: {ours:#?}"
+                ));
+            }
+        }
+        (Some(b), None, Some(lines)) => {
+            let ours: Vec<String> = analysis_lines(b).iter().map(|l| mask_hash(l)).collect();
+            let lines: Vec<String> = lines.iter().map(|l| mask_hash(l)).collect();
+            if ours != lines {
+                return Err(format!(
+                    "{id}: analysis differs\n  HAPI:  {lines:?}\n  frevo: {ours:?}"
+                ));
+            }
+        }
+        (bind, exception, _) => {
+            return Err(format!(
+                "{id}: form differs: frevo binding failure {}, HAPI run-failed {}",
+                bind.is_some(),
+                exception.is_some()
+            ));
+        }
+    }
+    Ok(true)
+}
+
+// covers: config.read.001, config.read.002, config.read.003, config.read.004
+// covers: config.read.005, config.read.006, config.read.007, config.read.008
+// covers: config.gate.001, config.gate.018, config.gate.019, config.placeholder.011
+#[test]
+fn every_recorded_case_reads_gates_and_fails_as_hapi_does() {
+    let cases = record()["cases"].as_object().expect("cases");
+    let (mut started, mut failed) = (0, 0);
+    let mut differ = BTreeMap::new();
+    for id in cases.keys() {
+        match agrees(id) {
+            Ok(true) if hapi(id)["exit"] == json!(0) => started += 1,
+            Ok(true) => failed += 1,
+            Ok(false) => {}
+            Err(e) => {
+                differ.insert(id.clone(), e);
+            }
+        }
+    }
+    assert!(
+        differ.is_empty(),
+        "{} cases differ from HAPI:\n{}",
+        differ.len(),
+        differ.into_values().collect::<Vec<_>>().join("\n")
+    );
+    // Every case the probe starts that no deviation decides, and every refresh failure of
+    // the real `Application`.
+    assert_eq!(
+        (started, failed),
+        (335, 90),
+        "cases compared (started, failed)"
+    );
+}
+
+fn gate(id: &str, name: &str) -> bool {
+    started(id).gates.get(name).expect("a gate")
+}
+
+fn read(id: &str, name: &str) -> Option<String> {
+    started(id).reads.get(name).map(str::to_owned)
+}
+
+// covers: config.read.001
+#[test]
+fn the_reads_reported() {
+    let s = started("config.read.001");
+    let names: Vec<&str> = s.reads.iter().map(|(n, _)| n).collect();
+    assert_eq!(names, READS);
+    assert_eq!(s.reads.get(FHIR_VERSION), Some("R4"));
+    assert_eq!(s.reads.get(CR_ENABLED), Some("false"));
+    assert_eq!(s.reads.get(MDM_ENABLED), Some("false"));
+    assert_eq!(s.reads.get(IPS_ENABLED), None);
+    assert_eq!(s.reads.get(MCP_SERVER_ENABLED), Some("true"));
+    assert_eq!(s.reads.get(SCHEDULING_DISABLED), None);
+}
+
+// covers: config.gate.001
+#[test]
+fn the_gates_reported() {
+    let s = started("config.gate.001");
+    let on: Vec<&str> = s
+        .gates
+        .members()
+        .into_iter()
+        .filter(|(_, v)| *v)
+        .map(|(n, _)| n)
+        .collect();
+    assert_eq!(
+        on,
+        [
+            "fhir-r4",
+            "fhir-any",
+            "binary-storage-database",
+            "mcp",
+            "cors",
+            "tester"
+        ]
+    );
+    assert_eq!(s.gates.members().len(), 25);
+    assert_eq!(s.version, Some(FhirVersion::R4));
+}
+
+// covers: config.gate.003
+#[test]
+fn an_empty_version_turns_on_dstu2() {
+    let id = "config.coerce.020";
+    assert!(gate(id, "fhir-dstu2"));
+    assert!(!gate(id, "fhir-r4"));
+}
+
+// covers: config.gate.005
+#[test]
+fn no_fhir_version_fails_in_the_first_version_class() {
+    let f = refresh_failure("config.gate.005");
+    assert_eq!(
+        f.exception.chain(),
+        [
+            "org.springframework.beans.factory.BeanDefinitionStoreException: Failed to read \
+             candidate component class: URL [jar:file:/app/main.war!/WEB-INF/classes!/ca/uhn/\
+             fhir/jpa/starter/common/FhirServerConfigDstu2.class]",
+            "Caused by: java.lang.NullPointerException: Cannot invoke \"String.toUpperCase()\" \
+             because the return value of \"org.springframework.core.env.Environment.\
+             getProperty(String)\" is null",
+        ]
+    );
+    assert!(!f.condition_report);
+    assert!(f.bind.is_none());
+}
+
+// covers: config.placeholder.011
+#[test]
+fn a_key_read_by_name_resolves_strictly() {
+    let f = refresh_failure("config.placeholder.011");
+    assert_eq!(
+        f.exception.chain(),
+        [
+            "org.springframework.beans.factory.BeanDefinitionStoreException: Failed to read \
+             candidate component class: URL [jar:file:/app/main.war!/WEB-INF/classes!/ca/uhn/\
+             fhir/jpa/starter/web/WebAppFilesConfigurer.class]",
+            "Caused by: java.lang.IllegalStateException: Error processing condition on \
+             ca.uhn.fhir.jpa.starter.web.WebAppFilesConfigurer",
+            "Caused by: org.springframework.util.PlaceholderResolutionException: Could not \
+             resolve placeholder 'nope' in value \"${nope}\"",
+        ]
+    );
+    assert!(f.condition_report);
+}
+
+// covers: config.read.007
+#[test]
+fn the_version_suffix_follows_the_read() {
+    for (case, suffix) in [
+        ("", "R4"),
+        ("-dstu2", "Dstu2"),
+        ("-dstu3", "Dstu3"),
+        ("-r4b", "R4B"),
+        ("-r5", "R5"),
+    ] {
+        let e = refresh_failure(&format!("config.read.007-e{case}"));
+        assert!(
+            e.exception.to_java_string().contains(&format!(
+                "[ca.uhn.fhir.jpa.starter.common.FhirServerConfig{suffix}]"
+            )),
+            "{case}"
+        );
+        let f = refresh_failure(&format!("config.read.007-f{case}"));
+        let chain = f.exception.chain();
+        assert_eq!(chain.len(), 10, "{case}");
+        let named = chain
+            .iter()
+            .filter(|l| l.contains(&format!("'mySystemDao{suffix}'")))
+            .count();
+        assert_eq!(named, 3, "{case}");
+        assert!(f.condition_report);
+    }
+}
+
+// covers: config.gate.021, config.read.008
+#[test]
+fn the_scheduling_disabled_gate_is_case_sensitive() {
+    assert_eq!(
+        read("config.read.008", SCHEDULING_DISABLED).as_deref(),
+        Some("true")
+    );
+    assert!(gate("config.read.008", "scheduling-disabled"));
+}
+
+// covers: config.gate.020, config.gate.024
+#[test]
+fn the_elasticsearch_bind_fails_between_app_properties_and_the_beans() {
+    let f = refresh_failure("config.error.008-order-es-cql");
+    assert!(
+        f.exception
+            .to_java_string()
+            .contains("elastic/ElasticsearchBootSvcImpl.class")
+    );
+    let f = refresh_failure("config.error.008-order-bind-es");
+    assert!(
+        f.exception
+            .to_java_string()
+            .contains("common/PartitionModeConfigurer.class")
+    );
+}
+
+// covers: config.relaxed.007
+#[test]
+fn two_spellings_in_one_source_fail_as_dev_0032_decides() {
+    // DEV-0032: HAPI starts (and binds `3`); Frevo fails by design.
+    for id in ["config.relaxed.007", "config.relaxed.007-b"] {
+        assert!(
+            matches!(
+                start_case(id),
+                Outcome::Failed(StartupFailure::Ambiguous(_))
+            ),
+            "{id}"
+        );
+    }
+}
+
+#[test]
+fn unrecorded_orders_as_hapi_reaches_them() {
+    // `custom-bean-packages` with no version class on is read while `StarterJpaConfig` is
+    // processed as a scanned class of `Application`.
+    let doc = crate::sources::PropertySource::strings(
+        "Config resource 'file [application.yaml]'",
+        [
+            ("hapi.fhir.fhir_version".to_owned(), "r-4".to_owned()),
+            (
+                "hapi.fhir.custom-bean-packages".to_owned(),
+                "${nope}".to_owned(),
+            ),
+        ],
+    );
+    let sources = PropertySources::new(&[std::sync::Arc::new(doc)]);
+    let Err(StartupFailure::Refresh(f)) = start(&sources) else {
+        panic!("fails");
+    };
+    assert_eq!(
+        f.exception.chain(),
+        [
+            "org.springframework.beans.factory.BeanDefinitionStoreException: Failed to parse \
+             configuration class [ca.uhn.fhir.jpa.starter.Application]",
+            "Caused by: org.springframework.util.PlaceholderResolutionException: Could not \
+             resolve placeholder 'nope' in value \"${nope}\"",
+        ]
+    );
+}

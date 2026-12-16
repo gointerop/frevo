@@ -288,13 +288,54 @@ impl PropertySources {
     ///
     /// As [`Self::get_property`].
     pub fn resolve_required_placeholders(&self, text: &str) -> Result<String, PlaceholderError> {
+        self.resolve_environment(text, false)
+    }
+
+    /// `Environment.resolvePlaceholders(text)`: the environment's own resolution, lenient,
+    /// so an unresolvable placeholder stays as written (the component scan's base packages,
+    /// `ComponentScanAnnotationParser.parse`).
+    ///
+    /// # Errors
+    ///
+    /// A circular placeholder, a malformed `random.*` range, `DEV-0032`.
+    pub fn resolve_placeholders_leniently(&self, text: &str) -> Result<String, PlaceholderError> {
+        self.resolve_environment(text, true)
+    }
+
+    fn resolve_environment(&self, text: &str, lenient: bool) -> Result<String, PlaceholderError> {
         if text.is_empty() {
             return Ok(String::new());
         }
         let mut resolver = |key: &str| -> Result<Option<String>, PlaceholderError> {
             Ok(self.property_value(key)?.map(|v| v.to_java_string()))
         };
-        Ok(PlaceholderParser::new(self.escape, false).replace_placeholders(text, &mut resolver)?)
+        Ok(PlaceholderParser::new(self.escape, lenient)
+            .replace_placeholders(text, &mut resolver)?)
+    }
+
+    /// `Environment.containsProperty(key)`
+    /// (`ConfigurationPropertySourcesPropertyResolver.containsProperty`): a valid name found by
+    /// the relaxed rules, else any source that holds exactly `key`, even with no value (a JSON
+    /// `null`), as `@ConditionalOnProperty` asks before it reads the value.
+    ///
+    /// # Errors
+    ///
+    /// `DEV-0032`; a malformed `random.*` range.
+    pub fn contains_property(&self, key: &str) -> Result<bool, PlaceholderError> {
+        if let Some(name) = ConfigurationPropertyName::of_if_valid(key) {
+            if self.find_relaxed(&name)?.is_some() {
+                return Ok(true);
+            }
+        }
+        for (i, source) in self.sources.iter().enumerate() {
+            if i == self.random_at && random_value(key)?.is_some() {
+                return Ok(true);
+            }
+            if source.source().contains_property(key) {
+                return Ok(true);
+            }
+        }
+        Ok(self.random_at == self.sources.len() && random_value(key)?.is_some())
     }
 }
 

@@ -6711,3 +6711,80 @@ absurd, so a decision is owed: port it, or record it as a deviation.
 
 **G. The `Bindable@<hex>` hash** of config.collection.002 is an FNV-1a hash of the bound name in
 Frevo. The oracle masks it (config.oracle.003).
+
+## 2026-12-16 - `add-config-application-yaml` - findings from task 18 (open, owed to the proposer)
+
+Task 18 is in `crates/frevo-config/src/startup/` (`mod.rs`: `start`, `Reads`, `Gates`,
+`StartupFailure`; `conditions.rs`: `forVersionString`, `OnPropertyCondition`'s match,
+Java's `equalsIgnoreCase`, `EnvironmentHelper`'s prefix scan). It is ported from the
+starter's condition classes and the classes they guard (`377e6eba`), `FhirVersionEnum` and
+`BaseSchedulerServiceImpl` (`7ab4c7c7`), Spring Boot's `OnPropertyCondition`,
+`SpringBootCondition` and `ConfigurationPropertySourcesPropertyResolver.containsProperty`
+(`7d7b3ac1`), and Spring Framework's component scan and configuration-class parser
+(`6214eae8`). `start` follows HAPI's startup order:
+
+1. the component scan, by path through `WEB-INF/classes`;
+2. `StarterJpaConfig`'s `@ComponentScan`;
+3. the binary-storage bean conditions;
+4. the eight properties beans;
+5. `scheduling_disabled`.
+
+The unit tests in `src/startup/tests.rs` check `start` against the record. All 335 cases the
+probe starts that no deviation decides agree with HAPI's `reads` and `gates`. All 90 cases
+that HAPI's real `Application` fails during refresh agree on four things: the `WARN`
+exception, whether there is an `INFO` line, the form, and the exception lines or the
+failure analysis. None of the behaviour below has a recorded case. Each item is implemented
+as HAPI behaves (owner's standing rule):
+
+1. **`OnR4BCondition` is not `forVersionString`.** It is
+   `FhirVersionEnum.R4B.name().equals(version.toUpperCase())`. config.gate.002 says all the
+   version gates follow `forVersionString`. The difference cannot be seen through Frevo: a
+   text that `forVersionString` maps to `R4B` but that is not `R4B` itself (such as `4.3`)
+   does not bind to `hapi.fhir.fhir-version` (config.coerce.018). The delta should say so.
+2. **`@ConditionalOnProperty` asks `containsProperty` first.** For a name that is not
+   canonical (`hapi.fhir.mdm_enabled`), a source holds the name even with no value, which a
+   JSON `null` in `SPRING_APPLICATION_JSON` gives. The value is then read from the next
+   source that has one. With none, there is no value, so gates without `havingValue`
+   (`mdm`, `custom-content`, `app-content`) are on. `PropertySources::contains_property`
+   ports this.
+3. **The `INFO` line follows the condition-evaluation report.** `ConditionEvaluationReportLogger`
+   logs the line when some Spring Boot condition recorded an outcome before the failure. In
+   the scan, the first such condition is the `@ConditionalOnProperty` of
+   `common/validation/RepositoryValidationInterceptorFactoryDstu3`, which comes after
+   `common/PartitionModeConfigurer` and before `cr/`. That accounts for every row of
+   config.error.008's table. In particular it gives no line for the `cdshooks.enabled`,
+   `fhir_version` and `AppProperties` failures, and a line for `cr.enabled`.
+   `RefreshFailure::condition_report` carries the flag, not a per-kind table.
+4. **`hapi.fhir.custom-bean-packages` is resolved twice.** The first pass is
+   `Environment.resolvePlaceholders` (lenient) over `${hapi.fhir.custom-bean-packages:}`.
+   The result is split at `,; \t\n` and trimmed. The second pass resolves each base package
+   strictly (`ClassPathScanningCandidateComponentProvider.resolveBasePackage`), so an
+   escaped `\${x}` from the first pass is resolved in the second. With no version class on,
+   `StarterJpaConfig` is processed as a scanned class of `Application`, and the failure is
+   `BeanDefinitionStoreException: Failed to parse configuration class
+   [ca.uhn.fhir.jpa.starter.Application]` with the `PlaceholderResolutionException` as
+   cause. That message is derived from the source, not recorded.
+5. **Two reads HAPI's `Application` may not make.** With every version gate off
+   (config.gate.004), HAPI's real `Application` does not process
+   `hapi.fhir.custom-bean-packages` inside a version import, and it reads
+   `scheduling_disabled` only if the web server starts. Those cases fail for reasons
+   outside this change (design.md section 7). `start` then fails on its own read of the
+   thirteen, as the probe does: the `WARN` exception is the bare
+   `PlaceholderResolutionException`, followed by the `INFO` line and the run-failed form.
+   A decision or a recorded case is owed.
+6. **The binary-storage gates are bean-registration conditions.** They are
+   `FhirServerConfigCommon`'s `filesystemBinaryStorageSvc` and `databaseBinaryStorageSvc`.
+   A strict failure there would be the bare `IllegalStateException: Error processing
+   condition on ca.uhn.fhir.jpa.starter.common.FhirServerConfigCommon.filesystemBinaryStorageSvc`.
+   It cannot happen, because the lenient `AppProperties` binding of the enum fails first
+   for any value the strict read cannot resolve.
+7. **`equalsIgnoreCase` folds Unicode.** It compares each pair of UTF-16 units by
+   upper case, then by the lower case of the upper case. So `falſe` (U+017F) is `false` to
+   the `mdm`, `custom-content` and `app-content` gates, and to `Boolean.parseBoolean`.
+8. **`DEV-0032` in reads and conditions.** `ConfigurationPropertySourcesPropertyResolver`
+   ignores an exception from the relaxed lookup and falls back to the literal lookup.
+   Frevo fails with `DEV-0032` wherever a read, a condition or a binding meets two
+   spellings (`StartupFailure::Ambiguous`). The entry names only binding
+   (config.relaxed.007), so its scope should say this.
+9. Each read is evaluated once per startup and its answer is reused. HAPI reads a key
+   again in each condition, which matters only for `random.*` values.
