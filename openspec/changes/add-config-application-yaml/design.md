@@ -165,8 +165,46 @@ scope; their output is the real `Application`'s. `scheduling_disabled`'s
 failure surfaces only after HAPI's JPA layer has started, inside
 `schedulerService`'s init method; it is still a strict-placeholder failure
 that the probe also reports, so it is in scope, and Frevo writes HAPI's
-recorded chain as fixed text (config.read.007), exactly as it does for the
-CQL bean of config.unknown.005, which also fails after the JPA layer starts.
+recorded chain as fixed text apart from the version suffix below
+(config.read.007), exactly as it does for the CQL bean of config.unknown.005,
+which also fails after the JPA layer starts.
+
+### The version suffix in two strict-read outputs (review of `c74a00c`)
+
+The sixth review measured that the `custom-bean-packages: ${nope}` and
+`scheduling_disabled: ${nope}` outputs name the active version's classes,
+not fixed `R4` text: the import-candidates wrapper names the version's
+configuration class (each `FhirServerConfig<V>` imports `StarterJpaConfig`,
+whose `@ComponentScan` holds the read), and the scheduler chain passes
+through the version's system DAO bean. The oracle-builder recorded the eight
+cases `config.read.007-{e,f}-{dstu2,dstu3,r4b,r5}` on the real `Application`
+(`tasks/blockers.md`, entry of 2026-12-16, "the eight read.007 version cases
+are recorded"); with the R4 cases -e and -f, all five versions are recorded.
+Each case's lines are its R4 case's lines with one name replaced:
+
+| read `hapi.fhir.fhir_version` | `custom-bean-packages` (`WARN` line and first exception line) | `scheduling_disabled` (three `Caused by:` lines: `hapiServletRegistration`, `restfulServer`, `mySystemDao<V>`) |
+|---|---|---|
+| `DSTU2` | `FhirServerConfigDstu2` | `'mySystemDaoDstu2'` |
+| `DSTU3` | `FhirServerConfigDstu3` | `'mySystemDaoDstu3'` |
+| `R4` (packaged) | `FhirServerConfigR4` | `'mySystemDaoR4'` |
+| `R4B` | `FhirServerConfigR4B` | `'mySystemDaoR4B'` |
+| `R5` | `FhirServerConfigR5` | `'mySystemDaoR5'` |
+
+So Frevo writes `<V>` from the version gate that is on. The same entry
+scanned every recorded failure block for other configuration-dependent text
+fixed in the delta and found none: `common/FhirServerConfigDstu2.class` in
+the config.gate.005 family and config.read.007-b is the scan's first class
+whatever the value; the enum list of config.coerce.018 is constant; the
+application name, origin positions and `Bindable@<hex>` are already
+parameterised. 18 recorded failure cases, covering every other row of
+config.error.008's table, were also run unrecorded at the four other
+versions (72 runs) and print the R4 lines unchanged; runs of -e and -f with
+one other gate or setting changed (14 runs) were unchanged too, so only the
+version changes these two outputs.
+`mySystemDaoR4` also appears in the real `Application`'s failure for 29
+probe-passing cases (groups F-11, F-13, F-14, F-20 in section 7); that text
+is not compared with Frevo, and the owning changes inherit its version
+dependence.
 
 ## 3. Loading
 
@@ -462,8 +500,8 @@ Which log lines Frevo writes, exactly, per failure kind (config.error.008):
 | `CqlProperties`, `CqlData`, `CqlTerminologyProperties` binding | `WARN` (`ConfigurationPropertiesBindException: Error creating bean with name 'cqlProperties'` / `'cqlData'` / `'cqlTerminologyProperties'` …), `INFO`, `ERROR` (`LoggingFailureAnalysisReporter`), the analysis block |
 | `CrProperties`, `CareGapsProperties`, `CqlCompilerProperties`, `CdsHooksProperties` binding | `WARN` (`ConfigurationPropertiesBindException: Error creating bean with name 'crProperties'` / `'careGapsProperties'` / `'cqlCompilerProperties'` / `'cdsHooksProperties'` …), `INFO`, `ERROR` (`LoggingFailureAnalysisReporter`), the analysis block, its description naming the bare class (no `$$SpringCGLIB$$0`) |
 | strict placeholder in the read `fhir_version`, `cr.enabled` or `cdshooks.enabled` | `WARN` (`… common/FhirServerConfigDstu2.class`, `… cr/CrCommonConfig.class`, `… cdshooks/StarterCdsHooksConfig.class`), `INFO` for `cr.enabled` only, `ERROR` (`SpringApplication`), two exception lines |
-| strict placeholder in the read `custom-bean-packages` | `WARN` (`BeanDefinitionStoreException: Failed to process import candidates for configuration class [ca.uhn.fhir.jpa.starter.common.FhirServerConfigR4]: …`), `INFO`, `ERROR` (`SpringApplication`), two exception lines |
-| strict placeholder in the read `scheduling_disabled` | `WARN` (`ApplicationContextException: Unable to start web server`), `INFO`, `ERROR` (`SpringApplication`), ten exception lines: through `schedulerService`'s `Invocation of init method failed`, then the `PlaceholderResolutionException` |
+| strict placeholder in the read `custom-bean-packages` | `WARN` (`BeanDefinitionStoreException: Failed to process import candidates for configuration class [ca.uhn.fhir.jpa.starter.common.FhirServerConfig<V>]: …`, `<V>` = `Dstu2`, `Dstu3`, `R4`, `R4B`, `R5` by the version gate that is on), `INFO`, `ERROR` (`SpringApplication`), two exception lines |
+| strict placeholder in the read `scheduling_disabled` | `WARN` (`ApplicationContextException: Unable to start web server`), `INFO`, `ERROR` (`SpringApplication`), ten exception lines: through `schedulerService`'s `Invocation of init method failed`, then the `PlaceholderResolutionException`; three of them name `'mySystemDao<V>'`, `<V>` as for `custom-bean-packages` |
 
 When one configuration has several of these failures, the one HAPI reports
 is, as recorded: a missing version first, then an `AppProperties` binding
@@ -604,7 +642,7 @@ register as a deviation. No group is in scope.
 | F-17 | config.unknown.004 | `Invalid value 'not-a-number' for configuration property 'server.port'` (failure analysis) | typed binding of `server.port` by Spring Boot's auto-configuration | `add-server-skeleton` (owner ruling of 2026-11-22, `tasks/graph.yaml` notes: typed binding of `server.*` and its startup failures; proposal.md "Out of scope") |
 | F-18 | config.coerce.016-b, config.coerce.017-b, -d, config.coerce.026, config.gate.004, -b | `Parameter 0 of method restfulServer in ca.uhn.fhir.jpa.starter.common.StarterJpaConfig required a bean of type 'ca.uhn.fhir.context.FhirContext' that could not be found.` (no version gate is on, as each scenario states) | wiring: no FHIR context without a version gate | `add-server-skeleton` |
 | F-19 | config.gate.006-h, config.gate.011-b, config.gate.017 | `Parameter 1 of method mcpCdsBridge in ca.uhn.fhir.jpa.starter.mcp.McpServerConfig required a bean of type 'ca.uhn.hapi.fhir.cdshooks.api.ICdsServiceRegistry' that could not be found.` (`cdshooks.enabled` on, `cr.enabled` off, MCP on by default) | wiring | `add-mcp` (with `add-cds-hooks`, which owns the registry) |
-| F-20 | config.gate.006-e, config.gate.007-f, config.gate.012, -b, config.gate.016, -b, config.gate.022, config.key.001-v, config.key.002, config.object.005, config.source.007-v, config.source.009-v, config.source.010-p, -v, config.source.011, config.source.013, config.source.017-b, config.source.018, config.source.026-c | `The dependencies of some of the beans in the application context form a cycle:` (`hapiServletRegistration` → `restfulServer` → `mySystemDaoR4` → `searchParamRegistry` ↔ `resourceChangeListenerRegistry` ↔ `inMemoryResourceMatcher`), with the action naming `spring.main.allow-circular-references` | wiring: Spring's bean-cycle check, which `spring.main.allow-circular-references` disables | `add-server-skeleton` (`spring.main.*`) |
+| F-20 | config.gate.006-e, config.gate.007-f, config.gate.012, -b, config.gate.016, -b, config.gate.022, config.key.001-v, config.key.002, config.object.005, config.source.007-v, config.source.009-v, config.source.010-p, -v, config.source.011, config.source.013, config.source.017-b, config.source.018, config.source.026-c | `The dependencies of some of the beans in the application context form a cycle:` (`hapiServletRegistration` → `restfulServer` → `mySystemDaoR4` (the packaged `R4`; the version's DAO at another version) → `searchParamRegistry` ↔ `resourceChangeListenerRegistry` ↔ `inMemoryResourceMatcher`), with the action naming `spring.main.allow-circular-references` | wiring: Spring's bean-cycle check, which `spring.main.allow-circular-references` disables | `add-server-skeleton` (`spring.main.*`) |
 
 **F-20 and the "class defaults" reading.** Every F-20 case replaces the
 default locations (`--spring.config.location=…`) with sources that do not

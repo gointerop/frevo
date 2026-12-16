@@ -5930,3 +5930,49 @@ beyond those two names.**
   field, `Origin: … - <line>:<col>` positions and `Bindable@<hex>`.
 
 **Next.** RESUME POINT step 2, the proposer.
+
+## 2026-12-16 - `add-config-application-yaml` - the owner rule of 2026-11-23, recorded outside the change
+
+Recorded here because the sixth spec review (`review.md`, note 1) found that
+the rule existed only in this change's `design.md` and `proposal.md`, which
+leave `openspec/changes/` on archive. Status: **recorded, no decision
+needed.**
+
+**The rule (owner, 2026-11-23).** `frevo-config` is the configuration layer:
+locations, parsing, binding, placeholders, conversion, gates, reads, and the
+failure output for those. When HAPI 8.12.0's real `Application` fails to
+start for a case its configuration layer accepts (the probe exits 0), and
+the failure arises from wiring or from an external subsystem, the failure is
+out of scope for `add-config-application-yaml`: the scenario keeps the
+configuration layer's THEN clause, and the change that owns the subsystem
+reproduces HAPI's start-up failure or registers a deviation. A failure that
+arises in the configuration layer is in scope, and its scenario states
+HAPI's failure.
+
+**How it was applied** (design.md section 7 of the change, "Cases the probe
+passes and the real `Application` does not start"; 66 cases, all out of
+scope), owing change per group:
+- `add-server-skeleton`: F-1 (`custom_interceptor_classes` class not on the
+  class path), F-3 (`LoggingInterceptor` empty logger name), F-17
+  (`server.port` conversion; also the owner ruling of 2026-11-22 already in
+  that node's graph notes), F-18 (no `FhirContext` without a version gate),
+  F-20 (the bean cycle without `spring.main.allow-circular-references: true`).
+- `add-store-transactions`: F-2 (invalid auto-version reference path).
+- `add-subscriptions-resthook`: F-4 (e-mail sender without a host).
+- `add-store-binary-and-offload`: F-5 (filesystem binary store without a
+  base directory), F-16 (no `IBinaryStorageSvc` bean for `"file-system"`;
+  `DEBT-0022`).
+- `add-search-fulltext`: F-6, F-11, F-12, F-14 (Elasticsearch without hosts,
+  unreachable or unknown host).
+- `add-search-core`: F-7 (non-positive page size).
+- `add-tester-ui`: F-8 (blank tester base URL).
+- `add-package-install`: F-9, F-10 (blank package id or version).
+- `add-store-schema`: F-13 (unreachable database host).
+- `add-mdm`: F-15 (MDM provider without the MDM gate; `DEBT-0022`).
+- `add-mcp`, with `add-cds-hooks`: F-19 (`mcpCdsBridge` without a CDS Hooks
+  registry).
+
+**Still owed.** The `tasks/graph.yaml` notes of those twelve nodes do not yet
+name the failure each owes; the lead's chore PR (RESUME POINT of 2026-11-24,
+step 5) adds them, and tasks.md task 25 of the change does it at archive if
+that PR has not.

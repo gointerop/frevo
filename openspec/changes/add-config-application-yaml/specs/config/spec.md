@@ -1899,7 +1899,7 @@ prints.
   | binding the `CqlProperties`, `CqlData` or `CqlTerminologyProperties` bean (config.unknown.005, .008) | `org.springframework.boot.context.properties.ConfigurationPropertiesBindException: Error creating bean with name '<bean>': Could not bind properties to '<Class>' : prefix=<prefix>, ignoreInvalidFields=false, ignoreUnknownFields=true` | yes | config.error.002 |
   | binding the `CrProperties`, `CareGapsProperties`, `CqlCompilerProperties` or `CdsHooksProperties` bean | the same `ConfigurationPropertiesBindException` line, with `<bean>` / `<Class>` / `<prefix>` = `crProperties` / `CrProperties` / `hapi.fhir.cr`, `careGapsProperties` / `CareGapsProperties` / `hapi.fhir.cr.caregaps`, `cqlCompilerProperties` / `CqlCompilerProperties` / `hapi.fhir.cr.cql.compiler`, or `cdsHooksProperties` / `CdsHooksProperties` / `hapi.fhir.cdshooks` | yes | config.error.002 |
   | strict placeholder in the read `hapi.fhir.fhir_version`, `hapi.fhir.cr.enabled` or `hapi.fhir.cdshooks.enabled` (config.read.007) | `org.springframework.beans.factory.BeanDefinitionStoreException: Failed to read candidate component class: URL [jar:file:/app/main.war!/WEB-INF/classes!/ca/uhn/fhir/jpa/starter/<file>]`, with `<file>` = `common/FhirServerConfigDstu2.class`, `cr/CrCommonConfig.class` or `cdshooks/StarterCdsHooksConfig.class` | yes for `cr.enabled` only | config.error.007 |
-  | strict placeholder in the read `hapi.fhir.custom-bean-packages` (config.read.007) | `org.springframework.beans.factory.BeanDefinitionStoreException: Failed to process import candidates for configuration class [ca.uhn.fhir.jpa.starter.common.FhirServerConfigR4]: Could not resolve placeholder 'nope' in value "${nope}"` | yes | config.error.007 |
+  | strict placeholder in the read `hapi.fhir.custom-bean-packages` (config.read.007) | `org.springframework.beans.factory.BeanDefinitionStoreException: Failed to process import candidates for configuration class [ca.uhn.fhir.jpa.starter.common.FhirServerConfig<V>]: Could not resolve placeholder 'nope' in value "${nope}"`, with `<V>` the active version as in config.read.007 | yes | config.error.007 |
   | strict placeholder in the read `scheduling_disabled` (config.read.007) | `org.springframework.context.ApplicationContextException: Unable to start web server` | yes | config.error.007 |
 
 - **AND** for a binding failure of `CrProperties`, `CareGapsProperties`,
@@ -2091,7 +2091,10 @@ form, exact (plus the environment-variable variants) for a name that contains
 #### Scenario: [config.read.007] reads resolve placeholders strictly
 
 - **WHEN** `./application.yaml` sets one of the thirteen reads of
-  config.read.001 to `${nope}`, with the packaged files present
+  config.read.001 to `${nope}`, with the packaged files present; for
+  `hapi.fhir.custom-bean-packages` and `scheduling_disabled`, also with
+  `./application.yaml` setting `hapi.fhir.fhir_version` to `DSTU2`, `DSTU3`,
+  `R4B` or `R5`
 - **THEN** Frevo fails to start, for every one of the thirteen
 - **AND** for `hapi.fhir.app_content_path`, `hapi.fhir.custom_content_path`
   and `spring.ai.mcp.server.enabled` the failure is the strict resolution of
@@ -2113,7 +2116,7 @@ form, exact (plus the environment-variable variants) for a name that contains
   | `hapi.fhir.fhir_version` | `org.springframework.beans.factory.BeanDefinitionStoreException: Failed to read candidate component class: URL [jar:file:/app/main.war!/WEB-INF/classes!/ca/uhn/fhir/jpa/starter/common/FhirServerConfigDstu2.class]` | no |
   | `hapi.fhir.cr.enabled` | the same, with `cr/CrCommonConfig.class` | yes |
   | `hapi.fhir.cdshooks.enabled` | the same, with `cdshooks/StarterCdsHooksConfig.class` | no |
-  | `hapi.fhir.custom-bean-packages` | `org.springframework.beans.factory.BeanDefinitionStoreException: Failed to process import candidates for configuration class [ca.uhn.fhir.jpa.starter.common.FhirServerConfigR4]: Could not resolve placeholder 'nope' in value "${nope}"` | yes |
+  | `hapi.fhir.custom-bean-packages` | `org.springframework.beans.factory.BeanDefinitionStoreException: Failed to process import candidates for configuration class [ca.uhn.fhir.jpa.starter.common.FhirServerConfig<V>]: Could not resolve placeholder 'nope' in value "${nope}"`, with `<V>` as below | yes |
   | `scheduling_disabled` | `org.springframework.context.ApplicationContextException: Unable to start web server` | yes |
 
 - **AND** for the first four the exception lines are exactly two: the `WARN`
@@ -2122,15 +2125,16 @@ form, exact (plus the environment-variable variants) for a name that contains
 - **AND** for `scheduling_disabled`, which HAPI reads only when its scheduler
   service initialises, after its JPA layer has started, the exception lines
   are exactly these ten, as HAPI's real `Application` prints them with the
-  packaged files (version `R4`); Frevo writes them as fixed text, and writes
-  none of the log lines HAPI's JPA layer logs before them (config.error.009):
+  packaged files (version `R4`, so `<V>` is `R4`); Frevo writes them as
+  fixed text except for `<V>`, and writes none of the log lines HAPI's JPA
+  layer logs before them (config.error.009):
 
   ```text
   org.springframework.context.ApplicationContextException: Unable to start web server
   Caused by: org.springframework.boot.web.server.WebServerException: Unable to start embedded Tomcat
-  Caused by: org.springframework.beans.factory.UnsatisfiedDependencyException: Error creating bean with name 'hapiServletRegistration' defined in ca.uhn.fhir.jpa.starter.Application: Unsatisfied dependency expressed through method 'hapiServletRegistration' parameter 0: Error creating bean with name 'restfulServer' defined in class path resource [ca/uhn/fhir/jpa/starter/common/StarterJpaConfig.class]: Unsatisfied dependency expressed through method 'restfulServer' parameter 1: Error creating bean with name 'mySystemDaoR4': Unsatisfied dependency expressed through field 'myExpungeService': Error creating bean with name 'expungeService': Unsatisfied dependency expressed through field 'myExpungeEverythingService': Error creating bean with name 'expungeEverythingService': Unsatisfied dependency expressed through field 'myJobMaintenanceService': Error creating bean with name 'batch2JobMaintenanceService' defined in ca.uhn.fhir.jpa.batch2.JpaBatch2Config: Unsatisfied dependency expressed through method 'batch2JobMaintenanceService' parameter 0: Error creating bean with name 'schedulerService': Invocation of init method failed
-  Caused by: org.springframework.beans.factory.UnsatisfiedDependencyException: Error creating bean with name 'restfulServer' defined in class path resource [ca/uhn/fhir/jpa/starter/common/StarterJpaConfig.class]: Unsatisfied dependency expressed through method 'restfulServer' parameter 1: Error creating bean with name 'mySystemDaoR4': Unsatisfied dependency expressed through field 'myExpungeService': Error creating bean with name 'expungeService': Unsatisfied dependency expressed through field 'myExpungeEverythingService': Error creating bean with name 'expungeEverythingService': Unsatisfied dependency expressed through field 'myJobMaintenanceService': Error creating bean with name 'batch2JobMaintenanceService' defined in ca.uhn.fhir.jpa.batch2.JpaBatch2Config: Unsatisfied dependency expressed through method 'batch2JobMaintenanceService' parameter 0: Error creating bean with name 'schedulerService': Invocation of init method failed
-  Caused by: org.springframework.beans.factory.UnsatisfiedDependencyException: Error creating bean with name 'mySystemDaoR4': Unsatisfied dependency expressed through field 'myExpungeService': Error creating bean with name 'expungeService': Unsatisfied dependency expressed through field 'myExpungeEverythingService': Error creating bean with name 'expungeEverythingService': Unsatisfied dependency expressed through field 'myJobMaintenanceService': Error creating bean with name 'batch2JobMaintenanceService' defined in ca.uhn.fhir.jpa.batch2.JpaBatch2Config: Unsatisfied dependency expressed through method 'batch2JobMaintenanceService' parameter 0: Error creating bean with name 'schedulerService': Invocation of init method failed
+  Caused by: org.springframework.beans.factory.UnsatisfiedDependencyException: Error creating bean with name 'hapiServletRegistration' defined in ca.uhn.fhir.jpa.starter.Application: Unsatisfied dependency expressed through method 'hapiServletRegistration' parameter 0: Error creating bean with name 'restfulServer' defined in class path resource [ca/uhn/fhir/jpa/starter/common/StarterJpaConfig.class]: Unsatisfied dependency expressed through method 'restfulServer' parameter 1: Error creating bean with name 'mySystemDao<V>': Unsatisfied dependency expressed through field 'myExpungeService': Error creating bean with name 'expungeService': Unsatisfied dependency expressed through field 'myExpungeEverythingService': Error creating bean with name 'expungeEverythingService': Unsatisfied dependency expressed through field 'myJobMaintenanceService': Error creating bean with name 'batch2JobMaintenanceService' defined in ca.uhn.fhir.jpa.batch2.JpaBatch2Config: Unsatisfied dependency expressed through method 'batch2JobMaintenanceService' parameter 0: Error creating bean with name 'schedulerService': Invocation of init method failed
+  Caused by: org.springframework.beans.factory.UnsatisfiedDependencyException: Error creating bean with name 'restfulServer' defined in class path resource [ca/uhn/fhir/jpa/starter/common/StarterJpaConfig.class]: Unsatisfied dependency expressed through method 'restfulServer' parameter 1: Error creating bean with name 'mySystemDao<V>': Unsatisfied dependency expressed through field 'myExpungeService': Error creating bean with name 'expungeService': Unsatisfied dependency expressed through field 'myExpungeEverythingService': Error creating bean with name 'expungeEverythingService': Unsatisfied dependency expressed through field 'myJobMaintenanceService': Error creating bean with name 'batch2JobMaintenanceService' defined in ca.uhn.fhir.jpa.batch2.JpaBatch2Config: Unsatisfied dependency expressed through method 'batch2JobMaintenanceService' parameter 0: Error creating bean with name 'schedulerService': Invocation of init method failed
+  Caused by: org.springframework.beans.factory.UnsatisfiedDependencyException: Error creating bean with name 'mySystemDao<V>': Unsatisfied dependency expressed through field 'myExpungeService': Error creating bean with name 'expungeService': Unsatisfied dependency expressed through field 'myExpungeEverythingService': Error creating bean with name 'expungeEverythingService': Unsatisfied dependency expressed through field 'myJobMaintenanceService': Error creating bean with name 'batch2JobMaintenanceService' defined in ca.uhn.fhir.jpa.batch2.JpaBatch2Config: Unsatisfied dependency expressed through method 'batch2JobMaintenanceService' parameter 0: Error creating bean with name 'schedulerService': Invocation of init method failed
   Caused by: org.springframework.beans.factory.UnsatisfiedDependencyException: Error creating bean with name 'expungeService': Unsatisfied dependency expressed through field 'myExpungeEverythingService': Error creating bean with name 'expungeEverythingService': Unsatisfied dependency expressed through field 'myJobMaintenanceService': Error creating bean with name 'batch2JobMaintenanceService' defined in ca.uhn.fhir.jpa.batch2.JpaBatch2Config: Unsatisfied dependency expressed through method 'batch2JobMaintenanceService' parameter 0: Error creating bean with name 'schedulerService': Invocation of init method failed
   Caused by: org.springframework.beans.factory.UnsatisfiedDependencyException: Error creating bean with name 'expungeEverythingService': Unsatisfied dependency expressed through field 'myJobMaintenanceService': Error creating bean with name 'batch2JobMaintenanceService' defined in ca.uhn.fhir.jpa.batch2.JpaBatch2Config: Unsatisfied dependency expressed through method 'batch2JobMaintenanceService' parameter 0: Error creating bean with name 'schedulerService': Invocation of init method failed
   Caused by: org.springframework.beans.factory.UnsatisfiedDependencyException: Error creating bean with name 'batch2JobMaintenanceService' defined in ca.uhn.fhir.jpa.batch2.JpaBatch2Config: Unsatisfied dependency expressed through method 'batch2JobMaintenanceService' parameter 0: Error creating bean with name 'schedulerService': Invocation of init method failed
@@ -2142,9 +2146,21 @@ form, exact (plus the environment-variable variants) for a name that contains
   differently (its `WARN` exception is the bare
   `PlaceholderResolutionException`, or absent for `custom-bean-packages`):
   the probe also fails all five, so HAPI's configuration layer rejects them,
-  and the record is the real `Application`'s (config.oracle.001). The
-  version-dependent class names (`FhirServerConfigR4`, `mySystemDaoR4`) are
-  those of the packaged version `R4`; no other version is recorded
+  and the record is the real `Application`'s (config.oracle.001)
+- **AND** `<V>`, in the `custom-bean-packages` `WARN` line and first
+  exception line (`FhirServerConfig<V>`) and in the three `scheduling_disabled`
+  exception lines that name the system DAO (`'mySystemDao<V>'`: the
+  `hapiServletRegistration`, `restfulServer` and `mySystemDao<V>` lines), is
+  the active FHIR version's class-name suffix, which follows the read
+  `hapi.fhir.fhir_version`: `Dstu2`, `Dstu3`, `R4`, `R4B` or `R5` for the read
+  `DSTU2`, `DSTU3`, `R4` (the packaged file), `R4B` or `R5`, as recorded for
+  each of the five (config.read.007-e and -f, and their `-dstu2`, `-dstu3`,
+  `-r4b` and `-r5` cases); every other line of the two outputs is the same
+  at every version. No other configuration value is known to change either
+  output: runs on the pinned image with one of the `cr`, `cdshooks`, `ips`,
+  `mcp`, subscription, bulk-export, `lastn`, `openapi` or partitioning
+  settings changed printed the `R4` lines unchanged (`tasks/blockers.md`,
+  entry of 2026-12-16; unrecorded, so not graded)
 
 #### Scenario: [config.read.008] scheduling_disabled is read by exact name
 
@@ -2594,7 +2610,7 @@ fixture is judged against HAPI rather than against this text.
   accepts the case (its locations, parsing, binding, placeholders,
   conversion, reads and gates), not that HAPI starts: the record's
   `application_failures` member lists every case the probe passes and the
-  real `Application` does not start (66 cases in the record of 445, against
+  real `Application` does not start (66 cases in the record of 453, against
   274 that start), and design.md section 7 classifies each of its groups as
   a wiring or subsystem failure that this change does not own, with the
   change that owes it. For those cases Frevo is graded on the probe's

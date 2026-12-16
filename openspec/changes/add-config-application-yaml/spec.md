@@ -184,6 +184,20 @@ verdict and points at design.md section 7's classification of the 66 cases
 (all out of scope, each with its owning change), including what the bean
 cycle of group F-20 means for the class-default scenarios.
 
+## Revision after the sixth review (`c74a00c`): the version suffix
+
+No ID was added or removed; the count stays 232. **2 scenarios were edited in
+place**, keeping their subject:
+
+- `config.read.007`: the `custom-bean-packages` and `scheduling_disabled`
+  outputs name `FhirServerConfig<V>` and `'mySystemDao<V>'`, with `<V>` the
+  active version (`Dstu2`, `Dstu3`, `R4`, `R4B`, `R5`), as recorded by the
+  eight new cases `config.read.007-{e,f}-{dstu2,dstu3,r4b,r5}`;
+- `config.error.008`: the `custom-bean-packages` row uses the same `<V>`.
+
+`config.oracle.001`'s record count is updated (453 cases). `DEBT-0022`'s cost
+now names the two splits that stop HAPI from starting (F-15, F-16).
+
 ## Scenarios that carry a register entry
 
 | Entry | Scenarios |

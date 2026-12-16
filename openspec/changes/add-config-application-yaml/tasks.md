@@ -71,8 +71,15 @@ reads `APPROVED`.
   `config_lines`, and the 26 owed cases are recorded (21
   `config.error.008-*`, five `config.read.007-*`) and stated in
   config.error.008 and config.read.007 (`tasks/blockers.md`, entry of
-  2026-11-23). **No record gap remains owed by this task.** What is still
-  owed is in `crates/frevo-config/tests/`, which the hook locks while
+  2026-11-23). The sixth review found the `custom-bean-packages` and
+  `scheduling_disabled` outputs of config.read.007 version-dependent; the
+  eight cases `config.read.007-{e,f}-{dstu2,dstu3,r4b,r5}` were recorded on
+  2026-12-16 (453 cases, `self_test` 0 differing; `tasks/blockers.md`, entry
+  "the eight read.007 version cases are recorded") and are stated in
+  config.read.007 and config.error.008 as `FhirServerConfig<V>` and
+  `mySystemDao<V>`. With them, every case the delta states is recorded, and
+  that entry's scan found no other configuration-dependent text fixed in
+  the delta; no record gap is known to remain. What is still owed is in `crates/frevo-config/tests/`, which the hook locks while
   `review.md` reads `CHANGES_REQUESTED`, and moves to task 3: items 1 to 5
   of the 2026-11-22 entry and item 6 of the 2026-11-23 entry.
 - [ ] **3. Write the failing Rust tests.** `crates/frevo-config/tests/`, one
@@ -94,7 +101,9 @@ reads `APPROVED`.
   logger field on the Frevo side, per config.oracle.003) are part of this
   task, together with tests for the extended config.error.008 (the 21
   `config.error.008-*` cases), the rewritten config.read.007 (the five
-  `config.read.007-*` cases) and config.oracle.001's `application` member
+  `config.read.007-*` cases and the eight version cases
+  `config.read.007-{e,f}-{dstu2,dstu3,r4b,r5}`, each asserting its
+  `FhirServerConfig<V>` or `mySystemDao<V>` name) and config.oracle.001's `application` member
   and `application_failures`. Item 7 of the 2026-11-23 entry needs no test
   change: no probe-passing scenario was rewritten to a HAPI failure, so
   every such case is still graded on the probe's document.
@@ -238,10 +247,30 @@ reads `APPROVED`.
 - [ ] **25. Inventory and capability docs.** After task 6: point every
   configuration row of `docs/inventory.md` at its scenario IDs and set the
   status of the rows this change completes; answer the two open questions in
-  `docs/capabilities/config.md` with links to this change.
+  `docs/capabilities/config.md` with links to this change. Unless the lead's
+  chore PR has already done it (`tasks/blockers.md`, RESUME POINT of
+  2026-11-24, step 5), add to the `tasks/graph.yaml` notes of each owning
+  change the start-up failure it now owes, per design.md section 7 (F-1 to
+  F-20: `add-server-skeleton`, `add-store-transactions`,
+  `add-subscriptions-resthook`, `add-store-binary-and-offload`,
+  `add-search-fulltext`, `add-search-core`, `add-tester-ui`,
+  `add-package-install`, `add-store-schema`, `add-mdm`, `add-mcp`,
+  `add-cds-hooks`), citing the owner rule of 2026-11-23 as recorded in
+  `tasks/blockers.md` (entry of 2026-12-16, "the owner rule of 2026-11-23,
+  recorded").
 - [ ] **26. Keep `keys.md` reachable after archiving.** `config.key.001`
   links `../../keys.md`, which stops resolving when the delta is promoted to
   `openspec/specs/config/spec.md`. Before `openspec archive`, rewrite that
   link to the archived path
   (`openspec/changes/archive/<date>-add-config-application-yaml/keys.md`) so
-  the normative tables stay one click from the settled spec.
+  the normative tables stay one click from the settled spec. Do the same for
+  every pointer into this change's `design.md` in the delta (the notation
+  comment's "design.md section 2" and "section 7", config.oracle.001's
+  "design.md section 7", and the "design.md section 3.4" and "3.6"
+  references): rewrite each as a link to
+  `openspec/changes/archive/<date>-add-config-application-yaml/design.md`
+  with its section, so the classification of the 66 start-up failures (F-1
+  to F-20) and the measured version names stay reachable from
+  `openspec/specs/config/spec.md`. `grep -n 'design\.md\|keys\.md'
+  openspec/specs/config/spec.md` after the archive lists no bare relative
+  reference.

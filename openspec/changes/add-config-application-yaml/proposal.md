@@ -345,6 +345,29 @@ No scenario was added or removed; the count stays 232. Every new case maps
 to an existing ID: the 21 `config.error.008-*` cases cover config.error.008
 and the five `config.read.007-*` cases cover config.read.007.
 
+### Sixth review (`c74a00c`): the version suffix
+
+The review's one finding: config.read.007 and config.error.008 fixed the
+`custom-bean-packages: ${nope}` and `scheduling_disabled: ${nope}` outputs as
+`R4` text, while HAPI names the active version's classes. The oracle-builder
+recorded the eight cases `config.read.007-{e,f}-{dstu2,dstu3,r4b,r5}` on the
+real `Application` (`tasks/blockers.md`, entry of 2026-12-16); the record has
+453 cases, `application_failures` unchanged at 66, `runner_disagreements`
+`[]`, `self_test` 0 differing.
+
+| Item | Resolution | Scenarios and text |
+|---|---|---|
+| Finding 1, version-dependent names | `FhirServerConfig<V>` (`WARN` line, first exception line) and `'mySystemDao<V>'` (three `Caused by:` lines), `<V>` = `Dstu2`, `Dstu3`, `R4`, `R4B`, `R5` for the read `DSTU2`, `DSTU3`, `R4`, `R4B`, `R5`, each quoted from the record; every other line is the same at every version; the WHEN names the version cases | config.read.007, config.error.008 (custom-bean-packages row), design.md section 2 ("The version suffix …") and section 6a |
+| Finding 1, task 2's statement | taken back and restated: the eight cases are recorded, and the oracle-builder's scan found no other configuration-dependent fixed text | tasks.md task 2 (not ticked) |
+| Note, the 2026-11-23 owner rule only in this change's prose | recorded in `tasks/blockers.md` (entry of 2026-12-16, "the owner rule of 2026-11-23, recorded"), with each group's owing change; the graph notes are added by the lead's chore PR or, failing that, task 25 | `tasks/blockers.md`; tasks.md task 25 |
+| Note, `DEBT-0022` | its cost now names F-15 (`add-mdm`) and F-16 (`add-store-binary-and-offload`) as start-up failures of the split; "HAPI starts in every one of these cases" becomes "HAPI's configuration layer accepts" | `docs/tech-debt.md` and `register-entries.md` (same text) |
+| Note, "design.md section 7" after archive | every pointer into `design.md` in the delta is rewritten to the archived path, as task 26 already does for `keys.md` | tasks.md task 26 |
+| Note, unrecorded combinations | unchanged: config.error.006 requires naming at least one failure; only recorded cases are graded | none |
+| Record count | config.oracle.001's "66 cases in the record of 445" is now "of 453" | config.oracle.001 |
+
+No scenario was added or removed; the count stays 232. The eight new cases
+cover config.read.007.
+
 ## Registers this change touches
 
 The append-ready text is in [`register-entries.md`](register-entries.md); the

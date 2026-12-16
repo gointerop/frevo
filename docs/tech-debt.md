@@ -686,13 +686,22 @@ them is the whole reason that decision is safe to make.
   on, config.gate.023);
   `mdm_enabled: "no"` binding `false` while the `mdm` gate is on;
   `hapi.fhir.fhir-version=R5` binding R5 while the version gates read R4.
-- **Why deferred:** HAPI starts in every one of these cases, with the feature
-  wired by the gate and configured by the bound value; constitution section 1
-  requires Frevo to match.
+- **Why deferred:** HAPI's configuration layer accepts every one of these
+  cases, with the feature wired by the gate and configured by the bound
+  value; constitution section 1 requires Frevo to match.
 - **Cost if unpaid:** an operator who writes a relaxed spelling the starter's
   `Environment.getProperty` calls do not see gets a feature half on: its
   beans present or absent by one reading, its settings taken from the other.
-  The symptom appears far from the cause.
+  The symptom appears far from the cause. Two splits go further and stop
+  HAPI's real `Application` from starting (recorded 2026-11-23, design.md of
+  `add-config-application-yaml`, section 7): `mdm-enabled: true` with the
+  `mdm` gate off fails in `restfulServer` with `NoSuchElementException: No
+  value present` (`StarterJpaConfig.java:392`, group F-15, config.read.002),
+  owed by `add-mdm`; and `binary_storage_mode: "file-system"`, which binds
+  `FILESYSTEM` while both binary-storage gates are off, fails because no
+  `IBinaryStorageSvc` bean is wired (group F-16, config.gate.009), owed by
+  `add-store-binary-and-offload`. Those changes inherit the split as a
+  start-up failure, not only as a wrong value.
 - **Trigger:** an operator report of a feature on or off against its
   configuration, or a consumer change that cannot define behaviour for the
   split state.
