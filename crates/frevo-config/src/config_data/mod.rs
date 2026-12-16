@@ -1,0 +1,830 @@
+// Derived from spring-boot/spring-boot-project/spring-boot/src/main/java/org/springframework/boot/context/config/{ConfigDataEnvironment,ConfigDataEnvironmentContributors,ConfigDataEnvironmentContributor,ConfigDataImporter,ConfigDataProperties,ConfigDataLocationBindHandler,ConfigDataNotFoundAction}.java
+// at 7d7b3ac12735161f9c096ce6cb415bdd9fc4a0f4.
+// Original work Copyright 2012-present the original author or authors, licensed under the
+// Apache License, Version 2.0.
+// Modified by the Frevo authors: the immutable contributor tree is an arena mutated in place
+// (Spring replaces a node by an equal one with new children), there is no bootstrap context,
+// and placeholders in configuration-data properties are not yet resolved (task 13).
+
+//! Configuration data: the files Spring Boot loads, from which locations, in which order
+//! (design.md section 3.2; config.source.001-.022, .026-.030).
+//!
+//! [`load`] takes the sources HAPI has before any file is read
+//! ([`crate::sources::assemble`]) and returns them followed by every loaded document,
+//! highest precedence first, with the profiles. It is Spring Boot's
+//! `ConfigDataEnvironment.processAndApply`:
+//!
+//! 1. the initial contributors: `spring.config.import`, then each
+//!    `spring.config.additional-location`, then each `spring.config.location` (default
+//!    `optional:classpath:/;optional:classpath:/config/` and
+//!    `optional:file:./;optional:file:./config/;optional:file:./config/*/`), all read
+//!    from the arguments, JSON, system properties and environment, the later in each
+//!    list ranking higher (config.source.007, .012-.014);
+//! 2. every location is resolved and loaded, then every loaded document's own
+//!    `spring.config.import`, relative to it and ranking just above it
+//!    (config.source.015, .016), repeatedly, first with no activation context and then
+//!    with one;
+//! 3. the profiles are computed from everything loaded, and each location is resolved
+//!    again for its profile-specific files, which rank above the location's base files
+//!    (config.source.010, .026, .028, .030);
+//! 4. invalid properties and mandatory locations that loaded nothing fail startup
+//!    (config.source.008, .016, .028), and the active documents are appended.
+//!
+//! The contributor tree is iterated as Spring's `ContributorIterator` does: for each
+//! contributor, its children imported after profile activation, then those imported
+//! before, then itself. That order is the precedence of the documents.
+
+pub mod bind;
+pub mod error;
+pub mod location;
+pub mod profiles;
+pub mod resolver;
+pub mod resource;
+
+#[cfg(test)]
+mod tests;
+
+use std::collections::HashSet;
+use std::path::PathBuf;
+use std::sync::Arc;
+
+use crate::exception::JavaException;
+use crate::name::ConfigurationPropertyName;
+use crate::sources::mapped::ConfigurationPropertySource;
+use crate::sources::{PropertySource, TEST_ROOT_VARIABLE};
+
+pub use error::{ConfigDataFailure, FailureAnalysis, InvalidValue};
+pub use location::ConfigDataLocation;
+pub use profiles::Profiles;
+pub use resource::FileSystem;
+
+use error::NotFound;
+use profiles::{Activate, ActivationContext};
+use resolver::{ConfigData, ConfigDataResource, ConfigDataResourceKey, ResolveError, Resolvers};
+
+/// `spring.config.location`.
+pub const LOCATION_PROPERTY: &str = "spring.config.location";
+/// `spring.config.additional-location`.
+pub const ADDITIONAL_LOCATION_PROPERTY: &str = "spring.config.additional-location";
+/// `spring.config.import`.
+pub const IMPORT_PROPERTY: &str = "spring.config.import";
+/// `spring.config.on-not-found`.
+pub const ON_NOT_FOUND_PROPERTY: &str = "spring.config.on-not-found";
+/// `spring.config.name`.
+pub const CONFIG_NAME_PROPERTY: &str = "spring.config.name";
+
+/// `ConfigDataEnvironment.DEFAULT_SEARCH_LOCATIONS`.
+const DEFAULT_SEARCH_LOCATIONS: [&str; 2] = [
+    "optional:classpath:/;optional:classpath:/config/",
+    "optional:file:./;optional:file:./config/;optional:file:./config/*/",
+];
+
+/// What loading reads besides the sources: the file system and, for `env:` locations,
+/// the environment.
+#[derive(Clone, Debug)]
+pub struct LoadContext {
+    /// The file system, with the test root of design.md section 11 when set.
+    pub fs: FileSystem,
+    /// The environment variables, as `System.getenv` has them.
+    pub environment: Vec<(String, String)>,
+}
+
+impl LoadContext {
+    /// The context of a process with these environment variables:
+    /// `FREVO_CONFIG_TEST_ROOT` sets the test root and is not itself a variable HAPI sees.
+    #[must_use]
+    pub fn new(environment: &[(String, String)]) -> Self {
+        let test_root = environment
+            .iter()
+            .find(|(n, _)| n == TEST_ROOT_VARIABLE)
+            .map(|(_, v)| PathBuf::from(v));
+        Self {
+            fs: FileSystem::new(test_root),
+            environment: environment
+                .iter()
+                .filter(|(n, _)| n != TEST_ROOT_VARIABLE)
+                .cloned()
+                .collect(),
+        }
+    }
+}
+
+/// The environment once configuration data is applied.
+#[derive(Clone, Debug)]
+pub struct ConfigDataEnvironment {
+    /// Every property source, highest precedence first: the sources given to [`load`],
+    /// then the active documents.
+    pub sources: Vec<Arc<PropertySource>>,
+    /// The profiles (`profiles` of config.dump.001).
+    pub profiles: Profiles,
+}
+
+/// Loads the configuration data for the sources HAPI has before any file is read.
+///
+/// # Errors
+///
+/// The startup failure Spring Boot reports while it prepares the environment: a missing
+/// mandatory location or resource, an unloadable location, a malformed document, an
+/// invalid configuration-data property.
+pub fn load(
+    sources: &[Arc<PropertySource>],
+    context: &LoadContext,
+) -> Result<ConfigDataEnvironment, ConfigDataFailure> {
+    Environment::new(sources, context)?.process_and_apply(sources)
+}
+
+/// `ConfigDataNotFoundAction`.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum NotFoundAction {
+    Fail,
+    Ignore,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum Kind {
+    Root,
+    InitialImport,
+    Existing,
+    UnboundImport,
+    BoundImport,
+    EmptyLocation,
+}
+
+/// `ImportPhase`, as an index into a contributor's children.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum Phase {
+    BeforeProfileActivation = 0,
+    AfterProfileActivation = 1,
+}
+
+impl Phase {
+    fn get(context: Option<&ActivationContext>) -> Self {
+        if context.is_some_and(|c| c.profiles.is_some()) {
+            Self::AfterProfileActivation
+        } else {
+            Self::BeforeProfileActivation
+        }
+    }
+}
+
+/// `ConfigDataProperties`: a document's `spring.config.import` and
+/// `spring.config.activate.*`.
+#[derive(Clone, Debug, Default)]
+struct DataProperties {
+    imports: Vec<ConfigDataLocation>,
+    activate: Option<Activate>,
+}
+
+/// `ConfigDataEnvironmentContributor`.
+#[derive(Clone, Debug)]
+struct Contributor {
+    kind: Kind,
+    location: Option<ConfigDataLocation>,
+    resource: Option<ConfigDataResource>,
+    from_profile_specific_import: bool,
+    source: Option<Arc<PropertySource>>,
+    configuration_source: Option<Arc<ConfigurationPropertySource>>,
+    properties: Option<DataProperties>,
+    /// `ConfigData.Option.PROFILE_SPECIFIC`.
+    profile_specific: bool,
+    /// `ConfigData.Option.IGNORE_IMPORTS`.
+    ignore_imports: bool,
+    /// The children by phase; `None` where the phase was never processed.
+    children: [Option<Vec<usize>>; 2],
+}
+
+impl Contributor {
+    fn new(kind: Kind) -> Self {
+        Self {
+            kind,
+            location: None,
+            resource: None,
+            from_profile_specific_import: false,
+            source: None,
+            configuration_source: None,
+            properties: None,
+            profile_specific: false,
+            ignore_imports: false,
+            children: [None, None],
+        }
+    }
+
+    /// `isActive(activationContext)`.
+    fn is_active(&self, context: Option<&ActivationContext>) -> bool {
+        if self.kind == Kind::UnboundImport {
+            return false;
+        }
+        self.properties
+            .as_ref()
+            .and_then(|p| p.activate.as_ref())
+            .is_none_or(|a| a.is_active(context))
+    }
+
+    fn imports(&self) -> &[ConfigDataLocation] {
+        self.properties.as_ref().map_or(&[], |p| &p.imports)
+    }
+
+    fn has_unprocessed_imports(&self, phase: Phase) -> bool {
+        !self.imports().is_empty() && self.children[phase as usize].is_none()
+    }
+}
+
+/// `ConfigDataImporter`.
+struct Importer {
+    not_found_action: NotFoundAction,
+    loaded: HashSet<ConfigDataResourceKey>,
+    loaded_locations: HashSet<ConfigDataLocation>,
+}
+
+impl Importer {
+    /// `resolveAndLoad`: the documents of `locations`, in the order they become children
+    /// (highest precedence first).
+    fn resolve_and_load(
+        &mut self,
+        resolvers: &Resolvers,
+        context: Option<&ActivationContext>,
+        parent: Option<&ConfigDataResource>,
+        locations: &[ConfigDataLocation],
+    ) -> Result<Vec<(resolver::ResolutionResult, ConfigData)>, ConfigDataFailure> {
+        let profiles = context.and_then(|c| c.profiles.as_ref());
+        let mut resolved = Vec::new();
+        for location in locations {
+            match resolvers.resolve(parent, location, profiles) {
+                Ok(results) => resolved.extend(results),
+                Err(ResolveError::NotFound(e)) => self.handle(e, location)?,
+                Err(ResolveError::Failure(f)) => return Err(f),
+            }
+        }
+        let mut result = Vec::new();
+        for candidate in resolved.into_iter().rev() {
+            let key = candidate.resource.key(&resolvers.fs);
+            if self.loaded.contains(&key) {
+                self.loaded_locations.insert(candidate.location.clone());
+                continue;
+            }
+            match resolvers.load(&candidate.resource, locations) {
+                Ok(data) => {
+                    self.loaded.insert(key);
+                    self.loaded_locations.insert(candidate.location.clone());
+                    result.push((candidate, data));
+                }
+                Err(ResolveError::NotFound(e)) => self.handle(e, &candidate.location)?,
+                Err(ResolveError::Failure(f)) => return Err(f),
+            }
+        }
+        Ok(result)
+    }
+
+    /// `handle(ex, location, resource)`: an `optional:` location ignores it, otherwise
+    /// `spring.config.on-not-found` decides.
+    fn handle(&self, e: NotFound, location: &ConfigDataLocation) -> Result<(), ConfigDataFailure> {
+        let e = match e {
+            NotFound::Resource { resource, .. } => NotFound::Resource {
+                resource,
+                location: Some(location.clone()),
+            },
+            other @ NotFound::Location(_) => other,
+        };
+        if location.is_optional() || self.not_found_action == NotFoundAction::Ignore {
+            return Ok(());
+        }
+        Err(e.into_failure())
+    }
+}
+
+/// `ConfigDataEnvironment` with its contributors.
+struct Environment {
+    nodes: Vec<Contributor>,
+    resolvers: Resolvers,
+    importer: Importer,
+}
+
+const ROOT: usize = 0;
+
+/// The `ConfigurationPropertySource`s of `sources`.
+fn configuration_sources(sources: &[Arc<PropertySource>]) -> Vec<Arc<ConfigurationPropertySource>> {
+    sources
+        .iter()
+        .map(|s| Arc::new(ConfigurationPropertySource::new(s.clone())))
+        .collect()
+}
+
+/// `ConfigDataLocation.of` of a bound element (trimmed when it was one part of a
+/// comma-separated value, as written when it was an indexed element).
+fn location_of(element: &bind::Element) -> Option<ConfigDataLocation> {
+    ConfigDataLocation::of(&element.value)
+}
+
+impl Environment {
+    /// The `ConfigDataEnvironment` constructor.
+    fn new(
+        sources: &[Arc<PropertySource>],
+        context: &LoadContext,
+    ) -> Result<Self, ConfigDataFailure> {
+        let existing = configuration_sources(sources);
+        let initial: Vec<&ConfigurationPropertySource> =
+            existing.iter().map(AsRef::as_ref).collect();
+        let not_found_action = not_found_action(&initial)?;
+        let resolvers = Resolvers {
+            config_names: config_names(&initial)?,
+            fs: context.fs.clone(),
+            environment: context.environment.clone(),
+        };
+        let mut nodes = vec![Contributor::new(Kind::Root)];
+        let mut children = Vec::new();
+        for (source, configuration_source) in sources.iter().zip(&existing) {
+            let mut c = Contributor::new(Kind::Existing);
+            c.source = Some(source.clone());
+            c.configuration_source = Some(configuration_source.clone());
+            children.push(nodes.len());
+            nodes.push(c);
+        }
+        let mut initial_import = |locations: Vec<ConfigDataLocation>,
+                                  nodes: &mut Vec<Contributor>| {
+            if !locations.is_empty() {
+                let mut c = Contributor::new(Kind::InitialImport);
+                c.properties = Some(DataProperties {
+                    imports: locations,
+                    activate: None,
+                });
+                children.push(nodes.len());
+                nodes.push(c);
+            }
+        };
+        initial_import(
+            initial_locations(&initial, IMPORT_PROPERTY, &[])?,
+            &mut nodes,
+        );
+        for property in [ADDITIONAL_LOCATION_PROPERTY, LOCATION_PROPERTY] {
+            let default: &[&str] = if property == LOCATION_PROPERTY {
+                &DEFAULT_SEARCH_LOCATIONS
+            } else {
+                &[]
+            };
+            for location in initial_locations(&initial, property, default)?
+                .into_iter()
+                .rev()
+            {
+                initial_import(vec![location], &mut nodes);
+            }
+        }
+        nodes[ROOT].children[Phase::BeforeProfileActivation as usize] = Some(children);
+        Ok(Self {
+            nodes,
+            resolvers,
+            importer: Importer {
+                not_found_action,
+                loaded: HashSet::new(),
+                loaded_locations: HashSet::new(),
+            },
+        })
+    }
+
+    /// The contributors in `ContributorIterator` order.
+    fn iterate(&self) -> Vec<usize> {
+        let mut order = Vec::with_capacity(self.nodes.len());
+        self.iterate_from(ROOT, &mut order);
+        order
+    }
+
+    fn iterate_from(&self, id: usize, order: &mut Vec<usize>) {
+        for phase in [
+            Phase::AfterProfileActivation,
+            Phase::BeforeProfileActivation,
+        ] {
+            if let Some(children) = &self.nodes[id].children[phase as usize] {
+                for &child in children {
+                    self.iterate_from(child, order);
+                }
+            }
+        }
+        order.push(id);
+    }
+
+    /// `processAndApply()`.
+    fn process_and_apply(
+        mut self,
+        sources: &[Arc<PropertySource>],
+    ) -> Result<ConfigDataEnvironment, ConfigDataFailure> {
+        // processInitial, then createActivationContext, whose cloud-platform deduction
+        // binds `spring.main.cloud-platform` with the inactive-source check (the value is
+        // never used: no platform is detected, `DEV-0031`), then processWithoutProfiles.
+        self.process_imports(None)?;
+        let order = self.iterate();
+        self.check_inactive(&order, None, &bind::name("spring.main.cloud-platform"))?;
+        let initial = ActivationContext::default();
+        self.process_imports(Some(&initial))?;
+        // withProfiles: everything loaded so far, inactive documents included. Only
+        // `spring.profiles.validate` is bound with the binder's inactive-source check
+        // (`ProfilesValidator.get`); the profile lists are bound with the validator as
+        // their handler, which replaces it.
+        let profiles = {
+            let order = self.iterate();
+            self.check_inactive(
+                &order,
+                Some(&initial),
+                &bind::name("spring.profiles.validate"),
+            )?;
+            let binder_sources: Vec<&ConfigurationPropertySource> = order
+                .iter()
+                .filter_map(|&id| self.nodes[id].configuration_source.as_deref())
+                .collect();
+            Profiles::bind(&binder_sources)?
+        };
+        let with_profiles = ActivationContext {
+            profiles: Some(profiles),
+        };
+        self.process_imports(Some(&with_profiles))?;
+        self.apply(sources, with_profiles)
+    }
+
+    /// `InactiveSourceChecker.onSuccess`, for a binder over every contributor: when some
+    /// source has `name`, a document that is not active must not.
+    fn check_inactive(
+        &self,
+        order: &[usize],
+        context: Option<&ActivationContext>,
+        name: &ConfigurationPropertyName,
+    ) -> Result<(), ConfigDataFailure> {
+        let sources: Vec<&ConfigurationPropertySource> = order
+            .iter()
+            .filter_map(|&id| self.nodes[id].configuration_source.as_deref())
+            .collect();
+        if bind::find(&sources, name)?.is_none() {
+            return Ok(());
+        }
+        for &id in order {
+            let c = &self.nodes[id];
+            if c.is_active(context) {
+                continue;
+            }
+            let Some(cps) = &c.configuration_source else {
+                continue;
+            };
+            if let Some(property) = cps.get(name).map_err(ConfigDataFailure::Ambiguous)? {
+                return Err(error::inactive_access(
+                    c.source.as_ref().map_or("", |s| s.name()),
+                    c.resource
+                        .as_ref()
+                        .map(|r| r.to_config_string(&self.resolvers.fs))
+                        .as_deref(),
+                    &name.to_string(),
+                    Some(&property.origin),
+                ));
+            }
+        }
+        Ok(())
+    }
+
+    /// `ConfigDataEnvironmentContributors.withProcessedImports(importer, context)`.
+    fn process_imports(
+        &mut self,
+        context: Option<&ActivationContext>,
+    ) -> Result<(), ConfigDataFailure> {
+        let phase = Phase::get(context);
+        loop {
+            let next = self.iterate().into_iter().find(|&id| {
+                let c = &self.nodes[id];
+                c.kind == Kind::UnboundImport
+                    || (c.is_active(context) && c.has_unprocessed_imports(phase))
+            });
+            let Some(id) = next else {
+                return Ok(());
+            };
+            if self.nodes[id].kind == Kind::UnboundImport {
+                self.bind_properties(id)?;
+                continue;
+            }
+            let imports = self.nodes[id].imports().to_vec();
+            let parent = self.nodes[id].resource.clone();
+            let imported = self.importer.resolve_and_load(
+                &self.resolvers,
+                context,
+                parent.as_ref(),
+                &imports,
+            )?;
+            let children = self.as_contributors(imported);
+            self.with_children(id, phase, children);
+        }
+    }
+
+    /// `asContributors(imported)`: a resource's documents, the last first.
+    fn as_contributors(
+        &mut self,
+        imported: Vec<(resolver::ResolutionResult, ConfigData)>,
+    ) -> Vec<usize> {
+        let mut ids = Vec::new();
+        for (result, data) in imported {
+            if data.sources.is_empty() {
+                let mut c = Contributor::new(Kind::EmptyLocation);
+                c.location = Some(result.location);
+                c.from_profile_specific_import = result.profile_specific;
+                c.ignore_imports = true;
+                ids.push(self.nodes.len());
+                self.nodes.push(c);
+                continue;
+            }
+            for source in data.sources.iter().rev() {
+                let mut c = Contributor::new(Kind::UnboundImport);
+                c.location = Some(result.location.clone());
+                c.resource = Some(result.resource.clone());
+                c.from_profile_specific_import = result.profile_specific;
+                c.source = Some(source.clone());
+                c.configuration_source =
+                    Some(Arc::new(ConfigurationPropertySource::new(source.clone())));
+                c.profile_specific = data.profile_specific;
+                ids.push(self.nodes.len());
+                self.nodes.push(c);
+            }
+        }
+        ids
+    }
+
+    /// `withBoundProperties`: binds the document's `spring.config.*` from it alone.
+    fn bind_properties(&mut self, id: usize) -> Result<(), ConfigDataFailure> {
+        let ignore_imports = self.nodes[id].ignore_imports;
+        let cps = self.nodes[id]
+            .configuration_source
+            .clone()
+            .expect("an import has a property source");
+        let sources = [cps.as_ref()];
+        let imports = bind::bind_list(&sources, &bind::name(IMPORT_PROPERTY))?.map(|elements| {
+            elements
+                .iter()
+                .filter_map(|e| location_of(e).map(|l| l.with_origin(Some(e.origin.clone()))))
+                .collect::<Vec<_>>()
+        });
+        let on_profile =
+            bind::bind_list(&sources, &bind::name("spring.config.activate.on-profile"))?
+                .map(|elements| elements.into_iter().map(|e| e.value).collect::<Vec<_>>());
+        let on_cloud_platform = bind::find(
+            &sources,
+            &bind::name("spring.config.activate.on-cloud-platform"),
+        )?
+        .map(|p| p.value.to_java_string())
+        .filter(|v| !location::java_trim(v).is_empty());
+        let activate = (on_profile.is_some() || on_cloud_platform.is_some()).then_some(Activate {
+            on_cloud_platform,
+            on_profile,
+        });
+        let properties = (imports.is_some() || activate.is_some()).then(|| DataProperties {
+            imports: if ignore_imports {
+                Vec::new()
+            } else {
+                imports.unwrap_or_default()
+            },
+            activate,
+        });
+        let c = &mut self.nodes[id];
+        c.kind = Kind::BoundImport;
+        c.properties = properties;
+        c.children = [None, None];
+        Ok(())
+    }
+
+    /// `withChildren(importPhase, children)`.
+    fn with_children(&mut self, id: usize, phase: Phase, children: Vec<usize>) {
+        self.nodes[id].children[phase as usize] = Some(children);
+        if phase == Phase::AfterProfileActivation {
+            self.move_profile_specific(id);
+        }
+    }
+
+    /// `moveProfileSpecific`: profile-specific documents imported by a base document move
+    /// up to rank with the profile-specific files (config.profile.003).
+    fn move_profile_specific(&mut self, id: usize) {
+        let before = self.nodes[id].children[Phase::BeforeProfileActivation as usize]
+            .clone()
+            .unwrap_or_default();
+        let any = before.iter().any(|&c| {
+            self.nodes[c]
+                .children
+                .iter()
+                .flatten()
+                .flatten()
+                .any(|&g| self.nodes[g].profile_specific)
+        });
+        if !any {
+            return;
+        }
+        let mut moved = Vec::new();
+        for &c in &before {
+            for phase in [
+                Phase::BeforeProfileActivation,
+                Phase::AfterProfileActivation,
+            ] {
+                let kids = self.nodes[c].children[phase as usize]
+                    .clone()
+                    .unwrap_or_default();
+                let mut kept = Vec::with_capacity(kids.len());
+                for g in kids {
+                    if self.nodes[g].profile_specific {
+                        self.nodes[g].profile_specific = false;
+                        moved.push(g);
+                    } else {
+                        kept.push(g);
+                    }
+                }
+                self.with_children(c, phase, kept);
+            }
+        }
+        moved.extend(
+            self.nodes[id].children[Phase::AfterProfileActivation as usize]
+                .clone()
+                .unwrap_or_default(),
+        );
+        self.nodes[id].children[Phase::BeforeProfileActivation as usize] = Some(before);
+        self.nodes[id].children[Phase::AfterProfileActivation as usize] = Some(moved);
+    }
+
+    /// `applyToEnvironment`.
+    fn apply(
+        self,
+        sources: &[Arc<PropertySource>],
+        context: ActivationContext,
+    ) -> Result<ConfigDataEnvironment, ConfigDataFailure> {
+        let order = self.iterate();
+        self.check_for_invalid_properties(&order)?;
+        self.check_mandatory_locations(&order, &context)?;
+        let mut all: Vec<Arc<PropertySource>> = sources.to_vec();
+        for &id in &order {
+            let c = &self.nodes[id];
+            if c.kind == Kind::BoundImport && c.is_active(Some(&context)) {
+                if let Some(source) = &c.source {
+                    all.push(source.clone());
+                }
+            }
+        }
+        Ok(ConfigDataEnvironment {
+            sources: all,
+            profiles: context.profiles.expect("profiles are known"),
+        })
+    }
+
+    /// `checkForInvalidProperties`: `InvalidConfigDataPropertyException.throwIfPropertyFound`
+    /// for every contributor (config.profile.012, .017, .018).
+    fn check_for_invalid_properties(&self, order: &[usize]) -> Result<(), ConfigDataFailure> {
+        const ERRORS: [(&str, &str); 2] = [
+            ("spring.profiles", "spring.config.activate.on-profile"),
+            ("spring.profiles[0]", "spring.config.activate.on-profile"),
+        ];
+        const PROFILE_SPECIFIC_ERRORS: [&str; 6] = [
+            "spring.profiles.include",
+            "spring.profiles.include[0]",
+            "spring.profiles.active",
+            "spring.profiles.active[0]",
+            "spring.profiles.default",
+            "spring.profiles.default[0]",
+        ];
+        for &id in order {
+            let c = &self.nodes[id];
+            let Some(cps) = &c.configuration_source else {
+                continue;
+            };
+            let resource = c
+                .resource
+                .as_ref()
+                .map(|r| r.to_config_string(&self.resolvers.fs));
+            for (name, replacement) in ERRORS {
+                if let Some(p) = cps
+                    .get(&bind::name(name))
+                    .map_err(ConfigDataFailure::Ambiguous)?
+                {
+                    return Err(error::invalid_property(
+                        name,
+                        false,
+                        Some(replacement),
+                        resource.as_deref(),
+                        &p.origin,
+                    ));
+                }
+            }
+            if c.from_profile_specific_import {
+                for name in PROFILE_SPECIFIC_ERRORS {
+                    if let Some(p) = cps
+                        .get(&bind::name(name))
+                        .map_err(ConfigDataFailure::Ambiguous)?
+                    {
+                        return Err(error::invalid_property(
+                            name,
+                            true,
+                            None,
+                            resource.as_deref(),
+                            &p.origin,
+                        ));
+                    }
+                }
+            }
+        }
+        Ok(())
+    }
+
+    /// `checkMandatoryLocations`: a non-optional import that loaded nothing
+    /// (config.source.028).
+    fn check_mandatory_locations(
+        &self,
+        order: &[usize],
+        context: &ActivationContext,
+    ) -> Result<(), ConfigDataFailure> {
+        let mut mandatory: Vec<ConfigDataLocation> = Vec::new();
+        for &id in order {
+            let c = &self.nodes[id];
+            if c.is_active(Some(context)) {
+                for location in c.imports() {
+                    if !location.is_optional() && !mandatory.contains(location) {
+                        mandatory.push(location.clone());
+                    }
+                }
+            }
+        }
+        let used: HashSet<&ConfigDataLocation> = order
+            .iter()
+            .filter_map(|&id| self.nodes[id].location.as_ref())
+            .collect();
+        mandatory.retain(|l| !used.contains(l) && !self.importer.loaded_locations.contains(l));
+        match mandatory.into_iter().next() {
+            Some(location) if self.importer.not_found_action == NotFoundAction::Fail => {
+                Err(NotFound::Location(location).into_failure())
+            }
+            _ => Ok(()),
+        }
+    }
+}
+
+/// `binder.bind("spring.config.on-not-found", ConfigDataNotFoundAction.class)`.
+fn not_found_action(
+    sources: &[&ConfigurationPropertySource],
+) -> Result<NotFoundAction, ConfigDataFailure> {
+    let Some(property) = bind::find(sources, &bind::name(ON_NOT_FOUND_PROPERTY))? else {
+        return Ok(NotFoundAction::Fail);
+    };
+    let value = property.value.to_java_string();
+    match bind::lenient_enum(&value, &["FAIL", "IGNORE"]) {
+        Ok(Some("IGNORE")) => Ok(NotFoundAction::Ignore),
+        Ok(_) => Ok(NotFoundAction::Fail),
+        Err(()) => Err(ConfigDataFailure::InvalidValue(InvalidValue {
+            property: ON_NOT_FOUND_PROPERTY.to_owned(),
+            value,
+            origin: property.origin,
+            target: "org.springframework.boot.context.config.ConfigDataNotFoundAction",
+        })),
+    }
+}
+
+/// `StandardConfigDataLocationResolver.getConfigNames(binder)`.
+fn config_names(
+    sources: &[&ConfigurationPropertySource],
+) -> Result<Vec<String>, ConfigDataFailure> {
+    let Some(elements) = bind::bind_list(sources, &bind::name(CONFIG_NAME_PROPERTY))? else {
+        return Ok(vec!["application".to_owned()]);
+    };
+    let names: Vec<String> = elements.into_iter().map(|e| e.value).collect();
+    if let Some(name) = names.iter().find(|n| n.contains('*')) {
+        // Thrown by the resolver's constructor, which `SpringFactoriesLoader` wraps.
+        return Err(ConfigDataFailure::RunFailed(
+            JavaException::new(
+                "java.lang.IllegalArgumentException",
+                "Unable to instantiate factory class \
+                 [org.springframework.boot.context.config.StandardConfigDataLocationResolver] \
+                 for factory type [org.springframework.boot.context.config.ConfigDataLocationResolver]",
+            )
+            .caused_by(JavaException {
+                class: "java.lang.reflect.InvocationTargetException".to_owned(),
+                message: None,
+                cause: Some(Box::new(JavaException::new(
+                    "java.lang.IllegalStateException",
+                    format!("Config name '{name}' cannot contain '*'"),
+                ))),
+            }),
+        ));
+    }
+    Ok(names)
+}
+
+/// `binder.bind(name, ConfigDataLocation[].class).orElse(default)`, without the location
+/// bind handler (so with no origins).
+fn initial_locations(
+    sources: &[&ConfigurationPropertySource],
+    property: &str,
+    default: &[&str],
+) -> Result<Vec<ConfigDataLocation>, ConfigDataFailure> {
+    let Some(elements) = bind::bind_list(sources, &bind::name(property))? else {
+        return Ok(default
+            .iter()
+            .filter_map(|l| ConfigDataLocation::of(l))
+            .collect());
+    };
+    // An element with no text converts to `null`, which `List.of` refuses.
+    elements
+        .iter()
+        .map(|e| {
+            location_of(e).ok_or_else(|| {
+                ConfigDataFailure::RunFailed(JavaException {
+                    class: "java.lang.NullPointerException".to_owned(),
+                    message: None,
+                    cause: None,
+                })
+            })
+        })
+        .collect()
+}

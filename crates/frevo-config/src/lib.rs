@@ -17,11 +17,14 @@
 //! - [`sources`]: the command-line, `SPRING_APPLICATION_JSON`, system-property and
 //!   environment sources, and the relaxed lookup with its name mappers (task 10).
 //! - [`exception`]: Java exception chains as Spring Boot's failure output prints them.
+//! - [`config_data`]: the configuration files Spring Boot loads, from which locations and
+//!   imports, in which order, with the packaged files as `classpath:` (task 11).
 //!
-//! Config data locations, profiles, placeholders, conversion, the binder and the named
-//! reads and gates (tasks 11 to 18) build on these.
+//! Profiles, placeholders, conversion, the binder and the named reads and gates (tasks 12
+//! to 18) build on these.
 #![forbid(unsafe_code)]
 
+pub mod config_data;
 pub mod exception;
 pub mod java_text;
 pub mod name;

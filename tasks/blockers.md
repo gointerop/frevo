@@ -6170,3 +6170,98 @@ from jackson-core and jackson-databind 2.21.6, the jars in the image's
   2.0").
 
 Neither file may be edited from a change branch.
+
+## 2026-12-16 - `add-config-application-yaml` - findings from task 11 (open, owed to the proposer and the owner)
+
+Task 11 ports Spring Boot 3.5.14's config data loading in
+`crates/frevo-config/src/config_data/`. Each finding below was read from the
+pinned Spring Boot (`7d7b3ac1`) and Spring Framework (`6214eae8`) sources. The
+unit tests check every `config.source.*` case of the record except the two
+`DEV-0031` cases, and those two are checked against `DEV-0031`.
+
+**A. HAPI behaviour the approved spec does not cover** (implemented as HAPI
+does; owed to the proposer, with scenarios and recorded cases):
+1. `env:NAME` locations (`SystemEnvironmentConfigDataLocationResolver`). The
+   variable's content is loaded as a `.properties` document, or by an extension
+   hint (`env:NAME[.yaml]`). An unset variable fails with `Config data location
+   'env:NAME' does not exist`. An unknown hint fails with `IllegalStateException:
+   File extension 'txt' is not known to any PropertySourceLoader`.
+2. `spring.config.on-not-found: ignore` (lenient enum) turns every missing
+   mandatory location or resource into a no-op. A value that is neither `fail`
+   nor `ignore` is a binding failure. Task 19 must render it
+   (`ConfigDataFailure::InvalidValue`).
+3. The extension is matched case-insensitively, with no check for the dot.
+   - `x.YAML` loads `x.yaml`.
+   - `conf/fooyaml` loads `conf/fo.yaml`.
+   - The bare location `yaml` fails with `StringIndexOutOfBoundsException:
+     begin 0, end -1, length 4`, wrapped in `Unable to load config data from
+     'yaml'`.
+4. A location with an unknown scheme (`foo:bar.yaml`) is a relative file name.
+   Only `classpath:` and the JVM's own URL protocols are URLs.
+5. An initial location list with an empty element
+   (`--spring.config.location=a.yaml,`) fails with `java.lang.NullPointerException`
+   (`List.of(null)`). In a document's `spring.config.import`, the empty element
+   is dropped instead. An empty `spring.config.location=` binds an empty list:
+   no location at all, not the defaults.
+6. A `spring.config.name` containing `*` fails as the factory loader reports it:
+   `IllegalArgumentException: Unable to instantiate factory class
+   [...StandardConfigDataLocationResolver] ...`, then `Caused by:
+   java.lang.reflect.InvocationTargetException`, then `Caused by:
+   IllegalStateException: Config name 'a*' cannot contain '*'`. An empty
+   `spring.config.name=` means directories match no file.
+7. Wildcard rules:
+   - Subdirectories whose names start with `..` are skipped; `.hidden` ones are
+     listed.
+   - A non-optional wildcard with no subdirectory fails as `Config data location
+     '<location>' does not exist`.
+   - `classpath*:` fails with `cannot use classpath wildcards`.
+   - A pattern not ending in `*/` fails with `must end with '*/'`.
+8. Inactive documents during profile binding. Spring binds `spring.profiles.active`
+   and `.default` with the `ProfilesValidator` as the handler, which replaces the
+   inactive-source checker. So a value in an `on-profile` document that is not
+   active still counts. Only `spring.main.cloud-platform` and
+   `spring.profiles.validate` fail with `InactiveConfigDataAccessException` when
+   set in such a document. Task 12 builds on this.
+9. The same resource named twice loads once. Equality is by underlying file, so
+   `classpath:/x.yaml` with `/app/extra-classes/x.yaml` present equals
+   `file:/app/extra-classes/x.yaml`.
+
+**B. Decisions needed (owner): Frevo does not match HAPI here, and no register
+entry covers it yet:**
+1. **URL locations other than `file:` and `classpath:`** (`http:`, `https:`,
+   `jar:`, `ftp:`, `nested:`, ...). HAPI resolves them as `UrlResource` and
+   fetches them, so a missing one is skipped when the location is optional or a
+   directory. Frevo has no HTTP client (constitution section 5). It fails to start
+   with `Config data resource 'URL [...]' is not supported: Frevo reads file: and
+   classpath: resources only`. This needs a `DEV-` entry, or an extension of
+   `DEV-0031`.
+2. **`.xml` under `optional:`, including the default locations.** `DEV-0031`
+   says "`optional:` makes it a no-op instead". Taken literally, Frevo does that,
+   and a `./application.xml` found through the default (optional) locations is
+   silently ignored. That is the "configuration silently missing" the entry
+   wants to avoid. Should an xml file that exists fail loudly whatever the
+   location's `optional:`?
+3. **`spring.config.activate.on-cloud-platform: none`.** HAPI activates it when no
+   platform is detected. `DEV-0031` says that such a document "never activates,
+   on any platform", and Frevo does so. Confirm, or narrow the entry to the real
+   platforms.
+
+**C. Owed by later tasks** (hook points are in the code):
+- Task 12: `profiles.rs` computes only `spring.profiles.active` and `.default`.
+  It owes `include` (`getIncludedProfiles`, in `Environment::process_and_apply`
+  before `Profiles::bind`), `group`, validation and `spring.profiles.validate`.
+  It also owes profile expressions (`Profiles::matches`). Validation must run
+  before the profile-specific references are built: HAPI reports `Profile 'a/b'
+  must contain ...` (config.profile.015-c), where Frevo now reports the
+  wildcard's `must end with '*/'`.
+  The `InvalidConfigDataPropertyException` checks (config.profile.012, .017,
+  .018) are already ported in `check_for_invalid_properties`, and they match the
+  record.
+- Task 13: placeholders in `spring.config.*` and `spring.profiles.*` values are
+  not resolved yet. `bind.rs` is the one place to resolve them
+  (`ConfigDataEnvironmentContributorPlaceholdersResolver`, which also fails on a
+  value from an inactive document).
+- Task 14/17: the check for unbound indexed children (index gaps) and the
+  conversion of non-`String` values are not done. A YAML integer under
+  `spring.config.import` is taken as one location, where HAPI's converter would
+  fail.

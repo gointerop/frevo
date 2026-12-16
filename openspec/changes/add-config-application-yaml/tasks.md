@@ -211,7 +211,7 @@ reads `APPROVED`.
   behaviour the delta does not state is listed in `tasks/blockers.md` (task 10
   findings): relaxed `spring.application.json`, `_JAVA_OPTIONS`, JSON ranked
   below the arguments, and `HashMap` name order.
-- [ ] **11. Config data locations and imports.** Default locations and
+- [x] **11. Config data locations and imports.** Default locations and
   wildcard subdirectories, `location`, `additional-location`, `import` (from
   sources and from documents, relative resolution), `name`, `optional:`,
   extension precedence, `classpath:` as the embedded files (from
@@ -222,6 +222,21 @@ reads `APPROVED`.
   directory imports, one-level wildcards, the not-found and
   unsupported-location failures including `configtree:` and `.xml`
   (`DEV-0031`). Satisfies config.source.001-.022, .026-.030.
+  Done in `src/config_data/` (`frevo_config::config_data::load`), a port of
+  Spring Boot 3.5.14's `ConfigDataEnvironment` with its contributor tree,
+  importer, resolvers and loaders. The packaged files are in
+  `crates/frevo-config/packaged/` (`-text`). Unit tests load every
+  `config.source.*` case of the record and compare the result with HAPI's: the
+  raw values and profiles against its document, and the description, action or
+  exception lines against its failure. The two `DEV-0031` cases are checked
+  against that entry. The scenario tests in `tests/source.rs` need the
+  `frevo-config effective` binary and pass once task 20 exists; config.source.001
+  passes now.
+  - Profiles are only `active` and `default`, which is what the profile variants
+    need. Task 12 extends `src/config_data/profiles.rs`.
+  - Placeholders in `spring.config.*` are task 13's (`src/config_data/bind.rs`).
+  - HAPI behaviour the spec does not state, and three owner decisions, are in
+    `tasks/blockers.md` ("findings from task 11").
 - [ ] **12. Profiles.** `active`, `include`, `group`, `default`; profile files
   and `on-profile` documents with `!`, `&`, `|` expressions; ordering; the
   invalid-in-profile-resource failure; `on-cloud-platform` never matching
