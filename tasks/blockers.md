@@ -5798,3 +5798,135 @@ commit. Steps 2-5 of the RESUME POINT are unchanged and wait on step 1.
 **Owner decision (2026-12-16).** Option (a): the owner is installing Docker
 Desktop on this machine. Once `docker ps` works, resume step 1 locally from
 `C:/gointerop/git/frevo-change`.
+
+## 2026-12-16 - `add-config-application-yaml` - RESUME POINT step 1 done: the eight read.007 version cases are recorded; names for the proposer
+
+Step 1 of the 2026-11-24 RESUME POINT ran on this machine's Docker Desktop
+(server 29.10.2, 24 CPUs, 31 GB). Nothing under `crates/` was touched. Tasks 2
+and 3 are not ticked.
+
+**The WIP of `a380d95`, checked.**
+- `make_cases.py`: the new loop writes `config.read.007-{e,f}-{dstu2,dstu3,r4b,r5}`,
+  each `./application.yaml` = `hapi.fhir.fhir_version: <V>` plus the `${nope}`
+  line, `covers: config.read.007`. Regenerating gives no diff (453 cases).
+- `run.py`'s retry: `run_container` raises `HostFailure` only when Docker
+  reports `OOMKilled` for a run that did not start the server, and
+  `run_container_retrying` reruns a case in a fresh container only for that or
+  for a failed `docker` command, at most 3 times. A run that completes is
+  never repeated. If the third try also fails, the exception aborts the whole
+  run and no record is written, so the failure cannot go unnoticed. No host
+  failure happened in any of the five corpus passes run here.
+
+**A harness bug, fixed.** The two-run comparison in `run.py record` and
+`run.py self-test` compared `config_lines` unmasked. config.oracle.002
+requires the `Bindable@<hex>` identity hash to be masked. The first record
+here was written with `self_test.differing: ["config.collection.002"]`
+because the hash differed between its two runs, and the committed record
+passed only because both of its runs happened to print the same hash.
+`compared_lines()` now masks the hash in both comparisons, including
+`application_outcome`. The record still keeps the hash unmasked. That record
+was discarded, and the whole corpus was recorded again.
+
+**Recorded.** `hapi-8.12.0-results.json`: 453 cases. 340 pass the probe: 274
+start on the real `Application` and 66 fail. The 66 are the same set as
+before (`application_failures` is unchanged). 113 are `runner: application`:
+the old 105 plus the 8 new cases. `runner_disagreements` is `[]`,
+`self_test` is `{runs: 2, cases: 453, differing: []}` and `diagnostic` is
+`false`. `run.py self-test` afterwards: 453/453 identical.
+
+**Replay stand-in check.** There is no Rust toolchain on this machine, so it
+ran in a `rust:1-bookworm` container (cargo 1.100.1, Linux) against the new
+record. That means Windows Application Control did not come into play. 15
+tests fail, all of them in the known list and with the same messages as
+against the committed record: args.007, args.009-e, error.008, gate.005,
+placeholder.011 (`a_key_read_by_name_resolves_strictly`), unknown.008,
+oracle.001, source.001, placeholder.012 (`USER or USERNAME: NotPresent` in the
+container), profile.014, relaxed.007, source.020 and the three
+`config.perf.*`. No other test fails. Against the committed record, the same
+run also failed config.oracle.002's count (445 vs 453 cases) and the corpus
+test (`no case config.read.007-e-dstu2`), and both pass now. The earlier
+entries say "16". The list they name has 15 entries, and 15 is what fails
+here.
+
+**Compared with the committed record (`git show HEAD:`).** No previously
+recorded case changed outcome. Every case has the same `runner`, `exit`,
+`document` (random paths stripped), `config_lines`, `stderr` and
+`application` outcome. The only differences:
+- `system_properties.os.version`: `6.6.114.1-…-WSL2` to `6.18.58.1-…-WSL2`.
+- `system_properties.java.vm.compressedOopsMode`: `32-bit` to `Zero based`.
+  This is host-dependent: the JVM's default heap follows the host's memory.
+  The README now says so.
+- `probe_image`: a new ID. Each `run.py build` here produced a different
+  image ID.
+- Raw `stdout`: only the durations in timing lines ("Started … in N
+  seconds", "initialization completed in N ms").
+- The `probe` member of `runner: application` cases, which is kept for
+  comparison and read by no test:
+  - config.collection.002's probe prints a different `Bindable@<hex>`.
+  - In the first, discarded record only, the probe's `WARN` line for
+    config.unknown.008 named bean `hapi.fhir.cr.cql-…CqlProperties` instead
+    of `hapi.fhir.cr.cql.data-…CqlData`, and for
+    config.error.008-compiler-b it named `…CqlCompilerProperties` instead of
+    `…CqlProperties`. The probe's order of properties-bean creation is
+    therefore not stable. The real `Application`'s recorded lines did not
+    change.
+
+**The eight new cases (for proposer step 2).** All eight are
+`runner: application`, exit 1, and the probe fails them too. Each one's
+config lines are exactly those of its R4 case, config.read.007-e (8 lines)
+or -f (16 lines), with one name replaced:
+- `-e`: `FhirServerConfig<V>` in the `WARN` line and in the first exception
+  line, `[ca.uhn.fhir.jpa.starter.common.FhirServerConfig<V>]`. `<V>` is
+  `Dstu2`, `Dstu3`, `R4`, `R4B` or `R5` for `fhir_version` `DSTU2`, `DSTU3`,
+  `R4`, `R4B` or `R5`.
+- `-f`: `'mySystemDao<V>'` with the same `<V>`, in three `Caused by:` lines of
+  the ten: the `hapiServletRegistration`, `restfulServer` and
+  `mySystemDao<V>` lines.
+
+**Other text fixed in the delta that depends on configuration: none found
+beyond those two names.**
+- In the record's failure blocks, a version-named token occurs only in:
+  - config.read.007-e/-f and the 8 new cases;
+  - `common/FhirServerConfigDstu2.class` in the gate.005 family and
+    read.007-b. That is the first class the scan meets when the version is
+    absent or unresolvable, so it is independent of any value;
+  - the enum list `DSTU2 … R5` of config.coerce.018 and config.gate.002-h/-i;
+  - `mySystemDaoR4` in the `application` outcome of 29 probe-passing cases
+    (below).
+- I also ran unrecorded probes. They are not in the record and change
+  nothing in it.
+  - The real `Application` ran 18 recorded failure cases at `DSTU2`,
+    `DSTU3`, `R4B` and `R5` (72 runs): coerce.008, gate.024-e,
+    placeholder.011/-b/-h, unknown.005, unknown.006, unknown.008,
+    object.003, error.008-cr/-cr-b/-cdshooks/-cdshooks-b/-caregaps/-compiler/-compiler-b,
+    read.007-c and read.007-d. That covers every row of config.error.008's
+    table except `custom-bean-packages` and `scheduling_disabled`. All 72
+    print the R4 record's lines unchanged.
+  - read.007-f also ran with one of `subscription.resthook_enabled`,
+    `subscription.websocket_enabled`, `bulk_export_enabled: false`,
+    `lastn_enabled`, `ips_enabled`, `openapi_enabled: false`,
+    `spring.ai.mcp.server.enabled: false`,
+    `partitioning.partitioning_include_in_search_hashes: false` or
+    `cdshooks.enabled` set. read.007-e also ran with one of `cr.enabled`,
+    `cdshooks.enabled`, `ips_enabled`, `spring.ai.mcp.server.enabled: false`
+    or `subscription.resthook_enabled` set. All 14 runs are unchanged. So
+    only `fhir_version` changes these two outputs.
+- The text the proposer has to change, then:
+  - spec.md config.read.007's table row `hapi.fhir.custom-bean-packages` and
+    its ten-line block (the three `mySystemDaoR4` lines);
+  - config.read.007's closing sentence "no other version is recorded";
+  - config.error.008's `custom-bean-packages` row;
+  - design.md's line 465 row.
+- Out of scope, for information: the real `Application`'s failure of 29
+  probe-passing cases names `mySystemDaoR4` in its bean chain, so it would
+  name `mySystemDao<V>` at another version. These are group F-20
+  (design.md section 7 quotes the name), F-11, F-13 and F-14. The cases are
+  env.013, gate.006-e, gate.007-f, gate.012, -b, gate.016, -b, gate.020,
+  -b, -c, -d, gate.022, gate.024, -b, -c, -d, key.001-v, key.002,
+  object.005, profile.002, source.007-v, source.009-v, source.010-p, -v,
+  source.011, source.013, source.017-b, source.018 and source.026-c. This
+  text is not compared with Frevo, and the owning changes inherit it.
+- Already parameterised in the delta, not findings: the `[<spring.application.name>]`
+  field, `Origin: … - <line>:<col>` positions and `Bindable@<hex>`.
+
+**Next.** RESUME POINT step 2, the proposer.
