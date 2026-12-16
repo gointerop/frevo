@@ -255,7 +255,14 @@ setting: it is where the image's class path is. `configtree:` and `.xml`
 locations fail to start with a message naming the location and the supported
 kinds, and `spring.config.activate.on-cloud-platform` naming a real platform
 never matches (`DEV-0031`); `none` matches when no platform is enforced or
-detected, as in HAPI (config.profile.019). URL locations other than `file:`
+detected, as in HAPI (config.profile.019). `spring.main.cloud-platform` is
+bound for that decision after the default locations and their imports are
+processed, over every contributor, so a plain document of a loaded file can
+enforce a platform; detection, the fallback, reads only the initial sources
+(Kubernetes the environment alone), so an unrecognised value turns it off
+only from an initial source. `.xml` files are ignored under `optional:`
+locations, the defaults included, and fail under a mandatory one
+(config.source.041). URL locations other than `file:`
 and `classpath:` fail to start (`DEV-0034`, config.source.031).
 
 A named file location or import also loads `<file>-<profile>.<ext>` for each

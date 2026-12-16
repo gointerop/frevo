@@ -22,17 +22,22 @@ ruling: no `DEV` entry for matching HAPI).
 
 ---
 
-## Proposed changes of 2026-12-16 (for the owner; not yet applied)
+## Proposed changes of 2026-12-16 (for the owner; not yet confirmed)
 
-`DEV-0034` to `DEV-0038` are in `docs/deviations.md` as the owner approved
-them and need no change. Two existing entries no longer describe what the
-delta specifies; the proposer does not edit `docs/deviations.md`, so the
-wording below is a proposal for the coordinator and the owner.
+`DEV-0034` to `DEV-0038` are approved as `docs/deviations.md` holds them,
+except for the `DEV-0037` correction below. The proposer does not edit
+`docs/deviations.md`; the texts below are proposals for the coordinator and
+the owner. `docs/deviations.md` already carries an extended `DEV-0032` whose
+`Reviewed:` line ("scope and output form stated 2026-12-16") records no owner
+approval and whose HAPI parenthetical is wrong; it should be replaced by the
+text below once the owner confirms the extension, or reverted to the approved
+2026-11-22 scope if not.
 
-**`DEV-0031`, narrowed to the real platforms** (config.profile.014, .019).
-Replace the title, item (3) of **HAPI 8.12.0 behaviour**, the last sentence
-of **Chosen behaviour** and the `on-cloud-platform` sentences of
-**Rationale** and **Normalizer impact**:
+**`DEV-0031`, narrowed to the real platforms** (config.source.020, .041,
+config.profile.014, .019). Add config.source.041 to **Scenario IDs**. Replace
+the title, item (3) of **HAPI 8.12.0 behaviour**, the last sentence of
+**Chosen behaviour** and the `on-cloud-platform` sentences of **Rationale**
+and **Normalizer impact**:
 
 - Title: `configtree:` and `.xml` configuration locations fail loudly;
   `on-cloud-platform` for a real platform never matches
@@ -40,22 +45,36 @@ of **Chosen behaviour** and the `on-cloud-platform` sentences of
   platform (`kubernetes`, `cloud_foundry`, `heroku`, `sap`, `nomad`,
   `azure_app_service`), activated when Spring Boot detects that platform or
   `spring.main.cloud-platform` enforces it. `on-cloud-platform: none` is not
-  part of this entry: Frevo activates it, as HAPI does, when no platform is
-  enforced or detected, with HAPI's detection rules (config.profile.019).
+  part of this entry: Frevo activates it as HAPI does (config.profile.019).
 - Chosen behaviour, last sentence: An `on-cloud-platform` document for a real
   platform never activates, whatever is detected or enforced.
+- `Reviewed:` add "2026-12-16: narrowed to real platforms (`none` matches
+  HAPI), by the owner's standing rule that HAPI's behaviour prevails".
 
-**`DEV-0032`, scope and output form** (config.relaxed.007, config.args.014).
-Add config.args.014 to **Scenario IDs**, and to **Chosen behaviour**: the
-failure is also raised wherever a named read, a gate's condition or the
-`spring.application.json` lookup meets two such spellings in one source
-(HAPI's `ConfigurationPropertySourcesPropertyResolver` ignores the exception
-of the relaxed lookup and falls back to a literal one); the report is
-written in the run-failed form (`ERROR … Application run failed`, a blank
-line, the report as the only exception lines, with no class name and no
-`WARN` or `INFO` line), with the process id and application name when met
-during context refresh and without them when met while the environment is
-prepared.
+**`DEV-0032`, extension awaiting the owner's confirmation**
+(config.relaxed.007, config.args.014). It widens the deviation: Frevo fails
+to start where HAPI starts. **Scenario IDs:** config.relaxed.007,
+config.args.014. Append to **HAPI 8.12.0 behaviour**: "The same holds for a
+named read (`Environment.getProperty`), a gate's condition and the
+`spring.application.json` lookup: HAPI's relaxed lookup throws nothing for
+two spellings; `SpringIterableConfigurationPropertySource` returns the value
+of the spelling that `HashSet` iteration order puts first, and HAPI starts
+with it." Append to **Chosen behaviour**: "The failure is also raised
+wherever a named read, a gate's condition or the `spring.application.json`
+lookup meets two such spellings in one source. The report is written in the
+run-failed form (`ERROR … Application run failed`, a blank line, the report
+as the only exception lines, no class name, no `WARN` or `INFO` line), with
+the process id and application name only when met during context refresh."
+**Normalizer impact:** "The `config-roundtrip` cases record HAPI's pick and
+assert Frevo's failure instead of equality." **Reviewed:** the owner's
+confirmation, with its date.
+
+**`DEV-0037`, HAPI paragraph corrected** (config.args.013; spec-review
+finding 3, measured on the pinned image). Replace "`-Djava.home` or
+`-Djava.class.path` break the JVM" with: "`-Djava.home=/nonexist` stops the
+JVM with `java.lang.ExceptionInInitializerError` and `NoSuchFileException:
+/nonexist/lib/modules`. `-Djava.class.path` does not break it: the
+ENTRYPOINT's class path wins, and Frevo matches that (config.source.040)."
 
 ## `docs/deviations.md`
 

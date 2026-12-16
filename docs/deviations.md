@@ -1325,7 +1325,7 @@ Deviations are expected to concentrate in:
 ### DEV-0031 — `configtree:` and `.xml` configuration locations fail loudly; `on-cloud-platform` for a real platform never matches
 
 - **Area:** config
-- **Scenario IDs:** config.source.020, config.profile.014, config.profile.019
+- **Scenario IDs:** config.source.020, config.profile.014, config.profile.019, config.source.041
 - **HAPI 8.12.0 behaviour:** Spring Boot 3.5.14 in the starter loads three
   things Frevo does not. (1) `spring.config.import=configtree:<dir>/`, one
   property per file under the directory. (2) `.xml` files in Java
@@ -1364,12 +1364,13 @@ Deviations are expected to concentrate in:
   normalisation rule is added.
 - **Reviewed:** 2026-11-22, owner: chosen as written (relayed by the
   coordinator); narrowed the same day after review finding 8, by the
-  coordinator's direction that `classpath:` match HAPI.
+  coordinator's direction that `classpath:` match HAPI. Narrowed on
+  2026-12-16 toward HAPI (`none`), under the standing rule that HAPI prevails.
 
 ### DEV-0032 — two non-kebab spellings of one property in one source fail to start
 
 - **Area:** config
-- **Scenario IDs:** config.relaxed.007, config.args.014
+- **Scenario IDs:** config.relaxed.007
 - **HAPI 8.12.0 behaviour:** when one configuration source spells the same
   property two ways, neither of them the canonical kebab-case form — for
   example one YAML mapping holding both `defaultPageSize: 4` and
@@ -1384,13 +1385,6 @@ Deviations are expected to concentrate in:
   FHIR specification.
 - **Chosen behaviour:** Frevo. Frevo fails to start with a report naming both
   spellings and their origins (file and `line:column`).
-  The failure is also raised wherever a named read, a gate's condition or the
-  `spring.application.json` lookup meets two such spellings in one source
-  (HAPI ignores the exception there and falls back to a literal lookup). The
-  report is written in the run-failed form (`ERROR … Application run failed`,
-  a blank line, the report as the only exception lines, no class name, no
-  `WARN` or `INFO` line), with the process id and application name only when
-  met during context refresh.
 - **Configuration flag:** none.
 - **Debt:** none.
 - **Rationale:** the configuration is ambiguous, and HAPI's answer is an
@@ -1402,7 +1396,7 @@ Deviations are expected to concentrate in:
 - **Normalizer impact:** none. The `config-roundtrip` case records HAPI's
   pick and asserts Frevo's failure instead of equality.
 - **Reviewed:** 2026-11-22, owner: chosen as written (relayed by the
-  coordinator); scope and output form stated 2026-12-16.
+  coordinator).
 
 ### DEV-0033 — startup-failure output keeps only the config-related lines: no Java stack frames, no other log lines, no logback status lines
 
@@ -1523,7 +1517,7 @@ Deviations are expected to concentrate in:
 
 - **Area:** config
 - **Scenario IDs:** config.args.013
-- **HAPI 8.12.0 behaviour:** `JDK_JAVA_OPTIONS=Main` fails with `Error: Cannot specify main class in environment variable JDK_JAVA_OPTIONS`; an unknown option (`JAVA_TOOL_OPTIONS=-Xbogus`) fails with `Unrecognized option`; `-Djava.home` or `-Djava.class.path` break the JVM.
+- **HAPI 8.12.0 behaviour:** `JDK_JAVA_OPTIONS=Main` fails with `Error: Cannot specify main class in environment variable JDK_JAVA_OPTIONS`; an unknown option (`JAVA_TOOL_OPTIONS=-Xbogus`) fails with `Unrecognized option`; `-Djava.home=/nonexist` stops the JVM with `java.lang.ExceptionInInitializerError`. `-Djava.class.path` does not break it: the ENTRYPOINT's class path wins, and Frevo matches that (config.source.040).
 - **Specification requirement:** none; configuration loading is outside the
   FHIR specification.
 - **Chosen behaviour:** Frevo. Frevo reads only the `-D` tokens and starts. An unmatched quote still fails as the JVM does.

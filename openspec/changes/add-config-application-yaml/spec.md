@@ -7,8 +7,8 @@ promotes into `openspec/specs/config/spec.md`:
 
 | Capability | Delta file | Scenarios |
 |---|---|---:|
-| `config` | [`specs/config/spec.md`](specs/config/spec.md) | 300 |
-| **Total** | | **300** |
+| `config` | [`specs/config/spec.md`](specs/config/spec.md) | 301 |
+| **Total** | | **301** |
 
 [`keys.md`](keys.md) is normative for the four scenarios that reference its
 tables (`config.key.001`, `.003`, `.004`, `.011`) and is otherwise the key
@@ -33,7 +33,7 @@ contiguous.
 | Area | What it covers | IDs | Count |
 |---|---|---|---:|
 | `config.dump` | the effective-configuration document and `frevo-config effective` | `001`-`007` | 7 |
-| `config.source` | packaged files, locations, imports, `optional:`, precedence across source kinds, JVM option variables, `/app/extra-classes/`, location syntax | `001`-`040` | 40 |
+| `config.source` | packaged files, locations, imports, `optional:`, precedence across source kinds, JVM option variables, `/app/extra-classes/`, location syntax | `001`-`041` | 41 |
 | `config.yaml` | YAML structure, YAML 1.1 scalar resolution, flattening, YAML errors | `001`-`025` | 25 |
 | `config.properties` | `.properties` syntax | `001`-`012` | 12 |
 | `config.profile` | profiles, profile files and documents, the packaged `cds` and `elastic` profiles, `on-cloud-platform`, profile-name validation | `001`-`027` | 27 |
@@ -51,7 +51,7 @@ contiguous.
 | `config.key` | every key's defaults and round-trips; the inventory | `001`-`012` | 12 |
 | `config.oracle` | the `config-roundtrip` harness | `001`-`005` | 5 |
 | `config.perf` | load and access budgets | `001`-`003` | 3 |
-| **Total** | | | **300** |
+| **Total** | | | **301** |
 
 ## Revision after the owner's rulings of 2026-11-22
 
@@ -200,7 +200,7 @@ now names the two splits that stop HAPI from starting (F-15, F-16).
 
 ## Revision of 2026-12-16: behaviour implemented before it was specified
 
-**68 IDs were added**, each at the end of its area, none renumbered: the
+**69 IDs were added**, each at the end of its area, none renumbered: the
 HAPI behaviour that tasks 7 and 9 to 19 implemented and recorded in
 `tasks/blockers.md` ("findings from task 7" to "findings from task 19"), one
 scenario for each owner-approved deviation `DEV-0034` to `DEV-0038`, and
@@ -209,7 +209,7 @@ three YAML differences that are fixed (tasks 28 to 30):
 | Area | New IDs | Subject |
 |---|---|---|
 | `config.dump` | `007` | logging settings (`DEV-0035`) |
-| `config.source` | `031`-`040` | URL locations (`DEV-0034`), `env:`, `on-not-found`, extension matching, unknown schemes, empty list elements, `spring.config.name`, wildcard rules, duplicate resources, `_JAVA_OPTIONS` |
+| `config.source` | `031`-`041` | URL locations (`DEV-0034`), `env:`, `on-not-found`, extension matching, unknown schemes, empty list elements, `spring.config.name`, wildcard rules, duplicate resources, `_JAVA_OPTIONS`, `.xml` under optional and directory locations (`DEV-0031`) |
 | `config.yaml` | `017`-`025` | residual scanner differences (`DEV-0038`); tabs, `'a'#c`, `\/` (fixed); inline merge keys, keys inside sequences, empty keys, explicit tags, nesting depth |
 | `config.properties` | `008`-`012` | `!---` and comment prefixes, `[]` keys, ISO-8859-1, malformed `\u`, origin columns |
 | `config.profile` | `019`-`027` | `on-cloud-platform: none`, invalid activation values, inactive documents, expressions, includes, indexed lists, the environment's name check, groups, name characters |
@@ -241,8 +241,8 @@ the delta). Their cases are owed by task 27.
 
 | Entry | Scenarios |
 |---|---|
-| `DEV-0031` — `configtree:`, `.xml`, `on-cloud-platform` for a real platform (narrowed again 2026-12-16: `none` matches HAPI) | `config.source.020`, `config.profile.014` |
-| `DEV-0032` — two non-kebab spellings in one source | `config.relaxed.007`, `config.args.014` |
+| `DEV-0031` — `configtree:`, `.xml`, `on-cloud-platform` for a real platform (narrowed again 2026-12-16: `none` matches HAPI) | `config.source.020`, `config.source.041`, `config.profile.014` |
+| `DEV-0032` — two non-kebab spellings in one source | `config.relaxed.007` (approved); `config.args.014` and the reads/conditions clause of `config.relaxed.007` (extension awaiting the owner's confirmation) |
 | `DEV-0034` — URL locations other than `file:` and `classpath:` refused | `config.source.031` |
 | `DEV-0035` — logging settings do not change the console output | `config.dump.007` |
 | `DEV-0036` — names beneath a `String` property bind nothing | `config.unknown.009` |

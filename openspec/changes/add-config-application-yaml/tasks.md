@@ -467,8 +467,8 @@ are `implementer` work.
   `harness/config-roundtrip/cases/` case per new scenario with a
   configuration (several where a scenario groups variants, suffixed `-b`,
   `-c`, …), recorded on both runners as task 2's are: config.dump.007;
-  config.source.031-.040; config.yaml.017-.025; config.properties.008-.012;
-  config.profile.019-.027; config.env.016 (config.env.015 is source-derived:
+  config.source.031-.041 (for .041: `./application.xml`, `./config/application.xml`, a profile `.xml`, `optional:x.xml`, and `conf/application.xml` under a mandatory `file:./conf/`); config.yaml.017-.025; config.properties.008-.012;
+  config.profile.019-.027 (for .019 also: `spring.main.cloud-platform: none` in `./application.yaml` on Kubernetes, `foo` there on Kubernetes, `--spring.main.cloud-platform=foo` on Kubernetes, and `--DYNO=1`); config.env.016 (config.env.015 is source-derived:
   its test checks `src/sources/testdata/getenv-order.jsonl`); config.args.013
   -.015; config.placeholder.014-.020; config.coerce.028-.037;
   config.collection.007, .008; config.object.006; config.unknown.009;
@@ -493,7 +493,9 @@ are `implementer` work.
 - [ ] **30. Refuse the escape `\/`.** A double-quoted scalar holding `\/` fails
   with `while scanning a double-quoted scalar`, `found unknown escape
   character /(47)` and SnakeYAML's two marks; the accepted escapes are
-  exactly SnakeYAML's `ESCAPE_REPLACEMENTS` and `ESCAPE_CODES`. Satisfies
+  exactly SnakeYAML's `ESCAPE_REPLACEMENTS` and `ESCAPE_CODES`, so `\<TAB>`,
+  which yaml-rust2 accepts, is refused too, with `found unknown escape
+  character <TAB>(9)` (a literal tab) and the tab's mark. Satisfies
   config.yaml.020.
 - [ ] **31. Reconcile with the records.** Make every test of task 27 pass.
   Known points to check against the record: the JVM's text of the
@@ -513,3 +515,13 @@ are `implementer` work.
   `scheduling_disabled` are not read, as HAPI's real `Application` does not
   read them (`tasks/blockers.md`, task 18 items 5 and 9). Satisfies
   config.read.009, .010.
+- [ ] **33. `spring.main.cloud-platform` as HAPI binds it.** After the tests of
+  task 27: bind `spring.main.cloud-platform` for the activation context after
+  the default locations and their imports are processed, over every
+  contributor (`ConfigDataEnvironment.processInitial`, then
+  `createActivationContext` with `FAIL_ON_BIND_TO_INACTIVE_SOURCE`), so that a
+  constant set in a plain document of a loaded file is enforced; keep the
+  detection fallback on the initial sources only, so that an unrecognised
+  value turns detection off only when an initial source sets it; detect Cloud
+  Foundry, Heroku, SAP, Nomad and Azure from every initial source and
+  Kubernetes from the environment only. Satisfies config.profile.019.

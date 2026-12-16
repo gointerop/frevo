@@ -696,6 +696,29 @@ treating the starter's packaged files as the `classpath:` location.
   and no later notice
 - **AND** oracle: `config-roundtrip`, recordable; cases owed (task 27)
 
+#### Scenario: [config.source.041] .xml files reached through optional and directory locations
+
+- **WHEN** `./application.xml`, `./config/application.xml` or
+  `./application-p.xml` with `SPRING_PROFILES_ACTIVE=p` exists (reached through
+  the default locations, which are all `optional:`), or
+  `SPRING_CONFIG_IMPORT=optional:x.xml` names an existing file, each in
+  `Properties.loadFromXML` form setting `hapi.fhir.default_page_size` to `5`
+- **THEN** Frevo starts and ignores the file: `default-page-size` = `20`
+  (`DEV-0031`: HAPI loads each of them, and reports `5`; the hazard is
+  `DEBT-0027`)
+- **AND** an `.xml` file found by a mandatory location fails to start, named
+  (config.source.020) or found in a directory: with
+  `--spring.config.location=file:./conf/` and `./conf/application.xml`
+  present, the run-failed output of config.error.007 whose exception lines are
+  `java.lang.IllegalStateException: Unable to load config data from
+  'file:./conf/'` and `Caused by: java.lang.IllegalStateException: Config data
+  resource 'file [conf/application.xml]' is not supported: .xml files are not
+  supported (DEV-0031); the supported kinds are file: and classpath:
+  locations of .properties, .yml and .yaml files` (HAPI loads it)
+- **AND** oracle: `config-roundtrip`, recordable; each case records HAPI's
+  result and asserts Frevo's documented one instead of equality (`DEV-0031`);
+  cases owed (task 27)
+
 ### Requirement: YAML documents
 
 `frevo-config` SHALL read YAML with the document structure and the YAML 1.1
@@ -904,9 +927,11 @@ and SHALL flatten it into properties the way Spring's `YamlProcessor` does.
   whose lines are, in the form of config.yaml.003, `while scanning a
   double-quoted scalar`, the mark of the opening `"`, `found unknown escape
   character /(47)`, the mark of the `/`, and a final blank line
-- **AND** the escapes SnakeYAML accepts are `0 a b t <TAB> n v f r e <SPACE> "
-  \ N _ L P`, `x` with two, `u` with four and `U` with eight hexadecimal digits,
-  and an escaped line break
+- **AND** the escapes SnakeYAML accepts are `0 a b t n v f r e <SPACE> " \ N _
+  L P`, `x` with two, `u` with four and `U` with eight hexadecimal digits, and
+  an escaped line break; every other escaped character is refused the same
+  way, including a tab (`"a\<TAB>b"`, which YAML 1.2 accepts): `found unknown
+  escape character <TAB>(9)`, with a literal tab, and the mark of the tab
 - **AND** oracle: `config-roundtrip`, recordable; case owed (task 27)
 
 #### Scenario: [config.yaml.021] keys of an inline merge source are origin-tracked
@@ -967,9 +992,15 @@ and SHALL flatten it into properties the way Spring's `YamlProcessor` does.
 
 #### Scenario: [config.yaml.025] nesting deeper than 50 fails
 
-- **WHEN** a document nests collections more than 50 levels deep
+- **WHEN** a document has a chain of nested nodes (collections, keys and
+  scalars alike, each node counting once) longer than 51
 - **THEN** Frevo fails to start with the run-failed output of config.error.007
-  whose exception message is `Nesting Depth exceeded max 50`
+  whose exception message is `Nesting Depth exceeded max 50`: SnakeYAML
+  refuses to compose a node that has more than 50 open ancestors
+  (`Composer.increaseNestingDepth`)
+- **AND** so 51 nested flow sequences whose innermost is `[]` (51 nodes) load,
+  and 52 fail; 51 nested mappings fail, the 51st mapping's key being node 52,
+  while 50 nested mappings whose innermost holds `a: 1` (51 nodes) load
 - **AND** oracle: `config-roundtrip`, recordable; case owed (task 27)
 
 ### Requirement: Properties files
@@ -1278,11 +1309,22 @@ documents as Spring Boot 3.5.14 does, including the starter's packaged `cds` and
   in the environment (Kubernetes), or all four of `WEBSITE_SITE_NAME`,
   `WEBSITE_INSTANCE_ID`, `WEBSITE_RESOURCE_GROUP` and `WEBSITE_SKU` (Azure App
   Service)
-- **AND** `spring.main.cloud-platform` set before any file is read decides
-  instead of detection: a value naming a `CloudPlatform` constant, ignoring
-  case, is enforced (`none` applies the document even with
-  `KUBERNETES_SERVICE_HOST` and `_PORT` set; `kubernetes` does not apply it),
-  and any other value (`foo`) turns detection off, so the document applies
+- **AND** the detection reads the sources present before any file is read:
+  the Cloud Foundry, Heroku, SAP, Nomad and Azure checks look in every one of
+  them (so `--DYNO=1` or `JAVA_TOOL_OPTIONS=-DDYNO=1` detects Heroku), the
+  Kubernetes check in the environment only
+- **AND** `spring.main.cloud-platform` decides instead of detection when it
+  names a `CloudPlatform` constant, ignoring case. It is bound after the
+  default locations and their imports are loaded, so it is enforced from an
+  initial source or from a document with no `spring.config.activate.*`: with
+  `KUBERNETES_SERVICE_HOST` and `_PORT` set, `spring.main.cloud-platform:
+  none` in a plain document of `./application.yaml` applies the `none`
+  document, and `kubernetes` there (or as an argument) does not apply it
+- **AND** a value that names no constant (`foo`) turns detection off only when
+  an initial source sets it, because detection reads the environment before
+  any configuration file is in it: on Kubernetes,
+  `--spring.main.cloud-platform=foo` applies the `none` document, while `foo`
+  in `./application.yaml` leaves Kubernetes detected and does not apply it
 - **AND** a document for a real platform still never activates
   (config.profile.014, `DEV-0031`)
 - **AND** oracle: `config-roundtrip`, recordable; cases owed (task 27)
@@ -1669,12 +1711,16 @@ semantics.
 #### Scenario: [config.args.013] JVM start refusals from the option variables are not reproduced
 
 - **WHEN** `JDK_JAVA_OPTIONS=Main` (a main class), `JAVA_TOOL_OPTIONS=-Xbogus`
-  (an option the JVM does not know), or `-Djava.home=…` or
-  `-Djava.class.path=…` in an option variable
+  (an option the JVM does not know), or `-Djava.home=/nonexist` in an option
+  variable
 - **THEN** Frevo reads only the `-D` tokens (config.source.024) and starts
   (`DEV-0037`: HAPI's JVM refuses to start with `Error: Cannot specify main
   class in environment variable JDK_JAVA_OPTIONS` or `Unrecognized option`,
-  or breaks on the two properties)
+  or, for `java.home`, with `java.lang.ExceptionInInitializerError` and
+  `NoSuchFileException: /nonexist/lib/modules`)
+- **AND** `-Djava.class.path=…` in either variable is not part of this: it
+  does not break HAPI's JVM, the ENTRYPOINT's class path wins, and it is
+  graded by equality under config.source.040
 - **AND** an unmatched quote still fails as the JVM does (config.source.040)
 - **AND** oracle: `config-roundtrip`, recordable; the case records HAPI's
   result and asserts Frevo's documented one instead of equality (`DEV-0037`)
@@ -2048,11 +2094,14 @@ property names (not its field names).
   met during context refresh and lacks them when it is met while the
   environment is prepared (config.error.008)
 - **AND** Frevo fails the same way wherever a named read (config.read.*), a
-  gate's condition or a binding meets two such spellings in one source, where
-  HAPI's `ConfigurationPropertySourcesPropertyResolver` ignores the exception
-  of the relaxed lookup and falls back to a literal lookup (`DEV-0032`; the
-  entry's scope and output form are to be extended to say so, owner
-  approval pending)
+  gate's condition or the `spring.application.json` lookup
+  (config.args.014) meets two such spellings in one source. There HAPI
+  starts: its relaxed lookup throws nothing, and
+  `SpringIterableConfigurationPropertySource` returns the value of the
+  spelling that `HashSet` iteration order puts first, as in binding; the
+  oracle cases record HAPI's pick. This extension of `DEV-0032` awaits the
+  owner's confirmation (`register-entries.md`); until it is confirmed it is
+  not an approved deviation
 
 #### Scenario: [config.relaxed.008] map keys are matched case-insensitively but kept verbatim
 
