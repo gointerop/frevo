@@ -1322,17 +1322,19 @@ Deviations are expected to concentrate in:
 - `$expand` paging and `ValueSet.expansion.total` on pre-expanded value sets;
 - HAPI's identifier and placeholder-reference handling in transactions.
 
-### DEV-0031 — `configtree:` and `.xml` configuration locations fail loudly; `on-cloud-platform` never matches
+### DEV-0031 — `configtree:` and `.xml` configuration locations fail loudly; `on-cloud-platform` for a real platform never matches
 
 - **Area:** config
-- **Scenario IDs:** config.source.020, config.profile.014
+- **Scenario IDs:** config.source.020, config.profile.014, config.profile.019
 - **HAPI 8.12.0 behaviour:** Spring Boot 3.5.14 in the starter loads three
   things Frevo does not. (1) `spring.config.import=configtree:<dir>/`, one
   property per file under the directory. (2) `.xml` files in Java
-  `Properties.loadFromXML` format at any location. (3) Documents with
-  `spring.config.activate.on-cloud-platform: kubernetes` (or another
-  platform), activated when Spring Boot detects that platform, for Kubernetes
-  from `KUBERNETES_SERVICE_HOST` and `KUBERNETES_SERVICE_PORT`.
+  `Properties.loadFromXML` format at any location. (3) Documents with `spring.config.activate.on-cloud-platform`
+  naming a real platform (`kubernetes`, `cloud_foundry`, `heroku`, `sap`,
+  `nomad`, `azure_app_service`), activated when Spring Boot detects that
+  platform or `spring.main.cloud-platform` enforces it. `on-cloud-platform:
+  none` is not part of this entry: Frevo activates it, as HAPI does, when no
+  platform is enforced or detected (config.profile.019).
   `classpath:` locations are **not** part of this entry: Frevo resolves them
   as the image does, to the packaged files and then the fixed directory
   `/app/extra-classes/` (the last entry of the ENTRYPOINT's `loader.path`),
@@ -1343,8 +1345,8 @@ Deviations are expected to concentrate in:
 - **Chosen behaviour:** Frevo. A `configtree:` or `.xml` location fails to
   start with a report naming the location and the supported kinds (`file:`,
   `classpath:`, `.properties`, `.yml`, `.yaml`); `optional:` makes it a no-op
-  instead, as it does for a missing file. An `on-cloud-platform` document
-  never activates, on any platform.
+  instead, as it does for a missing file. An `on-cloud-platform` document for a
+  real platform never activates, whatever is detected or enforced.
 - **Configuration flag:** none.
 - **Debt:** `DEBT-0027`
 - **Rationale:** Owner ruling of 2026-11-22: support is owed when, and only
@@ -1367,7 +1369,7 @@ Deviations are expected to concentrate in:
 ### DEV-0032 — two non-kebab spellings of one property in one source fail to start
 
 - **Area:** config
-- **Scenario IDs:** config.relaxed.007
+- **Scenario IDs:** config.relaxed.007, config.args.014
 - **HAPI 8.12.0 behaviour:** when one configuration source spells the same
   property two ways, neither of them the canonical kebab-case form — for
   example one YAML mapping holding both `defaultPageSize: 4` and
@@ -1382,6 +1384,13 @@ Deviations are expected to concentrate in:
   FHIR specification.
 - **Chosen behaviour:** Frevo. Frevo fails to start with a report naming both
   spellings and their origins (file and `line:column`).
+  The failure is also raised wherever a named read, a gate's condition or the
+  `spring.application.json` lookup meets two such spellings in one source
+  (HAPI ignores the exception there and falls back to a literal lookup). The
+  report is written in the run-failed form (`ERROR … Application run failed`,
+  a blank line, the report as the only exception lines, no class name, no
+  `WARN` or `INFO` line), with the process id and application name only when
+  met during context refresh.
 - **Configuration flag:** none.
 - **Debt:** none.
 - **Rationale:** the configuration is ambiguous, and HAPI's answer is an
@@ -1393,7 +1402,7 @@ Deviations are expected to concentrate in:
 - **Normalizer impact:** none. The `config-roundtrip` case records HAPI's
   pick and asserts Frevo's failure instead of equality.
 - **Reviewed:** 2026-11-22, owner: chosen as written (relayed by the
-  coordinator).
+  coordinator); scope and output form stated 2026-12-16.
 
 ### DEV-0033 — startup-failure output keeps only the config-related lines: no Java stack frames, no other log lines, no logback status lines
 
