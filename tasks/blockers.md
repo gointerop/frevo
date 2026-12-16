@@ -6083,3 +6083,90 @@ implemented as HAPI does in `cfcaf50`:
 
 Unverified: the end-of-file line count assumes JDK 21 `LineNumberReader.read()`
 counts one more line after a non-terminator.
+**Verified 2026-12-16 (task 10 session), no change needed:** on JDK 21.0.13,
+`read()` gives `-1` at line 1 after `"a="`, and the line stays 1 on a second
+read at EOF. It gives line 0 for `""`, and line 1 for `"a\r"`, `"a\r\n"` and
+`"\n"`. That matches `src/properties.rs` (`Previous::Eof`).
+
+## 2026-12-16 - `add-config-application-yaml` - findings from task 10 (open, owed to the proposer)
+
+These are HAPI behaviours the approved spec or design does not cover, or covers
+inaccurately. Task 10 implements each one as HAPI does (`src/sources/`), and each
+was checked against Spring Boot 3.5.14 and Jackson 2.21.6 on JDK 21:
+
+1. **The JSON is placed below the arguments, not "just above the source that held
+   it" (design.md 3.1).** Spring adds the JSON before `servletConfigInitParams`,
+   which ranks it below `commandLineArgs` and above `systemProperties` wherever the
+   value came from. Only the first JSON found is read, so a lower one is ignored
+   even when it is malformed. The spec scenarios (args.008, .009, source.023) agree
+   with HAPI; only the design table is wrong.
+2. **Spring looks up `spring.application.json` relaxed first.** It asks
+   `configurationProperties` (the relaxed view) first:
+   - `--Spring.Application.Json`, `--spring.application.JSON` and
+     `Spring_Application_Json` are found, each with its own origin.
+   - `--spring.applicationJson`, `spring.application-json` and
+     `SPRING_APPLICATIONJSON` are not.
+   - An empty first value passes the search on to the literal lookup in each
+     source.
+   - Two relaxed spellings in one source fail under `DEV-0032` (HashSet order in
+     HAPI).
+3. **`_JAVA_OPTIONS` is not in the spec.** The JVM reads it after the image's own
+   `-D` options, so it beats `JAVA_TOOL_OPTIONS`, `JDK_JAVA_OPTIONS` and the
+   ENTRYPOINT's `-Dloader.path`. It prints `Picked up _JAVA_OPTIONS: ...` last. The
+   ENTRYPOINT's `-Dloader.path` and `java.class.path` also override those two
+   variables. An empty variable still prints its notice. An unmatched quote stops
+   the JVM with exit 1:
+   - JAVA_TOOL_OPTIONS or `_JAVA_OPTIONS`: `Unmatched quote in <NAME>`, then the
+     two `Error: ...` lines.
+   - JDK_JAVA_OPTIONS: `Error: Unmatched quote in environment variable
+     JDK_JAVA_OPTIONS`, with no later notices.
+
+   `-D=v` defines the empty name. Separators are C `isspace`, which includes
+   `\v` and `\f`.
+4. **Not modelled, because Frevo is not a JVM.** A main class in
+   `JDK_JAVA_OPTIONS` fails with "Error: Cannot specify main class in environment
+   variable JDK_JAVA_OPTIONS". An unknown option fails with "Unrecognized option".
+   `-Djava.home` and `-Djava.class.path` break HAPI's JVM. A spec decision is
+   needed for each.
+5. **`APPLICATION_NAME` and `LOGGED_APPLICATION_NAME` depend on the
+   configuration.** Spring's `LoggingSystemProperties` sets them only when
+   `spring.application.name` is set (the packaged file sets it). Design 3.6 fixes
+   them at the recorded values.
+6. **Name order is Java `HashMap` order.** The binder meets names in this order.
+   - The arguments (`CommandLineArgs.optionArgs`) and the environment
+     (`System.getenv()`) list their names in `HashMap` order, not in the order
+     given.
+   - The environment's hash is `Arrays.hashCode` of the name's bytes. The map is
+     filled from the last variable to the first, so the first of a duplicate
+     wins. This was recorded in the pinned image (`testdata/getenv-order.jsonl`)
+     and is reproduced in `src/sources/java_hash.rs`.
+   - Not modelled: a tree bin (nine names in one bucket of 64 or more), and the
+     `ConcurrentHashMap` order of `System.getProperties()`. The record does not
+     give that order; Frevo lists the recorded table, then the `-D` options.
+7. **`--spring.config.location` keeps a dash in its printed name.** The element
+   `--spring` prints as `-spring`, and only its uniform form is `spring`. The name
+   still equals `spring.config.location` (env.014 holds).
+8. **The empty name is never found.** `PropertySourceOrigin` refuses it. A variable
+   named `""`, `_` or `__` maps to nothing.
+9. **Jackson details the spec does not state.** Task 10 reproduces them all, from
+   about 240 recorded inputs (`testdata/jackson-2.21.6.json`):
+   - every parser message and location;
+   - "No content to map" for blank input;
+   - `null` at the root: a `NullPointerException`, not wrapped by Spring;
+   - empty `{}` and `[]` stay values (`LinkedHashMap` and `ArrayList`);
+   - `Integer`, `Long` or `BigInteger` by size;
+   - the stream constraints (nesting depth 1000, number length 1000, name length
+     50000);
+   - trailing content after the root object is ignored.
+
+   A lone surrogate escape prints `?`, as HAPI prints it.
+
+**Jackson provenance, owed to a chore branch.** `src/sources/json.rs` is derived
+from jackson-core and jackson-databind 2.21.6, the jars in the image's
+`WEB-INF/lib` (sources jars from Maven Central). Two things are missing:
+- `reference/PINS.md` has no Jackson pin.
+- `NOTICE` lacks Jackson's NOTICE text ("Jackson JSON processor ... Copyright
+  2007-, Tatu Saloranta (tatu.saloranta@iki.fi) ... licensed under Apache License
+  2.0").
+
+Neither file may be edited from a change branch.

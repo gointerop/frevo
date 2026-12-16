@@ -12,14 +12,22 @@
 //! - [`yaml`]: YAML documents as Spring Boot loads them (task 7).
 //! - [`properties`]: `.properties` documents as Spring Boot loads them (task 9).
 //! - [`java_text`]: Java's text forms of numbers and dates.
+//! - [`name`]: Spring Boot's `ConfigurationPropertyName`, the uniform-form property
+//!   name every relaxed lookup compares (task 10).
+//! - [`sources`]: the command-line, `SPRING_APPLICATION_JSON`, system-property and
+//!   environment sources, and the relaxed lookup with its name mappers (task 10).
+//! - [`exception`]: Java exception chains as Spring Boot's failure output prints them.
 //!
-//! Property sources, config data locations, profiles, placeholders, conversion, the
-//! binder and the named reads and gates (tasks 9 to 18) build on these.
+//! Config data locations, profiles, placeholders, conversion, the binder and the named
+//! reads and gates (tasks 11 to 18) build on these.
 #![forbid(unsafe_code)]
 
+pub mod exception;
 pub mod java_text;
+pub mod name;
 pub mod origin;
 pub mod properties;
+pub mod sources;
 pub mod value;
 pub mod yaml;
 

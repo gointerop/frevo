@@ -186,7 +186,7 @@ reads `APPROVED`.
   is read as ISO-8859-1, and a malformed `\u` escape (also one read by the
   separator check in a comment's first characters) fails with
   `IllegalStateException: Malformed \uxxxx encoding.`
-- [ ] **10. Property sources and name mappers.** Command-line arguments
+- [x] **10. Property sources and name mappers.** Command-line arguments
   (repeats joined, bare `--name`), `SPRING_APPLICATION_JSON`, the environment
   with both mappers on a case-sensitive environment, the uniform-form name
   model, kebab-first lookup within a source, the ambiguity failure of
@@ -197,6 +197,20 @@ reads `APPROVED`.
   argument parser's `--=x`, `--` and `a=b` rules. Satisfies
   config.env.001-.014, config.args.001-.012, config.relaxed.001-.003,
   .005-.008, config.source.023-.025.
+  Done in `src/name.rs` (`ConfigurationPropertyName`) and `src/sources/`:
+  - `args.rs`: the arguments;
+  - `json.rs`: Jackson 2.21.6 and Spring's flattening;
+  - `jvm.rs`: system properties, JVM options and notices;
+  - `mapped.rs`: the mappers, relaxed lookup and `DEV-0032`;
+  - `java_hash.rs`: Java `HashMap` name order;
+  - `mod.rs`: `assemble`.
+
+  Unit tests check recordings of Jackson, Spring's mappers and `System.getenv()`
+  (`src/sources/testdata/`) and the record's system properties. The scenario
+  tests pass once task 20 exists; config.env.013 is integration-only. HAPI
+  behaviour the delta does not state is listed in `tasks/blockers.md` (task 10
+  findings): relaxed `spring.application.json`, `_JAVA_OPTIONS`, JSON ranked
+  below the arguments, and `HashMap` name order.
 - [ ] **11. Config data locations and imports.** Default locations and
   wildcard subdirectories, `location`, `additional-location`, `import` (from
   sources and from documents, relative resolution), `name`, `optional:`,

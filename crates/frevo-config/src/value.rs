@@ -32,6 +32,11 @@ pub enum JavaValue {
     Date(i64),
     /// `Object[]` (an element of a YAML `!!pairs` sequence: the key, then the value).
     ObjectArray(Vec<JavaValue>),
+    /// An empty `java.util.LinkedHashMap` (a `{}` in `SPRING_APPLICATION_JSON`, which
+    /// Spring's JSON flattening keeps as a value).
+    EmptyMap,
+    /// An empty `java.util.ArrayList` (a `[]` in `SPRING_APPLICATION_JSON`).
+    EmptyList,
 }
 
 impl JavaValue {
@@ -48,6 +53,8 @@ impl JavaValue {
             Self::Bytes(_) => "[B",
             Self::Date(_) => "java.util.Date",
             Self::ObjectArray(_) => "[Ljava.lang.Object;",
+            Self::EmptyMap => "java.util.LinkedHashMap",
+            Self::EmptyList => "java.util.ArrayList",
         }
     }
 
@@ -68,6 +75,8 @@ impl JavaValue {
             Self::Bytes(_) => "[B@0".to_owned(),
             Self::Date(millis) => java_text::date_to_string(*millis),
             Self::ObjectArray(_) => "[Ljava.lang.Object;@0".to_owned(),
+            Self::EmptyMap => "{}".to_owned(),
+            Self::EmptyList => "[]".to_owned(),
         }
     }
 

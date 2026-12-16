@@ -1,9 +1,10 @@
-// Derived from spring-boot/spring-boot-project/spring-boot/src/main/java/org/springframework/boot/origin/TextResourceOrigin.java
+// Derived from spring-boot/spring-boot-project/spring-boot/src/main/java/org/springframework/boot/origin/TextResourceOrigin.java,
+// .../boot/origin/PropertySourceOrigin.java and .../boot/origin/SystemEnvironmentOrigin.java
 // at 7d7b3ac12735161f9c096ce6cb415bdd9fc4a0f4.
 // Original work Copyright 2012-present the original author or authors, licensed under the
 // Apache License, Version 2.0.
-// Modified by the Frevo authors: the resource is carried as its description text, and only
-// the `toString` form a startup report prints is kept.
+// Modified by the Frevo authors: the resource is carried as its description text, the three
+// origin classes are one enum, and only the `toString` form a startup report prints is kept.
 
 //! Where a configuration value came from.
 //!
@@ -13,6 +14,11 @@
 //! `class path resource [application.yaml] - 12:5`. The resource description is
 //! built by whoever loads the resource (config data locations, task 11); this module
 //! only carries it and renders the position.
+//!
+//! A value from a source that tracks no text position has a [`Origin::PropertySource`]
+//! origin (`"hapi.fhir.default_page_size" from property source "systemProperties"`,
+//! config.source.023) or, from the environment, [`Origin::SystemEnvironment`]
+//! (`System Environment Property "HAPI_FHIR_DEFAULT_PAGE_SIZE"`).
 
 use std::fmt;
 use std::sync::Arc;
@@ -73,9 +79,53 @@ impl fmt::Display for TextResourceOrigin {
     }
 }
 
+/// Where a property source says one of its values came from (`Origin.toString()`).
+#[derive(Clone, Debug, PartialEq, Eq, Hash)]
+pub enum Origin {
+    /// A position in a text resource.
+    Text(TextResourceOrigin),
+    /// `PropertySourceOrigin` with no origin of its own: the name and the source's name.
+    PropertySource {
+        /// The source's name, for example `commandLineArgs`.
+        source: Arc<str>,
+        /// The property's name in that source, as written.
+        name: String,
+    },
+    /// `SystemEnvironmentOrigin`: the variable's name.
+    SystemEnvironment(String),
+}
+
+impl fmt::Display for Origin {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        match self {
+            Self::Text(origin) => origin.fmt(f),
+            Self::PropertySource { source, name } => {
+                write!(f, "\"{name}\" from property source \"{source}\"")
+            }
+            Self::SystemEnvironment(name) => write!(f, "System Environment Property \"{name}\""),
+        }
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn renders_source_origins() {
+        let origin = Origin::PropertySource {
+            source: Arc::from("systemProperties"),
+            name: "hapi.fhir.default_page_size".into(),
+        };
+        assert_eq!(
+            origin.to_string(),
+            "\"hapi.fhir.default_page_size\" from property source \"systemProperties\""
+        );
+        assert_eq!(
+            Origin::SystemEnvironment("SPRING_APPLICATION_JSON".into()).to_string(),
+            "System Environment Property \"SPRING_APPLICATION_JSON\""
+        );
+    }
 
     #[test]
     fn renders_one_based_positions() {
