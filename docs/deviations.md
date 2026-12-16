@@ -1346,7 +1346,7 @@ Deviations are expected to concentrate in:
   instead, as it does for a missing file. An `on-cloud-platform` document
   never activates, on any platform.
 - **Configuration flag:** none.
-- **Debt:** none
+- **Debt:** `DEBT-0027`
 - **Rationale:** Owner ruling of 2026-11-22: support is owed when, and only
   when, a deployment needs one of the three; the failure is loud precisely so
   that such a deployment finds out at startup rather than running with
@@ -1467,3 +1467,73 @@ Deviations are expected to concentrate in:
   again the same day to logback's status lines (oracle finding O-1); text
   restated the same day against the record of HAPI's real `Application`
   (fourth review, findings 1 to 3), with no change of scope.
+
+### DEV-0034 — URL configuration locations other than `file:` and `classpath:` are refused
+
+- **Area:** config
+- **Scenario IDs:** config.source.031
+- **HAPI 8.12.0 behaviour:** a location such as `--spring.config.import=http://host/a.yaml` (also `https:`, `jar:`, `ftp:`, `nested:`) is a `UrlResource`: HAPI fetches it, and skips a missing one when the location is optional or a directory (read from Spring Boot 3.5.14's sources).
+- **Specification requirement:** none; configuration loading is outside the
+  FHIR specification.
+- **Chosen behaviour:** Frevo. Frevo fails to start with `Config data resource 'URL [...]' is not supported: Frevo reads file: and classpath: resources only`.
+- **Configuration flag:** none.
+- **Debt:** `DEBT-0028`
+- **Rationale:** Frevo has no HTTP client, and PostgreSQL is the only runtime dependency. Failing loudly avoids running with configuration missing.
+- **Normalizer impact:** none. A case for this records HAPI's result and asserts Frevo's documented one instead of equality.
+- **Reviewed:** 2026-12-16, owner: approved registering this difference with a debt trigger.
+
+### DEV-0035 — logging settings do not change Frevo's console output
+
+- **Area:** config
+- **Scenario IDs:** config.dump.007
+- **HAPI 8.12.0 behaviour:** `logging.pattern.*`, `logging.threshold.console`, `logging.charset.console` (also as `-D` properties) change the console lines; `logging.level.*` can silence the startup failure or fail on an invalid level; `logging.config` swaps the logback file or fails when it is missing; `debug: true` or `--debug` prints the condition-evaluation report in place of the `INFO` line. For example, `logging.level.root: off` with no `hapi.fhir.fhir_version` exits 1 with no failure report.
+- **Specification requirement:** none; configuration loading is outside the
+  FHIR specification.
+- **Chosen behaviour:** Frevo. Frevo ignores these settings and always writes the default pattern and lines.
+- **Configuration flag:** none.
+- **Debt:** `DEBT-0029`
+- **Rationale:** they configure logback, which this change does not port.
+- **Normalizer impact:** none. A case for this records HAPI's result and asserts Frevo's documented one instead of equality.
+- **Reviewed:** 2026-12-16, owner: approved registering this difference with a debt trigger.
+
+### DEV-0036 — names beneath a `String` property bind nothing
+
+- **Area:** config
+- **Scenario IDs:** config.unknown.009
+- **HAPI 8.12.0 behaviour:** Spring Boot treats `java.lang.String` as a JavaBean for a name beneath one: `hapi.fhir.server_address.empty: true` binds against `String.isEmpty()`, and `hapi.fhir.server_address.bytes: 1` fails with `No setter found for property: bytes` (read from the sources, not recorded).
+- **Specification requirement:** none; configuration loading is outside the
+  FHIR specification.
+- **Chosen behaviour:** Frevo. Frevo binds nothing beneath a `String` property and starts.
+- **Configuration flag:** none.
+- **Debt:** `DEBT-0030`
+- **Rationale:** it is an accident of Java reflection that no deployment can use.
+- **Normalizer impact:** none. A case for this records HAPI's result and asserts Frevo's documented one instead of equality.
+- **Reviewed:** 2026-12-16, owner: approved registering this difference with a debt trigger.
+
+### DEV-0037 — JVM start refusals from the option variables are not reproduced
+
+- **Area:** config
+- **Scenario IDs:** config.args.013
+- **HAPI 8.12.0 behaviour:** `JDK_JAVA_OPTIONS=Main` fails with `Error: Cannot specify main class in environment variable JDK_JAVA_OPTIONS`; an unknown option (`JAVA_TOOL_OPTIONS=-Xbogus`) fails with `Unrecognized option`; `-Djava.home` or `-Djava.class.path` break the JVM.
+- **Specification requirement:** none; configuration loading is outside the
+  FHIR specification.
+- **Chosen behaviour:** Frevo. Frevo reads only the `-D` tokens and starts. An unmatched quote still fails as the JVM does.
+- **Configuration flag:** none.
+- **Debt:** `DEBT-0031`
+- **Rationale:** Frevo is not a JVM, and reproducing its launcher's option table has no use.
+- **Normalizer impact:** none. A case for this records HAPI's result and asserts Frevo's documented one instead of equality.
+- **Reviewed:** 2026-12-16, owner: approved registering this difference with a debt trigger.
+
+### DEV-0038 — residual differences from SnakeYAML's YAML 1.1 parser
+
+- **Area:** config
+- **Scenario IDs:** config.yaml.017
+- **HAPI 8.12.0 behaviour:** SnakeYAML 2.4 scans YAML 1.1: `\u0085`, `\u2028` and `\u2029` break lines, so a plain scalar holding one reads differently; a long line's error snippet is cut at the reader's 1023-character window; its messages cover every scanner failure.
+- **Specification requirement:** none; configuration loading is outside the
+  FHIR specification.
+- **Chosen behaviour:** Frevo. Frevo scans these characters by YAML 1.2's rules, shows the snippet cut only by the 75-character rule, and reports a failure with no mapping in the parser's own text in SnakeYAML's layout. Both fail or start alike in every recorded case. The tab, comment-after-quote and `\/` differences are not covered by this entry: they are fixed.
+- **Configuration flag:** none.
+- **Debt:** `DEBT-0032`
+- **Rationale:** matching them means writing a YAML 1.1 scanner to replace the ADR 0007 parser, for inputs no configuration file is expected to hold.
+- **Normalizer impact:** none. A case for this records HAPI's result and asserts Frevo's documented one instead of equality.
+- **Reviewed:** 2026-12-16, owner: approved registering this difference with a debt trigger.
