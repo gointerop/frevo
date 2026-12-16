@@ -689,7 +689,10 @@ impl PartialEq for ConfigurationPropertyName {
         if self.java_hash() != other.java_hash() {
             return false;
         }
-        self.to_string() == other.to_string() || self.ends_with_elements_equal_to(other)
+        // Spring asks `toString().equals(...)` first as a shortcut; both operands are pure,
+        // so the element-wise test goes first and the canonical forms are built only when
+        // it fails.
+        self.ends_with_elements_equal_to(other) || self.canonical() == other.canonical()
     }
 }
 
@@ -763,7 +766,21 @@ fn java_string_compare(a: &str, b: &str) -> Ordering {
 impl fmt::Display for ConfigurationPropertyName {
     /// `toString()`: the canonical form, `hapi.fhir.cors.allowed-origin[0]`.
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        let mut result = String::new();
+        f.write_str(&self.canonical())
+    }
+}
+
+/// Appends `units` to `out` as `String::from_utf16_lossy` decodes them.
+fn push_utf16(out: &mut String, units: impl Iterator<Item = u16>) {
+    out.extend(char::decode_utf16(units).map(|c| c.unwrap_or(char::REPLACEMENT_CHARACTER)));
+}
+
+impl ConfigurationPropertyName {
+    /// `toString()`, built in one buffer: what [`fmt::Display`] writes.
+    #[must_use]
+    pub fn canonical(&self) -> String {
+        let mut result =
+            String::with_capacity(self.elements.iter().map(|e| e.chars.len() + 2).sum());
         for i in 0..self.len() {
             let indexed = self.is_indexed(i);
             if !result.is_empty() && !indexed {
@@ -771,13 +788,44 @@ impl fmt::Display for ConfigurationPropertyName {
             }
             if indexed {
                 result.push('[');
-                result.push_str(&self.element(i, Form::Original));
+                self.push_element(&mut result, i, Form::Original);
                 result.push(']');
             } else {
-                result.push_str(&self.element(i, Form::Dashed));
+                self.push_element(&mut result, i, Form::Dashed);
             }
         }
-        f.write_str(&result)
+        result
+    }
+
+    /// Appends [`Self::element`]`(i, form)` to `out` without building it first.
+    fn push_element(&self, out: &mut String, i: usize, form: Form) {
+        let element = &self.elements[i];
+        let kind = element.kind;
+        let raw = || element.chars.iter().copied();
+        let filtered = |lowercase: bool, filter: fn(u16, usize) -> bool| {
+            element.chars.iter().enumerate().filter_map(move |(i, &c)| {
+                let c = if lowercase { java_lower(c) } else { c };
+                filter(c, i).then_some(c)
+            })
+        };
+        if kind.is_indexed() {
+            return push_utf16(out, raw());
+        }
+        match form {
+            Form::Original if kind != ElementType::NonUniform => push_utf16(out, raw()),
+            Form::Original => push_utf16(
+                out,
+                filtered(false, |c, i| {
+                    c == u16::from(b'_') || is_valid_char(java_lower(c), i)
+                }),
+            ),
+            Form::Dashed if matches!(kind, ElementType::Uniform | ElementType::Dashed) => {
+                push_utf16(out, raw());
+            }
+            Form::Dashed => push_utf16(out, filtered(true, is_valid_char)),
+            Form::Uniform if kind == ElementType::Uniform => push_utf16(out, raw()),
+            Form::Uniform => push_utf16(out, filtered(true, |c, _| is_alpha_numeric(c))),
+        }
     }
 }
 

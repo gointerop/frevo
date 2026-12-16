@@ -34,9 +34,12 @@
 //! - [`failure`]: a whole start from the process inputs, and the failure output HAPI
 //!   prints when it stops: the console log lines, the failure analysis and the run-failed
 //!   chain, exit status 1 (task 19).
+//! - [`config`]: the typed, immutable configuration a consumer reads, one key per
+//!   descriptor property (design.md section 10).
 #![forbid(unsafe_code)]
 
 pub mod binder;
+pub mod config;
 pub mod config_data;
 pub mod convert;
 pub mod descriptor;

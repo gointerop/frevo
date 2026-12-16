@@ -20,10 +20,13 @@
 //!   itself is read from disk; then every properties bean is bound and the
 //!   named reads and gates are evaluated.
 //! - `config-get` reads `hapi.fhir.default-page-size` from that loaded
-//!   configuration, held behind an `Arc` as a consumer holds it, through the
-//!   crate's public read path (`BoundProperties::bean`, `BeanValue::get`).
-//!   Its allocations are counted by this binary's global allocator over every
-//!   measured operation.
+//!   configuration, frozen as a [`Config`] and held behind an `Arc` as a
+//!   consumer holds it, through the typed read path of design.md section 10
+//!   (`Config::app`, then `BeanValue::read` with the key
+//!   `config::app::DEFAULT_PAGE_SIZE`). Its allocations are counted by this
+//!   binary's global allocator over every measured operation. The same read by
+//!   name (`BoundProperties::bean`, `BeanValue::get`) is measured beside it and
+//!   recorded as `by_name_median_us`, not graded.
 //!
 //! The harness (warm-up, batch calibration, median of 201 samples, five cold
 //! runs) is `crates/frevo-path/benches/path_micro.rs`'s, unchanged; see
@@ -40,6 +43,7 @@ use std::sync::atomic::{AtomicU64, Ordering};
 use std::time::{Duration, Instant};
 
 use frevo_config::binder::Bound;
+use frevo_config::config::{Config, app};
 use frevo_config::config_data::LoadContext;
 use frevo_config::convert::Converted;
 use frevo_config::failure::{self, Effective};
@@ -216,9 +220,15 @@ fn start(inputs: &ProcessInputs, context: &LoadContext) -> Box<Effective> {
     }
 }
 
-/// `hapi.fhir.default-page-size`, through the crate's public read path.
+/// `hapi.fhir.default-page-size`, through the typed read path.
 #[inline(never)]
-fn default_page_size(config: &Effective, bean: &str, property: &str) -> Option<i32> {
+fn default_page_size(config: &Config) -> Option<i32> {
+    config.app().read(app::DEFAULT_PAGE_SIZE)
+}
+
+/// `hapi.fhir.default-page-size`, by name.
+#[inline(never)]
+fn default_page_size_by_name(config: &Effective, bean: &str, property: &str) -> Option<i32> {
     match config.started.properties.bean(bean)?.get(property)? {
         Bound::Value(Converted::Integer(i)) => Some(*i),
         _ => None,
@@ -252,7 +262,7 @@ fn config_load_packaged(fixture: &Path, samples: usize) -> Row {
     let context = LoadContext::new(&[]);
     let first = start(&inputs, &context);
     assert_eq!(
-        default_page_size(&first, BEAN, PROPERTY),
+        default_page_size_by_name(&first, BEAN, PROPERTY),
         Some(FIXTURE_PAGE_SIZE),
         "the fixture's hapi.fhir.default_page_size must be bound"
     );
@@ -284,16 +294,24 @@ fn config_load_packaged(fixture: &Path, samples: usize) -> Row {
 fn config_get(fixture: &Path, samples: usize) -> Row {
     let inputs = inputs(fixture);
     let context = LoadContext::new(&[]);
-    let config: Arc<Effective> = Arc::from(start(&inputs, &context));
+    let config: Arc<Config> = Arc::new(Config::new(*start(&inputs, &context)));
     assert_eq!(
-        default_page_size(&config, BEAN, PROPERTY),
+        default_page_size(&config),
         Some(FIXTURE_PAGE_SIZE),
         "config-get must read the bound value"
     );
+    assert_eq!(
+        default_page_size_by_name(config.effective(), BEAN, PROPERTY),
+        Some(FIXTURE_PAGE_SIZE),
+        "the read by name must read the same value"
+    );
     counting_allocator_counts();
     let s = measure(samples, || {
-        black_box(default_page_size(
-            black_box(&config),
+        black_box(default_page_size(black_box(&config)));
+    });
+    let by_name = measure(samples, || {
+        black_box(default_page_size_by_name(
+            black_box(config.effective()),
             black_box(BEAN),
             black_box(PROPERTY),
         ));
@@ -304,11 +322,13 @@ fn config_get(fixture: &Path, samples: usize) -> Row {
         "median <= 5 ns, zero allocations",
         &s,
         &method(
-            "one read of hapi.fhir.default-page-size per operation (BoundProperties::bean then BeanValue::get) from the loaded configuration behind an Arc; allocations counted by the global allocator over every measured operation",
+            "one read of hapi.fhir.default-page-size per operation (Config::app then BeanValue::read with config::app::DEFAULT_PAGE_SIZE) from the loaded configuration behind an Arc; allocations counted by the global allocator over every measured operation; by_name_median_us is the same read by name (BoundProperties::bean then BeanValue::get), not graded",
         ),
     )
     .int("allocations", s.allocations)
     .int("operations", s.operations)
+    .num("by_name_median_us", by_name.median_us, 6)
+    .int("by_name_allocations", by_name.allocations)
 }
 
 /// `--diagnose`: the median time of each stage [`failure::launch`] runs, printed only.

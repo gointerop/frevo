@@ -143,6 +143,12 @@ impl BeanValue {
         &self.values[self.slot(i)]
     }
 
+    /// The value in `slot` ([`Self::slot`]).
+    #[inline]
+    pub(crate) fn slot_value(&self, slot: usize) -> &Bound {
+        &self.values[slot]
+    }
+
     /// Stores `value` in property `i`'s slot.
     pub(crate) fn store(&mut self, i: usize, value: Bound) {
         let slot = self.slot(i);

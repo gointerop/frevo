@@ -360,8 +360,12 @@ impl<'a> Binder<'a> {
         ctx: &Context,
         name: &ConfigurationPropertyName,
     ) -> Result<Option<ConfigurationProperty>, Failure> {
+        let canonical = name.canonical();
         for source in self.sources_of(ctx) {
-            if let Some(property) = Self::get(source, name)? {
+            if let Some(property) = source
+                .get_canonical(name, &canonical)
+                .map_err(|e| Failure::Final(BindError::Ambiguous(e)))?
+            {
                 return Ok(Some(property));
             }
         }

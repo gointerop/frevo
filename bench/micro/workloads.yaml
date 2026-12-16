@@ -162,11 +162,15 @@ workloads:
     scenario: config.perf.002
     fixture: fixtures/config-all-keys.yaml, loaded once as config-load-packaged loads it
     stresses: >
-      Read hapi.fhir.default-page-size from the loaded configuration, held by
-      an Arc as a consumer holds it, through the crate's public read path
-      (BoundProperties::bean, then BeanValue::get). The bench's global
+      Read hapi.fhir.default-page-size from the loaded configuration, frozen
+      as a frevo_config::config::Config and held by an Arc as a consumer holds
+      it, through the typed read path of design.md section 10 (Config::app,
+      then BeanValue::read with the key config::app::DEFAULT_PAGE_SIZE, which
+      is resolved to its slot when the crate is compiled). The bench's global
       allocator counts every allocation over the measured operations and
-      records the count as allocations.
+      records the count as allocations. The same read by name
+      (BoundProperties::bean, then BeanValue::get) is recorded beside it as
+      by_name_median_us, not graded.
     budget: median <= 5 ns, zero allocations
 
 # config.perf.003: neither config row in results.json more than 10% slower

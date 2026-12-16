@@ -32,7 +32,7 @@ pub mod jvm;
 pub mod mapped;
 
 use std::collections::HashMap;
-use std::sync::Arc;
+use std::sync::{Arc, OnceLock};
 
 use crate::exception::JavaException;
 use crate::name::ConfigurationPropertyName;
@@ -124,6 +124,19 @@ pub struct PropertySource {
     name: Arc<str>,
     data: Data,
     origin: OriginRule,
+    /// The relaxed view's mapped names, built on first use ([`Self::mappings`]).
+    mapped: MappedCache,
+}
+
+/// A source's [`mapped::Mappings`], built once: a source has no mutator, so every name it
+/// will ever list is there when the first relaxed view over it is made.
+#[derive(Clone, Default)]
+struct MappedCache(OnceLock<Arc<mapped::Mappings>>);
+
+impl std::fmt::Debug for MappedCache {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.write_str("MappedCache")
+    }
 }
 
 impl PropertySource {
@@ -146,6 +159,7 @@ impl PropertySource {
                 non_option_args,
             },
             origin: OriginRule::Name,
+            mapped: MappedCache::default(),
         }
     }
 
@@ -160,6 +174,7 @@ impl PropertySource {
             name: Arc::from(name),
             data: Data::Map(map),
             origin: OriginRule::Name,
+            mapped: MappedCache::default(),
         }
     }
 
@@ -189,6 +204,7 @@ impl PropertySource {
             name: Arc::from(SYSTEM_ENVIRONMENT),
             data: Data::Environment(map),
             origin: OriginRule::Environment,
+            mapped: MappedCache::default(),
         }
     }
 
@@ -203,6 +219,7 @@ impl PropertySource {
             name: Arc::from(name),
             data: Data::Map(entries),
             origin: OriginRule::PerValue,
+            mapped: MappedCache::default(),
         }
     }
 
@@ -215,7 +232,16 @@ impl PropertySource {
             name: Arc::from(SPRING_APPLICATION_JSON),
             data: Data::Map(map),
             origin: OriginRule::Fixed(origin),
+            mapped: MappedCache::default(),
         }
+    }
+
+    /// The mapped names of the relaxed view over this source, built on first use and
+    /// shared by every [`mapped::ConfigurationPropertySource`] over it.
+    pub(crate) fn mappings(&self) -> &Arc<mapped::Mappings> {
+        self.mapped
+            .0
+            .get_or_init(|| Arc::new(mapped::Mappings::build(self)))
     }
 
     /// The source's name.
@@ -242,6 +268,19 @@ impl PropertySource {
             Data::Map(map) | Data::Environment(map) => {
                 map.entries.iter().map(|(k, _)| k.as_str()).collect()
             }
+        }
+    }
+
+    /// Whether the source holds no name at all (and, for the arguments, no non-option
+    /// argument): no lookup can find anything in it.
+    pub(crate) fn is_empty(&self) -> bool {
+        match &self.data {
+            Data::CommandLine {
+                names,
+                non_option_args,
+                ..
+            } => names.is_empty() && non_option_args.is_none(),
+            Data::Map(map) | Data::Environment(map) => map.entries.is_empty(),
         }
     }
 

@@ -78,7 +78,19 @@ installs a counting global allocator (the bench target's only `unsafe`, with
 its `// SAFETY:` justification; the bench checks the counter counts a known
 allocation before it trusts a zero), and the row's figure is every allocation
 counted over the measured operations, `operations` of them. Warm-up and batch
-calibration are not counted.
+calibration are not counted. The graded read is the typed one
+(`frevo_config::config`, a key resolved to its slot at compile time); the same
+read by name is recorded beside it as `by_name_median_us`, not graded.
+
+`config-load-packaged` reads the fixture and stats every location Spring Boot
+searches (about 170 `statx` calls per start, most of them for files that do not
+exist), so it measures the file system it runs on. Docker Desktop's bind mount
+of a Windows checkout (9p) costs about 57 us per call, which is neither the CI
+runner's nor a deployment's cost, so the `config-*` rows are recorded from a
+clean export of the commit into the container's own file system, with the main
+`.git` mounted read-only and `GIT_DIR`/`GIT_WORK_TREE` pointing at it for the
+`commit` and `worktree_dirty` members. On the bind mount the same start takes
+about 12.6 ms (2026-12-16).
 
 `path-extract-patient` also records `untouched_elements_materialised`
 (`path.perf.004`): a second pass over a tracked resource logs every element an

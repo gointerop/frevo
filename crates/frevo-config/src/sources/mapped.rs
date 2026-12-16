@@ -175,10 +175,12 @@ fn environment_is_ancestor_of(
         .is_some_and(|legacy| legacy.is_ancestor_of(candidate))
 }
 
-/// One property source with Spring's relaxed lookup.
-#[derive(Clone, Debug)]
-pub struct ConfigurationPropertySource {
-    source: Arc<PropertySource>,
+/// The mapped names of one source: `SpringIterableConfigurationPropertySource`'s
+/// `Mappings`. A [`PropertySource`] is immutable once assembled, so it is built once per
+/// source, on first use, and shared by every [`ConfigurationPropertySource`] over it
+/// (`PropertySource::mappings`).
+#[derive(Debug)]
+pub(crate) struct Mappings {
     /// Mapped name to the source names that map to it, in source order.
     mappings: HashMap<ConfigurationPropertyName, Vec<String>>,
     /// The mapped names, in Spring's stream order.
@@ -187,40 +189,38 @@ pub struct ConfigurationPropertySource {
     descendants: Option<HashSet<ConfigurationPropertyName>>,
 }
 
-impl ConfigurationPropertySource {
-    /// `SpringConfigurationPropertySource.from(source)`.
-    #[must_use]
-    pub fn new(source: Arc<PropertySource>) -> Self {
+impl Mappings {
+    /// Maps every name of `source`.
+    pub(crate) fn build(source: &PropertySource) -> Self {
         let is_env = source.is_system_environment();
-        let property_names: Vec<String> = source
-            .property_names()
-            .into_iter()
-            .map(str::to_owned)
-            .collect();
+        let property_names: Vec<&str> = source.property_names();
         // `Cache.tryUpdate`: each name is mapped by the first mapper that maps it to a
         // non-empty name, mapper by mapper.
-        let mut reverse: Vec<(String, ConfigurationPropertyName)> = Vec::new();
+        let mut reverse: Vec<(&str, ConfigurationPropertyName)> = Vec::new();
         let mut mapped: HashSet<&str> = HashSet::new();
         if is_env {
-            for n in &property_names {
+            for &n in &property_names {
                 if let Some(name) = map_environment_name(n).filter(|m| !m.is_empty()) {
-                    reverse.push((n.clone(), name));
+                    reverse.push((n, name));
                     mapped.insert(n);
                 }
             }
         }
-        for n in &property_names {
-            if mapped.contains(n.as_str()) {
+        for &n in &property_names {
+            if mapped.contains(n) {
                 continue;
             }
             let name = ConfigurationPropertyName::adapt(n, '.');
             if !name.is_empty() {
-                reverse.push((n.clone(), name));
+                reverse.push((n, name));
             }
         }
         let mut mappings: HashMap<ConfigurationPropertyName, Vec<String>> = HashMap::new();
         for (n, name) in &reverse {
-            mappings.entry(name.clone()).or_default().push(n.clone());
+            mappings
+                .entry(name.clone())
+                .or_default()
+                .push((*n).to_owned());
         }
         let mut names: Vec<ConfigurationPropertyName> = Vec::with_capacity(reverse.len());
         if is_env {
@@ -228,11 +228,11 @@ impl ConfigurationPropertySource {
             names.extend(reverse.iter().map(|(_, name)| name.clone()));
         } else {
             let by_source: HashMap<&str, &ConfigurationPropertyName> =
-                reverse.iter().map(|(n, name)| (n.as_str(), name)).collect();
+                reverse.iter().map(|(n, name)| (*n, name)).collect();
             names.extend(
                 property_names
                     .iter()
-                    .filter_map(|n| by_source.get(n.as_str()).map(|&name| name.clone())),
+                    .filter_map(|n| by_source.get(n).map(|&name| name.clone())),
             );
         }
         let descendants = (!is_env).then(|| {
@@ -249,11 +249,27 @@ impl ConfigurationPropertySource {
             set
         });
         Self {
-            source,
             mappings,
             names,
             descendants,
         }
+    }
+}
+
+/// One property source with Spring's relaxed lookup.
+#[derive(Clone, Debug)]
+pub struct ConfigurationPropertySource {
+    source: Arc<PropertySource>,
+    /// The source's mapped names, shared with every other view of it.
+    index: Arc<Mappings>,
+}
+
+impl ConfigurationPropertySource {
+    /// `SpringConfigurationPropertySource.from(source)`.
+    #[must_use]
+    pub fn new(source: Arc<PropertySource>) -> Self {
+        let index = source.mappings().clone();
+        Self { source, index }
     }
 
     /// The underlying source.
@@ -266,7 +282,7 @@ impl ConfigurationPropertySource {
     /// appears twice.
     #[must_use]
     pub fn names(&self) -> &[ConfigurationPropertyName] {
-        &self.names
+        &self.index.names
     }
 
     fn property(
@@ -294,9 +310,24 @@ impl ConfigurationPropertySource {
         &self,
         name: &ConfigurationPropertyName,
     ) -> Result<Option<ConfigurationProperty>, AmbiguousPropertyError> {
+        self.get_canonical(name, &name.canonical())
+    }
+
+    /// [`Self::get`] with `name`'s canonical form already built, so that a caller asking
+    /// several sources for one name builds it once.
+    ///
+    /// # Errors
+    ///
+    /// As [`Self::get`].
+    pub(crate) fn get_canonical(
+        &self,
+        name: &ConfigurationPropertyName,
+        canonical: &str,
+    ) -> Result<Option<ConfigurationProperty>, AmbiguousPropertyError> {
         // Every candidate of the empty name is "", for which `PropertySourceOrigin`
-        // throws, which Spring swallows; and no source name maps to it.
-        if name.is_empty() {
+        // throws, which Spring swallows; and no source name maps to it. A source with no
+        // names has no value under any candidate.
+        if name.is_empty() || self.source.is_empty() {
             return Ok(None);
         }
         if self.source.is_system_environment() {
@@ -307,11 +338,10 @@ impl ConfigurationPropertySource {
             }
         }
         // `DefaultPropertyMapper.map(name)`: the canonical form.
-        let canonical = name.to_string();
-        if let Some(value) = self.source.get_exact(&canonical) {
-            return Ok(Some(self.property(name, &canonical, value)));
+        if let Some(value) = self.source.get_exact(canonical) {
+            return Ok(Some(self.property(name, canonical, value)));
         }
-        let Some(candidates) = self.mappings.get(name) else {
+        let Some(candidates) = self.index.mappings.get(name) else {
             return Ok(None);
         };
         let found: Vec<(&String, &JavaValue)> = candidates
@@ -322,7 +352,7 @@ impl ConfigurationPropertySource {
             [] => Ok(None),
             [(candidate, value)] => Ok(Some(self.property(name, candidate, value))),
             _ => Err(AmbiguousPropertyError {
-                property: canonical,
+                property: canonical.to_owned(),
                 source: self.source.name().to_owned(),
                 spellings: found
                     .iter()
@@ -335,7 +365,7 @@ impl ConfigurationPropertySource {
     /// `containsDescendantOf(name)`.
     #[must_use]
     pub fn contains_descendant_of(&self, name: &ConfigurationPropertyName) -> PropertyState {
-        if let Some(descendants) = &self.descendants {
+        if let Some(descendants) = &self.index.descendants {
             if name.is_empty() && !descendants.is_empty() {
                 return PropertyState::Present;
             }
@@ -345,7 +375,7 @@ impl ConfigurationPropertySource {
                 PropertyState::Absent
             };
         }
-        let present = self.names.iter().any(|candidate| {
+        let present = self.index.names.iter().any(|candidate| {
             environment_is_ancestor_of(name, candidate) || name.is_ancestor_of(candidate)
         });
         if present {
