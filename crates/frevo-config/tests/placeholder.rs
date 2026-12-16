@@ -124,46 +124,80 @@ fn random_values() {
 // covers: config.placeholder.011
 #[test]
 fn a_key_read_by_name_resolves_strictly() {
-    let cause = "Caused by: org.springframework.util.PlaceholderResolutionException: Could not resolve placeholder 'nope' in value \"${nope}\"";
-    for (id, class) in [
+    // the three keys only a condition reads: the strict resolution, with the INFO line
+    for (id, file, class) in [
         (
             "config.placeholder.011",
+            "web/WebAppFilesConfigurer.class",
             "ca.uhn.fhir.jpa.starter.web.WebAppFilesConfigurer",
         ),
         (
             "config.placeholder.011-b",
+            "web/CustomContentFilesConfigurer.class",
             "ca.uhn.fhir.jpa.starter.web.CustomContentFilesConfigurer",
         ),
         (
-            "config.placeholder.011-c",
-            "ca.uhn.fhir.jpa.starter.mdm.MdmConfig",
-        ),
-        (
-            "config.placeholder.011-d",
-            "ca.uhn.fhir.jpa.starter.common.FhirServerConfigCommon.filesystemBinaryStorageSvc",
-        ),
-        (
-            "config.placeholder.011-e",
-            "ca.uhn.fhir.jpa.starter.common.StarterJpaConfig.repositoryValidatingInterceptor",
-        ),
-        (
-            "config.placeholder.011-f",
-            "ca.uhn.fhir.jpa.starter.ig.ImplementationGuideR4OperationProvider",
-        ),
-        (
-            "config.placeholder.011-g",
-            "ca.uhn.fhir.jpa.starter.ips.StarterIpsConfig",
-        ),
-        (
             "config.placeholder.011-h",
+            "mcp/McpServerConfig.class",
             "ca.uhn.fhir.jpa.starter.mcp.McpServerConfig",
         ),
     ] {
-        parity(id).expect_run_failed(&[
-            &format!("java.lang.IllegalStateException: Error processing condition on {class}"),
-            cause,
-        ]);
+        let scan = common::scan_wrapper(file);
+        parity(id)
+            .expect_refresh_failure(&scan, true, true)
+            .expect_chain(&[
+                &scan,
+                &format!("Caused by: java.lang.IllegalStateException: Error processing condition on {class}"),
+                common::NOPE,
+            ]);
     }
+    // the five keys AppProperties also binds: the lenient binding's conversion failure,
+    // after the PartitionModeConfigurer WARN line and no INFO line
+    let partition = common::scan_wrapper("common/PartitionModeConfigurer.class");
+    let boolean = "    Reason: failed to convert java.lang.String to java.lang.Boolean (caused by java.lang.IllegalArgumentException: Invalid boolean value '${nope}')";
+    for (id, key, column) in [
+        ("config.placeholder.011-c", "mdm-enabled", 24),
+        (
+            "config.placeholder.011-e",
+            "enable-repository-validating-interceptor",
+            53,
+        ),
+        ("config.placeholder.011-f", "ig-runtime-upload-enabled", 38),
+        ("config.placeholder.011-g", "ips-enabled", 24),
+    ] {
+        parity(id)
+            .expect_refresh_failure(&partition, false, true)
+            .expect_analysis(
+                &format!("Failed to bind properties under 'hapi.fhir.{key}' to java.lang.Boolean:"),
+                &[
+                    &format!("    Property: hapi.fhir.{key}"),
+                    "    Value: \"${nope}\"",
+                    &format!("    Origin: URL [file:application.yaml] - 1:{column}"),
+                    boolean,
+                    "Update your application's configuration",
+                ],
+            );
+    }
+    let r = parity("config.placeholder.011-d");
+    r.expect_refresh_failure(&partition, false, true).expect_analysis(
+        "Failed to bind properties under 'hapi.fhir.binary-storage-mode' to ca.uhn.fhir.jpa.starter.AppProperties$BinaryStorageMode:",
+        &[
+            "    Property: hapi.fhir.binary-storage-mode",
+            "    Value: \"${nope}\"",
+            "    Origin: URL [file:application.yaml] - 1:32",
+            "    Reason: failed to convert java.lang.String to ca.uhn.fhir.jpa.starter.AppProperties$BinaryStorageMode (caused by java.lang.IllegalArgumentException: No enum constant ca.uhn.fhir.jpa.starter.AppProperties.BinaryStorageMode.${nope})",
+        ],
+    );
+    let lines = r.failure_lines();
+    assert!(
+        lines.ends_with(&[
+            "Update your application's configuration. The following values are valid:".to_string(),
+            String::new(),
+            "    DATABASE".to_string(),
+            "    FILESYSTEM".to_string(),
+        ]),
+        "the enum action: {lines:#?}"
+    );
 }
 
 /// The name of the user this test runs as, which is the user of the child process.

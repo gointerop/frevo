@@ -47,15 +47,22 @@ fn spring_application_json_is_flattened_like_yaml() {
         .expect("hapi.fhir.server-address", json!("true"));
 }
 
+/// Jackson's location line of config.args.007 and .009 (column 2 in both).
+const JACKSON_LOCATION: &str = " at [Source: REDACTED (`StreamReadFeature.INCLUDE_SOURCE_IN_LOCATION` disabled); line: 1, column: 2]";
+
 // covers: config.args.007
 #[test]
 fn invalid_spring_application_json_fails_to_start() {
-    // Finding O-4 (tasks/blockers.md): in the image Spring's JsonParserFactory picks
-    // Jackson, so the cause is Jackson's, not the NullPointerException the scenario quotes.
-    parity("config.args.007").expect_run_failed(&[
+    // In the image Spring's JsonParserFactory picks Jackson 2. The third line is Jackson's
+    // second message line, led by one space: a message line, not a frame (config.error.009).
+    let r = parity("config.args.007");
+    r.expect_chain(&[
         "org.springframework.boot.json.JsonParseException: Cannot parse JSON",
         "Caused by: com.fasterxml.jackson.core.JsonParseException: Unexpected character ('b' (code 98)): was expecting double-quote to start field name",
+        JACKSON_LOCATION,
     ]);
+    // before the context exists: the ERROR line is the only log line
+    assert_eq!(r.logged().len(), 1, "only the ERROR line");
 }
 
 // covers: config.args.008
@@ -80,12 +87,21 @@ fn spring_application_json_as_a_system_property() {
         "Failed to bind properties under 'hapi.fhir.default-page-size' to java.lang.Integer:",
         &["    Origin: \"spring.application.json\" from property source \"systemProperties\""],
     );
-    // Without the single quotes the JVM strips the double quotes. Finding O-4: the cause
-    // is Jackson's message.
-    parity("config.args.009-e").expect_run_failed(&[
+    // an invalid value set this way fails during context refresh: WARN, no INFO
+    parity("config.args.009-d").expect_refresh_failure(
+        &common::scan_wrapper("common/PartitionModeConfigurer.class"),
+        false,
+        true,
+    );
+    // Without the single quotes the JVM strips the double quotes: Jackson's three lines,
+    // before the context exists (no WARN, no INFO).
+    let r = parity("config.args.009-e");
+    r.expect_chain(&[
         "org.springframework.boot.json.JsonParseException: Cannot parse JSON",
         "Caused by: com.fasterxml.jackson.core.JsonParseException: Unexpected character ('h' (code 104)): was expecting double-quote to start field name",
+        JACKSON_LOCATION,
     ]);
+    assert_eq!(r.logged().len(), 1, "only the ERROR line");
 }
 
 // covers: config.args.010

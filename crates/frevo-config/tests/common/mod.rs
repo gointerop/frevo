@@ -441,22 +441,37 @@ pub fn parse_log_line(line: &str) -> Option<LogLine<'_>> {
     })
 }
 
-fn is_frame(line: &str) -> bool {
-    let t = line.trim_start();
-    (line.starts_with(char::is_whitespace) && t.starts_with("at "))
-        || (line.starts_with(char::is_whitespace)
-            && t.starts_with("... ")
-            && (t.ends_with(" more") || t.ends_with("omitted")))
+/// A Java stack-frame line (config.error.009, config.oracle.003): tab-led only, as `run.py`
+/// `FRAME` (`^\t+at `, `^\t+... N more`, `^\t+... N common frames omitted`). A line led by a
+/// space is not a frame: Jackson's ` at [Source: …]` line is kept (config.args.007, .009).
+pub fn is_frame(line: &str) -> bool {
+    if !line.starts_with('\t') {
+        return false;
+    }
+    let t = line.trim_start_matches('\t');
+    if t.starts_with("at ") {
+        return true;
+    }
+    let Some(rest) = t.strip_prefix("... ") else {
+        return false;
+    };
+    let digits = rest.chars().take_while(char::is_ascii_digit).count();
+    if digits == 0 {
+        return false;
+    }
+    matches!(&rest[digits..], " more" | " common frames omitted")
 }
 
-fn masked(l: &LogLine<'_>, keep_logger: bool) -> String {
+/// A log line with its timestamp and PID masked; the logger field is kept on every line
+/// (config.oracle.003; `run.py` `mask`).
+fn masked(l: &LogLine<'_>) -> String {
     format!(
         "<ts> {:>5} {} --- {}[{}] {} : {}",
         l.level,
         if l.pid.is_empty() { "" } else { "<pid>" },
         l.app,
         l.thread,
-        if keep_logger { l.logger } else { "<logger>" },
+        l.logger,
         l.message
     )
 }
@@ -475,7 +490,7 @@ pub fn config_lines(stdout: &str) -> (Vec<String>, Vec<String>) {
                 && (l.logger.contains("LoggingFailureAnalysisReporter")
                     || l.logger.contains("o.s.boot.SpringApplication"))
             {
-                kept.push(masked(&l, true));
+                kept.push(masked(&l));
                 for rest in &lines[i + 1..] {
                     if is_frame(rest) {
                         dropped.push(rest.to_string());
@@ -489,12 +504,12 @@ pub fn config_lines(stdout: &str) -> (Vec<String>, Vec<String>) {
                 return (kept, dropped);
             }
             if l.level == "WARN" && l.message.contains("cancelling refresh attempt") {
-                kept.push(masked(&l, false));
+                kept.push(masked(&l));
                 i += 1;
                 continue;
             }
             if l.level == "INFO" && l.logger.contains("ConditionEvaluationReportLogger") {
-                kept.push(masked(&l, false));
+                kept.push(masked(&l));
                 i += 1;
                 while i < lines.len() && parse_log_line(lines[i]).is_none() {
                     kept.push(lines[i].to_string());
@@ -538,20 +553,17 @@ pub fn parity(id: &str) -> Run {
     r
 }
 
+/// The `Bindable@<hex>` Java identity hash (config.oracle.002, .003): masked on both sides
+/// in every compared line, because it is not stable across HAPI processes
+/// (config.collection.002). It is the only text mask of the comparison.
+pub fn mask_identity_hash(line: &str) -> String {
+    static RE: OnceLock<regex::Regex> = OnceLock::new();
+    RE.get_or_init(|| regex::Regex::new(r"Bindable@[0-9a-f]+").unwrap())
+        .replace_all(line, "Bindable@<hex>")
+        .into_owned()
+}
+
 pub fn assert_parity(r: &Run) {
-    assert_parity_masked(r, &[]);
-}
-
-/// [`assert_parity`] with extra text masks applied to both sides' failure lines. Only for
-/// text the HAPI side itself does not reproduce between runs (a Java identity hash); every
-/// use names its finding in tasks/blockers.md.
-pub fn parity_masked(id: &str, masks: &[(&str, &str)]) -> Run {
-    let r = run(id);
-    assert_parity_masked(&r, masks);
-    r
-}
-
-pub fn assert_parity_masked(r: &Run, masks: &[(&str, &str)]) {
     let id = &r.case.id;
     let h = hapi(id);
     let hapi_exit = h["exit"].as_i64().expect("exit");
@@ -593,17 +605,7 @@ pub fn assert_parity_masked(r: &Run, masks: &[(&str, &str)]) {
         let (theirs, _) = config_lines(&hapi_stdout);
         let (ours, extra) = config_lines(&r.stdout);
         let apply = |lines: Vec<String>| -> Vec<String> {
-            lines
-                .into_iter()
-                .map(|l| {
-                    masks.iter().fold(l, |acc, (pattern, with)| {
-                        regex::Regex::new(pattern)
-                            .expect("mask pattern")
-                            .replace_all(&acc, *with)
-                            .into_owned()
-                    })
-                })
-                .collect()
+            lines.iter().map(|l| mask_identity_hash(l)).collect()
         };
         let (theirs, ours) = (apply(theirs), apply(ours));
         assert!(
@@ -899,6 +901,169 @@ impl Run {
                 self.case.id
             );
         }
+        self
+    }
+}
+
+/// The `WARN` line's message prefix of config.error.008.
+pub const CANCELLING: &str =
+    "Exception encountered during context initialization - cancelling refresh attempt: ";
+
+/// The logger field of HAPI's `WARN` line (config.error.008).
+pub const WARN_LOGGER: &str = "ConfigServletWebServerApplicationContext";
+
+/// The application-name field in the image (config.source.001).
+pub const APP_NAME: &str = "[hapi-fhir-jpaserver-starter] ";
+
+/// The strict-placeholder cause of config.placeholder.011 and config.read.007.
+pub const NOPE: &str = "Caused by: org.springframework.util.PlaceholderResolutionException: Could not resolve placeholder 'nope' in value \"${nope}\"";
+
+/// The component-scan wrapper of config.error.008 for a starter class file, `path` relative
+/// to `ca/uhn/fhir/jpa/starter/` (`common/PartitionModeConfigurer.class`).
+pub fn scan_wrapper(path: &str) -> String {
+    format!(
+        "org.springframework.beans.factory.BeanDefinitionStoreException: Failed to read candidate component class: URL [jar:file:/app/main.war!/WEB-INF/classes!/ca/uhn/fhir/jpa/starter/{path}]"
+    )
+}
+
+/// The bean-creation wrapper of config.error.008 for a properties bean.
+pub fn bind_wrapper(bean: &str, class: &str, prefix: &str) -> String {
+    format!(
+        "org.springframework.boot.context.properties.ConfigurationPropertiesBindException: Error creating bean with name '{bean}': Could not bind properties to '{class}' : prefix={prefix}, ignoreInvalidFields=false, ignoreUnknownFields=true"
+    )
+}
+
+/// The FHIR version's class-name suffix of config.read.007 (`FhirServerConfig<V>`,
+/// `mySystemDao<V>`), for the read `hapi.fhir.fhir_version`.
+pub fn version_suffix(fhir_version: &str) -> &'static str {
+    match fhir_version {
+        "DSTU2" => "Dstu2",
+        "DSTU3" => "Dstu3",
+        "R4" => "R4",
+        "R4B" => "R4B",
+        "R5" => "R5",
+        other => panic!("no class-name suffix for {other}"),
+    }
+}
+
+/// One log line of a run, owned: level, pid, app, logger, message.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Logged {
+    pub level: String,
+    pub pid: String,
+    pub app: String,
+    pub logger: String,
+    pub message: String,
+}
+
+impl Run {
+    /// Every log line of standard output in the console form, in order.
+    pub fn logged(&self) -> Vec<Logged> {
+        self.stdout
+            .lines()
+            .filter_map(parse_log_line)
+            .map(|l| Logged {
+                level: l.level.to_string(),
+                pid: l.pid.to_string(),
+                app: l.app.to_string(),
+                logger: l.logger.trim().to_string(),
+                message: l.message.to_string(),
+            })
+            .collect()
+    }
+
+    /// Asserts a refresh-time failure of config.error.008: exactly the `WARN` line with this
+    /// exception, the `INFO` line when `info`, then the `ERROR` line, and no other log line;
+    /// each with a process id, and with the application name exactly when `app_name`.
+    pub fn expect_refresh_failure(
+        &self,
+        warn_exception: &str,
+        info: bool,
+        app_name: bool,
+    ) -> &Self {
+        self.expect_failure();
+        let id = &self.case.id;
+        let logged = self.logged();
+        let levels: Vec<&str> = logged.iter().map(|l| l.level.as_str()).collect();
+        let want: &[&str] = if info {
+            &["WARN", "INFO", "ERROR"]
+        } else {
+            &["WARN", "ERROR"]
+        };
+        assert_eq!(
+            levels, want,
+            "case {id}: the config-related log lines\n{}",
+            self.stdout
+        );
+        let warn = &logged[0];
+        assert_eq!(
+            warn.logger, WARN_LOGGER,
+            "case {id}: the WARN line's logger"
+        );
+        assert_eq!(
+            warn.message,
+            format!("{CANCELLING}{warn_exception}"),
+            "case {id}: the WARN line"
+        );
+        if info {
+            assert_eq!(
+                logged[1].logger, ".s.b.a.l.ConditionEvaluationReportLogger",
+                "case {id}"
+            );
+            assert_eq!(logged[1].message, "", "case {id}: the INFO line's message");
+            self.expect_line(
+                "Error starting ApplicationContext. To display the condition evaluation report re-run your application with 'debug' enabled.",
+            );
+        } else {
+            self.expect_no_text("ConditionEvaluationReportLogger");
+        }
+        for l in &logged {
+            assert!(
+                !l.pid.is_empty(),
+                "case {id}: a refresh-time line has a process id"
+            );
+            assert_eq!(
+                l.app,
+                if app_name { APP_NAME } else { "" },
+                "case {id}: the application-name field"
+            );
+        }
+        self
+    }
+
+    /// The exception lines of the run-failed form (config.error.007): the compared lines
+    /// after the `ERROR … Application run failed` line and its blank line.
+    pub fn chain(&self) -> Vec<String> {
+        let l = self.failure_lines();
+        let at = l
+            .iter()
+            .position(|x| {
+                x.contains("o.s.boot.SpringApplication") && x.ends_with(": Application run failed")
+            })
+            .unwrap_or_else(|| {
+                panic!(
+                    "case {}: no `Application run failed` line in {l:#?}",
+                    self.case.id
+                )
+            });
+        assert_eq!(
+            l.get(at + 1).map(String::as_str),
+            Some(""),
+            "case {}: a blank line after the ERROR line",
+            self.case.id
+        );
+        l[at + 2..].to_vec()
+    }
+
+    /// Asserts the run-failed form whose exception lines are exactly these, in order.
+    pub fn expect_chain(&self, lines: &[&str]) -> &Self {
+        self.expect_failure();
+        assert_eq!(
+            self.chain(),
+            lines,
+            "case {}: the exception lines",
+            self.case.id
+        );
         self
     }
 }

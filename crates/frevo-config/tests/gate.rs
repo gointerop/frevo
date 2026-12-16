@@ -91,10 +91,20 @@ fn a_version_the_gates_do_not_know_turns_every_version_gate_off() {
 // covers: config.gate.005
 #[test]
 fn no_fhir_version_anywhere_fails_to_start_as_hapi_does() {
+    let scan = common::scan_wrapper("common/FhirServerConfigDstu2.class");
     let r = parity("config.gate.005");
-    r.expect_run_failed(&[
-        "java.lang.NullPointerException: Cannot invoke \"String.toUpperCase()\" because the return value of \"org.springframework.core.env.Environment.getProperty(String)\" is null",
+    // the WARN line, no INFO line, no application name (the packaged file is not loaded)
+    r.expect_refresh_failure(&scan, false, false).expect_chain(&[
+        &scan,
+        "Caused by: java.lang.NullPointerException: Cannot invoke \"String.toUpperCase()\" because the return value of \"org.springframework.core.env.Environment.getProperty(String)\" is null",
     ]);
+    // no Frevo-specific message
+    let lines = r.failure_lines();
+    assert_eq!(
+        lines.len(),
+        5,
+        "WARN, ERROR, blank and two exception lines: {lines:#?}"
+    );
 }
 
 // covers: config.gate.006
@@ -349,4 +359,16 @@ fn elasticsearch_properties_is_bound_and_type_checked() {
         "Failed to bind properties under 'spring.elasticsearch' to org.springframework.boot.autoconfigure.elasticsearch.ElasticsearchProperties:",
         &["    Reason: org.springframework.core.convert.ConverterNotFoundException: No converter found capable of converting from type [java.lang.String] to type [org.springframework.boot.autoconfigure.elasticsearch.ElasticsearchProperties]"],
     );
+    // each is preceded by the ElasticsearchBootSvcImpl WARN line and the INFO line
+    let scan = common::scan_wrapper("elastic/ElasticsearchBootSvcImpl.class");
+    for id in [
+        "config.gate.024-e",
+        "config.gate.024-f",
+        "config.gate.024-g",
+        "config.gate.024-h",
+        "config.gate.024-i",
+        "config.gate.024-j",
+    ] {
+        parity(id).expect_refresh_failure(&scan, true, true);
+    }
 }

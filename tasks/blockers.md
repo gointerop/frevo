@@ -5976,3 +5976,69 @@ scope), owing change per group:
 name the failure each owes; the lead's chore PR (RESUME POINT of 2026-11-24,
 step 5) adds them, and tasks.md task 25 of the change does it at archive if
 that PR has not.
+
+## 2026-12-16 - `add-config-application-yaml` - RESUME POINT step 4 done: the owed test edits; tasks 2 and 3 ticked
+
+Status: **done, no decision needed.** Oracle-builder, after `review.md` read
+APPROVED (`c1e6480`). Only `crates/frevo-config/tests/`, `harness/config-roundtrip/README.md`,
+`tasks.md` and this file were edited; no product code.
+
+**The owed edits.**
+- 2026-11-22 item 1: `tests/common/mod.rs` `is_frame` is tab-led only, as
+  `run.py` `FRAME` (one or more tabs, then `at `, `... <N> more` or
+  `... <N> common frames omitted`); it is now `pub` so tests can assert it.
+- Item 2: `tests/error.rs` config.error.009 checks `starts_with("\tat ")` and
+  `is_frame`, not `trim_start().starts_with("at ")`.
+- Item 3: `tests/oracle.rs` config.oracle.003's `SAMPLE` has a space-led
+  Jackson line (kept), a `\t... 3 common frames omitted` line and a two-tab
+  frame (dropped), and a `Bindable@<hex>`; the test also asserts `is_frame`
+  on frames and non-frames, and the mask.
+- Item 4: config.oracle.001 checks that no Dockerfile line starts with
+  `ENTRYPOINT`; that every case with exit not 0 is `runner: application`
+  with `application_main`; `runner_disagreements` is `[]`; both `runners`
+  are described and the probe's says "not that HAPI starts"; each
+  probe-passing case's `application` member has its fields, `exit` null when
+  started and `start_signal` `start line` or `timeout`; `application_failures`
+  is exactly the probe-passing cases that did not start; 453 / 274 / 66.
+- Item 5, the THEN-clause tests against the rewritten delta:
+  config.error.002 (WARN only, no INFO), config.error.008 (rewritten, and
+  three new tests: the table row per failure kind for 24 cases, the four
+  other properties beans as recorded, `caregaps-b` starts, the first-failure
+  order for the 13 `order-*` cases), config.gate.005 (exact five lines),
+  config.gate.024 (-e..-j: the `ElasticsearchBootSvcImpl` WARN and INFO),
+  config.placeholder.011 (all eight cases, exact chain or analysis),
+  config.unknown.005 (the `cqlProperties` wrapper), config.unknown.008
+  (`$$SpringCGLIB$$0`, wrapper, INFO, exact tail), config.args.007 and
+  .009 (exactly three exception lines with Jackson's location line; -d's
+  WARN without INFO).
+- 2026-11-23 item 6: `config_lines` keeps the logger on every line; the
+  `<logger>` mask is gone.
+- config.oracle.003's `Bindable@<hex>` mask is now part of every parity
+  comparison (`mask_identity_hash`); `parity_masked` is removed and
+  config.collection.002 uses `parity`.
+- Task 3's config.read.007: one test asserts the thirteen reads each fail
+  (case per read, its file is `<read>: ${nope}`) and the exact two lines of
+  -b, -c, -d; two tests assert `FhirServerConfig<V>` (read.007-e and its
+  four version cases) and the ten `mySystemDao<V>` lines (read.007-f and its
+  four version cases) for `<V>` = `R4`, `Dstu2`, `Dstu3`, `R4B`, `R5`.
+- New helpers in `tests/common/mod.rs`: `scan_wrapper`, `bind_wrapper`,
+  `version_suffix`, `NOPE`, `Run::logged`, `Run::expect_refresh_failure`,
+  `Run::chain`, `Run::expect_chain`.
+
+**Checks** (in `rust:1-bookworm`, cargo 1.100.1, `rust-toolchain.toml`
+`stable`): `cargo fmt --all --check` passes; `cargo clippy --workspace
+--all-targets -- -D warnings` passes (the existing `frevo-server` manifest
+warning `unused dependency frevo-config` is a cargo lint, not a clippy
+error). `cargo test -p frevo-config` without a binary: 234 fail, 3 pass,
+the record checks config.oracle.002, config.oracle.005 and config.key.011,
+which test the oracle and the inventory, not Frevo. Under the replay stand-in
+against the committed record: 229 pass, 8 fail, all with no HAPI
+counterpart and with their known messages: config.source.001,
+config.placeholder.012 (`USER or USERNAME: NotPresent`), config.profile.014,
+config.relaxed.007, config.source.020 and the three `config.perf.*`. The
+seven earlier known failures (args.007, args.009, error.008, gate.005,
+placeholder.011, unknown.008, oracle.001) now pass under the replay.
+`harness/scripts/scenario-coverage.sh --change add-config-application-yaml`:
+232/232 covered, 0 unresolved.
+
+**Next.** RESUME POINT step 5 (lead).

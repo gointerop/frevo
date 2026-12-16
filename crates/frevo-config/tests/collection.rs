@@ -2,7 +2,7 @@
 
 mod common;
 
-use common::{parity, parity_masked};
+use common::parity;
 use serde_json::{Value, json};
 
 // covers: config.collection.001
@@ -14,13 +14,9 @@ fn the_highest_source_replaces_a_whole_list() {
 // covers: config.collection.002
 #[test]
 fn an_index_gap_fails_to_start() {
-    // Finding O-8 (tasks/blockers.md): HAPI's description line carries a Java identity hash
-    // (`Bindable@e25951c`) that differs between runs; it is masked on both sides here and
-    // nowhere else until the spec delta says how config.oracle.003 treats it.
-    let r = parity_masked(
-        "config.collection.002",
-        &[(r"Bindable@[0-9a-f]+", "Bindable@<hash>")],
-    );
+    // HAPI's description line carries a Java identity hash (`Bindable@<hex>`) that differs
+    // between HAPI processes; config.oracle.003 masks it on both sides of every comparison.
+    let r = parity("config.collection.002");
     r.expect_failure()
         .expect_line("    Property: hapi.fhir.supportedresourcetypes[1]")
         .expect_line("    Value: \"Patient\"")

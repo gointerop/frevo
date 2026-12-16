@@ -2,7 +2,7 @@
 
 mod common;
 
-use common::{parity, parse_log_line};
+use common::{NOPE, bind_wrapper, parity, parse_log_line, scan_wrapper, version_suffix};
 
 const FAILING: [&str; 6] = [
     "config.error.002",
@@ -62,6 +62,12 @@ fn the_failure_analysis_output() {
             "",
             "Update your application's configuration",
         ]
+    );
+    // an AppProperties binding failure: the PartitionModeConfigurer WARN line, no INFO line
+    r.expect_refresh_failure(
+        &scan_wrapper("common/PartitionModeConfigurer.class"),
+        false,
+        true,
     );
     // the same form for missing resources and locations and a profile rejected while binding
     for id in [
@@ -144,7 +150,7 @@ fn the_run_failed_output() {
 // covers: config.error.008
 #[test]
 fn the_config_related_log_lines_around_a_failure() {
-    // before logging is initialised: no process id, no application name
+    // before logging is initialised: no process id, no application name, the ERROR line only
     let early = parity("config.error.007");
     let line = early
         .stdout
@@ -154,36 +160,415 @@ fn the_config_related_log_lines_around_a_failure() {
     let l = parse_log_line(line).expect("console form");
     assert_eq!((l.pid, l.app, l.thread), ("", "", "           main"));
     assert!(line.ends_with(" ERROR  --- [           main] o.s.boot.SpringApplication               : Application run failed"));
+    for id in [
+        "config.error.007",
+        "config.args.007",
+        "config.args.009-e",
+        "config.args.010",
+        "config.profile.012",
+        "config.profile.015",
+        "config.source.008",
+        "config.source.016",
+        "config.source.027-b",
+        "config.yaml.003",
+        "config.yaml.016",
+    ] {
+        let r = parity(id);
+        let logged = r.logged();
+        assert_eq!(logged.len(), 1, "{id}: the ERROR line is the only log line");
+        assert_eq!(logged[0].level, "ERROR", "{id}");
+        assert_eq!(
+            (logged[0].pid.as_str(), logged[0].app.as_str()),
+            ("", ""),
+            "{id}"
+        );
+    }
 
-    // during context refresh: HAPI's WARN line, then the INFO line, then the ERROR line
+    // during context refresh: HAPI's WARN line with its logger, the INFO line where the
+    // table has one, then the ERROR line, with the application name and a process id
     let bind = parity("config.error.002");
-    let logged: Vec<_> = bind.stdout.lines().filter_map(parse_log_line).collect();
+    let logged = bind.logged();
     assert_eq!(
         logged.len(),
-        3,
-        "the WARN, INFO and ERROR lines and no other log line"
+        2,
+        "the WARN and ERROR lines and no other log line"
     );
     assert_eq!(logged[0].level, "WARN");
     assert_eq!(logged[0].logger, "ConfigServletWebServerApplicationContext");
     assert!(logged[0].message.starts_with(
         "Exception encountered during context initialization - cancelling refresh attempt: "
     ));
-    assert_eq!(logged[1].level, "INFO");
-    assert_eq!(logged[1].logger, ".s.b.a.l.ConditionEvaluationReportLogger");
-    assert_eq!(logged[2].level, "ERROR");
+    assert_eq!(logged[1].level, "ERROR");
     for l in &logged {
         assert_eq!(l.app, "[hapi-fhir-jpaserver-starter] ");
         assert!(!l.pid.is_empty());
     }
-    assert!(bind.stdout.contains(
-        "Error starting ApplicationContext. To display the condition evaluation report re-run your application with 'debug' enabled."
+    let es = parity("config.gate.024-e");
+    let logged = es.logged();
+    assert_eq!(logged.len(), 3, "the WARN, INFO and ERROR lines");
+    assert_eq!(logged[1].level, "INFO");
+    assert_eq!(logged[1].logger, ".s.b.a.l.ConditionEvaluationReportLogger");
+    assert!(es.stdout.contains(
+        "\n\nError starting ApplicationContext. To display the condition evaluation report re-run your application with 'debug' enabled."
     ));
 
-    // not for the NullPointerException of config.gate.005
+    // not for the NullPointerException of config.gate.005; with a profile active, too
     let npe = parity("config.gate.005");
     assert!(!npe.stdout.contains("ConditionEvaluationReportLogger"));
-    // with a profile active, too
     parity("config.error.009");
+}
+
+// covers: config.error.008
+#[test]
+fn the_warn_line_per_failure_kind() {
+    let partition = scan_wrapper("common/PartitionModeConfigurer.class");
+    let dstu2 = scan_wrapper("common/FhirServerConfigDstu2.class");
+    let es = scan_wrapper("elastic/ElasticsearchBootSvcImpl.class");
+    // (case, WARN exception, INFO, failure analysis rather than run-failed, application name)
+    let rows: Vec<(&str, String, bool, bool, bool)> = vec![
+        // binding AppProperties, including config.placeholder.011's five lenient keys
+        ("config.error.002", partition.clone(), false, true, true),
+        ("config.dump.006", partition.clone(), false, true, true),
+        (
+            "config.placeholder.011-c",
+            partition.clone(),
+            false,
+            true,
+            true,
+        ),
+        // no hapi.fhir.fhir_version
+        ("config.gate.005", dstu2.clone(), false, false, false),
+        // binding ElasticsearchProperties
+        ("config.gate.024-e", es.clone(), true, true, true),
+        // a strict placeholder in a key only a condition reads
+        (
+            "config.placeholder.011",
+            scan_wrapper("web/WebAppFilesConfigurer.class"),
+            true,
+            false,
+            true,
+        ),
+        (
+            "config.placeholder.011-b",
+            scan_wrapper("web/CustomContentFilesConfigurer.class"),
+            true,
+            false,
+            true,
+        ),
+        (
+            "config.placeholder.011-h",
+            scan_wrapper("mcp/McpServerConfig.class"),
+            true,
+            false,
+            true,
+        ),
+        // the CQL beans
+        (
+            "config.unknown.005",
+            bind_wrapper("cqlProperties", "CqlProperties", "hapi.fhir.cr.cql"),
+            true,
+            true,
+            true,
+        ),
+        (
+            "config.unknown.008",
+            bind_wrapper("cqlData", "CqlData", "hapi.fhir.cr.cql.data"),
+            true,
+            true,
+            true,
+        ),
+        (
+            "config.unknown.008-b",
+            bind_wrapper("cqlProperties", "CqlProperties", "hapi.fhir.cr.cql"),
+            true,
+            true,
+            true,
+        ),
+        (
+            "config.unknown.008-c",
+            bind_wrapper(
+                "cqlTerminologyProperties",
+                "CqlTerminologyProperties",
+                "hapi.fhir.cr.cql.terminology",
+            ),
+            true,
+            true,
+            true,
+        ),
+        // the four other properties beans
+        (
+            "config.error.008-cr",
+            bind_wrapper("crProperties", "CrProperties", "hapi.fhir.cr"),
+            true,
+            true,
+            true,
+        ),
+        (
+            "config.error.008-cr-b",
+            bind_wrapper("crProperties", "CrProperties", "hapi.fhir.cr"),
+            true,
+            true,
+            true,
+        ),
+        (
+            "config.error.008-caregaps",
+            bind_wrapper(
+                "careGapsProperties",
+                "CareGapsProperties",
+                "hapi.fhir.cr.caregaps",
+            ),
+            true,
+            true,
+            true,
+        ),
+        (
+            "config.error.008-compiler",
+            bind_wrapper(
+                "cqlCompilerProperties",
+                "CqlCompilerProperties",
+                "hapi.fhir.cr.cql.compiler",
+            ),
+            true,
+            true,
+            true,
+        ),
+        (
+            "config.error.008-compiler-b",
+            bind_wrapper(
+                "cqlCompilerProperties",
+                "CqlCompilerProperties",
+                "hapi.fhir.cr.cql.compiler",
+            ),
+            true,
+            true,
+            true,
+        ),
+        (
+            "config.error.008-cdshooks",
+            bind_wrapper(
+                "cdsHooksProperties",
+                "CdsHooksProperties",
+                "hapi.fhir.cdshooks",
+            ),
+            true,
+            true,
+            true,
+        ),
+        (
+            "config.error.008-cdshooks-b",
+            bind_wrapper(
+                "cdsHooksProperties",
+                "CdsHooksProperties",
+                "hapi.fhir.cdshooks",
+            ),
+            true,
+            true,
+            true,
+        ),
+        // the strict reads of config.read.007
+        ("config.read.007-b", dstu2.clone(), false, false, true),
+        (
+            "config.read.007-c",
+            scan_wrapper("cr/CrCommonConfig.class"),
+            true,
+            false,
+            true,
+        ),
+        (
+            "config.read.007-d",
+            scan_wrapper("cdshooks/StarterCdsHooksConfig.class"),
+            false,
+            false,
+            true,
+        ),
+        ("config.read.007-e", import_failure("R4"), true, false, true),
+        (
+            "config.read.007-f",
+            "org.springframework.context.ApplicationContextException: Unable to start web server"
+                .to_string(),
+            true,
+            false,
+            true,
+        ),
+    ];
+    for (id, warn, info, analysis, app) in &rows {
+        let r = parity(id);
+        r.expect_refresh_failure(warn, *info, *app);
+        let error = r.logged().pop().expect("ERROR line");
+        assert_eq!(error.level, "ERROR", "{id}");
+        if *analysis {
+            assert_eq!(
+                error.logger, "o.s.b.d.LoggingFailureAnalysisReporter",
+                "{id}"
+            );
+            r.expect_text("APPLICATION FAILED TO START");
+        } else {
+            assert_eq!(error.logger, "o.s.boot.SpringApplication", "{id}");
+            assert_eq!(error.message, "Application run failed", "{id}");
+        }
+    }
+}
+
+/// The `custom-bean-packages` WARN exception of config.read.007 at a FHIR version.
+fn import_failure(fhir_version: &str) -> String {
+    format!(
+        "org.springframework.beans.factory.BeanDefinitionStoreException: Failed to process import candidates for configuration class [ca.uhn.fhir.jpa.starter.common.FhirServerConfig{}]: Could not resolve placeholder 'nope' in value \"${{nope}}\"",
+        version_suffix(fhir_version)
+    )
+}
+
+// covers: config.error.008
+#[test]
+fn the_four_other_properties_beans_as_recorded() {
+    let boolean = |v: &str| {
+        format!(
+            "    Reason: failed to convert java.lang.String to java.lang.Boolean (caused by java.lang.IllegalArgumentException: Invalid boolean value '{v}')"
+        )
+    };
+    let primitive_boolean = "    Reason: failed to convert java.lang.String to boolean (caused by java.lang.IllegalArgumentException: Invalid boolean value 'maybe')";
+    parity("config.error.008-cr").expect_analysis(
+        "Failed to bind properties under 'hapi.fhir.cr.enabled' to java.lang.Boolean:",
+        &[
+            "    Property: hapi.fhir.cr.enabled",
+            "    Value: \"maybe\"",
+            "    Origin: URL [file:application.yaml] - 1:23",
+            &boolean("maybe"),
+        ],
+    );
+    parity("config.error.008-cr-b").expect_analysis(
+        "Failed to bind properties under 'hapi.fhir.cr.terminology-server-client-settings.max-retry-count' to int:",
+        &[
+            "    Origin: URL [file:application.yaml] - 1:66",
+            "    Reason: failed to convert java.lang.String to int (caused by java.lang.NumberFormatException: For input string: \"abc\")",
+        ],
+    );
+    // a key under hapi.fhir.cr.caregaps fails in careGapsProperties, not crProperties
+    parity("config.error.008-caregaps").expect_analysis(
+        "Failed to bind properties under 'hapi.fhir.cr.caregaps.reporter' to java.lang.String:",
+        &[
+            "    Property: hapi.fhir.cr.caregaps.reporter",
+            "    Origin: URL [file:application.yaml] - 1:33",
+            "    Reason: org.springframework.util.PlaceholderResolutionException: Circular placeholder reference 'hapi.fhir.cr.caregaps.reporter' in value \"${hapi.fhir.cr.caregaps.reporter}\" <-- \"${hapi.fhir.cr.caregaps.reporter}\"",
+        ],
+    );
+    parity("config.error.008-compiler").expect_analysis(
+        "Failed to bind properties under 'hapi.fhir.cr.cql.compiler.verify-only' to boolean:",
+        &[
+            "    Origin: URL [file:application.yaml] - 1:40",
+            primitive_boolean,
+        ],
+    );
+    // a key under hapi.fhir.cr.cql.compiler fails in cqlCompilerProperties, not cqlProperties
+    let r = parity("config.error.008-compiler-b");
+    r.expect_analysis(
+        "Failed to bind properties under 'hapi.fhir.cr.cql.compiler.error-severity-level' to org.cqframework.cql.cql2elm.CqlCompilerException$ErrorSeverity:",
+        &[
+            "    Origin: URL [file:application.yaml] - 1:49",
+            "    Reason: failed to convert java.lang.String to org.cqframework.cql.cql2elm.CqlCompilerException$ErrorSeverity (caused by java.lang.IllegalArgumentException: No enum constant org.cqframework.cql.cql2elm.CqlCompilerException.ErrorSeverity.Bogus)",
+        ],
+    );
+    assert!(
+        r.failure_lines().ends_with(&[
+            "Update your application's configuration. The following values are valid:".to_string(),
+            String::new(),
+            "    Error".to_string(),
+            "    Info".to_string(),
+            "    Warning".to_string(),
+        ]),
+        "the enum action"
+    );
+    parity("config.error.008-cdshooks").expect_analysis(
+        "Failed to bind properties under 'hapi.fhir.cdshooks.enabled' to boolean:",
+        &[
+            "    Origin: URL [file:application.yaml] - 1:29",
+            primitive_boolean,
+        ],
+    );
+    parity("config.error.008-cdshooks-b").expect_analysis(
+        "Failed to bind properties under 'hapi.fhir.cdshooks.client-id-header-name' to java.lang.String:",
+        &[
+            "    Value: \"${hapi.fhir.cdshooks.client_id_header_name}\"",
+            "    Origin: URL [file:application.yaml] - 1:43",
+            "    Reason: org.springframework.util.PlaceholderResolutionException: Circular placeholder reference 'hapi.fhir.cdshooks.client_id_header_name' in value \"${hapi.fhir.cdshooks.client_id_header_name}\" <-- \"${hapi.fhir.cdshooks.client_id_header_name}\"",
+        ],
+    );
+    // no $$SpringCGLIB$$0 suffix, unlike config.unknown.008
+    for id in [
+        "config.error.008-cr",
+        "config.error.008-cr-b",
+        "config.error.008-caregaps",
+        "config.error.008-compiler",
+        "config.error.008-compiler-b",
+        "config.error.008-cdshooks",
+        "config.error.008-cdshooks-b",
+    ] {
+        parity(id).expect_no_text("$$SpringCGLIB$$");
+    }
+    // a scalar at CareGapsProperties' own prefix does not fail
+    let started = parity("config.error.008-caregaps-b");
+    assert_eq!(started.exit, 0, "hapi.fhir.cr.caregaps: abc starts");
+    started.doc();
+}
+
+// covers: config.error.008
+#[test]
+fn the_first_failure_of_several_is_reported() {
+    let partition = scan_wrapper("common/PartitionModeConfigurer.class");
+    let dstu2 = scan_wrapper("common/FhirServerConfigDstu2.class");
+    let es = scan_wrapper("elastic/ElasticsearchBootSvcImpl.class");
+    let page_size =
+        "Failed to bind properties under 'hapi.fhir.default-page-size' to java.lang.Integer:";
+    let timeout = "Failed to bind properties under 'spring.elasticsearch.connection-timeout' to java.time.Duration:";
+    // a missing version first: config.gate.005's output, no application name
+    for id in [
+        "config.error.008-order-noversion-bind",
+        "config.error.008-order-noversion-es",
+        "config.error.008-order-noversion-strict",
+        "config.error.008-order-noversion-cql",
+    ] {
+        parity(id)
+            .expect_refresh_failure(&dstu2, false, false)
+            .expect_chain(&[
+                &dstu2,
+                "Caused by: java.lang.NullPointerException: Cannot invoke \"String.toUpperCase()\" because the return value of \"org.springframework.core.env.Environment.getProperty(String)\" is null",
+            ]);
+    }
+    // then an AppProperties binding failure, whatever the file order
+    for (id, origin) in [
+        ("config.error.008-order-bind-es", "1:30"),
+        ("config.error.008-order-es-bind", "2:30"),
+        ("config.error.008-order-bind-strict", "1:30"),
+        ("config.error.008-order-bind-cql", "1:30"),
+        ("config.error.008-order-bind-cds", "1:30"),
+    ] {
+        parity(id)
+            .expect_refresh_failure(&partition, false, true)
+            .expect_analysis(
+                page_size,
+                &[&format!(
+                    "    Origin: URL [file:application.yaml] - {origin}"
+                )],
+            );
+    }
+    // then a spring.elasticsearch.* binding failure
+    for id in [
+        "config.error.008-order-es-strict",
+        "config.error.008-order-es-cql",
+        "config.error.008-order-es-cds",
+    ] {
+        parity(id)
+            .expect_refresh_failure(&es, true, true)
+            .expect_analysis(timeout, &[]);
+    }
+    // then a strict placeholder in app_content_path, before a properties-bean failure
+    let web = scan_wrapper("web/WebAppFilesConfigurer.class");
+    parity("config.error.008-order-strict-cql")
+        .expect_refresh_failure(&web, true, true)
+        .expect_chain(&[
+            &web,
+            "Caused by: java.lang.IllegalStateException: Error processing condition on ca.uhn.fhir.jpa.starter.web.WebAppFilesConfigurer",
+            NOPE,
+        ]);
 }
 
 // covers: config.error.009
@@ -198,9 +583,10 @@ fn stack_frames_and_non_config_log_lines_are_not_reproduced() {
         let r = parity(id);
         for line in r.stdout.lines() {
             assert!(
-                !line.trim_start().starts_with("at "),
+                !line.starts_with("\tat "),
                 "{id}: a Java stack frame: {line}"
             );
+            assert!(!common::is_frame(line), "{id}: a Java stack frame: {line}");
             assert!(
                 !line.contains("Starting "),
                 "{id}: a startup-info line: {line}"

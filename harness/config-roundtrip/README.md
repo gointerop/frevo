@@ -136,7 +136,9 @@ FREVO_CONFIG_TEST_RECORD=harness/config-roundtrip/target/diagnostic-results.json
 
 Every test that fails under the replay is either a scenario with no HAPI
 counterpart (a `DEV-nnnn` deviation, `config.perf.*`, the packaged-file copy of
-config.source.001, the servlet logger name of config.error.008, the
-process-dependent values of config.placeholder.012), a check on the record
-itself (`diagnostic` must be `false`), or a test that disagrees with HAPI and
-must be fixed.
+config.source.001, the process-dependent values of config.placeholder.012), a
+check on the record itself (`diagnostic` must be `false`), or a test that
+disagrees with HAPI and must be fixed. Against the committed record of
+2026-12-16 exactly eight fail: config.source.001, config.placeholder.012,
+config.profile.014, config.relaxed.007, config.source.020 (the last three are
+`DEV-0031`/`DEV-0032`) and the three `config.perf.*` tests.

@@ -79,14 +79,21 @@ fn keys_outside_hapi_fhir_are_kept_for_reads() {
 // covers: config.unknown.005
 #[test]
 fn a_setter_less_property_fails_when_set_to_a_new_value() {
-    parity("config.unknown.005").expect_analysis(
-        "Failed to bind properties under 'hapi.fhir.cr.cql.runtime' to ca.uhn.fhir.jpa.starter.cr.CqlRuntimeProperties:",
-        &[
-            "    Property: hapi.fhir.cr.cql.runtime.enable-validation",
-            "    Value: \"true\"",
-            "    Reason: java.lang.IllegalStateException: No setter found for property: enable-validation",
-        ],
-    );
+    // the WARN line carries the wrapper of the CqlProperties bean that holds it, then INFO
+    parity("config.unknown.005")
+        .expect_refresh_failure(
+            &common::bind_wrapper("cqlProperties", "CqlProperties", "hapi.fhir.cr.cql"),
+            true,
+            true,
+        )
+        .expect_analysis(
+            "Failed to bind properties under 'hapi.fhir.cr.cql.runtime' to ca.uhn.fhir.jpa.starter.cr.CqlRuntimeProperties:",
+            &[
+                "    Property: hapi.fhir.cr.cql.runtime.enable-validation",
+                "    Value: \"true\"",
+                "    Reason: java.lang.IllegalStateException: No setter found for property: enable-validation",
+            ],
+        );
     // DEBT-0026: its current value starts
     parity("config.unknown.005-b")
         .expect("hapi.fhir.cr.cql.runtime.enable-validation", json!(false));
@@ -125,16 +132,57 @@ fn a_set_key_this_build_does_not_act_on_is_accepted_silently() {
 // covers: config.unknown.008
 #[test]
 fn the_setter_less_derived_properties_fail_when_set() {
-    parity("config.unknown.008").expect_analysis(
-        "Failed to bind properties under 'hapi.fhir.cr.cql.data' to ca.uhn.fhir.jpa.starter.cr.CqlData:",
-        &["    Reason: java.lang.IllegalStateException: No setter found for property: retrieve-settings"],
-    );
-    parity("config.unknown.008-b").expect_analysis(
-        "Failed to bind properties under 'hapi.fhir.cr.cql' to ca.uhn.fhir.jpa.starter.cr.CqlProperties:",
-        &["    Reason: java.lang.IllegalStateException: No setter found for property: retrieve-settings"],
-    );
-    parity("config.unknown.008-c").expect_analysis(
-        "Failed to bind properties under 'hapi.fhir.cr.cql.terminology' to ca.uhn.fhir.jpa.starter.cr.CqlTerminologyProperties:",
-        &["    Reason: java.lang.IllegalStateException: No setter found for property: terminology-settings"],
-    );
+    for (id, bean, class, prefix, setting) in [
+        (
+            "config.unknown.008",
+            "cqlData",
+            "CqlData",
+            "hapi.fhir.cr.cql.data",
+            "retrieve-settings",
+        ),
+        (
+            "config.unknown.008-b",
+            "cqlProperties",
+            "CqlProperties",
+            "hapi.fhir.cr.cql",
+            "retrieve-settings",
+        ),
+        (
+            "config.unknown.008-c",
+            "cqlTerminologyProperties",
+            "CqlTerminologyProperties",
+            "hapi.fhir.cr.cql.terminology",
+            "terminology-settings",
+        ),
+    ] {
+        let r = parity(id);
+        r.expect_refresh_failure(&common::bind_wrapper(bean, class, prefix), true, true)
+            .expect_analysis(
+                // the bean's CGLIB proxy class, as HAPI prints it
+                &format!(
+                    "Failed to bind properties under '{prefix}' to ca.uhn.fhir.jpa.starter.cr.{class}$$SpringCGLIB$$0:"
+                ),
+                &[],
+            );
+        // then a blank line, the reason (no Property:, Value: or Origin: line), the plain action
+        let lines = r.failure_lines();
+        let at = lines
+            .iter()
+            .position(|l| l.starts_with("Failed to bind properties under"))
+            .expect("description");
+        assert_eq!(
+            &lines[at + 1..],
+            [
+                String::new(),
+                format!(
+                    "    Reason: java.lang.IllegalStateException: No setter found for property: {setting}"
+                ),
+                String::new(),
+                "Action:".to_string(),
+                String::new(),
+                "Update your application's configuration".to_string(),
+            ],
+            "case {id}"
+        );
+    }
 }

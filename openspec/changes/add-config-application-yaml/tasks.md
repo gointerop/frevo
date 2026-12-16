@@ -43,7 +43,7 @@ reads `APPROVED`.
   from the war and assert them byte-equal to the copies Frevo embeds
   (config.source.001). Self-test: two runs, identical output
   (config.oracle.001, .002).
-- [ ] **2. Write the case corpus and record HAPI's results.** One case
+- [x] **2. Write the case corpus and record HAPI's results.** One case
   directory per scenario with a configuration (`files/`, `env`, `args`,
   `covers:` tags), including the fixture `config.yaml.016.yaml` and the
   `requestVerb` case; generate `all-keys.yaml`, `all-keys.env` and
@@ -82,7 +82,7 @@ reads `APPROVED`.
   the delta; no record gap is known to remain. What is still owed is in `crates/frevo-config/tests/`, which the hook locks while
   `review.md` reads `CHANGES_REQUESTED`, and moves to task 3: items 1 to 5
   of the 2026-11-22 entry and item 6 of the 2026-11-23 entry.
-- [ ] **3. Write the failing Rust tests.** `crates/frevo-config/tests/`, one
+- [x] **3. Write the failing Rust tests.** `crates/frevo-config/tests/`, one
   file per area, every scenario tagged `// covers: config.<area>.<nnn>`:
   each config case runs `frevo-config effective` in a temporary directory
   with the case's files, a cleared environment plus the case's variables
@@ -107,6 +107,12 @@ reads `APPROVED`.
   and `application_failures`. Item 7 of the 2026-11-23 entry needs no test
   change: no probe-passing scenario was rewritten to a HAPI failure, so
   every such case is still graded on the probe's document.
+  Done on 2026-12-16 after `review.md` read APPROVED: every test fails
+  against the unimplemented crate except the three record checks
+  (config.oracle.002, .005, key.011's inventory check), and under the replay
+  stand-in only the eight tests with no HAPI counterpart fail (source.001,
+  placeholder.012, profile.014, relaxed.007, source.020, config.perf.*);
+  `tasks/blockers.md`, entry "RESUME POINT step 4 done".
 
 ## Phase B — prerequisites outside this branch
 

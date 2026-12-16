@@ -2,8 +2,8 @@
 
 mod common;
 
-use common::{config_lines, parity};
-use serde_json::json;
+use common::{config_lines, is_frame, mask_identity_hash, parity};
+use serde_json::{Value, json};
 use std::collections::BTreeSet;
 
 const IMAGE: &str = "hapiproject/hapi:v8.12.0-2@sha256:0ff86aac4c7bd13a1ee226444a70263bb46ed1c28ef543c30a44f865b80ca04e";
@@ -33,12 +33,125 @@ fn the_hapi_side_is_the_starters_own_classes_in_the_images_launcher() {
         rec["system_properties"]["java.class.path"],
         json!("/app/main.war")
     );
-    // the Dockerfile keeps the image's ENTRYPOINT (no override) and adds only /app/extra-classes
+    // the Dockerfile keeps the image's ENTRYPOINT (no override; a comment may name it) and
+    // adds only /app/extra-classes
     let dockerfile = std::fs::read_to_string(common::harness().join("Dockerfile")).unwrap();
-    assert!(
-        !dockerfile.contains("ENTRYPOINT")
-            && dockerfile.contains("COPY --from=build /out/ /app/extra-classes/")
+    let directives: Vec<&str> = dockerfile
+        .lines()
+        .map(str::trim_start)
+        .filter(|l| l.to_ascii_uppercase().starts_with("ENTRYPOINT"))
+        .collect();
+    assert_eq!(
+        directives,
+        Vec::<&str>::new(),
+        "the probe image overrides the image's ENTRYPOINT"
     );
+    assert!(dockerfile.contains("COPY --from=build /out/ /app/extra-classes/"));
+
+    // the two runners
+    let runners = rec["runners"].as_object().expect("runners");
+    let mut names: Vec<&str> = runners.keys().map(String::as_str).collect();
+    names.sort();
+    assert_eq!(
+        names,
+        ["application", "probe"],
+        "the record describes both runners"
+    );
+    assert!(
+        rec["runners"]["probe"]
+            .as_str()
+            .expect("probe runner")
+            .contains("not that HAPI starts"),
+        "a probe exit 0 means the configuration layer accepts the case, not that HAPI starts"
+    );
+    assert_eq!(
+        rec["runner_disagreements"],
+        json!([]),
+        "a case the probe fails and the real Application starts"
+    );
+    let cases = rec["cases"].as_object().expect("cases");
+    let mut started = 0;
+    let mut app_failures = BTreeSet::new();
+    for (id, c) in cases {
+        let runner = c["runner"]
+            .as_str()
+            .unwrap_or_else(|| panic!("{id}: runner"));
+        let exit = c["exit"].as_i64().unwrap_or_else(|| panic!("{id}: exit"));
+        if exit != 0 {
+            assert_eq!(
+                runner, "application",
+                "{id}: a failing case is the real Application's"
+            );
+        }
+        match runner {
+            "application" => {
+                assert_eq!(
+                    c["application_main"],
+                    json!("ca.uhn.fhir.jpa.starter.Application"),
+                    "{id}: application_main"
+                );
+                assert_ne!(
+                    exit, 0,
+                    "{id}: the application runner records only probe failures"
+                );
+                assert!(
+                    c["probe"].is_object(),
+                    "{id}: the probe's run is kept beside it"
+                );
+                assert!(c.get("application").is_none(), "{id}");
+            }
+            "probe" => {
+                assert_eq!(exit, 0, "{id}");
+                let a = &c["application"];
+                assert_eq!(
+                    a["main"],
+                    json!("ca.uhn.fhir.jpa.starter.Application"),
+                    "{id}"
+                );
+                for k in [
+                    "started",
+                    "start_signal",
+                    "exit",
+                    "config_lines",
+                    "stack_frame_lines",
+                    "stderr",
+                ] {
+                    assert!(a.get(k).is_some(), "{id}: application.{k}");
+                }
+                if a["started"] == json!(true) {
+                    started += 1;
+                    assert_eq!(a["exit"], Value::Null, "{id}: exit is null when started");
+                    assert!(
+                        a["start_signal"] == json!("start line")
+                            || a["start_signal"] == json!("timeout"),
+                        "{id}: start_signal {}",
+                        a["start_signal"]
+                    );
+                } else {
+                    assert_eq!(a["started"], json!(false), "{id}");
+                    assert_ne!(
+                        a["exit"],
+                        json!(0),
+                        "{id}: a failed start has an exit status"
+                    );
+                    assert!(a["stdout"].is_array(), "{id}: stdout kept for a failure");
+                    app_failures.insert(id.clone());
+                }
+            }
+            other => panic!("{id}: unknown runner {other}"),
+        }
+    }
+    let listed: BTreeSet<String> = rec["application_failures"]
+        .as_array()
+        .expect("application_failures")
+        .iter()
+        .map(|v| v.as_str().expect("case id").to_string())
+        .collect();
+    assert_eq!(
+        listed, app_failures,
+        "application_failures lists exactly the probe-passing cases the real Application does not start"
+    );
+    assert_eq!((cases.len(), started, listed.len()), (453, 274, 66));
     parity("config.oracle.001");
 }
 
@@ -60,8 +173,8 @@ fn self_test_two_runs_are_identical() {
 }
 
 const SAMPLE: &str = concat!(
-    "2026-11-22T19:42:18.070Z  INFO 1 --- [hapi-fhir-jpaserver-starter] [           main] d.frevo.harness.config.ConfigRoundtrip   : Starting ConfigRoundtrip using Java 21\n",
-    "2026-11-22T19:42:19.000Z  WARN 1 --- [hapi-fhir-jpaserver-starter] [           main] s.c.a.AnnotationConfigApplicationContext : Exception encountered during context initialization - cancelling refresh attempt: x.Y: z\n",
+    "2026-11-22T19:42:18.070Z  INFO 1 --- [hapi-fhir-jpaserver-starter] [           main] ca.uhn.fhir.jpa.starter.Application      : Starting Application using Java 21\n",
+    "2026-11-22T19:42:19.000Z  WARN 1 --- [hapi-fhir-jpaserver-starter] [           main] ConfigServletWebServerApplicationContext : Exception encountered during context initialization - cancelling refresh attempt: x.Y: z\n",
     "2026-11-22T19:42:19.100Z  INFO 1 --- [hapi-fhir-jpaserver-starter] [           main] .s.b.a.l.ConditionEvaluationReportLogger : \n",
     "\n",
     "Error starting ApplicationContext. To display the condition evaluation report re-run your application with 'debug' enabled.\n",
@@ -69,37 +182,78 @@ const SAMPLE: &str = concat!(
     "\n",
     "java.lang.IllegalStateException: boom\n",
     "\tat a.b.C.d(C.java:1)\n",
-    "Caused by: java.lang.RuntimeException: inner\n",
+    "Caused by: com.fasterxml.jackson.core.JsonParseException: Unexpected character\n",
+    " at [Source: REDACTED (`StreamReadFeature.INCLUDE_SOURCE_IN_LOCATION` disabled); line: 1, column: 2]\n",
+    "\tat c.d.E.f(E.java:2)\n",
+    "\t... 3 common frames omitted\n",
+    "Caused by: java.lang.RuntimeException: inner Bindable@15f47664\n",
+    "\t\tat g.h.I.j(I.java:3)\n",
     "\t... 5 more\n",
 );
 
 // covers: config.oracle.003
 #[test]
 fn failures_are_compared_on_the_config_related_lines() {
-    // the comparator: timestamps and pid masked, WARN/INFO logger masked, frames and the
-    // startup-info line stripped
+    // the comparator: timestamps and pid masked, every logger kept, tab-led frames and the
+    // startup-info line stripped, a space-led line kept
     let (kept, dropped) = config_lines(SAMPLE);
     assert_eq!(
         kept,
         [
-            "<ts>  WARN <pid> --- [hapi-fhir-jpaserver-starter] [           main] <logger> : Exception encountered during context initialization - cancelling refresh attempt: x.Y: z",
-            "<ts>  INFO <pid> --- [hapi-fhir-jpaserver-starter] [           main] <logger> : ",
+            "<ts>  WARN <pid> --- [hapi-fhir-jpaserver-starter] [           main] ConfigServletWebServerApplicationContext : Exception encountered during context initialization - cancelling refresh attempt: x.Y: z",
+            "<ts>  INFO <pid> --- [hapi-fhir-jpaserver-starter] [           main] .s.b.a.l.ConditionEvaluationReportLogger : ",
             "",
             "Error starting ApplicationContext. To display the condition evaluation report re-run your application with 'debug' enabled.",
             "<ts> ERROR <pid> --- [hapi-fhir-jpaserver-starter] [           main] o.s.boot.SpringApplication               : Application run failed",
             "",
             "java.lang.IllegalStateException: boom",
-            "Caused by: java.lang.RuntimeException: inner",
+            "Caused by: com.fasterxml.jackson.core.JsonParseException: Unexpected character",
+            " at [Source: REDACTED (`StreamReadFeature.INCLUDE_SOURCE_IN_LOCATION` disabled); line: 1, column: 2]",
+            "Caused by: java.lang.RuntimeException: inner Bindable@15f47664",
         ]
     );
     assert_eq!(
         dropped.len(),
-        3,
-        "the startup-info line and two frame lines: {dropped:#?}"
+        6,
+        "the startup-info line and five tab-led frame lines: {dropped:#?}"
     );
-    // and Frevo against HAPI on a failing case
+    // a frame is exactly a tab-led `at `, `... N more` or `... N common frames omitted`
+    for frame in [
+        "\tat a.b.C.d(C.java:1)",
+        "\t\tat a.b.C.d(C.java:1)",
+        "\t... 12 more",
+        "\t... 3 common frames omitted",
+    ] {
+        assert!(is_frame(frame), "{frame:?} is a frame");
+    }
+    for line in [
+        " at [Source: REDACTED; line: 1, column: 2]",
+        "    at a.b.C.d(C.java:1)",
+        "at a.b.C.d(C.java:1)",
+        "\t... more",
+        "\t... 3 frames omitted",
+        "\t... x more",
+        "Caused by: x.Y: at z",
+    ] {
+        assert!(!is_frame(line), "{line:?} is not a frame");
+    }
+    // the identity hash is the only text mask
+    assert_eq!(
+        mask_identity_hash("x.y.Bindable@15f47664 and Bindable@19b89d4"),
+        "x.y.Bindable@<hex> and Bindable@<hex>"
+    );
+    assert_eq!(
+        mask_identity_hash(&kept[9]),
+        "Caused by: java.lang.RuntimeException: inner Bindable@<hex>"
+    );
+    // and Frevo against HAPI on failing cases: a binding failure, a pre-context failure with
+    // Jackson's location line, a bean-creation wrapper compared in full, and the hash
     parity("config.dump.006");
     parity("config.yaml.016");
+    parity("config.args.009-e")
+        .expect_line(" at [Source: REDACTED (`StreamReadFeature.INCLUDE_SOURCE_IN_LOCATION` disabled); line: 1, column: 2]");
+    parity("config.unknown.005");
+    parity("config.collection.002");
 }
 
 // covers: config.oracle.004
