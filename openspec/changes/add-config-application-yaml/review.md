@@ -1,4 +1,18 @@
-CHANGES_REQUESTED
+APPROVED
+
+Tenth review, at `639ae81` over `0544fe9`. The ninth review's one finding is
+resolved:
+- config.args.014's two-spellings clause now carries the "awaits the owner's
+confirmation … not an approved deviation" marker, worded like config.relaxed.007's.
+- register-entries.md says that `DEV-0031` and `DEV-0037` are applied in
+`docs/deviations.md`, that `DEV-0032` is at its approved scope, and that the
+extension is the only open item.
+
+The artifacts now agree on the pending status. Nothing else changed. The ninth
+review follows for the record.
+
+---
+
 
 Ninth review of `add-config-application-yaml`, at `0544fe9` over `cc973d0`. I
 re-checked the six findings of the eighth review and read
