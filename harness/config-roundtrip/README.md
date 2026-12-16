@@ -72,7 +72,9 @@ label=dev.frevo.config-roundtrip=1` lists any a crashed run left behind.
 
 `config_lines` keeps the logger field of every line, `WARN` and `INFO`
 included (config.oracle.003 compares it); only the timestamp and PID are
-masked.
+masked. The two-run comparison of `record` and `self-test` (config.oracle.002)
+also masks the `Bindable@<hex>` identity hash (config.collection.002), which
+differs between HAPI processes; the record keeps it unmasked.
 
 A Java stack frame, removed and counted in `stack_frame_lines`, is tab-led
 only: `\tat …`, `\t... N more`, `\t... N common frames omitted` (review.md
@@ -112,7 +114,10 @@ shape), config.oracle.003 for failures (the masked config-related lines).
 ## Host-dependent values in the record
 
 `system_properties` comes from case `config.oracle.001`. `os.version` is the
-kernel of the Docker host that recorded it, not a property of the image.
+kernel of the Docker host that recorded it, not a property of the image, and
+`java.vm.compressedOopsMode` follows the JVM's default heap, a quarter of the
+host's memory (`32-bit` on the 2026-11 host, `Zero based` on the 31 GB host of
+2026-12-16).
 `PID` is `1`, `user.dir` `/app`, `user.name` `nonroot`, as in HAPI's container.
 
 ## Checking the tests against the record

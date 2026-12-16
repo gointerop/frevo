@@ -461,10 +461,20 @@ def dump_record(record: dict) -> str:
     return "\n".join(lines) + "\n"
 
 
+# config.oracle.002/.003: a Java identity hash, not stable across HAPI processes
+# (config.collection.002), masked when two runs are compared. The record keeps it unmasked.
+BINDABLE_HASH = re.compile(r"Bindable@[0-9a-f]+")
+
+
+def compared_lines(lines: list[str]) -> list[str]:
+    """Config lines as config.oracle.002 compares two runs: the Bindable@<hex> hash masked."""
+    return [BINDABLE_HASH.sub("Bindable@<hex>", l) for l in lines]
+
+
 def application_outcome(r: dict):
     """What the self-test compares of the real Application's run of a probe-passing case."""
     app = r.get("application")
-    return None if app is None else (app["started"], app["exit"], app["config_lines"])
+    return None if app is None else (app["started"], app["exit"], compared_lines(app["config_lines"]))
 
 
 def cmd_record(diagnostic: bool, jobs: int, only: list[str] | None = None) -> int:
@@ -486,7 +496,8 @@ def cmd_record(diagnostic: bool, jobs: int, only: list[str] | None = None) -> in
         rnd = [p.strip() for p in c["meta"].get("random", "").split(",") if p.strip()]
         a, b = results[c["id"]], second[c["id"]]
         if not (a["exit"] == b["exit"] and strip_random(a["document"], rnd) == strip_random(b["document"], rnd)
-                and a["config_lines"] == b["config_lines"] and a["stderr"] == b["stderr"]
+                and compared_lines(a["config_lines"]) == compared_lines(b["config_lines"])
+                and a["stderr"] == b["stderr"]
                 and application_outcome(a) == application_outcome(b)):
             differing.append(c["id"])
     sysprops = None
@@ -549,7 +560,7 @@ def cmd_self_test(diagnostic: bool, jobs: int) -> int:
         ra, rb = a[cid], b[cid]
         same = (ra["exit"] == rb["exit"]
                 and strip_random(ra["document"], rnd) == strip_random(rb["document"], rnd)
-                and ra["config_lines"] == rb["config_lines"]
+                and compared_lines(ra["config_lines"]) == compared_lines(rb["config_lines"])
                 and application_outcome(ra) == application_outcome(rb))
         if not same:
             bad += 1
