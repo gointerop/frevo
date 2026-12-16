@@ -54,7 +54,7 @@ against the specification and the oracles, not from upstream source), `empty`
 | `frevo-narrative` | empty | — | — | — |
 | `frevo-openapi` | empty | — | — | — |
 | `frevo-mcp` | empty | — | — | — |
-| `frevo-config` | empty | — | — | — |
+| `frevo-config` | derived (`src/origin.rs`, `src/yaml/{source,error,events,resolve,compose,construct,number,flatten}.rs`); independent (`src/value.rs`, `src/java_text.rs`, written from the `Double.toString` and `Date.toString` Javadoc) | `snakeyaml`; `spring-boot`; `spring-framework` | SnakeYAML `src/main/java/org/yaml/snakeyaml/{reader/StreamReader,reader/UnicodeReader,reader/ReaderException,error/Mark,error/MarkedYAMLException,scanner/ScannerImpl,parser/ParserImpl,tokens/Token,composer/Composer,resolver/Resolver,constructor/BaseConstructor,constructor/SafeConstructor,constructor/DuplicateKeyException}.java` at `558c81a4893726c3c03f5c433fed69e79001899e` (tag `snakeyaml-2.4`); Spring Boot `spring-boot-project/spring-boot/src/main/java/org/springframework/boot/env/OriginTrackedYamlLoader.java` (`OriginTrackingConstructor`, `KeyScalarNode`, `NoTimestampResolver`) and `.../boot/origin/TextResourceOrigin.java` at `7d7b3ac12735161f9c096ce6cb415bdd9fc4a0f4` (tag `v3.5.14`); Spring Framework `spring-beans/src/main/java/org/springframework/beans/factory/config/YamlProcessor.java` (`process`, `asMap`, `buildFlattenedMap`) at `6214eae8bd02c2ed7ab382bb8d16a9cc6de49522` (tag `v6.2.19`) | `558c81a4893726c3c03f5c433fed69e79001899e`, `7d7b3ac12735161f9c096ce6cb415bdd9fc4a0f4`, `6214eae8bd02c2ed7ab382bb8d16a9cc6de49522` |
 | `frevo-server` | independent | — | — | — |
 
 `frevo-path`'s front end — `src/syntax/{lexer,literal,parser,ast,error,source}.rs`

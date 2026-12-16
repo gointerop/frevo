@@ -110,6 +110,46 @@ Licensed under the Apache License, Version 2.0.
 
   Copyright 2019+ Smile Digital Health and contributors
 -------------------------------------------------------------------------------
+SnakeYAML
+https://bitbucket.org/snakeyaml/snakeyaml
+Licensed under the Apache License, Version 2.0.
+crates/frevo-config/src/yaml/{source,error,events,resolve,compose,construct,number}.rs
+derive from its reader, scanner, parser, composer, resolver and constructor.
+
+  Copyright (c) 2008, SnakeYAML
+-------------------------------------------------------------------------------
+Spring Boot
+https://github.com/spring-projects/spring-boot
+Licensed under the Apache License, Version 2.0.
+crates/frevo-config/src/origin.rs and parts of
+crates/frevo-config/src/yaml/{resolve,construct,flatten}.rs derive from its
+TextResourceOrigin and OriginTrackedYamlLoader. Its NOTICE reads:
+
+  Spring Boot
+  Copyright (c) 2012-2026 VMware, Inc.
+
+  This product is licensed to you under the Apache License, Version 2.0
+  (the "License"). You may not use this product except in compliance with
+  the License.
+-------------------------------------------------------------------------------
+Spring Framework
+https://github.com/spring-projects/spring-framework
+Licensed under the Apache License, Version 2.0.
+crates/frevo-config/src/yaml/flatten.rs derives from its YamlProcessor. Its
+NOTICE reads (the version and the final year are filled in at release):
+
+  Spring Framework
+  Copyright (c) 2002-2026 Pivotal, Inc.
+
+  This product is licensed to you under the Apache License, Version 2.0
+  (the "License"). You may not use this product except in compliance with
+  the License.
+
+  This product may include a number of subcomponents with separate
+  copyright notices and license terms. Your use of the source code for
+  these subcomponents is subject to the terms and conditions of the
+  subcomponent's license, as noted in the license.txt file.
+-------------------------------------------------------------------------------
 UCUM (Unified Code for Units of Measure), ucum-essence.xml
 https://ucum.org/license
 Not part of this repository. Frevo's oracle tooling fetches ucum/ucum-essence.xml

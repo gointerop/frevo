@@ -116,12 +116,18 @@ reads `APPROVED`.
 
 ## Phase B — prerequisites outside this branch
 
-- [ ] **4. [chore] ADR 0007.** Accepted by the owner on 2026-11-22 (option
+- [x] **4. [chore] ADR 0007.** Accepted by the owner on 2026-11-22 (option
   A). The owner moves
   [`adr-0007-yaml-event-parser.md`](adr-0007-yaml-event-parser.md) to
   `docs/adr/0007-yaml-event-parser.md`; add `yaml-rust2` to
   `[workspace.dependencies]`, remove `serde_yaml_ng`, and confirm
   `cargo deny check` passes. Blocks task 7.
+  Done: the ADR is at `docs/adr/0007-yaml-event-parser.md` (#39);
+  `yaml-rust2 0.13.2` (`default-features = false`) is in
+  `[workspace.dependencies]`; `serde_yaml_ng` was never added; `cargo deny
+  check` reports advisories, bans, licenses and sources ok, after `serde`
+  1.0.229 (yanked), `serde_json` 1.0.154 (RUSTSEC-2026-0649, -0650, -0659)
+  and `pin-project-lite` 0.2.17 (yanked) were updated in `Cargo.lock`.
 - [x] **5. [chore] Pin the Spring sources** — `spring-projects/spring-boot`
   `v3.5.14`, `spring-projects/spring-framework` `v6.2.19`, SnakeYAML
   `snakeyaml-2.4` — in `reference/PINS.md` and `reference/clone.sh`, on a
@@ -142,11 +148,18 @@ reads `APPROVED`.
 
 ## Phase C — implementation
 
-- [ ] **7. YAML events, YAML 1.1 resolution and flattening.** Event adapter
+- [x] **7. YAML events, YAML 1.1 resolution and flattening.** Event adapter
   over the ADR 0007 parser; node tree with anchors, aliases and `<<` merge;
   duplicate-key rejection with both positions; the SnakeYAML 2.4 resolver
   table without timestamps; Spring `YamlProcessor` flattening; value origins.
   Satisfies config.yaml.001-.016.
+  Done in `crates/frevo-config/src/yaml/` (`frevo_config::yaml::load`), with
+  unit tests per scenario; every YAML file of the `config-roundtrip` corpus
+  loads, and the two YAML failures (config.yaml.003, .016) print HAPI's
+  recorded lines. The scenario tests in `tests/yaml.rs` run through the
+  `frevo-config effective` binary and pass once task 20 exists. Residual
+  scanner differences (yaml-rust2 scans YAML 1.2) are listed in
+  `src/yaml/events.rs` for the oracle.
 - [ ] **8. Java number and boolean text.** Rendering of YAML ints, big ints,
   floats (JDK 21 `Double.toString` layout over shortest digits) and booleans
   as `String` values. Satisfies config.yaml.004-.006, config.coerce.013,

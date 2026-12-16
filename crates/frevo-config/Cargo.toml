@@ -9,6 +9,10 @@ repository.workspace = true
 description = "application.yaml-compatible configuration with the starter's hapi.fhir.* key semantics."
 
 [dependencies]
+# The YAML event parser of ADR 0007; see src/yaml/events.rs, the only module that names it.
+yaml-rust2.workspace = true
+# SnakeYAML 2.4's resolver patterns (src/yaml/resolve.rs).
+regex.workspace = true
 
 [dev-dependencies]
 # Test-only, for the config-roundtrip tests (tests/common/mod.rs): reading the recorded
