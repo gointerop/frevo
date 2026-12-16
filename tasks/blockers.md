@@ -6998,3 +6998,31 @@ branch) is still open.
 `jackson-core-2.21.6.jar` in the pinned image), so the `NOTICE` item of the
 task 10 entry "Jackson provenance" is done. Still owed to a chore branch: the
 Jackson 2.21.6 pin in `reference/PINS.md`.
+
+## 2026-12-16 - `add-config-application-yaml` - RESUME POINT 2
+
+**State.** Tasks 1-5, 7-24 ticked; CI of draft PR #46 green at `3597063`.
+`cargo test -p frevo-config` passes, oracle tests included. config.perf budgets
+pass measured in the container's own file system (not on a Windows bind mount,
+about 12.6 ms load there; see `bench/micro/README.md`).
+
+**Owed, in order.**
+1. Owner decisions (new deviations, CLAUDE.md section 1): URL config locations
+   (`http:`, `jar:`) that HAPI fetches and Frevo refuses; `.xml` silently ignored
+   under `optional:` locations (DEV-0031); `logging.*`/`debug` settings that
+   change HAPI's output and are not implemented; names beneath a `String`
+   property (task 17 F); JVM start refusals (task 10, item 4); YAML 1.1 parser
+   differences (task 7 B). Recommended: a `DEV-` entry for each, plus
+   `docs/tech-debt.md` triggers; fix the cheap YAML cases (tabs, `'a'#c`, `\/`).
+2. Proposer: add the behaviour implemented but not specified ("findings from
+   task 7, 9-19" above, and narrowing DEV-0031 for `on-cloud-platform: none`);
+   oracle-builder records the cases; spec-reviewer; tests.
+3. Gatekeeper: `gates/add-config-application-yaml/report.json`.
+4. Ask the owner before marking PR #46 ready.
+5. Before archive: task 6 (generator, chore branch), then 25 and 26 (26 should
+   also rewrite the link added to `docs/capabilities/config.md`). Other chores:
+   ADR for the bench-only counting allocator; Jackson pin in
+   `reference/PINS.md`.
+
+`NOTICE` was edited on this change branch (required by CLAUDE.md section 10,
+though not listed in the branch table).
