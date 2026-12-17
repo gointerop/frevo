@@ -115,6 +115,39 @@ fn is_java_whitespace(c: char) -> bool {
     }
 }
 
+/// The class loader of the starter's own and its libraries' classes in the image: Spring
+/// Boot's launcher, with the identity hash the JVM prints for it. HotSpot's identity hashes
+/// come from a fixed-seed per-thread generator, so the image's start is deterministic and the
+/// record holds one value across runs (config.yaml.022-c).
+const LAUNCHED_LOADER: &str = "org.springframework.boot.loader.LaunchedURLClassLoader @2ef1e4fa";
+
+/// Where the JVM says a class is: `module java.base of loader 'bootstrap'` for the JDK's
+/// classes and arrays, otherwise the unnamed module of the launcher's loader.
+fn class_location(class: &str) -> (&'static str, &'static str) {
+    if class.starts_with("java.") || class.starts_with('[') {
+        ("module java.base", "'bootstrap'")
+    } else {
+        ("unnamed module", LAUNCHED_LOADER)
+    }
+}
+
+/// HotSpot's `ClassCastException` message (`SharedRuntime::generate_class_cast_message`):
+/// `class <from> cannot be cast to class <to>` and the module clause, joined when both
+/// classes share a module and loader (config.yaml.022).
+fn class_cast_message(from: &str, to: &str) -> String {
+    let (from_module, from_loader) = class_location(from);
+    let (to_module, to_loader) = class_location(to);
+    if (from_module, from_loader) == (to_module, to_loader) {
+        format!(
+            "class {from} cannot be cast to class {to} ({from} and {to} are in {from_module} of loader {from_loader})"
+        )
+    } else {
+        format!(
+            "class {from} cannot be cast to class {to} ({from} is in {from_module} of loader {from_loader}; {to} is in {to_module} of loader {to_loader})"
+        )
+    }
+}
+
 impl Flattener<'_> {
     fn origin(&self, start: usize) -> TextResourceOrigin {
         let (line, column) = self.source.position(start);
@@ -138,10 +171,7 @@ impl Flattener<'_> {
             Key::Object(other) => {
                 return Err(YamlError::Other {
                     class: "java.lang.ClassCastException",
-                    message: format!(
-                        "class {} cannot be cast to class java.lang.String",
-                        other.java_class()
-                    ),
+                    message: class_cast_message(other.java_class(), "java.lang.String"),
                 });
             }
         };
@@ -156,7 +186,8 @@ impl Flattener<'_> {
             (Some(path), None) if has_text(path) => {
                 return Err(YamlError::Other {
                     class: "java.lang.NullPointerException",
-                    message: String::new(),
+                    message: r#"Cannot invoke "String.startsWith(String)" because "key" is null"#
+                        .to_owned(),
                 });
             }
             (_, Some(key)) => key,

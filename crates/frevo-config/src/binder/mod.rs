@@ -871,15 +871,16 @@ fn redacted(app: &BeanValue) -> BeanValue {
 /// `hapi.fhir.cr.caregaps` fails in `careGapsProperties` and not `crProperties`, one beneath
 /// `hapi.fhir.cr.cql.compiler` in `cqlCompilerProperties`, one beneath
 /// `hapi.fhir.cr.cql.data` in `cqlData`, and one beneath `hapi.fhir.cr.cql.runtime` or
-/// `hapi.fhir.cr.cql.retrieve-settings` in `cqlProperties`, none in `crProperties`. Where the
-/// record does not order two beans no key fails in both.
+/// `hapi.fhir.cr.cql.retrieve-settings` in `cqlProperties`, none in `crProperties`; and one
+/// beneath `hapi.fhir.cr.cql.terminology` in `cqlProperties`, not `cqlTerminologyProperties`
+/// (config.error.012). Where the record does not order two beans no key fails in both.
 const BEAN_ORDER: [&str; 8] = [
     "hapi.fhir.cdshooks",
     "hapi.fhir.cr.caregaps",
     "hapi.fhir.cr.cql.compiler",
     "hapi.fhir.cr.cql.data",
-    "hapi.fhir.cr.cql.terminology",
     "hapi.fhir.cr.cql",
+    "hapi.fhir.cr.cql.terminology",
     "hapi.fhir.cr.cql.runtime",
     "hapi.fhir.cr",
 ];

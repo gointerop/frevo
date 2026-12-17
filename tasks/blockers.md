@@ -7140,3 +7140,60 @@ config.placeholder.010 and -b. `runner_disagreements` is `[]` and
    `${nope}`; proposed owner `add-observability`.
 4. **Timestamps are written in UTC; HAPI uses `TZ`** (task 19 B.2). Fix (may need time-zone data) or a DEV entry.
 5. **`spring.main.*` binding failures** are left to `add-server-skeleton` (task 19 C).
+
+## 2026-12-16 - `add-config-application-yaml` - task 31: tests that contradict the record and cannot pass without being edited
+
+Task 31 fixed `BEAN_ORDER` (config.error.012), the JVM's `ClassCastException` module
+clause and helpful `NullPointerException` text of config.yaml.022, and the strict
+`spring.application.name` read of `ContextIdApplicationContextInitializer`
+(config.error.011-b: `${nope}` fails in the run-failed form with the process id and the
+`[${nope}]` field, after logging and before the refresh; the delta's clause says only that
+the field prints `[${nope}] `, so the clause needs this failure added). `tests/error.rs` and
+`tests/yaml.rs` `a_mapping_inside_a_sequence_needs_text_keys` now pass. Task 31 stays
+unticked: the cases below need a test or oracle edit, which an implementer may not make.
+**Decision needed (oracle-builder, or owner where an oracle is involved).**
+
+1. config.yaml.024-e: the record's `Date.toString()` is `Sat Dec 15 02:59:43 GMT 2001`
+   (the image's JVM finds no zone data, so its default zone is `GMT`). Frevo writes `UTC`,
+   and three existing tests pin `UTC`: `src/java_text.rs` (`date_to_string(0)` and
+   `date_to_string(millis)`), `src/yaml/mod.rs` `values_keep_their_java_types_and_origins`,
+   and the oracle row `src/convert/testdata/spring-conversions-3.5.14.tsv:270`
+   (`Thu Jan 01 00:00:00 UTC 1970`, recorded on a JVM with zone data). Changing
+   `date_to_string` to `GMT` makes `tests/yaml.rs` `explicit_tags` and the binder record
+   test pass and those three fail. Proposed: correct the three to `GMT`, as the record shows.
+2. config.source.034-c: the JDK 21 text is `Range [0, -1) out of bounds for length 4`
+   (`tests/source.rs` follows the record); `src/config_data/resolver.rs`'s unit test
+   `references_for_file` asserts the old `begin 0, end -1, length 4`. Proposed: correct that
+   assertion; the product change is one `format!` in `resolver.rs`.
+3. `src/failure/tests.rs` `every_failing_case_prints_hapis_config_lines` asserts 113 failing
+   cases; the record now has 285. With the count set aside (diagnostic run, reverted), 25
+   differ, none a product defect: the deviation cases (config.args.013, -b, -c, DEV-0037;
+   config.dump.007 family, DEV-0035; config.source.031 family, DEV-0034;
+   config.unknown.009-b, DEV-0036; config.yaml.017 family, DEV-0038), which the test does
+   not exclude; config.error.011, whose `[g]` group field the test's line filter does not
+   recognise; config.source.040-g/-h/-i, JVM refusals whose whole standard error the test
+   compares with the notices only; config.read.010-c/-d (task 32); config.source.034-c
+   (item 2).
+4. `src/convert/tests.rs` `coerce_cases_agree_with_hapi`: `property_type` has no type for
+   the new coerce cases' keys (`hapi.fhir.delete_enabled` first) and panics. `tests/coerce.rs`
+   passes (37 of 37).
+5. `src/config_data/tests.rs`: `every_profile_case_loads_as_hapi_loads_it` excludes only
+   `config.profile.014`, not the DEV-0031 cases -b, -c, -d; `every_source_case_...` excludes
+   only config.source.020/-b, not the DEV-0034 (config.source.031 family) and DEV-0031
+   (config.source.041 family) cases. With those set aside, the rest are the test's model:
+   `fails_as_hapi` has no arm for `ConfigDataFailure::InvalidValue` (config.profile.020,
+   -c, -f, config.source.033-e); `raw()` compares the unresolved value with HAPI's bound
+   one (config.source.040-b, -c: `${loader.path}|${java.class.path}`); `load_case` panics
+   on a JVM refusal (config.source.040-g, -h, -i); config.source.034-c (item 2). The
+   integration tests of those scenarios pass.
+6. `src/startup/tests.rs` and `src/binder/tests.rs` (and the `copy_tree` of
+   `src/config_data/tests.rs` and `src/failure/tests.rs`) copy case files without
+   decoding `%3A` to `:` as `tests/common/mod.rs` does, so config.source.035's
+   `foo%3Abar.yaml` is not found. `src/startup/tests.rs` also grades config.gate.026-c and
+   -d by the probe's exit (0) and not by the record's `application` member, where the real
+   `Application` fails, as `tests/gate.rs` does.
+
+Not task 31's: config.read.009 / .010 (task 32), `self_test_two_runs_are_identical`
+(config.placeholder.016-d, owner decision above).
+Unrecorded, left unchanged: `src/yaml/construct.rs` `class_cast` writes SnakeYAML's node
+`ClassCastException` without the JVM's module clause; no recorded case reaches it.

@@ -55,6 +55,7 @@
 //! |---|---|
 //! | [`Stage::Jvm`] | none: the JVM's own lines are on standard error |
 //! | [`Stage::Environment`] | the `ERROR` line, no process id and no application name, with the failure analysis of config.error.002 or the run-failed chain of config.error.007 |
+//! | [`Stage::Context`] | the `ERROR` line with the process id and the application name, with the run-failed chain of config.error.007 |
 //! | [`Stage::Refresh`] | the `WARN … cancelling refresh attempt` line, the condition-evaluation report's `INFO` line when a Spring Boot condition had recorded an outcome, then the `ERROR` line |
 //!
 //! A property spelled two relaxed ways in one source (`DEV-0032`) is Frevo's own failure:
@@ -194,6 +195,9 @@ pub enum Stage {
     /// While the environment was prepared, before the logging system was initialised: the
     /// arguments, `SPRING_APPLICATION_JSON`, the config data, the application name.
     Environment,
+    /// While the application context was prepared, after the logging system was
+    /// initialised and before the refresh: the context id (config.error.011).
+    Context,
     /// While the application context refreshed.
     Refresh,
 }
@@ -364,6 +368,17 @@ fn start(
         .map_err(|e| Failure::environment(LogEvent::run_failed(e.to_string())))?;
     let application =
         logged_application(&resolver).map_err(|e| Failure::environment(thrown_event(e)))?;
+    // `ContextIdApplicationContextInitializer.getApplicationId`, in `prepareContext`:
+    // `environment.getProperty("spring.application.name")`, strict, so a placeholder that
+    // the logging system left as written fails here (config.error.011-b).
+    if let Err(e) = resolver.get_property("spring.application.name") {
+        return Err(Failure {
+            stage: Stage::Context,
+            pid: Some(inputs.process.pid),
+            application,
+            events: vec![thrown_event(e.into())],
+        });
+    }
     let refresh = |events: Vec<LogEvent>| Failure {
         stage: Stage::Refresh,
         pid: Some(inputs.process.pid),
