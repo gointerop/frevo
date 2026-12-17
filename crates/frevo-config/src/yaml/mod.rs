@@ -527,7 +527,8 @@ mod tests {
         assert!(matches!(value(&m, "f"), JavaValue::Bytes(_)));
         assert_eq!(
             value(&m, "g").to_java_string(),
-            "Fri Jan 02 00:00:00 UTC 2026"
+            "Fri Jan 02 00:00:00 GMT 2026",
+            "the image's default zone is GMT (config.yaml.024-e)"
         );
         assert_eq!(origin(&m, "e"), "URL [file:./application.yaml] - 5:4");
         assert_eq!(origin(&m, "f"), "URL [file:./application.yaml] - 6:4");

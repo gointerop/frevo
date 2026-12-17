@@ -230,7 +230,33 @@ fn property_type(key: &str) -> JavaType {
         .filter(|c| !matches!(c, '-' | '_'))
         .collect();
     let uniform = uniform.split('[').next().expect("a name");
-    let table: [(&str, JavaType); 18] = [
+    let table: [(&str, JavaType); 29] = [
+        // config.coerce.028, .031: the setter's parameter type, primitive or wrapper
+        ("hapi.fhir.deleteenabled", JavaType::PrimitiveBoolean),
+        ("hapi.fhir.cdshooks.enabled", JavaType::PrimitiveBoolean),
+        (
+            "hapi.fhir.cr.cql.compiler.verifyonly",
+            JavaType::PrimitiveBoolean,
+        ),
+        (
+            "terminologyserverclientsettings.maxretrycount",
+            JavaType::PrimitiveInt,
+        ),
+        (
+            "terminologyserverclientsettings.retryintervalmillis",
+            JavaType::PrimitiveLong,
+        ),
+        ("storeresourceinluceneindexenabled", JavaType::Boolean),
+        (
+            "markresourcesforreindexinguponsearchparameterchange",
+            JavaType::Boolean,
+        ),
+        ("hapi.fhir.cr.cql.useembeddedlibraries", JavaType::Boolean),
+        ("fetchdependencies", JavaType::PrimitiveBoolean),
+        // config.coerce.034, .035: PackageInstallationSpec.packageContents
+        ("packagecontents", JavaType::ByteArray),
+        // config.coerce.029, .036: ElasticsearchProperties.connectionTimeout
+        ("spring.elasticsearch.connectiontimeout", JavaType::Duration),
         ("graphqlenabled", JavaType::Boolean),
         ("etagsupportenabled", JavaType::Boolean),
         ("defaultpagesize", JavaType::Integer),
@@ -318,6 +344,10 @@ fn class_default(path: &str) -> Value {
         "hapi.fhir.max-binary-size" => Value::Null,
         "hapi.fhir.subscription.email.port" => json!(25),
         "hapi.fhir.fhir-version" => json!("R4"),
+        "hapi.fhir.graphql-enabled" => json!(false),
+        "hapi.fhir.client-id-strategy" => json!("ALPHANUMERIC"),
+        "hapi.fhir.store-resource-in-lucene-index-enabled" => json!(false),
+        "hapi.fhir.cr.cql.use-embedded-libraries" => json!(true),
         other => panic!("no default for {other}"),
     }
 }
@@ -332,7 +362,10 @@ fn class_default(path: &str) -> Value {
 // covers: config.coerce.013, config.coerce.014, config.coerce.015, config.coerce.016
 // covers: config.coerce.017, config.coerce.018, config.coerce.019, config.coerce.020
 // covers: config.coerce.021, config.coerce.022, config.coerce.023, config.coerce.024
-// covers: config.coerce.025, config.coerce.026, config.coerce.027
+// covers: config.coerce.025, config.coerce.026, config.coerce.027, config.coerce.028
+// covers: config.coerce.029, config.coerce.030, config.coerce.031, config.coerce.032
+// covers: config.coerce.033, config.coerce.034, config.coerce.035, config.coerce.036
+// covers: config.coerce.037
 #[test]
 fn coerce_cases_agree_with_hapi() {
     let cases = crate::config_data::tests::record()["cases"]
@@ -342,19 +375,40 @@ fn coerce_cases_agree_with_hapi() {
         .join("../../harness/config-roundtrip/cases");
     let mut checked = 0;
     for id in cases.keys().filter(|k| k.starts_with("config.coerce.")) {
+        // The case's application.yaml, or, for the cases that have none (config.coerce.028-f,
+        // .037 to .037-d), its SPRING_APPLICATION_JSON flattened as Spring flattens it.
         let file = dir.join(id).join("files/application.yaml");
-        let text = std::fs::read_to_string(&file).expect("the case file");
-        let docs = yaml::load_str(&text, &Arc::from("application.yaml")).expect("YAML");
+        let entries: Vec<(String, JavaValue)> = match std::fs::read_to_string(&file) {
+            Ok(text) => yaml::load_str(&text, &Arc::from("application.yaml"))
+                .expect("YAML")
+                .iter()
+                .flat_map(|d| d.iter())
+                .map(|(name, v)| (name.to_owned(), v.value.clone()))
+                .collect(),
+            Err(_) => {
+                let env = std::fs::read_to_string(dir.join(id).join("env")).expect("env");
+                let json = env
+                    .lines()
+                    .find_map(|l| l.strip_prefix("SPRING_APPLICATION_JSON="))
+                    .unwrap_or_else(|| panic!("{id}: no application.yaml and no JSON"));
+                crate::sources::json::process(json)
+                    .expect("JSON")
+                    .expect("entries")
+                    .into_iter()
+                    .map(|(name, v)| (name, v.expect("no JSON null in a coerce case")))
+                    .collect()
+            }
+        };
         // Group indexed elements under their property, in order.
         let mut properties: Vec<(String, Vec<JavaValue>, bool)> = Vec::new();
-        for (name, v) in docs.iter().flat_map(|d| d.iter()) {
+        for (name, v) in entries {
             let (base, indexed) = match name.find('[') {
-                Some(i) => (&name[..i], true),
-                None => (name, false),
+                Some(i) => (name[..i].to_owned(), true),
+                None => (name.clone(), false),
             };
-            match properties.iter_mut().find(|(n, _, _)| n == base) {
-                Some((_, values, _)) => values.push(v.value.clone()),
-                None => properties.push((base.to_owned(), vec![v.value.clone()], indexed)),
+            match properties.iter_mut().find(|(n, _, _)| *n == base) {
+                Some((_, values, _)) => values.push(v),
+                None => properties.push((base, vec![v], indexed)),
             }
         }
         let record = hapi(id);
@@ -367,7 +421,16 @@ fn coerce_cases_agree_with_hapi() {
             };
             let path = canonical(&key);
             let result = convert(&value, &ty);
-            if record["exit"] == 0 {
+            if record["exit"] == 0 && path.starts_with("spring.elasticsearch.") {
+                // HAPI's document has no spring.elasticsearch bean (config.dump.002), so the
+                // bound Duration is not recorded; HAPI starts, so the conversion succeeds
+                // (config.coerce.036-h).
+                assert!(
+                    result.is_ok(),
+                    "{id} {key}: {:?}",
+                    result.err().map(|e| e.reason())
+                );
+            } else if record["exit"] == 0 {
                 let want = document_value(&record["document"], &path);
                 let got = match &result {
                     Ok(Some(v)) => to_json(v),

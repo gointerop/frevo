@@ -735,7 +735,7 @@ mod tests {
 
     #[test]
     fn file_references() {
-        // covers: config.source.020, config.source.026, config.source.027
+        // covers: config.source.020, config.source.026, config.source.027, config.source.034
         // DEV-0031
         let refs =
             references_for_file(&location("conf/noext[.yaml]"), "conf/noext[.yaml]", None).unwrap();
@@ -766,7 +766,7 @@ mod tests {
         let e = references_for_file(&location("yaml"), "yaml", None).unwrap_err();
         assert_eq!(
             e.to_java_string(),
-            "java.lang.StringIndexOutOfBoundsException: begin 0, end -1, length 4"
+            "java.lang.StringIndexOutOfBoundsException: Range [0, -1) out of bounds for length 4"
         );
     }
 

@@ -4,6 +4,10 @@
 # Bindable.of(type)). Columns: type, the value's Java class (string, int, long, bigint, double, bool,
 # bytes, emptylist, emptymap, date), the value (\uXXXX, \n, \t and \\ escapes), and the outcome:
 # ok and the bound value, unbound, or fail with BindFailureAnalyzer's reason and the valid values.
+# The date row is the one exception: it was recorded on a JVM whose default zone was Etc/UTC, so it
+# printed UTC. hapiproject/hapi:v8.12.0-2's JVM has no TZ and no /etc/localtime, so its default zone is
+# GMT (TimeZone.getDefault().getID() run in the image prints GMT; config.yaml.024-e records GMT). The
+# row holds the image's text, GMT (tasks/blockers.md, task 31 item 1).
 java.lang.Boolean	string	true	ok\tBoolean:true
 java.lang.Boolean	string	false	ok\tBoolean:false
 java.lang.Boolean	string	yes	ok\tBoolean:true
@@ -267,7 +271,7 @@ java.lang.String	bytes		ok\tString:
 java.lang.String	bytes	-1	ok\tString:-1
 java.lang.String	emptylist		ok\tString:
 java.lang.String	emptymap		fail\torg.springframework.core.convert.ConverterNotFoundException: No converter found capable of converting from type [java.util.LinkedHashMap<?, ?>] to type [java.lang.String]\t
-java.lang.String	date	0	ok\tString:Thu Jan 01 00:00:00 UTC 1970
+java.lang.String	date	0	ok\tString:Thu Jan 01 00:00:00 GMT 1970
 ca.uhn.fhir.context.FhirVersionEnum	string	R4	ok\tR4
 ca.uhn.fhir.context.FhirVersionEnum	string	r4	ok\tR4
 ca.uhn.fhir.context.FhirVersionEnum	string	r-4	ok\tR4

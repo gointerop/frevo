@@ -7197,3 +7197,28 @@ Not task 31's: config.read.009 / .010 (task 32), `self_test_two_runs_are_identic
 (config.placeholder.016-d, owner decision above).
 Unrecorded, left unchanged: `src/yaml/construct.rs` `class_cast` writes SnakeYAML's node
 `ClassCastException` without the JVM's module clause; no recorded case reaches it.
+
+## 2026-12-16 - `add-config-application-yaml` - oracle-builder: task 31 test items resolved; product changes left for the implementer
+
+The test side of items 1-6 of the task 31 entry above is done. What still fails needs product code
+(an implementer) or is owned elsewhere; no new owner decision.
+
+1. **config.yaml.024-e, GMT.** Ran `TimeZone.getDefault().getID()` and `new Date(0).toString()` in
+   `hapiproject/hapi:v8.12.0-2`'s own JVM (21.0.12.1): with no `TZ` it prints `GMT` and
+   `Thu Jan 01 00:00:00 GMT 1970` (the image has no `/etc/localtime`); with `TZ=UTC`, `UTC`. The
+   `UTC` row of `spring-conversions-3.5.14.tsv` came from the probe's JVM (21.0.13.1, default
+   zone `Etc/UTC`). The record (no `TZ`) is right: the TSV row, `java_text.rs` and `yaml/mod.rs`
+   unit tests now expect `GMT`. **Product change:** `java_text::date_to_string` writes `GMT` for
+   the zone (one literal, `src/java_text.rs` line 154); honouring `TZ` stays item 4 of the owner
+   list above.
+2. **config.source.034-c.** `resolver.rs` `file_references` expects
+   `Range [0, -1) out of bounds for length 4`. **Product change:** the `format!` at
+   `src/config_data/resolver.rs:640`.
+3. `failure::tests::every_failing_case_prints_hapis_config_lines` asserts 285 failing cases and
+   excludes only named lists (21 deviation cases, config.read.010-c/-d for task 32,
+   config.placeholder.016-d for the owner); the line filter reads the `[g]` group field, and a JVM
+   refusal is compared on its whole standard error. Only config.source.034-c (item 2) differs.
+4-6. Coerce, config-data and startup unit tests updated; `%3A` is decoded in the unit copies;
+   config.gate.026-c/-d are graded by the real `Application`. Remaining failures there are
+   config.read.009 / .010-c / .010-d (task 32), config.source.034-c and config.yaml.024-e (items
+   1-2 above).

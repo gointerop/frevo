@@ -232,11 +232,15 @@ mod tests {
         }
     }
 
+    // covers: config.yaml.024
     #[test]
-    fn dates_print_in_utc() {
-        assert_eq!(date_to_string(0), "Thu Jan 01 00:00:00 UTC 1970");
+    fn dates_print_in_the_images_default_zone_gmt() {
+        // hapiproject/hapi:v8.12.0-2's JVM has no TZ and no /etc/localtime, so its default
+        // zone is `GMT` (`TimeZone.getDefault().getID()` run in the image prints `GMT`;
+        // the record's config.yaml.024-e prints `Sat Dec 15 02:59:43 GMT 2001`).
+        assert_eq!(date_to_string(0), "Thu Jan 01 00:00:00 GMT 1970");
         let millis = days_from_civil(2026, 1, 2) * 86_400_000 + 36_000_000;
-        assert_eq!(date_to_string(millis), "Fri Jan 02 10:00:00 UTC 2026");
+        assert_eq!(date_to_string(millis), "Fri Jan 02 10:00:00 GMT 2026");
         assert_eq!(days_from_civil(2026, 13, 1), days_from_civil(2027, 1, 1));
     }
 }

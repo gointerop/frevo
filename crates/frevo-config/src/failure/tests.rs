@@ -33,7 +33,9 @@ fn copy_tree(from: &Path, to: &Path) {
     std::fs::create_dir_all(to).expect("mkdir");
     for entry in entries {
         let entry = entry.expect("entry");
-        let target = to.join(entry.file_name());
+        // A case file name may hold %3A for ':' (config.source.035), which NTFS cannot hold;
+        // the copy restores it, as tests/common/mod.rs `copy_tree` does.
+        let target = to.join(entry.file_name().to_string_lossy().replace("%3A", ":"));
         if entry.file_type().expect("type").is_dir() {
             copy_tree(&entry.path(), &target);
         } else {
@@ -137,6 +139,8 @@ fn failure(id: &str, launched: Launch) -> Failure {
 // The oracle's reduction of an output to its config-related lines (tests/common/mod.rs)
 // ---------------------------------------------------------------------------------------
 
+/// `app` is every bracketed field before the thread: the application name and the
+/// application group (config.error.011), each `[<value>] `, as `tests/common/mod.rs` has it.
 struct LogLine<'a> {
     level: &'a str,
     pid: &'a str,
@@ -150,7 +154,7 @@ fn parse_log_line(line: &str) -> Option<LogLine<'_>> {
     static RE: OnceLock<regex::Regex> = OnceLock::new();
     let re = RE.get_or_init(|| {
         regex::Regex::new(
-            r"^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d\.\d{3}(?:Z|[+-]\d\d:\d\d)\s+([A-Z]+) (\d*) --- (\[[^\]]*\] )?\[([^\]]*)\] (.{40}) : (.*)$",
+            r"^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d\.\d{3}(?:Z|[+-]\d\d:\d\d)\s+([A-Z]+) (\d*) --- ((?:\[[^\]]*\] )*)\[([^\]]*)\] (.{40}) : (.*)$",
         )
         .expect("the log-line pattern")
     });
@@ -271,6 +275,26 @@ fn jvm_notices(lines: Vec<String>) -> Vec<String> {
 fn compare(id: &str) -> Option<String> {
     let h = hapi(id);
     let launched = launch_case(id);
+    if strings(&h["stdout"]).is_empty() {
+        // The JVM refused to start (config.source.040-g, -h, -i): nothing on standard
+        // output, and the JVM's whole standard error, as tests/source.rs compares it.
+        let theirs = strings(&h["stderr"]);
+        if launched.stderr != theirs {
+            return Some(format!(
+                "{id}: standard error {:?}, HAPI's JVM's {theirs:?}",
+                launched.stderr
+            ));
+        }
+        return match launched.outcome {
+            Err(f) if f.stage == Stage::Jvm && f.stdout_at(0).is_empty() => None,
+            Err(f) => Some(format!(
+                "{id}: HAPI's JVM refuses; Frevo fails at {:?}:\n{}",
+                f.stage,
+                f.stdout_at(0)
+            )),
+            Ok(_) => Some(format!("{id}: HAPI's JVM refuses; Frevo starts")),
+        };
+    }
     let notices = jvm_notices(strings(&h["stderr"]));
     if launched.stderr != notices {
         return Some(format!(
@@ -309,6 +333,114 @@ fn compare(id: &str) -> Option<String> {
 
 // covers: config.error.001, config.error.002, config.error.003, config.error.004
 // covers: config.error.005, config.error.006, config.error.007, config.error.008
+/// The failing cases a deviation decides: Frevo's documented outcome is asserted by each
+/// deviation's own test, not equality with HAPI's lines.
+const DECIDED_BY_A_DEVIATION: [(&str, &str); 21] = [
+    (
+        "config.args.013",
+        "DEV-0037: HAPI's JVM refuses a main class in JDK_JAVA_OPTIONS; Frevo starts",
+    ),
+    (
+        "config.args.013-b",
+        "DEV-0037: HAPI's JVM refuses -Xbogus; Frevo starts",
+    ),
+    (
+        "config.args.013-c",
+        "DEV-0037: HAPI's JVM stops on -Djava.home=/nonexist; Frevo starts",
+    ),
+    (
+        "config.dump.007",
+        "DEV-0035: logging.level.root: off silences HAPI's report; Frevo prints config.gate.005's",
+    ),
+    (
+        "config.dump.007-b",
+        "DEV-0035: HAPI's lines take the configured pattern; Frevo prints config.dump.006's",
+    ),
+    (
+        "config.dump.007-c",
+        "DEV-0035: HAPI's lines take the configured pattern; Frevo prints config.dump.006's",
+    ),
+    (
+        "config.dump.007-d",
+        "DEV-0035: HAPI's lines take the configured pattern; Frevo prints config.dump.006's",
+    ),
+    (
+        "config.dump.007-e",
+        "DEV-0035: HAPI's lines take the configured pattern; Frevo prints config.dump.006's",
+    ),
+    (
+        "config.dump.007-f",
+        "DEV-0035: HAPI fails on a logging setting; Frevo starts as config.source.002",
+    ),
+    (
+        "config.dump.007-g",
+        "DEV-0035: HAPI fails on a logging setting; Frevo starts as config.source.002",
+    ),
+    (
+        "config.dump.007-h",
+        "DEV-0035: debug prints HAPI's condition report; Frevo prints config.dump.006's",
+    ),
+    (
+        "config.source.031",
+        "DEV-0034: HAPI fetches an http: location; Frevo refuses it",
+    ),
+    (
+        "config.source.031-c",
+        "DEV-0034: HAPI fetches an https: location; Frevo refuses it",
+    ),
+    (
+        "config.source.031-d",
+        "DEV-0034: HAPI reads a jar: location; Frevo refuses it",
+    ),
+    (
+        "config.source.031-e",
+        "DEV-0034: HAPI fetches an ftp: location; Frevo refuses it",
+    ),
+    (
+        "config.source.031-f",
+        "DEV-0034: HAPI reads a nested: location; Frevo refuses it",
+    ),
+    (
+        "config.unknown.009-b",
+        "DEV-0036: HAPI fails for a name beneath a String; Frevo binds nothing and starts",
+    ),
+    (
+        "config.yaml.017",
+        "DEV-0038: SnakeYAML breaks the line at U+0085; Frevo starts",
+    ),
+    (
+        "config.yaml.017-b",
+        "DEV-0038: SnakeYAML breaks the line at U+2028; Frevo starts",
+    ),
+    (
+        "config.yaml.017-c",
+        "DEV-0038: SnakeYAML breaks the line at U+2029; Frevo starts",
+    ),
+    (
+        "config.yaml.017-d",
+        "DEV-0038: SnakeYAML cuts the snippet at its 1023-character window; Frevo by 75 characters",
+    ),
+];
+
+/// The failing cases another task owns: compared there, once it is done.
+const OWNED_ELSEWHERE: [(&str, &str); 2] = [
+    (
+        "config.read.010-c",
+        "task 32 (config.read.009, config.read.010)",
+    ),
+    (
+        "config.read.010-d",
+        "task 32 (config.read.009, config.read.010)",
+    ),
+];
+
+/// The failing cases whose expectation waits for the owner (tasks/blockers.md).
+const PENDING_THE_OWNER: [(&str, &str); 1] = [(
+    "config.placeholder.016-d",
+    "HAPI's StackOverflowError output differs between runs; owner decision open \
+     (tasks/blockers.md, 2026-12-16, item 2)",
+)];
+
 // covers: config.error.009, config.error.010, config.dump.006
 // DEV-0033
 #[test]
@@ -319,8 +451,29 @@ fn every_failing_case_prints_hapis_config_lines() {
         .filter(|(_, v)| v["exit"].as_i64() != Some(0))
         .map(|(id, _)| id)
         .collect();
-    assert_eq!(failing.len(), 113, "the record's failing cases");
-    let mismatches: Vec<String> = failing.iter().filter_map(|id| compare(id)).collect();
+    assert_eq!(failing.len(), 285, "the record's failing cases");
+    let excluded = |id: &str| {
+        DECIDED_BY_A_DEVIATION
+            .iter()
+            .chain(&OWNED_ELSEWHERE)
+            .chain(&PENDING_THE_OWNER)
+            .any(|(c, _)| *c == id)
+    };
+    for (id, why) in DECIDED_BY_A_DEVIATION
+        .iter()
+        .chain(&OWNED_ELSEWHERE)
+        .chain(&PENDING_THE_OWNER)
+    {
+        assert!(
+            failing.iter().any(|f| f == id),
+            "{id} is excluded ({why}) but HAPI does not fail it"
+        );
+    }
+    let mismatches: Vec<String> = failing
+        .iter()
+        .filter(|id| !excluded(id))
+        .filter_map(|id| compare(id))
+        .collect();
     assert!(
         mismatches.is_empty(),
         "{} of {} failing cases differ:\n\n{}",

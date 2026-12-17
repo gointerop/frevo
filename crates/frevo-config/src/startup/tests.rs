@@ -100,8 +100,42 @@ struct HapiFailure {
     analysis: Option<Vec<String>>,
 }
 
+/// The cases HAPI's probe starts and its real `Application` fails in the second, strict pass
+/// of the bean-definition phase that [`start`] models: their expected output is the record's
+/// `application` member, as `tests/gate.rs` grades them with `assert_as_real_application`.
+const GRADED_BY_THE_APPLICATION: [(&str, &str); 2] = [
+    (
+        "config.gate.026-c",
+        "the probe does not resolve hapi.fhir.custom-bean-packages; the Application fails on \
+         ${nope} while processing FhirServerConfigR4's imports (tasks/blockers.md, task 27 \
+         findings, item 4)",
+    ),
+    (
+        "config.gate.026-d",
+        "the probe does not resolve hapi.fhir.custom-bean-packages; the Application fails on \
+         ${nope} while parsing the Application class (tasks/blockers.md, task 27 findings, \
+         item 4)",
+    ),
+];
+
+/// HAPI's outcome for a case: the real `Application`'s run for a case in
+/// [`GRADED_BY_THE_APPLICATION`], else the record itself.
+fn hapi_outcome(id: &str) -> &'static Value {
+    let h = hapi(id);
+    if GRADED_BY_THE_APPLICATION.iter().any(|(c, _)| *c == id) {
+        assert_eq!(
+            h["application"]["started"],
+            json!(false),
+            "{id}: HAPI's real Application fails"
+        );
+        &h["application"]
+    } else {
+        h
+    }
+}
+
 fn hapi_failure(id: &str) -> Option<HapiFailure> {
-    let lines: Vec<&str> = hapi(id)["config_lines"]
+    let lines: Vec<&str> = hapi_outcome(id)["config_lines"]
         .as_array()?
         .iter()
         .filter_map(Value::as_str)
@@ -164,7 +198,7 @@ fn agrees(id: &str) -> Result<bool, String> {
         return Ok(false);
     }
     let document = &h["document"];
-    if h["exit"] == json!(0) {
+    if hapi_outcome(id)["exit"] == json!(0) {
         let outcome = start_case(id);
         let s = match outcome {
             Outcome::Started(s) => s,
@@ -241,6 +275,7 @@ fn agrees(id: &str) -> Result<bool, String> {
 // covers: config.read.001, config.read.002, config.read.003, config.read.004
 // covers: config.read.005, config.read.006, config.read.007, config.read.008
 // covers: config.gate.001, config.gate.018, config.gate.019, config.placeholder.011
+// covers: config.gate.026
 // DEBT-0022
 #[test]
 fn every_recorded_case_reads_gates_and_fails_as_hapi_does() {
@@ -249,7 +284,7 @@ fn every_recorded_case_reads_gates_and_fails_as_hapi_does() {
     let mut differ = BTreeMap::new();
     for id in cases.keys() {
         match agrees(id) {
-            Ok(true) if hapi(id)["exit"] == json!(0) => started += 1,
+            Ok(true) if hapi_outcome(id)["exit"] == json!(0) => started += 1,
             Ok(true) => failed += 1,
             Ok(false) => {}
             Err(e) => {
@@ -263,11 +298,12 @@ fn every_recorded_case_reads_gates_and_fails_as_hapi_does() {
         differ.len(),
         differ.into_values().collect::<Vec<_>>().join("\n")
     );
-    // Every case the probe starts that no deviation decides, and every refresh failure of
-    // the real `Application`.
+    // Every case the probe starts that no deviation decides (but the two of
+    // GRADED_BY_THE_APPLICATION), and every refresh failure of the real `Application`: 494
+    // and 163 of the record's 799 cases.
     assert_eq!(
         (started, failed),
-        (335, 90),
+        (494, 163),
         "cases compared (started, failed)"
     );
 }

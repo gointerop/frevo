@@ -42,7 +42,9 @@ fn copy_tree(from: &Path, to: &Path) {
     std::fs::create_dir_all(to).expect("mkdir");
     for entry in entries {
         let entry = entry.expect("entry");
-        let target = to.join(entry.file_name());
+        // A case file name may hold %3A for ':' (config.source.035), which NTFS cannot hold;
+        // the copy restores it, as tests/common/mod.rs `copy_tree` does.
+        let target = to.join(entry.file_name().to_string_lossy().replace("%3A", ":"));
         if entry.file_type().expect("type").is_dir() {
             copy_tree(&entry.path(), &target);
         } else {
@@ -196,14 +198,23 @@ impl Loaded {
         }
     }
 
-    /// The raw value of a property: the first source that has it.
+    /// The value of a property as the binder is given it: the first source that has it,
+    /// its placeholders resolved as `PropertySourcesPlaceholdersResolver` resolves them
+    /// (config.source.040-b, -c: `${loader.path}|${java.class.path}` binds resolved).
     fn raw(&self, property: &str) -> Option<String> {
         let name = bind::name(property);
+        let resolver = crate::placeholder::PropertySources::environment(&self.env().sources)
+            .expect("the environment's escape character");
         self.env().sources.iter().find_map(|s| {
             ConfigurationPropertySource::new(s.clone())
                 .get(&name)
                 .expect("unambiguous")
-                .map(|p| p.value.to_java_string())
+                .map(|p| {
+                    resolver
+                        .resolve_placeholders(&p.value)
+                        .expect("resolvable")
+                        .to_java_string()
+                })
         })
     }
 
@@ -282,6 +293,30 @@ impl Loaded {
                 );
                 assert_eq!(analysis.action, recorded[to + 2], "{}", self.id);
             }
+            ConfigDataFailure::InvalidValue(invalid) => {
+                // config.profile.020, config.source.033: `BindFailureAnalyzer` over the
+                // converter's failure, the valid values of an enum target in the action.
+                let analysis = invalid.analysis();
+                let from = recorded
+                    .iter()
+                    .position(|l| l == "Description:")
+                    .unwrap_or_else(|| panic!("{}: HAPI's Description:", self.id));
+                let to = recorded
+                    .iter()
+                    .position(|l| l == "Action:")
+                    .unwrap_or_else(|| panic!("{}: HAPI's Action:", self.id));
+                assert_eq!(
+                    analysis.description,
+                    recorded[from + 2..to - 1].join("\n"),
+                    "{}",
+                    self.id
+                );
+                let mut action = recorded[to + 2..].to_vec();
+                while action.last().is_some_and(String::is_empty) {
+                    action.pop();
+                }
+                assert_eq!(analysis.action, action.join("\n"), "{}", self.id);
+            }
             ConfigDataFailure::RunFailed(e) => {
                 assert!(
                     recorded[0].ends_with(
@@ -308,6 +343,62 @@ fn hapi_loads(id: &str) -> bool {
         })
 }
 
+/// The `config.source` cases a deviation decides, each graded by its own test.
+const SOURCE_CASES_DECIDED_BY_A_DEVIATION: [(&str, &str); 13] = [
+    (
+        "config.source.020",
+        "DEV-0031: HAPI loads a configtree: location, Frevo refuses it",
+    ),
+    (
+        "config.source.020-b",
+        "DEV-0031: HAPI loads an .xml location, Frevo refuses it",
+    ),
+    (
+        "config.source.031",
+        "DEV-0034: HAPI fetches an http: location, Frevo refuses it",
+    ),
+    (
+        "config.source.031-b",
+        "DEV-0034: HAPI skips a missing optional http: location, Frevo refuses it",
+    ),
+    (
+        "config.source.031-c",
+        "DEV-0034: HAPI fetches an https: location, Frevo refuses it",
+    ),
+    (
+        "config.source.031-d",
+        "DEV-0034: HAPI reads a jar: location, Frevo refuses it",
+    ),
+    (
+        "config.source.031-e",
+        "DEV-0034: HAPI fetches an ftp: location, Frevo refuses it",
+    ),
+    (
+        "config.source.031-f",
+        "DEV-0034: HAPI reads a nested: location, Frevo refuses it",
+    ),
+    (
+        "config.source.041",
+        "DEV-0031: HAPI loads the .xml file, Frevo ignores or refuses it",
+    ),
+    (
+        "config.source.041-b",
+        "DEV-0031: HAPI loads the .xml file, Frevo ignores or refuses it",
+    ),
+    (
+        "config.source.041-c",
+        "DEV-0031: HAPI loads the .xml file, Frevo ignores or refuses it",
+    ),
+    (
+        "config.source.041-d",
+        "DEV-0031: HAPI loads the .xml file, Frevo ignores or refuses it",
+    ),
+    (
+        "config.source.041-e",
+        "DEV-0031: HAPI loads the .xml file, Frevo ignores or refuses it",
+    ),
+];
+
 /// Every `config.source` case: loaded as HAPI loads it, or failing as HAPI fails.
 // covers: config.source.002, config.source.003, config.source.004, config.source.005
 // covers: config.source.006, config.source.007, config.source.008, config.source.009
@@ -323,13 +414,32 @@ fn every_source_case_loads_as_hapi_loads_it() {
         .expect("cases")
         .keys()
         .filter(|id| id.starts_with("config.source."))
-        // DEV-0031: HAPI loads these, Frevo refuses them (the test below).
-        .filter(|id| !matches!(id.as_str(), "config.source.020" | "config.source.020-b"))
+        .filter(|id| {
+            !SOURCE_CASES_DECIDED_BY_A_DEVIATION
+                .iter()
+                .any(|(c, _)| c == id)
+        })
         .cloned()
         .collect();
     assert!(ids.len() > 50, "the record's config.source cases");
     for id in ids {
-        let loaded = load_case(&id);
+        let loaded = match try_load_case_as(&id, image_process()) {
+            Ok(loaded) => loaded,
+            Err(sources::SourceFailure::Jvm) => {
+                // config.source.040-g, -h, -i: the JVM refuses the option variables, before
+                // any source exists; HAPI's JVM refused them too (its standard error is
+                // compared by failure::tests).
+                let h = hapi(&id);
+                assert_eq!(h["exit"], serde_json::json!(1), "{id}: HAPI's JVM refuses");
+                assert_eq!(
+                    h["stdout"],
+                    serde_json::json!([]),
+                    "{id}: HAPI prints nothing"
+                );
+                continue;
+            }
+            Err(e) => panic!("{id}: the sources assemble: {e:?}"),
+        };
         if hapi_loads(&id) {
             if hapi(&id)["document"].is_object() {
                 loaded.agrees();
@@ -551,13 +661,36 @@ fn the_loaded_sources_follow_the_given_ones() {
 // covers: config.profile.018
 #[test]
 fn every_profile_case_loads_as_hapi_loads_it() {
+    /// The `config.profile` cases a deviation decides, graded by
+    /// `on_cloud_platform_documents_activate_only_for_none` and `tests/profile.rs`.
+    const PROFILE_CASES_DECIDED_BY_A_DEVIATION: [(&str, &str); 4] = [
+        (
+            "config.profile.014",
+            "DEV-0031: HAPI applies a real platform's document, Frevo never does",
+        ),
+        (
+            "config.profile.014-b",
+            "DEV-0031: HAPI applies a real platform's document, Frevo never does",
+        ),
+        (
+            "config.profile.014-c",
+            "DEV-0031: HAPI applies a real platform's document, Frevo never does",
+        ),
+        (
+            "config.profile.014-d",
+            "DEV-0031: HAPI applies a real platform's document, Frevo never does",
+        ),
+    ];
     let ids: Vec<String> = record()["cases"]
         .as_object()
         .expect("cases")
         .keys()
         .filter(|id| id.starts_with("config.profile."))
-        // DEV-0031: HAPI applies the Kubernetes document, Frevo does not (the test below).
-        .filter(|id| id.as_str() != "config.profile.014")
+        .filter(|id| {
+            !PROFILE_CASES_DECIDED_BY_A_DEVIATION
+                .iter()
+                .any(|(c, _)| c == id)
+        })
         .cloned()
         .collect();
     assert!(ids.len() >= 30, "the record's config.profile cases");
