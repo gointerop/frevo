@@ -47,10 +47,12 @@
 //!    beans.
 //! 4. **The eight properties beans**, which fail with `ConfigurationPropertiesBindException`.
 //! 5. **The scheduler service**, which reads `scheduling_disabled` strictly once the web
-//!    server starts.
+//!    server starts; with every version gate off it does not start, and the key is not
+//!    read (config.read.010).
 //!
 //! Then the thirteen reads are reported as `Environment.getProperty` gives them, and the
-//! twenty-five gates as the starter's predicates decide them ([`conditions`]). A failure
+//! twenty-five gates as the starter's predicates decide them ([`conditions`]). Every
+//! condition reads its key again, as HAPI's do (config.read.009). A failure
 //! records whether a Spring Boot condition had been evaluated before it, which decides
 //! whether HAPI logs the condition-evaluation report's `INFO` line (config.error.008).
 
@@ -440,8 +442,6 @@ struct Run<'a> {
     sources: &'a PropertySources,
     /// A Spring Boot condition has recorded an outcome.
     report: bool,
-    gets: Vec<(&'static str, Option<String>)>,
-    contains: Vec<(&'static str, bool)>,
     app: Option<Option<BeanValue>>,
     elasticsearch: Option<Option<BeanValue>>,
     /// The version configuration class registered by the scan.
@@ -453,32 +453,31 @@ impl<'a> Run<'a> {
         Self {
             sources,
             report: false,
-            gets: Vec::new(),
-            contains: Vec::new(),
             app: None,
             elasticsearch: None,
             version_class: None,
         }
     }
 
-    /// `Environment.getProperty(key)`, strict; each key's first answer is kept.
+    /// `Environment.getProperty(key)`, strict. Each condition reads its key again, as
+    /// HAPI's do, so a `random.*` placeholder is drawn afresh per read (config.read.009).
     fn get(&mut self, key: &'static str) -> Result<Option<String>, Thrown> {
-        if let Some((_, v)) = self.gets.iter().find(|(k, _)| *k == key) {
-            return Ok(v.clone());
-        }
-        let value = self.sources.get_property(key)?;
-        self.gets.push((key, value.clone()));
-        Ok(value)
+        Ok(self.sources.get_property(key)?)
     }
 
-    /// `Environment.containsProperty(key)`.
+    /// `Environment.containsProperty(key)`, asked again by each condition.
     fn contains(&mut self, key: &'static str) -> Result<bool, Thrown> {
-        if let Some((_, v)) = self.contains.iter().find(|(k, _)| *k == key) {
-            return Ok(*v);
+        Ok(self.sources.contains_property(key)?)
+    }
+
+    /// `scheduling_disabled`, which HAPI reads only when its scheduler service starts:
+    /// with no version configuration class registered its web server never starts, so
+    /// the key is not read and reports `None` (config.read.010).
+    fn scheduling_disabled(&mut self) -> Result<Option<String>, Thrown> {
+        if self.version_class.is_none() {
+            return Ok(None);
         }
-        let found = self.sources.contains_property(key)?;
-        self.contains.push((key, found));
-        Ok(found)
+        self.get(SCHEDULING_DISABLED)
     }
 
     /// `@ConditionalOnProperty` on `key` (`OnPropertyCondition.Spec.collectProperties`).
@@ -819,7 +818,12 @@ pub fn start(sources: &PropertySources) -> Result<Started, StartupFailure> {
 
     let mut values = Vec::with_capacity(READS.len());
     for name in READS {
-        values.push(run.get(name).map_err(|t| run.fail(t))?);
+        let value = if name == SCHEDULING_DISABLED {
+            run.scheduling_disabled()
+        } else {
+            run.get(name)
+        };
+        values.push(value.map_err(|t| run.fail(t))?);
     }
     let reads = Reads { values };
     let gates = gates(&mut run, binary_storage_filesystem, binary_storage_database)
@@ -867,6 +871,6 @@ fn gates(run: &mut Run<'_>, filesystem: bool, database: bool) -> Result<Gates, T
         remote_terminology: run.app_has("remote-terminology-services-map", true)?,
         tester: run.tester(),
         elasticsearch: run.elasticsearch()?,
-        scheduling_disabled: run.get(SCHEDULING_DISABLED)?.as_deref() == Some("true"),
+        scheduling_disabled: run.scheduling_disabled()?.as_deref() == Some("true"),
     })
 }

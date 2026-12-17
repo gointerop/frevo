@@ -7222,3 +7222,42 @@ The test side of items 1-6 of the task 31 entry above is done. What still fails 
    config.gate.026-c/-d are graded by the real `Application`. Remaining failures there are
    config.read.009 / .010-c / .010-d (task 32), config.source.034-c and config.yaml.024-e (items
    1-2 above).
+
+## 2026-12-16 - `add-config-application-yaml` - implementer: task 31 done; task 32 product change made, three unit-test defects left
+
+Task 31 is ticked: `java_text::date_to_string` writes `GMT` (config.yaml.024-e) and
+`resolver.rs` writes JDK 21's `Range [0, -1) out of bounds for length 4` (config.source.034-c).
+
+Task 32's product change is in `src/startup/mod.rs`: `Run::get` and `Run::contains` no longer keep
+a key's first answer, so each condition reads its key again (config.read.009), and with no version
+configuration class `scheduling_disabled` is not read (config.read.010). `tests/read.rs` passes, 12
+of 12, including `each_condition_re_reads_its_key` and
+`with_every_version_gate_off_custom_bean_packages_and_scheduling_disabled_are_not_read`. Task 32
+stays unticked because three unit tests still fail, and each needs a test edit that an implementer
+may not make. **Decision needed (oracle-builder).**
+
+1. `src/startup/tests.rs` `every_recorded_case_reads_gates_and_fails_as_hapi_does`, config.read.009.
+   `masked` masks only the case's `reads:` paths. It compares `gates` unmasked, although the case
+   lists `gates:cdshooks, gates:mcp-cdshooks` as random. Now that the two gates are drawn
+   independently, the test passes in only 1 run in 4, when the draws happen to match the recorded
+   `cdshooks` false and `mcp-cdshooks` true. Proposed: mask the case's `gates:` paths as well.
+2. The same test, config.read.010-c and -d. Their record is the real `Application` (exit 1,
+   `ApplicationContextException: Unable to start web server`, config.gate.004's failure, which the
+   configuration layer does not own). The test sends any case whose exit is not 0 down its failure
+   branch, so it demands that `start()` fail. `tests/read.rs` and the delta demand the opposite: Frevo
+   starts, every version gate is off, and HAPI's lines are graded as config.oracle.001 grades
+   `application_failures`. Both cannot pass. Proposed: skip these two cases in the startup unit test,
+   as `failure::tests` does, or grade them as `tests/read.rs` does.
+3. `src/binder/tests.rs` `every_recorded_case_binds_as_hapi_binds_it`:
+   - (a) `mask_at` masks only string values, so the random boolean `hapi.fhir.cdshooks.enabled` of
+     config.read.009 is compared unmasked. It fails in half of the runs (HAPI `true`).
+   - (b) When it does match, the final count assertion fails: `(started, failed)` is `(496, 128)`
+     against the stale `(335, 63)` of the 453-case record. This was already false before task 32;
+     the earlier failure on config.read.009 hid it.
+
+   Proposed: mask non-string values at a `random` path, and update the count.
+
+Not covered by the delta (a proposal point to settle): with no version gate, the document's `reads`
+member reports `scheduling_disabled` as `null` and gate `scheduling-disabled` as `false`, because the
+key is not read. No recorded case has a probe document with every version gate off and
+`scheduling_disabled` set, so nothing decides between that and reporting the probe's value.
