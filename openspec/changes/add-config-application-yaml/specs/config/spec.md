@@ -3219,6 +3219,16 @@ form, exact (plus the environment-variable variants) for a name that contains
   `Application` (the `WARN` exception `ApplicationContextException: Unable to
   start web server`, the `INFO` line and the failure-analysis output), not on
   the placeholder
+- **AND** that failure is group F-18 (design.md section 7), outside this
+  change, so Frevo's configuration layer accepts the case and prints its
+  document; in it the read `scheduling_disabled` is `null` and gate
+  `scheduling-disabled` is `false`, because the read is not made. That
+  document value is source-derived, not recorded: HAPI reads the key only in
+  `BaseSchedulerServiceImpl` (`hapi-fhir-jpa/.../sched/BaseSchedulerServiceImpl.java:67,319`),
+  a bean the real `Application` never creates without a version gate, and the
+  oracle's probe, which evaluates every read, fails on the placeholder
+  instead (`config.read.010-c`, `-d`), so no HAPI document exists for these
+  cases
 - **AND** `hapi.fhir.custom-bean-packages` is still resolved: `${nope}` fails
   with config.gate.026's no-version-gate output (`Failed to parse
   configuration class [ca.uhn.fhir.jpa.starter.Application]` and the `Caused
