@@ -480,17 +480,17 @@ are `implementer` work.
   test carrying the entry's ID. Tests in `crates/frevo-config/tests/`, one
   `// covers:` tag per scenario. Any record that contradicts a THEN clause
   goes to `tasks/blockers.md` and the delta is corrected before task 31.
-- [ ] **28. Refuse tabs as SnakeYAML does.** In the event adapter, fail with
+- [x] **28. Refuse tabs as SnakeYAML does.** In the event adapter, fail with
   SnakeYAML's `while scanning for the next token` / `found character '\t(TAB)'
   that cannot start any token. (Do not use \t(TAB) for indentation)` and the
   tab's mark wherever SnakeYAML skips only spaces and yaml-rust2 accepts the
   tab: before the first key of a line at column 1 (`<TAB>key: 1`), after a
   quoted scalar, after a flow indicator. Remove the tab item from the
   `events.rs` module documentation. Satisfies config.yaml.018.
-- [ ] **29. Accept a comment directly after a quoted scalar.** `'a'#c` and
+- [x] **29. Accept a comment directly after a quoted scalar.** `'a'#c` and
   `"a"#c` parse as the scalar `a` and a comment, as SnakeYAML scans them.
   Satisfies config.yaml.019.
-- [ ] **30. Refuse the escape `\/`.** A double-quoted scalar holding `\/` fails
+- [x] **30. Refuse the escape `\/`.** A double-quoted scalar holding `\/` fails
   with `while scanning a double-quoted scalar`, `found unknown escape
   character /(47)` and SnakeYAML's two marks; the accepted escapes are
   exactly SnakeYAML's `ESCAPE_REPLACEMENTS` and `ESCAPE_CODES`, so `\<TAB>`,

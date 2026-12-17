@@ -4,7 +4,8 @@
 // at 558c81a4893726c3c03f5c433fed69e79001899e.
 // Original work Copyright (c) 2008, SnakeYAML, licensed under the Apache License, Version 2.0.
 // Modified by the Frevo authors: SnakeYAML's event start marks and exception texts are
-// reconstructed over the events and tokens of the yaml-rust2 parser (ADR 0007).
+// reconstructed over the events and tokens of the yaml-rust2 parser (ADR 0007), and
+// ScannerImpl's token boundaries and scalar scanning are restated as a lexical pre-pass.
 
 //! The event adapter over the ADR 0007 parser.
 //!
@@ -23,20 +24,39 @@
 //!   marks (`while parsing a flow sequence` ... `expected ',' or ']', but got {`,
 //!   config.yaml.016), the context taken from the collections the adapter has seen
 //!   open.
+//! - **SnakeYAML's lexical rules.** Before parsing, `Lexer` runs SnakeYAML 2.4's
+//!   scanner rules over the text (`ScannerImpl`'s token boundaries, indentation and
+//!   scalar scanning, without building tokens) for the three places where the YAML 1.1
+//!   scanner and yaml-rust2's YAML 1.2 one read the same text differently:
+//!   - SnakeYAML skips only spaces between tokens, so a tab there fails with `while
+//!     scanning for the next token` / `found character '\t(TAB)' that cannot start
+//!     any token` at the tab (config.yaml.018): before the first key of a line at
+//!     column 1 (`<TAB>key: 1`), after `:`, after a quoted scalar, after a flow
+//!     indicator. A tab inside a plain or quoted scalar, a comment or block scalar
+//!     content is text.
+//!   - A comment directly after a quoted scalar (`'a'#c`) is a comment
+//!     (config.yaml.019): yaml-rust2, which refuses it, is given the text with that
+//!     comment blanked to spaces, so every position stays the same.
+//!   - The escapes of a double-quoted scalar are exactly `ESCAPE_REPLACEMENTS` and
+//!     `ESCAPE_CODES` (and an escaped line break), so `\/` and `\<TAB>`, which YAML
+//!     1.2 adds, fail with `while scanning a double-quoted scalar` / `found unknown
+//!     escape character /(47)` (config.yaml.020).
+//!
+//!   The failure surfaces once the parser reaches its position (the tab, the scalar's
+//!   opening quote), so an earlier failure is still reported first, as SnakeYAML's
+//!   scanner, which reads the text in order, reports it.
 //!
 //! Known residual differences, both scanners being of the libyaml family but
 //! yaml-rust2 scanning YAML 1.2 and SnakeYAML YAML 1.1. None is in the
-//! `config-roundtrip` record (every YAML file of its corpus loads alike, and its two
-//! YAML failures, config.yaml.003 and .016, read alike); they are for the oracle to
-//! confirm (ADR 0007, "What would make us revisit it"):
+//! `config-roundtrip` record (every YAML file of its corpus loads alike, and its YAML
+//! failures read alike); they are for the oracle to confirm (ADR 0007, "What would
+//! make us revisit it"):
 //!
-//! - SnakeYAML skips only spaces between tokens, so a tab there fails
-//!   (`found character '\t(TAB)' that cannot start any token`). yaml-rust2 also fails
-//!   `key:<TAB>value` and tab indentation, and Frevo reports those with SnakeYAML's
-//!   text, but it accepts a tab before the first key of a line at column 0
-//!   (`<TAB>key: 1`) and after a quoted scalar or a flow indicator, which HAPI refuses.
-//! - yaml-rust2 refuses a comment directly after a quoted scalar (`'a'#c`), which
-//!   SnakeYAML accepts, and accepts the escape `"\/"`, which SnakeYAML refuses.
+//! - Where SnakeYAML's scanner fails with a text of its own that `Lexer` does not
+//!   build (a tag or block scalar header followed by a tab, an anchor followed by a
+//!   character it refuses, a malformed `\x`, `\u` or `\U` escape, a directive line
+//!   holding a tab, a character that cannot start any token), the lexer stops there
+//!   and leaves the text from there on to yaml-rust2's own failure, if any.
 //! - `\u0085`, `\u2028` and `\u2029` break lines for SnakeYAML only; positions are
 //!   SnakeYAML's (`Source`), but a scalar holding one is scanned by YAML 1.2's rules.
 //! - A failure no mapping below covers is reported with yaml-rust2's text in
@@ -204,7 +224,7 @@ impl Open {
 /// The event stream of one YAML resource.
 pub(crate) struct Events<'s> {
     source: &'s Source,
-    parser: Parser<std::str::Chars<'s>>,
+    parser: Parser<std::vec::IntoIter<char>>,
     tokens: Vec<(usize, Tok)>,
     cursor: usize,
     /// Open collections, with SnakeYAML's `marks` entry (the collection token's start).
@@ -212,36 +232,74 @@ pub(crate) struct Events<'s> {
     /// The first code point `StreamReader` refuses, and the index from which its chunk
     /// has been read: an event or failure at or past it surfaces the reader's error.
     refused: Option<(usize, char, usize)>,
+    /// The first failure of SnakeYAML's scanner that yaml-rust2 does not raise
+    /// (`Lexer`): an event or failure at or past its trigger surfaces it.
+    defect: Option<Defect>,
     finished: bool,
 }
 
 impl<'s> Events<'s> {
     pub(crate) fn new(source: &'s Source) -> Self {
-        let tokens = Scanner::new(source.text().chars())
+        let lexed = Lexer::new(source).run();
+        // yaml-rust2 reads the text with the comments it would refuse blanked: one
+        // space per code point, so its positions are the source's.
+        let mut text: Vec<char> = source.text().chars().collect();
+        for range in lexed.blanked {
+            for c in &mut text[range] {
+                *c = ' ';
+            }
+        }
+        let tokens = Scanner::new(text.clone().into_iter())
             .map(|t| (t.0.index(), Tok::from(&t.1)))
             .collect();
         Self {
             source,
-            parser: Parser::new_from_str(source.text()),
+            parser: Parser::new(text.into_iter()),
             tokens,
             cursor: 0,
             open: Vec::new(),
             refused: source
                 .non_printable()
                 .map(|(at, c)| (source.chunk_start(at), c, at)),
+            defect: lexed.defect,
             finished: false,
         }
     }
 
-    /// `ReaderException`, if processing has reached the chunk holding the refused code
-    /// point.
-    fn refused_at(&self, index: usize) -> Option<YamlError> {
-        self.refused
-            .filter(|(chunk, _, _)| index >= *chunk)
-            .map(|(_, code_point, position)| YamlError::Reader {
-                code_point,
-                position,
-            })
+    /// The failure processing has reached at `index`, if any: `ReaderException` once
+    /// the chunk holding the refused code point has been read, the lexer's failure once
+    /// its trigger is reached, whichever SnakeYAML meets first.
+    fn failure_at(&self, index: usize) -> Option<YamlError> {
+        let refused = self.refused.filter(|(chunk, _, _)| index >= *chunk);
+        let defect = self.defect.filter(|d| index >= d.trigger());
+        match (refused, defect) {
+            (Some((chunk, code_point, position)), d) if d.is_none_or(|d| chunk <= d.trigger()) => {
+                Some(YamlError::Reader {
+                    code_point,
+                    position,
+                })
+            }
+            (_, Some(d)) => Some(self.defect_error(d)),
+            _ => None,
+        }
+    }
+
+    /// SnakeYAML's exception for a lexer failure.
+    fn defect_error(&self, defect: Defect) -> YamlError {
+        match defect {
+            Defect::Tab { at } => self.marked(
+                MarkedKind::Scanner,
+                Some(("while scanning for the next token", None)),
+                TAB_PROBLEM.into(),
+                at,
+            ),
+            Defect::UnknownEscape { quote, at, c } => self.marked(
+                MarkedKind::Scanner,
+                Some(("while scanning a double-quoted scalar", Some(quote))),
+                format!("found unknown escape character {c}({})", u32::from(c)),
+                at,
+            ),
+        }
     }
 
     fn tok(&self, i: usize) -> Option<&Tok> {
@@ -646,12 +704,7 @@ impl<'s> Events<'s> {
             _ => {
                 let next_token = "while scanning for the next token";
                 if let Some(tab) = self.offending_tab(info, at) {
-                    return self.marked(
-                        scanner,
-                        Some((next_token, None)),
-                        "found character '\\t(TAB)' that cannot start any token. (Do not use \\t(TAB) for indentation)".into(),
-                        tab,
-                    );
+                    return self.marked(scanner, Some((next_token, None)), TAB_PROBLEM.into(), tab);
                 }
                 if let Some(c) = info
                     .strip_prefix("unexpected character: `")
@@ -761,6 +814,604 @@ impl<'s> Events<'s> {
     }
 }
 
+/// `fetchMoreTokens`' problem for a tab where a token should start.
+const TAB_PROBLEM: &str =
+    "found character '\\t(TAB)' that cannot start any token. (Do not use \\t(TAB) for indentation)";
+
+/// The single-character escapes of a double-quoted scalar: `ESCAPE_REPLACEMENTS`.
+const ESCAPE_REPLACEMENTS: &str = "0abtnvfre \"\\N_LP";
+
+/// A failure of SnakeYAML's scanner that yaml-rust2 does not raise.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum Defect {
+    /// A tab where `scanToNextToken` stops (config.yaml.018).
+    Tab { at: usize },
+    /// An escape outside `ESCAPE_REPLACEMENTS` and `ESCAPE_CODES` (config.yaml.020): the
+    /// scalar's opening quote, the escaped character's index and the character (`\0`
+    /// at the end of the stream, as `StreamReader.peek()` returns it there).
+    UnknownEscape { quote: usize, at: usize, c: char },
+}
+
+impl Defect {
+    /// The index from which the failure surfaces: where SnakeYAML's scanner starts the
+    /// token it fails in, or the tab it stops at.
+    fn trigger(self) -> usize {
+        match self {
+            Self::Tab { at } => at,
+            Self::UnknownEscape { quote, .. } => quote,
+        }
+    }
+}
+
+/// What the lexer found.
+struct Lexed {
+    defect: Option<Defect>,
+    /// Comments directly after a closing quote, which yaml-rust2 refuses
+    /// (config.yaml.019).
+    blanked: Vec<std::ops::Range<usize>>,
+}
+
+/// Why the lexer stopped before the end of the stream.
+enum Stop {
+    Defect(Defect),
+    /// SnakeYAML fails here with a text the lexer does not build, or yaml-rust2 fails
+    /// alike (an unterminated quoted scalar): the rest is left to yaml-rust2.
+    Unmodelled,
+}
+
+/// `NULL_BL_T_LINEBR`, with `\0` standing for the end of the stream.
+fn blank_or_end(c: char) -> bool {
+    matches!(
+        c,
+        '\0' | ' ' | '\t' | '\r' | '\n' | '\u{85}' | '\u{2028}' | '\u{2029}'
+    )
+}
+
+fn is_line_break(c: char) -> bool {
+    matches!(c, '\r' | '\n' | '\u{85}' | '\u{2028}' | '\u{2029}')
+}
+
+/// `Constant.URI_CHARS`, and `!` for a tag's handle.
+fn is_tag_char(c: char) -> bool {
+    c.is_ascii_alphanumeric() || "-_;/?:@&=+$,.!~*'()[]%".contains(c)
+}
+
+/// SnakeYAML 2.4's `ScannerImpl`, reduced to what decides where tokens start and end:
+/// `scanToNextToken`, the `fetchMoreTokens` dispatch, the indentation stack and the
+/// level-0 possible simple key (which set a block scalar's and a plain scalar's
+/// indentation), and the scalar, anchor and tag scanners. It builds no token.
+struct Lexer<'s> {
+    source: &'s Source,
+    i: usize,
+    flow: usize,
+    indent: i64,
+    indents: Vec<i64>,
+    allow_key: bool,
+    /// The possible simple key of flow level 0: its line and column.
+    key: Option<(u32, i64)>,
+    blanked: Vec<std::ops::Range<usize>>,
+}
+
+impl<'s> Lexer<'s> {
+    fn new(source: &'s Source) -> Self {
+        Self {
+            source,
+            i: 0,
+            flow: 0,
+            indent: -1,
+            indents: Vec::new(),
+            allow_key: true,
+            key: None,
+            blanked: Vec::new(),
+        }
+    }
+
+    fn run(mut self) -> Lexed {
+        let defect = match self.scan() {
+            Ok(()) | Err(Stop::Unmodelled) => None,
+            Err(Stop::Defect(d)) => Some(d),
+        };
+        Lexed {
+            defect,
+            blanked: self.blanked,
+        }
+    }
+
+    /// `reader.peek(k)`.
+    fn peek(&self, k: usize) -> char {
+        self.source.char_at(self.i + k).unwrap_or('\0')
+    }
+
+    fn column(&self) -> i64 {
+        i64::from(self.source.position(self.i).1)
+    }
+
+    fn line(&self) -> u32 {
+        self.source.position(self.i).0
+    }
+
+    /// `reader.prefix(3)` is `---` or `...`.
+    fn at_separator(&self, c: char) -> bool {
+        (0..3).all(|k| self.peek(k) == c)
+    }
+
+    /// `scanLineBreak`: consumes one line break, if there is one.
+    fn line_break(&mut self) -> bool {
+        match self.peek(0) {
+            '\r' => {
+                self.i += if self.peek(1) == '\n' { 2 } else { 1 };
+                true
+            }
+            '\n' | '\u{85}' | '\u{2028}' | '\u{2029}' => {
+                self.i += 1;
+                true
+            }
+            _ => false,
+        }
+    }
+
+    fn skip_comment(&mut self) {
+        while !blank_or_end(self.peek(0)) || matches!(self.peek(0), ' ' | '\t') {
+            self.i += 1;
+        }
+    }
+
+    /// `addIndent`.
+    fn add_indent(&mut self, column: i64) {
+        if self.indent < column {
+            self.indents.push(self.indent);
+            self.indent = column;
+        }
+    }
+
+    /// `unwindIndent`.
+    fn unwind(&mut self, column: i64) {
+        if self.flow != 0 {
+            return;
+        }
+        while self.indent > column {
+            self.indent = self.indents.pop().unwrap_or(-1);
+        }
+    }
+
+    /// `savePossibleSimpleKey`, for flow level 0 only.
+    fn save_key(&mut self) {
+        if self.allow_key && self.flow == 0 {
+            self.key = Some((self.line(), self.column()));
+        }
+    }
+
+    fn remove_key(&mut self) {
+        if self.flow == 0 {
+            self.key = None;
+        }
+    }
+
+    fn scan(&mut self) -> Result<(), Stop> {
+        if self.peek(0) == '\u{FEFF}' {
+            self.i += 1;
+        }
+        let mut after_quote = None;
+        loop {
+            // scanToNextToken
+            loop {
+                while self.peek(0) == ' ' {
+                    self.i += 1;
+                }
+                if self.peek(0) == '#' {
+                    let start = self.i;
+                    self.skip_comment();
+                    if after_quote == Some(start) {
+                        self.blanked.push(start..self.i);
+                    }
+                }
+                if self.line_break() {
+                    if self.flow == 0 {
+                        self.allow_key = true;
+                    }
+                } else {
+                    break;
+                }
+            }
+            after_quote = None;
+            // stalePossibleSimpleKeys: a simple key does not span lines.
+            if self.key.is_some_and(|(line, _)| line != self.line()) {
+                self.key = None;
+            }
+            self.unwind(self.column());
+            let c = self.peek(0);
+            let next = self.peek(1);
+            let first_column = self.column() == 0;
+            match c {
+                '\0' if self.source.char_at(self.i).is_none() => return Ok(()),
+                '\t' => return Err(Stop::Defect(Defect::Tab { at: self.i })),
+                '%' if first_column => self.directive()?,
+                '-' | '.' if first_column && self.at_separator(c) && blank_or_end(self.peek(3)) => {
+                    self.unwind(-1);
+                    self.remove_key();
+                    self.allow_key = false;
+                    self.i += 3;
+                }
+                '[' | '{' => {
+                    self.save_key();
+                    self.flow += 1;
+                    self.allow_key = true;
+                    self.i += 1;
+                }
+                ']' | '}' => {
+                    self.flow = self.flow.saturating_sub(1);
+                    self.allow_key = false;
+                    self.i += 1;
+                }
+                ',' => {
+                    self.allow_key = true;
+                    self.i += 1;
+                }
+                '-' if blank_or_end(next) => {
+                    if self.flow == 0 {
+                        self.add_indent(self.column());
+                    }
+                    self.allow_key = true;
+                    self.remove_key();
+                    self.i += 1;
+                }
+                '?' if self.flow != 0 || blank_or_end(next) => {
+                    if self.flow == 0 {
+                        self.add_indent(self.column());
+                    }
+                    self.allow_key = self.flow == 0;
+                    self.remove_key();
+                    self.i += 1;
+                }
+                ':' if self.flow != 0 || blank_or_end(next) => {
+                    if self.flow == 0 {
+                        match self.key.take() {
+                            Some((_, column)) => {
+                                self.add_indent(column);
+                                self.allow_key = false;
+                            }
+                            None => {
+                                self.add_indent(self.column());
+                                self.allow_key = true;
+                            }
+                        }
+                    } else {
+                        self.allow_key = false;
+                    }
+                    self.i += 1;
+                }
+                '*' | '&' => {
+                    self.save_key();
+                    self.allow_key = false;
+                    self.anchor()?;
+                }
+                '!' => {
+                    self.save_key();
+                    self.allow_key = false;
+                    self.tag()?;
+                }
+                '|' | '>' if self.flow == 0 => {
+                    self.allow_key = true;
+                    self.remove_key();
+                    self.block_scalar()?;
+                }
+                '\'' | '"' => {
+                    self.save_key();
+                    self.allow_key = false;
+                    self.quoted(c)?;
+                    after_quote = Some(self.i);
+                }
+                _ if self.plain_start(c, next) => {
+                    self.save_key();
+                    self.plain();
+                }
+                _ => return Err(Stop::Unmodelled),
+            }
+        }
+    }
+
+    /// `checkPlain`.
+    fn plain_start(&self, c: char, next: char) -> bool {
+        (!blank_or_end(c) && !"-?:,[]{}#&*!|>'\"%@`".contains(c))
+            || (!blank_or_end(next) && (c == '-' || (self.flow == 0 && matches!(c, '?' | ':'))))
+    }
+
+    /// `fetchDirective`; the directive itself is not checked, only that its line holds
+    /// no tab before a comment (`scanDirectiveIgnoredLine` fails on one).
+    fn directive(&mut self) -> Result<(), Stop> {
+        self.unwind(-1);
+        self.remove_key();
+        self.allow_key = false;
+        while !blank_or_end(self.peek(0)) || matches!(self.peek(0), ' ' | '\t') {
+            match self.peek(0) {
+                '\t' => return Err(Stop::Unmodelled),
+                '#' if self.source.char_at(self.i.wrapping_sub(1)) == Some(' ') => break,
+                _ => self.i += 1,
+            }
+        }
+        Ok(())
+    }
+
+    /// `scanAnchor`.
+    fn anchor(&mut self) -> Result<(), Stop> {
+        self.i += 1;
+        let mut n = 0;
+        while !blank_or_end(self.peek(n)) && !":,[]{}/.*&".contains(self.peek(n)) {
+            n += 1;
+        }
+        if n == 0 {
+            return Err(Stop::Unmodelled);
+        }
+        self.i += n;
+        let c = self.peek(0);
+        if blank_or_end(c) || "?:,]}%@`".contains(c) {
+            Ok(())
+        } else {
+            Err(Stop::Unmodelled)
+        }
+    }
+
+    /// `scanTag`: a tag ends at a space or a line break; a tab there fails
+    /// (`expected ' '`), as does a character outside `URI_CHARS`.
+    fn tag(&mut self) -> Result<(), Stop> {
+        if self.peek(1) == '<' {
+            self.i += 2;
+            while is_tag_char(self.peek(0)) && self.peek(0) != '>' {
+                self.i += 1;
+            }
+            if self.peek(0) != '>' {
+                return Err(Stop::Unmodelled);
+            }
+            self.i += 1;
+        } else {
+            self.i += 1;
+            while !blank_or_end(self.peek(0)) {
+                if !is_tag_char(self.peek(0)) {
+                    return Err(Stop::Unmodelled);
+                }
+                self.i += 1;
+            }
+        }
+        if self.peek(0) == '\t' {
+            return Err(Stop::Unmodelled);
+        }
+        Ok(())
+    }
+
+    /// `scanBlockScalar`, from the indicator.
+    fn block_scalar(&mut self) -> Result<(), Stop> {
+        self.i += 1;
+        // scanBlockScalarIndicators
+        let digit = |c: char| -> Result<Option<i64>, Stop> {
+            match c.to_digit(10) {
+                Some(0) => Err(Stop::Unmodelled),
+                Some(d) => Ok(Some(i64::from(d))),
+                None if c.is_numeric() => Err(Stop::Unmodelled),
+                None => Ok(None),
+            }
+        };
+        let mut increment = None;
+        if matches!(self.peek(0), '+' | '-') {
+            self.i += 1;
+            increment = digit(self.peek(0))?;
+            if increment.is_some() {
+                self.i += 1;
+            }
+        } else if let Some(d) = digit(self.peek(0))? {
+            increment = Some(d);
+            self.i += 1;
+            if matches!(self.peek(0), '+' | '-') {
+                self.i += 1;
+            }
+        }
+        if !matches!(self.peek(0), '\0' | ' ') && !is_line_break(self.peek(0)) {
+            return Err(Stop::Unmodelled);
+        }
+        // scanBlockScalarIgnoredLine
+        while self.peek(0) == ' ' {
+            self.i += 1;
+        }
+        if self.peek(0) == '#' {
+            self.skip_comment();
+        }
+        if !self.line_break() && self.source.char_at(self.i).is_some() {
+            return Err(Stop::Unmodelled);
+        }
+        let min_indent = (self.indent + 1).max(1);
+        let indent = match increment {
+            Some(increment) => {
+                let indent = min_indent + increment - 1;
+                self.block_breaks(indent);
+                indent
+            }
+            None => {
+                // scanBlockScalarIndentation
+                let mut max_indent = 0;
+                loop {
+                    if self.peek(0) == ' ' {
+                        self.i += 1;
+                        max_indent = max_indent.max(self.column());
+                    } else if !self.line_break() {
+                        break;
+                    }
+                }
+                min_indent.max(max_indent)
+            }
+        };
+        while self.column() == indent && self.source.char_at(self.i).is_some() {
+            while !is_line_break(self.peek(0)) && self.source.char_at(self.i).is_some() {
+                self.i += 1;
+            }
+            self.line_break();
+            self.block_breaks(indent);
+        }
+        Ok(())
+    }
+
+    /// `scanBlockScalarBreaks`.
+    fn block_breaks(&mut self, indent: i64) {
+        loop {
+            while self.column() < indent && self.peek(0) == ' ' {
+                self.i += 1;
+            }
+            if !self.line_break() {
+                break;
+            }
+        }
+    }
+
+    /// `scanFlowScalar`, from the opening quote.
+    fn quoted(&mut self, quote: char) -> Result<(), Stop> {
+        let start = self.i;
+        let double = quote == '"';
+        self.i += 1;
+        loop {
+            // scanFlowScalarNonSpaces
+            loop {
+                while !blank_or_end(self.peek(0)) && !"'\"\\".contains(self.peek(0)) {
+                    self.i += 1;
+                }
+                let c = self.peek(0);
+                if !double && c == '\'' && self.peek(1) == '\'' {
+                    self.i += 2;
+                } else if (double && c == '\'') || (!double && matches!(c, '"' | '\\')) {
+                    self.i += 1;
+                } else if double && c == '\\' {
+                    self.i += 1;
+                    self.escape(start)?;
+                } else {
+                    break;
+                }
+            }
+            if self.peek(0) == quote {
+                self.i += 1;
+                return Ok(());
+            }
+            // scanFlowScalarSpaces
+            while matches!(self.peek(0), ' ' | '\t') {
+                self.i += 1;
+            }
+            if self.source.char_at(self.i).is_none() || !self.line_break() {
+                // the end of the stream, which yaml-rust2 reports alike
+                return Err(Stop::Unmodelled);
+            }
+            self.quoted_breaks()?;
+        }
+    }
+
+    /// The escape after a backslash in a double-quoted scalar.
+    fn escape(&mut self, quote: usize) -> Result<(), Stop> {
+        let c = self.peek(0);
+        let length = match c {
+            'x' => 2,
+            'u' => 4,
+            'U' => 8,
+            _ if ESCAPE_REPLACEMENTS.contains(c) => {
+                self.i += 1;
+                return Ok(());
+            }
+            _ => {
+                if self.line_break() {
+                    return self.quoted_breaks();
+                }
+                return Err(Stop::Defect(Defect::UnknownEscape {
+                    quote,
+                    at: self.i,
+                    c,
+                }));
+            }
+        };
+        self.i += 1;
+        let hex: String = (0..length).map(|k| self.peek(k)).collect();
+        match u32::from_str_radix(&hex, 16).ok().and_then(char::from_u32) {
+            Some(_) if hex.chars().all(|h| h.is_ascii_hexdigit()) => {
+                self.i += length;
+                Ok(())
+            }
+            // a malformed escape or code point, which SnakeYAML reports in its own words
+            _ => Err(Stop::Unmodelled),
+        }
+    }
+
+    /// `scanFlowScalarBreaks`.
+    fn quoted_breaks(&mut self) -> Result<(), Stop> {
+        loop {
+            if (self.at_separator('-') || self.at_separator('.')) && blank_or_end(self.peek(3)) {
+                return Err(Stop::Unmodelled);
+            }
+            while matches!(self.peek(0), ' ' | '\t') {
+                self.i += 1;
+            }
+            if !self.line_break() {
+                return Ok(());
+            }
+        }
+    }
+
+    /// `scanPlain`.
+    fn plain(&mut self) {
+        let indent = self.indent + 1;
+        loop {
+            if self.peek(0) == '#' {
+                break;
+            }
+            let mut n = 0;
+            loop {
+                let c = self.peek(n);
+                let after = self.peek(n + 1);
+                if blank_or_end(c)
+                    || (c == ':'
+                        && (blank_or_end(after) || (self.flow != 0 && ",[]{}".contains(after))))
+                    || (self.flow != 0 && ",?[]{}".contains(c))
+                {
+                    break;
+                }
+                n += 1;
+            }
+            if n == 0 {
+                break;
+            }
+            self.allow_key = false;
+            self.i += n;
+            if !self.plain_spaces()
+                || self.peek(0) == '#'
+                || (self.flow == 0 && self.column() < indent)
+            {
+                break;
+            }
+        }
+    }
+
+    /// `scanPlainSpaces`: whether it returned any text.
+    fn plain_spaces(&mut self) -> bool {
+        let start = self.i;
+        while matches!(self.peek(0), ' ' | '\t') {
+            self.i += 1;
+        }
+        if !self.line_break() {
+            return self.i > start;
+        }
+        self.allow_key = true;
+        // `"---".equals(prefix) || "...".equals(prefix) && ...`, as Java groups it
+        let separator =
+            |l: &Self| l.at_separator('-') || (l.at_separator('.') && blank_or_end(l.peek(3)));
+        if separator(self) {
+            return false;
+        }
+        loop {
+            if self.peek(0) == ' ' {
+                self.i += 1;
+            } else if self.line_break() {
+                if separator(self) {
+                    return false;
+                }
+            } else {
+                return true;
+            }
+        }
+    }
+}
+
 impl Iterator for Events<'_> {
     type Item = Result<Event, YamlError>;
 
@@ -771,13 +1422,13 @@ impl Iterator for Events<'_> {
         match self.parser.next_token() {
             Err(e) => {
                 self.finished = true;
-                let refused = self.refused_at(e.marker().index());
-                Some(Err(refused.unwrap_or_else(|| self.translate(&e))))
+                let failure = self.failure_at(e.marker().index());
+                Some(Err(failure.unwrap_or_else(|| self.translate(&e))))
             }
             Ok((event, marker)) => {
-                if let Some(refused) = self.refused_at(marker.index()) {
+                if let Some(failure) = self.failure_at(marker.index()) {
                     self.finished = true;
-                    return Some(Err(refused));
+                    return Some(Err(failure));
                 }
                 let event = self.adapt(event, marker.index());
                 if event.kind == EventKind::StreamEnd {
