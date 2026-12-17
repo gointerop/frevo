@@ -78,17 +78,22 @@ fn refresh_failure(id: &str) -> RefreshFailure {
     }
 }
 
-fn masked(id: &str, mut reads: Value) -> Value {
+/// A document member (`reads` or `gates`) with the case's `random` paths under that member
+/// masked, as config.oracle.004 does. The value at a random path is masked whatever its JSON
+/// type: a read is a string, a gate a boolean (config.read.009 lists `gates:cdshooks` and
+/// `gates:mcp-cdshooks`, each drawn by its own condition's read).
+fn masked(id: &str, member: &str, mut values: Value) -> Value {
+    let prefix = format!("{member}:");
     for path in case_list(id, "random") {
-        if let Some(name) = path.strip_prefix("reads:") {
-            if let Some(v) = reads.get_mut(name) {
-                if v.is_string() {
+        if let Some(name) = path.strip_prefix(prefix.as_str()) {
+            if let Some(v) = values.get_mut(name) {
+                if !v.is_null() {
                     *v = json!("<random>");
                 }
             }
         }
     }
-    reads
+    values
 }
 
 /// HAPI's config-related lines of a refresh failure.
@@ -117,6 +122,61 @@ const GRADED_BY_THE_APPLICATION: [(&str, &str); 2] = [
          item 4)",
     ),
 ];
+
+/// The cases HAPI's real `Application` fails for a reason outside this change (design.md
+/// section 7, "Cases the probe passes and the real `Application` does not start"), and
+/// that the delta requires Frevo to start: graded as `tests/read.rs` grades them. Each
+/// entry names the WARN exception HAPI's record holds, which [`outside_this_change`]
+/// asserts.
+const OUTSIDE_THIS_CHANGE: [(&str, &str, &str); 2] = [
+    (
+        "config.read.010-c",
+        "F-18, add-server-skeleton: with every version gate off scheduling_disabled is not \
+         read, and HAPI fails as config.gate.004 does (no FhirContext bean, config.read.010)",
+        "org.springframework.context.ApplicationContextException: Unable to start web server",
+    ),
+    (
+        "config.read.010-d",
+        "F-18, add-server-skeleton: with every version gate off scheduling_disabled is not \
+         read, and HAPI fails as config.gate.004-b does (no FhirContext bean, config.read.010)",
+        "org.springframework.context.ApplicationContextException: Unable to start web server",
+    ),
+];
+
+/// A case of [`OUTSIDE_THIS_CHANGE`]: HAPI's record fails with the entry's WARN exception,
+/// and Frevo starts with every version gate off and `scheduling_disabled` not read.
+fn outside_this_change(id: &str, why: &str, warn: &str) -> Result<(), String> {
+    let h = hapi(id);
+    if h["exit"] == json!(0) {
+        return Err(format!("{id} is excluded ({why}) but HAPI starts it"));
+    }
+    let theirs = hapi_failure(id).map(|f| f.warn);
+    if theirs.as_deref() != Some(warn) {
+        return Err(format!(
+            "{id} is excluded ({why}) but HAPI's WARN exception is {theirs:?}, not {warn:?}"
+        ));
+    }
+    let s = match start_case(id) {
+        Outcome::Started(s) => s,
+        Outcome::Failed(f) => return Err(format!("{id}: fails; the delta starts it: {f:?}")),
+        Outcome::NotLoaded(e) => return Err(format!("{id}: not loaded: {e}")),
+    };
+    for g in ["fhir-dstu2", "fhir-dstu3", "fhir-r4", "fhir-r4b", "fhir-r5"] {
+        if s.gates.get(g) != Some(false) {
+            return Err(format!("{id}: gate {g} is {:?}, not off", s.gates.get(g)));
+        }
+    }
+    if s.reads.get(SCHEDULING_DISABLED).is_some()
+        || s.gates.get("scheduling-disabled") != Some(false)
+    {
+        return Err(format!(
+            "{id}: scheduling_disabled is read ({:?}, gate {:?})",
+            s.reads.get(SCHEDULING_DISABLED),
+            s.gates.get("scheduling-disabled")
+        ));
+    }
+    Ok(())
+}
 
 /// HAPI's outcome for a case: the real `Application`'s run for a case in
 /// [`GRADED_BY_THE_APPLICATION`], else the record itself.
@@ -197,6 +257,10 @@ fn agrees(id: &str) -> Result<bool, String> {
     if !case_list(id, "deviation").is_empty() {
         return Ok(false);
     }
+    if let Some((_, why, warn)) = OUTSIDE_THIS_CHANGE.iter().find(|(c, _, _)| *c == id) {
+        outside_this_change(id, why, warn)?;
+        return Ok(false);
+    }
     let document = &h["document"];
     if hapi_outcome(id)["exit"] == json!(0) {
         let outcome = start_case(id);
@@ -206,17 +270,23 @@ fn agrees(id: &str) -> Result<bool, String> {
             Outcome::NotLoaded(e) => return Err(format!("{id}: not loaded: {e}")),
         };
         let ours: Value = serde_json::from_str(&s.reads.to_json()).expect("JSON");
-        let (theirs, ours) = (masked(id, document["reads"].clone()), masked(id, ours));
+        let (theirs, ours) = (
+            masked(id, "reads", document["reads"].clone()),
+            masked(id, "reads", ours),
+        );
         if theirs != ours {
             return Err(format!(
                 "{id}: reads differ\n  HAPI:  {theirs}\n  frevo: {ours}"
             ));
         }
         let ours: Value = serde_json::from_str(&s.gates.to_json()).expect("JSON");
-        if document["gates"] != ours {
+        let (theirs, ours) = (
+            masked(id, "gates", document["gates"].clone()),
+            masked(id, "gates", ours),
+        );
+        if theirs != ours {
             return Err(format!(
-                "{id}: gates differ\n  HAPI:  {}\n  frevo: {ours}",
-                document["gates"]
+                "{id}: gates differ\n  HAPI:  {theirs}\n  frevo: {ours}"
             ));
         }
         return Ok(true);
@@ -298,14 +368,38 @@ fn every_recorded_case_reads_gates_and_fails_as_hapi_does() {
         differ.len(),
         differ.into_values().collect::<Vec<_>>().join("\n")
     );
-    // Every case the probe starts that no deviation decides (but the two of
-    // GRADED_BY_THE_APPLICATION), and every refresh failure of the real `Application`: 494
-    // and 163 of the record's 799 cases.
+    // Read from the record: every case HAPI starts that no deviation decides (the two of
+    // GRADED_BY_THE_APPLICATION graded on the real `Application`, which fails them), and
+    // every refresh failure (a `WARN` line) that no deviation decides and that is not in
+    // OUTSIDE_THIS_CHANGE (graded by `outside_this_change` above).
+    let judged = |id: &str| {
+        case_list(id, "deviation").is_empty()
+            && !OUTSIDE_THIS_CHANGE.iter().any(|(c, _, _)| *c == id)
+    };
+    let starts = cases
+        .keys()
+        .filter(|id| judged(id) && hapi_outcome(id)["exit"] == json!(0))
+        .count();
+    let refresh_failures = cases
+        .keys()
+        .filter(|id| {
+            judged(id) && hapi_outcome(id)["exit"] != json!(0) && hapi_failure(id).is_some()
+        })
+        .count();
     assert_eq!(
         (started, failed),
-        (494, 163),
+        (starts, refresh_failures),
         "cases compared (started, failed)"
     );
+    // 494 and 161 of the record's 799 cases.
+    assert_eq!(
+        (started, failed),
+        (494, 161),
+        "cases compared (started, failed)"
+    );
+    for (id, ..) in OUTSIDE_THIS_CHANGE {
+        assert!(cases.contains_key(id), "{id} is in the record");
+    }
 }
 
 fn gate(id: &str, name: &str) -> bool {

@@ -422,15 +422,16 @@ const DECIDED_BY_A_DEVIATION: [(&str, &str); 21] = [
     ),
 ];
 
-/// The failing cases another task owns: compared there, once it is done.
+/// The failing cases HAPI fails for a reason outside this change, which the delta requires
+/// Frevo to start: graded by `startup::tests` (`OUTSIDE_THIS_CHANGE`) and `tests/read.rs`.
 const OWNED_ELSEWHERE: [(&str, &str); 2] = [
     (
         "config.read.010-c",
-        "task 32 (config.read.009, config.read.010)",
+        "design.md section 7, F-18 (add-server-skeleton); Frevo starts (config.read.010)",
     ),
     (
         "config.read.010-d",
-        "task 32 (config.read.009, config.read.010)",
+        "design.md section 7, F-18 (add-server-skeleton); Frevo starts (config.read.010)",
     ),
 ];
 

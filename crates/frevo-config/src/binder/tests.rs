@@ -57,8 +57,11 @@ fn mask_at(properties: &mut Value, path: &str, with: &str) {
             None => return,
         }
     }
+    // A random or process value is masked whatever its scalar type: config.read.009 draws the
+    // boolean `hapi.fhir:cdshooks.enabled`. A null (unbound) value stays, so an unbound
+    // property still differs from a bound one.
     if let Some(v) = node.get_mut(parts[parts.len() - 1]) {
-        if v.is_string() {
+        if v.is_string() || v.is_boolean() || v.is_number() {
             *v = Value::String(with.to_owned());
         }
     }
@@ -311,6 +314,35 @@ fn failure(id: &str) -> BeanBindFailure {
     }
 }
 
+/// The cases HAPI fails with a binding failure analysis that the binder does not judge: the
+/// property that fails to bind is a config data property (`spring.config.*`,
+/// `spring.profiles.*`), bound while the config data loads, before the beans are bound, and
+/// the config data tests judge them. Each entry names that property; the test asserts that
+/// HAPI's analysis names it and that Frevo's config data fails to load.
+const FAILS_BEFORE_BINDING: [(&str, &str); 18] = [
+    ("config.placeholder.015", "spring.config.import"),
+    ("config.placeholder.015-b", "spring.config.import"),
+    ("config.placeholder.016", "spring.config.import"),
+    ("config.placeholder.016-b", "spring.config.import[1]"),
+    ("config.placeholder.016-c", "spring.profiles.active"),
+    ("config.placeholder.017", "spring.profiles.active"),
+    ("config.placeholder.017-b", "spring.profiles.default"),
+    ("config.placeholder.017-d", "spring.profiles.active"),
+    ("config.placeholder.017-e", "spring.profiles.active"),
+    ("config.profile.015", "spring.profiles.active"),
+    (
+        "config.profile.020",
+        "spring.config.activate.on-cloud-platform",
+    ),
+    ("config.profile.020-c", "spring.profiles.validate"),
+    ("config.profile.020-f", "spring.profiles.validate"),
+    ("config.profile.023-b", "spring.profiles.include"),
+    ("config.profile.024", "spring.profiles.active[1]"),
+    ("config.profile.026-d", "spring.profiles.group"),
+    ("config.profile.027-c", "spring.profiles.active"),
+    ("config.source.033-e", "spring.config.on-not-found"),
+];
+
 // covers: config.dump.002, config.key.004, config.key.005, config.key.006, config.key.007
 // DEBT-0022
 #[test]
@@ -318,11 +350,22 @@ fn every_recorded_case_binds_as_hapi_binds_it() {
     let cases = record()["cases"].as_object().expect("cases");
     let (mut started, mut failed) = (0, 0);
     let mut differ = BTreeMap::new();
+    let mut before_binding = BTreeMap::new();
     for id in cases.keys() {
         match agrees(id) {
             Ok(true) if hapi(id)["exit"] == json!(0) => started += 1,
             Ok(true) => failed += 1,
-            Ok(false) => {}
+            Ok(false) => {
+                if hapi(id)["exit"] != json!(0)
+                    && hapi_analysis(id).is_some()
+                    && case_list(id, "deviation").is_empty()
+                {
+                    let Outcome::NotLoaded(why) = bind_case(id) else {
+                        panic!("{id}: judged as not loaded, but loads");
+                    };
+                    before_binding.insert(id.clone(), why);
+                }
+            }
             Err(e) => {
                 differ.insert(id.clone(), e);
             }
@@ -335,11 +378,52 @@ fn every_recorded_case_binds_as_hapi_binds_it() {
         started + failed + differ.len(),
         differ.values().cloned().collect::<Vec<_>>().join("\n")
     );
-    // Of the 453 cases, HAPI starts 340, five of which a deviation decides instead, and
-    // fails 64 with a binding failure analysis: 63 binding a properties object, and
-    // config.profile.015 binding `spring.profiles.active` while config data loads (task 12's).
-    // The others fail before binding (sources, config data) or after it (reads, gates).
-    assert_eq!((started, failed), (335, 63), "cases judged");
+    // Every case not judged that HAPI fails with a binding analysis is named, with the config
+    // data property HAPI fails to bind, and Frevo fails in its config data.
+    let not_judged: Vec<&String> = before_binding.keys().collect();
+    let named: Vec<&str> = FAILS_BEFORE_BINDING.iter().map(|(id, _)| *id).collect();
+    assert_eq!(
+        not_judged, named,
+        "the binding failures that fail before binding:\n{before_binding:#?}"
+    );
+    for (id, property) in FAILS_BEFORE_BINDING {
+        let analysis = hapi_analysis(id).expect("a binding failure analysis");
+        assert!(
+            analysis[2].starts_with(&format!("Failed to bind properties under '{property}' ")),
+            "{id}: HAPI's analysis: {}",
+            analysis[2]
+        );
+        assert!(
+            before_binding[id].starts_with("config data: "),
+            "{id}: {}",
+            before_binding[id]
+        );
+    }
+    // Read from the record: every case HAPI starts (exit 0) that no deviation decides, and
+    // every case HAPI fails with a binding failure analysis that no deviation decides and
+    // that is not in FAILS_BEFORE_BINDING.
+    let starts = cases
+        .iter()
+        .filter(|(id, h)| h["exit"] == json!(0) && case_list(id, "deviation").is_empty())
+        .count();
+    let binding_failures = cases
+        .iter()
+        .filter(|(id, h)| {
+            h["exit"] != json!(0)
+                && hapi_analysis(id).is_some()
+                && case_list(id, "deviation").is_empty()
+                && !FAILS_BEFORE_BINDING.iter().any(|(c, _)| c == id)
+        })
+        .count();
+    assert_eq!(
+        (started, failed),
+        (starts, binding_failures),
+        "cases judged"
+    );
+    // Of the 799 cases, HAPI starts 514 (18 of which a deviation decides instead) and fails
+    // 146 with a binding failure analysis that no deviation decides, 18 of them in
+    // FAILS_BEFORE_BINDING.
+    assert_eq!((started, failed), (496, 128), "cases judged");
 }
 
 // covers: config.dump.002
