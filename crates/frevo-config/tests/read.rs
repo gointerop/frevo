@@ -235,3 +235,68 @@ fn scheduling_disabled_is_read_by_exact_name() {
     parity("config.read.008-d").expect_read("scheduling_disabled", json!("TRUE"));
     parity("config.read.008-e").expect_read("scheduling_disabled", Value::Null);
 }
+
+// covers: config.read.009
+#[test]
+fn each_condition_re_reads_its_key() {
+    // ${f${random.int(2)}} resolves to "true" or "false" at random: gate cdshooks and gate
+    // mcp-cdshooks each read hapi.fhir.cdshooks.enabled afresh, so over many starts they
+    // disagree in some (probability 1/2 each; 2^-40 that 40 starts never do)
+    parity("config.read.009");
+    let mut disagree = 0;
+    for _ in 0..40 {
+        let r = common::run("config.read.009");
+        let read = r.read("hapi.fhir.cdshooks.enabled");
+        assert!(
+            read == json!("true") || read == json!("false"),
+            "the reads member reports one resolution: {read}"
+        );
+        if r.gate("cdshooks") != r.gate("mcp-cdshooks") {
+            disagree += 1;
+        }
+    }
+    assert!(
+        disagree > 0,
+        "the two conditions over one key never disagreed in 40 starts: the read is evaluated once and reused"
+    );
+}
+
+// covers: config.read.010
+#[test]
+fn with_every_version_gate_off_custom_bean_packages_and_scheduling_disabled_are_not_read() {
+    // The scenario says HAPI's real Application reads neither key with every version gate off.
+    // Its record reads hapi.fhir.custom-bean-packages anyway: with `${nope}` it fails while
+    // parsing `Application` (config.gate.026), so these two cases expect that failure
+    // (tasks/blockers.md, task 27 findings, item 12). scheduling_disabled is not read.
+    for id in ["config.read.010", "config.read.010-b"] {
+        let r = common::run(id);
+        r.expect_run_failed(&[
+            "org.springframework.beans.factory.BeanDefinitionStoreException: Failed to parse configuration class [ca.uhn.fhir.jpa.starter.Application]",
+        ]);
+        common::assert_as_real_application(&r);
+    }
+    for (id, like) in [
+        ("config.read.010-c", "config.gate.004"),
+        ("config.read.010-d", "config.gate.004-b"),
+    ] {
+        // Frevo does not fail on either read
+        let r = common::run(id);
+        for g in ["fhir-dstu2", "fhir-dstu3", "fhir-r4", "fhir-r4b", "fhir-r5"] {
+            r.expect_gate(g, false);
+        }
+        // HAPI's real Application fails as it does with the version alone (config.gate.004): a
+        // failure the configuration layer does not own, graded as config.oracle.001 grades
+        // application_failures
+        let h = common::hapi(id);
+        let theirs = if h["runner"] == json!("application") {
+            common::recorded_lines(id, "config_lines")
+        } else {
+            common::strings(&h["application"]["config_lines"])
+        };
+        assert_eq!(
+            theirs,
+            common::strings(&common::hapi(like)["application"]["config_lines"]),
+            "{id}: HAPI's real Application reads neither key"
+        );
+    }
+}

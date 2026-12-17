@@ -1,0 +1,2 @@
+JDK_JAVA_OPTIONS=-Dhapi.fhir.server_address="a
+JAVA_TOOL_OPTIONS=-Dhapi.fhir.default_page_size=6

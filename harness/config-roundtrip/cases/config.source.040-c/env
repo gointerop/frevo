@@ -1,0 +1,1 @@
+JDK_JAVA_OPTIONS=-Dloader.path=/x -Djava.class.path=/y

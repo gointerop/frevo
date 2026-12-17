@@ -1,0 +1,4 @@
+spring.profiles.active: ${x}
+---
+spring.config.activate.on-profile: q
+x: extra

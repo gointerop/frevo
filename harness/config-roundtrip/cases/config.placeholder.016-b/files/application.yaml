@@ -1,0 +1,2 @@
+spring.config.import: [x.yaml, "${a}"]
+a: ${a}

@@ -151,7 +151,7 @@ fn the_hapi_side_is_the_starters_own_classes_in_the_images_launcher() {
         listed, app_failures,
         "application_failures lists exactly the probe-passing cases the real Application does not start"
     );
-    assert_eq!((cases.len(), started, listed.len()), (453, 274, 66));
+    assert_eq!((cases.len(), started, listed.len()), (799, 425, 89));
     parity("config.oracle.001");
 }
 
@@ -279,8 +279,10 @@ fn nothing_is_normalised_but_set_order() {
 
 /// Scenarios with no configuration of their own: they are judged by inspection, by the
 /// comparator, or by the bench, not by a case.
-const NO_CASE: [&str; 9] = [
+const NO_CASE: [&str; 10] = [
     "config.source.001",
+    // source-derived: the recorded System.getenv() orders (src/sources/testdata/getenv-order.jsonl)
+    "config.env.015",
     "config.key.011",
     "config.oracle.002",
     "config.oracle.003",
@@ -304,7 +306,7 @@ fn the_case_corpus_covers_the_scenarios() {
         .filter_map(|l| l.split(']').next())
         .map(str::to_string)
         .collect();
-    assert_eq!(scenarios.len(), 232);
+    assert_eq!(scenarios.len(), 301);
     let mut tagged = BTreeSet::new();
     for id in common::all_case_ids() {
         for c in common::case(&id).covers {

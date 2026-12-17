@@ -241,7 +241,10 @@ def run_container(case: dict, image: str, timeout: int | None = None) -> dict:
     try:
         d: Path = case["dir"]
         if (d / "files").is_dir():
-            docker("cp", f"{d / 'files'}{os.sep}.", f"{cid}:/app/")
+            if any(ENCODED_COLON in p.name for p in (d / "files").rglob("*")):
+                docker("cp", "-", f"{cid}:/app/", input=decoded_tar(d / "files"))
+            else:
+                docker("cp", f"{d / 'files'}{os.sep}.", f"{cid}:/app/")
         if (d / "root").is_dir():
             docker("cp", f"{d / 'root'}{os.sep}.", f"{cid}:/")
         docker("start", cid)
@@ -296,6 +299,28 @@ def run_container(case: dict, image: str, timeout: int | None = None) -> dict:
         "config_lines": config_lines(out_lines) if exit_code not in (0, None) else [],
         "_system_properties": system_properties,
     }
+
+
+# A case file name may hold %3A for ':' (config.source.035), which NTFS cannot hold; such a case's
+# files/ are copied as a tar stream whose member names have ':' restored.
+ENCODED_COLON = "%3A"
+
+
+def decoded_tar(root: Path) -> bytes:
+    import tarfile
+    buf = io.BytesIO()
+    with tarfile.open(fileobj=buf, mode="w", format=tarfile.PAX_FORMAT) as tar:
+        for p in sorted(root.rglob("*")):
+            info = tarfile.TarInfo(p.relative_to(root).as_posix().replace(ENCODED_COLON, ":"))
+            info.mtime = 0
+            if p.is_dir():
+                info.type, info.mode = tarfile.DIRTYPE, 0o755
+                tar.addfile(info)
+            else:
+                data = p.read_bytes()
+                info.size, info.mode = len(data), 0o644
+                tar.addfile(info, io.BytesIO(data))
+    return buf.getvalue()
 
 
 class HostFailure(Exception):
@@ -358,7 +383,9 @@ def run_case(case: dict) -> dict:
 
 LOG_LINE = re.compile(
     r"^(?P<ts>\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d\.\d{3}(?:Z|[+-]\d\d:\d\d))\s+(?P<level>[A-Z]+) (?P<pid>\d*) --- "
-    r"(?P<app>\[[^\]]*\] )?\[(?P<thread>[^\]]*)\] (?P<logger>.{40}) : (?P<msg>.*)$")
+    r"(?P<app>(?:\[[^\]]*\] )*)\[(?P<thread>[^\]]*)\] (?P<logger>.{40}) : (?P<msg>.*)$")
+# The application-name and application-group fields (config.error.011) are each one bracketed
+# field before the thread; `app` holds all of them ("" when there is none).
 # A Java stack frame is tab-led only (review.md finding 2): `\tat ...`, `\t... N more`,
 # `\t... N common frames omitted` (one more tab per level of a suppressed exception).
 # Jackson's ` at [Source: REDACTED ...]` location line is led by a space: a message line, kept.
@@ -436,8 +463,8 @@ def strip_random(doc, paths: list[str]):
     doc = json.loads(json.dumps(doc))
     for p in paths:
         prefix, _, rest = p.partition(":")
-        if prefix == "reads":
-            doc["reads"][rest] = "<random>"
+        if prefix in ("reads", "gates"):
+            doc[prefix][rest] = "<random>"
             continue
         node = doc["properties"][prefix]
         keys = rest.split(".")

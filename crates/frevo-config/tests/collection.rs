@@ -79,3 +79,27 @@ fn collections_with_no_setter_still_bind() {
             json!(["Device.patient", "Observation.subject"]),
         );
 }
+
+// covers: config.collection.007
+#[test]
+fn a_map_entrys_fields_bind_from_every_source() {
+    parity("config.collection.007")
+        .expect("hapi.fhir.tester.home.name", json!("N"))
+        .expect(
+            "hapi.fhir.tester.home.server-address",
+            json!("http://localhost:8080/fhir"),
+        );
+    // an entry whose fields bind nothing is not added
+    parity("config.collection.007-b").expect("hapi.fhir.tester", Value::Null);
+    // a JSON {} at a map property is an empty map
+    parity("config.collection.007-c").expect("hapi.fhir.tester", json!({}));
+}
+
+// covers: config.collection.008
+#[test]
+fn empty_values_and_null_elements_in_lists() {
+    parity("config.collection.008").expect("hapi.fhir.logical-urls", json!([]));
+    parity("config.collection.008-b").expect_reason(
+        "The elements [hapi.fhir.searchprefetchthresholds[1],hapi.fhir.searchprefetchthresholds[2]] were left unbound.",
+    );
+}

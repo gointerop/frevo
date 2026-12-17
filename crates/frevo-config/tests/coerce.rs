@@ -366,3 +366,251 @@ fn an_out_of_range_ordinal_fails() {
         "failed to convert java.lang.Integer to ca.uhn.fhir.jpa.starter.AppProperties$BinaryStorageMode (caused by java.lang.ArrayIndexOutOfBoundsException: Index 7 out of bounds for length 2)",
     );
 }
+
+const PRIMITIVE_NULL: &str =
+    "java.lang.IllegalArgumentException: A null value cannot be assigned to a primitive type";
+
+// covers: config.coerce.028
+#[test]
+fn an_empty_value_for_a_primitive_property_fails() {
+    for (id, property, target) in [
+        ("config.coerce.028", "hapi.fhir.delete-enabled", "boolean"),
+        (
+            "config.coerce.028-b",
+            "hapi.fhir.cdshooks.enabled",
+            "boolean",
+        ),
+        (
+            "config.coerce.028-c",
+            "hapi.fhir.cr.cql.compiler.verify-only",
+            "boolean",
+        ),
+        (
+            "config.coerce.028-d",
+            "hapi.fhir.cr.terminology-server-client-settings.max-retry-count",
+            "int",
+        ),
+        (
+            "config.coerce.028-e",
+            "hapi.fhir.cr.terminology-server-client-settings.retry-interval-millis",
+            "long",
+        ),
+    ] {
+        bind_reason(
+            id,
+            property,
+            target,
+            "",
+            &format!("failed to convert java.lang.String to {target} (caused by {PRIMITIVE_NULL})"),
+        );
+    }
+    // a JSON [] is a java.util.ArrayList<?>
+    parity("config.coerce.028-f").expect_reason(&format!(
+        "failed to convert java.util.ArrayList<?> to boolean (caused by {PRIMITIVE_NULL})"
+    ));
+    // the setter's parameter type decides: Boolean setters keep their value on an empty value
+    parity("config.coerce.028-g");
+    bind_reason(
+        "config.coerce.028-h",
+        "hapi.fhir.mark-resources-for-reindexing-upon-search-parameter-change",
+        "java.lang.Boolean",
+        "maybe",
+        "failed to convert java.lang.String to java.lang.Boolean (caused by java.lang.IllegalArgumentException: Invalid boolean value 'maybe')",
+    );
+    parity("config.coerce.028-i");
+    parity("config.coerce.028-j")
+        .expect_reason(&format!("to boolean (caused by {PRIMITIVE_NULL})"));
+    // an empty byte[] text is an empty array, which starts (the record)
+    parity("config.coerce.028-k");
+}
+
+// covers: config.coerce.029
+#[test]
+fn blank_text_is_not_empty_for_numbers() {
+    for (id, target) in [
+        ("config.coerce.029", "java.lang.Integer"),
+        ("config.coerce.029-b", "java.lang.Long"),
+        ("config.coerce.029-c", "int"),
+    ] {
+        parity(id).expect_reason(&format!(
+            "failed to convert java.lang.String to {target} (caused by java.lang.NumberFormatException: For input string: \"\")"
+        ));
+    }
+    // Boolean, enum and Duration: blank is null and keeps the value
+    for id in [
+        "config.coerce.029-d",
+        "config.coerce.029-e",
+        "config.coerce.029-f",
+    ] {
+        parity(id);
+    }
+}
+
+// covers: config.coerce.030
+#[test]
+fn integer_text_java_whitespace_digits_and_hexadecimal() {
+    let dps = "hapi.fhir.default-page-size";
+    parity("config.coerce.030").expect(dps, json!(5));
+    parity("config.coerce.030-b").expect_reason("For input string: \"\u{a0}5\"");
+    parity("config.coerce.030-c").expect_reason("For input string: \"\u{2007}5\"");
+    parity("config.coerce.030-d").expect(dps, json!(50));
+    parity("config.coerce.030-e").expect(dps, json!(255));
+    parity("config.coerce.030-f").expect_reason("For input string: \"80000000\" under radix 16");
+    parity("config.coerce.030-g").expect_reason("Sign character in wrong position");
+    parity("config.coerce.030-h").expect_failure();
+    parity("config.coerce.030-i").expect(dps, json!(-5));
+}
+
+// covers: config.coerce.031
+#[test]
+fn no_number_converts_to_boolean() {
+    for (id, from, to) in [
+        ("config.coerce.031", "java.lang.Long", "java.lang.Boolean"),
+        (
+            "config.coerce.031-b",
+            "java.lang.Double",
+            "java.lang.Boolean",
+        ),
+        (
+            "config.coerce.031-c",
+            "java.math.BigInteger",
+            "java.lang.Boolean",
+        ),
+        ("config.coerce.031-d", "java.lang.Long", "boolean"),
+    ] {
+        parity(id).expect_reason(&format!(
+            "org.springframework.core.convert.ConverterNotFoundException: No converter found capable of converting from type [{from}] to type [{to}]"
+        ));
+    }
+}
+
+// covers: config.coerce.032
+#[test]
+fn numbers_to_integer_properties() {
+    parity("config.coerce.032").expect("hapi.fhir.default-page-size", json!(0));
+    for (id, from) in [
+        ("config.coerce.032-b", "java.lang.Double"),
+        ("config.coerce.032-c", "java.lang.Double"),
+        ("config.coerce.032-e", "java.math.BigInteger"),
+        ("config.coerce.032-g", "java.lang.Double"),
+    ] {
+        parity(id).expect_reason(&format!(
+            "of type [{from}] to target class [java.lang.Integer]: overflow)"
+        ));
+    }
+    // a float bound to Long saturates silently
+    parity("config.coerce.032-d").expect(
+        "hapi.fhir.retain-cached-searches-mins",
+        json!(9223372036854775807_i64),
+    );
+    parity("config.coerce.032-f").expect_reason(
+        "of type [java.math.BigInteger] to target class [java.lang.Long]: overflow)",
+    );
+}
+
+// covers: config.coerce.033
+#[test]
+fn enum_conversion_details() {
+    let pm = "hapi.fhir.cr.cql.data.profile-mode";
+    for id in [
+        "config.coerce.033",
+        "config.coerce.033-b",
+        "config.coerce.033-c",
+    ] {
+        parity(id).expect(pm, json!("OFF"));
+    }
+    parity("config.coerce.033-d").expect_reason(
+        "No enum constant org.opencds.cqf.fhir.cql.engine.retrieve.RetrieveSettings.PROFILE_MODE.true",
+    );
+    // only a YAML Integer is an ordinal
+    parity("config.coerce.033-e").expect_reason(
+        "org.springframework.core.convert.ConverterNotFoundException: No converter found capable of converting from type [java.lang.Long] to type ",
+    );
+    parity("config.coerce.033-f").expect_reason(
+        "org.springframework.core.convert.ConverterNotFoundException: No converter found capable of converting from type [java.lang.Double] to type ",
+    );
+    parity("config.coerce.033-g").expect_reason("Index -1 out of bounds for length 3");
+    // the message quotes the trimmed value
+    let h = parity("config.coerce.033-h");
+    h.expect_reason(".bogus)");
+    h.expect_no_text(". bogus");
+}
+
+// covers: config.coerce.034
+#[test]
+fn empty_elements_of_a_converted_list() {
+    parity("config.coerce.034").expect("hapi.fhir.search-prefetch-thresholds", json!([1, null, 2]));
+    parity("config.coerce.034-b").expect(
+        "hapi.fhir.allowed-bundle-types",
+        json!(["DOCUMENT", null, "MESSAGE"]),
+    );
+    parity("config.coerce.034-c").expect_reason(&format!(
+        "failed to convert java.lang.String to byte (caused by {PRIMITIVE_NULL})"
+    ));
+}
+
+// covers: config.coerce.035
+#[test]
+fn byte_array_text_uses_byte_value_of_and_byte_decode() {
+    parity("config.coerce.035").expect(
+        "hapi.fhir.implementation-guides.x.package-contents",
+        json!([127, 16]),
+    );
+    parity("config.coerce.035-b").expect_reason("Value out of range. Value:\"300\" Radix:10");
+    parity("config.coerce.035-c").expect_reason("Value 128 out of range from input 0x80");
+}
+
+// covers: config.coerce.036
+#[test]
+fn duration_failures_report_the_root_cause() {
+    for (id, cause) in [
+        ("config.coerce.036", "Unknown unit 'x'"),
+        (
+            "config.coerce.036-b",
+            "java.time.format.DateTimeParseException: Text cannot be parsed to a Duration",
+        ),
+        (
+            "config.coerce.036-c",
+            "java.time.format.DateTimeParseException: Text cannot be parsed to a Duration",
+        ),
+        (
+            "config.coerce.036-d",
+            "java.lang.ArithmeticException: long overflow",
+        ),
+        (
+            "config.coerce.036-e",
+            "java.lang.ArithmeticException: long overflow",
+        ),
+        (
+            "config.coerce.036-f",
+            "Exceeds capacity of Duration: 9223372036854775808000000000",
+        ),
+        (
+            "config.coerce.036-g",
+            "java.lang.NumberFormatException: Error at index 18 in: \"99999999999999999999\"",
+        ),
+        ("config.coerce.036-i", "'1.5' is not a valid duration"),
+    ] {
+        parity(id).expect_reason(cause);
+    }
+    // a YAML integer is milliseconds
+    parity("config.coerce.036-h");
+}
+
+// covers: config.coerce.037
+#[test]
+fn values_that_are_neither_text_nor_numbers() {
+    parity("config.coerce.037").expect_reason(
+        "No converter found capable of converting from type [java.util.LinkedHashMap<?, ?>] to type [java.lang.String]",
+    );
+    // a JSON [] is "" as text, [] as a collection and null otherwise
+    parity("config.coerce.037-b").expect("hapi.fhir.server-address", json!(""));
+    parity("config.coerce.037-c").expect("hapi.fhir.supported-resource-types", json!([]));
+    parity("config.coerce.037-d").expect("hapi.fhir.default-page-size", json!(20));
+    // !!binary as a number: its first byte; !!timestamp as a Long: its epoch milliseconds
+    parity("config.coerce.037-e").expect("hapi.fhir.default-page-size", json!(65));
+    parity("config.coerce.037-f").expect(
+        "hapi.fhir.retain-cached-searches-mins",
+        json!(1008385183100_i64),
+    );
+}

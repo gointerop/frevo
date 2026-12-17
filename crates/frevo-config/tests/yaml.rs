@@ -192,3 +192,197 @@ fn a_yaml_syntax_error_fails_to_start_with_its_position() {
         " in 'reader', line 5, column 33:",
     ]);
 }
+
+const SERVER: &str = "hapi.fhir.server-address";
+
+// covers: config.yaml.017
+// DEV-0038: SnakeYAML breaks lines at U+0085, U+2028 and U+2029 and cuts an error snippet at its
+// 1023-character reader window; Frevo scans the three characters by YAML 1.2's rules and cuts
+// the snippet only by the 75-character rule.
+#[test]
+fn residual_differences_from_snakeyamls_scanner() {
+    for (id, ch) in [
+        ("config.yaml.017", '\u{85}'),
+        ("config.yaml.017-b", '\u{2028}'),
+        ("config.yaml.017-c", '\u{2029}'),
+    ] {
+        let want = format!("a{ch}b");
+        common::run(id).expect(SERVER, json!(want));
+        // SnakeYAML breaks the line, so `b` is a key without `:` (DEV-0038 evidence)
+        let h = common::hapi(id);
+        assert_eq!(h["exit"], json!(1), "{id}: HAPI fails (DEV-0038 evidence)");
+        assert!(
+            common::recorded_lines(id, "config_lines")
+                .iter()
+                .any(|l| l == "could not find expected ':'"),
+            "{id}: DEV-0038 evidence"
+        );
+    }
+    // a syntax error past the reader window: the same failure, the snippet cut by 75 characters
+    let r = common::run("config.yaml.017-d");
+    r.expect_failure();
+    let theirs = recorded_chain("config.yaml.017-d");
+    let ours = r.chain();
+    // the snippet lines are indented; SnakeYAML's window cut leaves an empty one (DEV-0038)
+    let not_snippet = |v: &[String]| -> Vec<String> {
+        v.iter()
+            .filter(|l| !l.starts_with("    ") && !l.is_empty())
+            .cloned()
+            .collect()
+    };
+    assert_eq!(
+        not_snippet(&ours),
+        not_snippet(&theirs),
+        "the context, problem and mark lines are HAPI's"
+    );
+    let snippet: Vec<&String> = ours.iter().filter(|l| l.starts_with("    ")).collect();
+    assert!(!snippet.is_empty(), "the snippet is printed: {ours:#?}");
+    for l in snippet {
+        assert!(
+            l.chars().count() <= 4 + 75,
+            "a snippet line is cut by the 75-character rule: {l:?}"
+        );
+    }
+}
+
+/// The exception lines of a recorded run-failed output (after `Application run failed` and
+/// its blank line).
+fn recorded_chain(id: &str) -> Vec<String> {
+    let lines = common::recorded_lines(id, "config_lines");
+    let at = lines
+        .iter()
+        .position(|l| l.ends_with(": Application run failed"))
+        .unwrap_or_else(|| panic!("{id}: the record has no run-failed output"));
+    lines[at + 2..].to_vec()
+}
+
+const TAB_PROBLEM: &str =
+    "found character '\\t(TAB)' that cannot start any token. (Do not use \\t(TAB) for indentation)";
+
+// covers: config.yaml.018
+#[test]
+fn a_tab_where_snakeyaml_looks_for_the_next_token_is_refused() {
+    parity("config.yaml.018").expect_run_failed(&[
+        "while scanning for the next token",
+        TAB_PROBLEM,
+        " in 'reader', line 1, column 1:",
+    ]);
+    for id in [
+        "config.yaml.018-b",
+        "config.yaml.018-c",
+        "config.yaml.018-d",
+        "config.yaml.018-e",
+        "config.yaml.018-f",
+    ] {
+        parity(id).expect_run_failed(&["while scanning for the next token", TAB_PROBLEM]);
+    }
+    // inside or after a plain scalar, inside a quoted scalar, in a comment, in a block scalar
+    parity("config.yaml.018-g").expect(SERVER, json!("a\tb"));
+    parity("config.yaml.018-h").expect(SERVER, json!("a\tb"));
+    parity("config.yaml.018-i").expect("hapi.fhir.default-page-size", json!(3));
+    parity("config.yaml.018-j").expect(SERVER, json!("a\tb\n"));
+}
+
+// covers: config.yaml.019
+#[test]
+fn a_comment_directly_after_a_quoted_scalar_is_accepted() {
+    for id in ["config.yaml.019", "config.yaml.019-b"] {
+        parity(id).expect(SERVER, json!("a"));
+    }
+}
+
+// covers: config.yaml.020
+#[test]
+fn the_escape_slash_is_refused() {
+    parity("config.yaml.020").expect_run_failed(&[
+        "while scanning a double-quoted scalar",
+        " in 'reader', line 1, column 27:",
+        "found unknown escape character /(47)",
+        " in 'reader', line 1, column 30:",
+    ]);
+    // a tab after the backslash, which YAML 1.2 accepts, with a literal tab in the message
+    parity("config.yaml.020-b").expect_run_failed(&[
+        "while scanning a double-quoted scalar",
+        " in 'reader', line 1, column 27:",
+        "found unknown escape character \t(9)",
+        " in 'reader', line 1, column 30:",
+    ]);
+}
+
+// covers: config.yaml.021
+#[test]
+fn keys_of_an_inline_merge_source_are_origin_tracked() {
+    parity("config.yaml.021").expect("hapi.fhir.default-page-size", json!(1));
+    parity("config.yaml.021-b").expect("hapi.fhir.default-page-size", json!(2));
+    // with aliases: own keys win over merged ones, earlier sources over later ones
+    parity("config.yaml.021-c").expect("hapi.fhir.default-page-size", json!(2));
+    parity("config.yaml.021-d").expect("hapi.fhir.max-page-size", json!(1));
+    parity("config.yaml.021-e").expect_run_failed(&[
+        "expected a mapping or list of mappings for merging, but found scalar",
+    ]);
+    parity("config.yaml.021-f")
+        .expect_run_failed(&["expected a mapping for merging, but found sequence"]);
+}
+
+// covers: config.yaml.022
+#[test]
+fn a_mapping_inside_a_sequence_needs_text_keys() {
+    // the exact JVM texts (the module clause) are the record's: parity compares them
+    for (id, class) in [
+        ("config.yaml.022", "java.lang.Integer"),
+        ("config.yaml.022-b", "java.lang.Boolean"),
+    ] {
+        parity(id).expect_chain_line_starting(&format!(
+            "java.lang.ClassCastException: class {class} cannot be cast to class java.lang.String"
+        ));
+    }
+    parity("config.yaml.022-c").expect_chain_line_starting("java.lang.ClassCastException: class ");
+    parity("config.yaml.022-d").expect_chain_line_starting("java.lang.NullPointerException");
+}
+
+// covers: config.yaml.023
+#[test]
+fn empty_and_whitespace_only_keys_contribute_no_prefix() {
+    for id in ["config.yaml.023", "config.yaml.023-b"] {
+        parity(id).expect("hapi.fhir.max-page-size", json!(3));
+    }
+}
+
+// covers: config.yaml.024
+#[test]
+fn explicit_tags() {
+    // !!binary as text: its signed bytes joined with commas (config.coerce.037)
+    parity("config.yaml.024").expect(SERVER, json!("65,66,67"));
+    parity("config.yaml.024-b");
+    parity("config.yaml.024-c")
+        .expect("hapi.fhir.default-page-size", json!(3))
+        .expect("hapi.fhir.max-page-size", json!(4));
+    parity("config.yaml.024-d").expect("hapi.fhir.default-page-size", json!(3));
+    // !!timestamp as text: Date.toString() in the image's time zone
+    parity("config.yaml.024-e").expect(SERVER, json!("Sat Dec 15 02:59:43 GMT 2001"));
+    parity("config.yaml.024-f").expect_failure();
+    parity("config.yaml.024-g")
+        .expect_run_failed(&["could not determine a constructor for the tag !foo"]);
+    parity("config.yaml.024-h")
+        .expect_run_failed(&["Global tag is not allowed: tag:yaml.org,2002:foo"]);
+    // the non-specific tag ! resolves implicitly, even when quoted
+    assert_eq!(srt("config.yaml.024-i"), json!(["8", "8"]));
+}
+
+// covers: config.yaml.025
+#[test]
+fn nesting_deeper_than_50_fails() {
+    parity("config.yaml.025");
+    parity("config.yaml.025-c");
+    for id in ["config.yaml.025-b", "config.yaml.025-d"] {
+        let r = parity(id);
+        r.expect_failure();
+        assert!(
+            r.chain()
+                .iter()
+                .any(|l| l.ends_with("Nesting Depth exceeded max 50")),
+            "{id}: the exception message: {:#?}",
+            r.chain()
+        );
+    }
+}

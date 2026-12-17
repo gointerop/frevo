@@ -1,0 +1,2 @@
+--spring.config.on-not-found=fail
+--spring.config.import=nope.yaml

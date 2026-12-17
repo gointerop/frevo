@@ -1,0 +1,2 @@
+base: extra
+spring.config.import: ${base}.yaml

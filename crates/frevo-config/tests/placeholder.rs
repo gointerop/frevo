@@ -263,3 +263,185 @@ fn jvm_identity_properties_resolve_to_the_images_values() {
     assert_eq!(sp["java.class.path"], json!("/app/main.war"));
     r.expect("hapi.fhir.server-address", Value::String(expected));
 }
+
+const DPS: &str = "hapi.fhir.default-page-size";
+const IMPORT_LIST: &str =
+    "java.util.List<org.springframework.boot.context.config.ConfigDataLocation>";
+
+// covers: config.placeholder.014
+#[test]
+fn placeholders_in_spring_config_and_spring_profiles_values() {
+    parity("config.placeholder.014").expect("hapi.fhir.max-page-size", json!(7));
+    parity("config.placeholder.014-b").expect(DPS, json!(5));
+    let c = parity("config.placeholder.014-c");
+    assert_eq!(c.active(), ["q"]);
+    c.expect(DPS, json!(5));
+    // the initial import resolves against the sources present before any file is read
+    parity("config.placeholder.014-d").expect("hapi.fhir.max-page-size", json!(2147483647));
+}
+
+// covers: config.placeholder.015
+#[test]
+fn a_placeholder_resolved_from_a_document_that_is_not_active_fails() {
+    let inactive = |l: &String| {
+        l.starts_with(
+            "org.springframework.boot.context.config.InactiveConfigDataAccessException: Inactive property source '",
+        ) && l.contains("cannot contain property 'x' [origin: ")
+    };
+    for id in ["config.placeholder.015", "config.placeholder.015-b"] {
+        let r = parity(id);
+        r.expect_analysis(
+            &format!("Failed to bind properties under 'spring.config.import' to {IMPORT_LIST}:"),
+            &[],
+        );
+        assert!(
+            r.failure_lines().iter().any(|l| l
+                .strip_prefix("    Reason: ")
+                .is_some_and(|x| inactive(&x.to_string()))),
+            "{id}: the Reason: line\n{}",
+            r.stdout
+        );
+    }
+    // for spring.main.cloud-platform and the profile properties it is unwrapped
+    for id in ["config.placeholder.015-c", "config.placeholder.015-d"] {
+        let r = parity(id);
+        r.expect_failure();
+        assert!(r.chain().iter().any(inactive), "{id}: {:#?}", r.chain());
+    }
+}
+
+// covers: config.placeholder.016
+#[test]
+fn circular_references_and_bad_random_ranges_in_configuration_data_values() {
+    parity("config.placeholder.016")
+        .expect_analysis(
+            &format!("Failed to bind properties under 'spring.config.import' to {IMPORT_LIST}:"),
+            &[],
+        )
+        .expect_reason("Circular placeholder reference 'a'");
+    parity("config.placeholder.016-b")
+        .expect_analysis(
+            "Failed to bind properties under 'spring.config.import[1]' to org.springframework.boot.context.config.ConfigDataLocation:",
+            &[],
+        )
+        .expect_reason("Circular placeholder reference 'a'");
+    parity("config.placeholder.016-c")
+        .expect_text("Failed to bind properties under 'spring.profiles.active' to ")
+        .expect_reason("Bound must be positive.");
+    parity("config.placeholder.016-d").expect_chain_line_starting("java.lang.StackOverflowError");
+}
+
+// covers: config.placeholder.017
+#[test]
+fn the_environments_own_reads_resolve_strictly() {
+    // The scenario says these fail with a PlaceholderResolutionException. HAPI's record does not
+    // (tasks/blockers.md, task 27 findings, item 6): the profile lists keep the placeholder text,
+    // which fails profile validation when it is on and is the profile name when it is off, and
+    // spring.main.cloud-platform: ${nope} starts. The test follows the record.
+    for (id, list) in [
+        ("config.placeholder.017", "active"),
+        ("config.placeholder.017-b", "default"),
+        ("config.placeholder.017-d", "active"),
+        ("config.placeholder.017-e", "active"),
+    ] {
+        let value = if id.ends_with("-d") {
+            "${my-profile}"
+        } else if id.ends_with("-e") {
+            "${myProfile}"
+        } else {
+            "${nope}"
+        };
+        parity(id).expect_analysis(
+            &format!(
+                "Failed to bind properties under 'spring.profiles.{list}' to java.util.Set<java.lang.String>:"
+            ),
+            &[&format!(
+                "    Reason: java.lang.IllegalStateException: Profile '{value}' must contain a letter, digit or allowed char ('-', '_', '.', '+', '@')"
+            )],
+        );
+    }
+    parity("config.placeholder.017-c");
+    assert_eq!(parity("config.placeholder.017-f").active(), ["${nope}"]);
+    assert_eq!(
+        parity("config.placeholder.017-g").default_profiles(),
+        ["${nope}"]
+    );
+    assert_eq!(
+        parity("config.placeholder.017-h").active(),
+        ["${my-profile}"]
+    );
+    assert_eq!(
+        parity("config.placeholder.017-i").active(),
+        ["${myProfile}"]
+    );
+}
+
+// covers: config.placeholder.018
+#[test]
+fn the_escape_character_system_property() {
+    // strict resolution (the named reads) escapes with %, the binder still with \
+    parity("config.placeholder.018")
+        .expect_read("hapi.fhir.custom_content_path", json!("${x}"))
+        .expect_read("hapi.fhir.app_content_path", json!("\\v"))
+        .expect("hapi.fhir.custom-content-path", json!("%v"))
+        .expect("hapi.fhir.app-content-path", json!("${x}"));
+    // an empty value disables escaping
+    parity("config.placeholder.018-b")
+        .expect_read("hapi.fhir.custom_content_path", json!("\\v"))
+        .expect("hapi.fhir.custom-content-path", json!("${x}"));
+    parity("config.placeholder.018-c").expect_failure().expect_text(
+        "java.lang.IllegalArgumentException: Value [ab] for property [spring.placeholder.escapeCharacter.default] must be a single character or an empty string",
+    );
+}
+
+// covers: config.placeholder.019
+#[test]
+fn random_ranges_and_names() {
+    // [1, 2): always 1
+    parity("config.placeholder.019").expect(DPS, json!(1));
+    parity("config.placeholder.019-g").expect(DPS, json!(1));
+    for (id, cause) in [
+        (
+            "config.placeholder.019-b",
+            "java.lang.NumberFormatException: For input string: \" 6\"",
+        ),
+        (
+            "config.placeholder.019-c",
+            "java.lang.IllegalStateException: Bound must be positive.",
+        ),
+        (
+            "config.placeholder.019-d",
+            "Lower bound must be less than upper bound.",
+        ),
+        (
+            "config.placeholder.019-e",
+            "java.lang.ArrayIndexOutOfBoundsException: Index 0 out of bounds for length 0",
+        ),
+        (
+            "config.placeholder.019-f",
+            "java.lang.NumberFormatException: For input string: \"ge\"",
+        ),
+    ] {
+        parity(id)
+            .expect_text(
+                "Failed to bind properties under 'hapi.fhir.default-page-size' to java.lang.Integer:",
+            )
+            .expect_reason(cause);
+    }
+    let hex = regex::Regex::new("^[0-9a-f]{32}$").unwrap();
+    for id in ["config.placeholder.019-h", "config.placeholder.019-i"] {
+        let r = parity(id);
+        let v = r.get("hapi.fhir.server-address");
+        assert!(
+            v.as_str().is_some_and(|s| hex.is_match(s)),
+            "{id}: 32 lower-case hexadecimal digits, got {v}"
+        );
+    }
+}
+
+// covers: config.placeholder.020
+#[test]
+fn only_text_is_resolved() {
+    parity("config.placeholder.020").expect("hapi.fhir.server-address", json!("x5"));
+    parity("config.placeholder.020-b").expect("hapi.fhir.server-address", json!("xtrue"));
+}

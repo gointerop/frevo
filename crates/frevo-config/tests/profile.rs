@@ -223,3 +223,243 @@ fn include_and_default_are_invalid_in_a_profile_specific_file_group_is_not() {
     }
     assert_eq!(parity("config.profile.018-c").active(), ["q"]);
 }
+
+const DPS: &str = "hapi.fhir.default-page-size";
+
+// covers: config.profile.014
+// DEV-0031: a document for a real platform never applies, whatever is detected or set in
+// spring.main.cloud-platform; HAPI applies it when told or when it detects the platform.
+#[test]
+fn on_cloud_platform_documents_never_activate_whatever_is_set() {
+    for id in [
+        "config.profile.014-b",
+        "config.profile.014-c",
+        "config.profile.014-d",
+    ] {
+        run(id)
+            .expect(DPS, json!(20))
+            .expect("hapi.fhir.max-page-size", json!(1));
+        assert_eq!(
+            common::hapi(id)["document"]["properties"]["hapi.fhir"]["default-page-size"],
+            json!(7),
+            "{id}: HAPI applies the document (DEV-0031 evidence)"
+        );
+    }
+}
+
+// covers: config.profile.019
+#[test]
+fn on_cloud_platform_none_applies_when_no_platform_is_detected() {
+    for (suffix, applies) in [
+        ("", true),
+        ("-b", true),  // any case
+        ("-c", false), // VCAP_APPLICATION
+        ("-d", false), // VCAP_SERVICES
+        ("-e", false), // DYNO
+        ("-f", false), // HC_LANDSCAPE
+        ("-g", false), // NOMAD_ALLOC_ID
+        ("-h", false), // KUBERNETES_SERVICE_HOST and _PORT
+        ("-i", false), // <X>_SERVICE_HOST and _PORT
+        ("-j", false), // the four WEBSITE_* variables
+        ("-k", true),  // three of them
+        ("-l", false), // --DYNO=1: every initial source
+        ("-m", false), // -DDYNO=1 in JAVA_TOOL_OPTIONS
+        ("-n", true),  // Kubernetes, spring.main.cloud-platform: none in a plain document
+        ("-o", false), // Kubernetes, kubernetes there
+        ("-p", false), // Kubernetes, --spring.main.cloud-platform=kubernetes
+        ("-q", true),  // Kubernetes, --spring.main.cloud-platform=foo: detection off
+        ("-r", false), // Kubernetes, foo in ./application.yaml: still detected
+        ("-s", true),  // Kubernetes, --spring.main.cloud-platform=none
+        ("-t", true),  // KUBERNETES_SERVICE_HOST alone
+        ("-u", true),  // the Kubernetes check reads the environment only
+    ] {
+        let id = format!("config.profile.019{suffix}");
+        parity(&id)
+            .expect(DPS, json!(if applies { 7 } else { 20 }))
+            .expect("hapi.fhir.max-page-size", json!(1));
+    }
+}
+
+// covers: config.profile.020
+#[test]
+fn invalid_on_cloud_platform_and_spring_profiles_validate_values() {
+    let t = "org.springframework.boot.cloud.CloudPlatform";
+    parity("config.profile.020").expect_analysis(
+        &format!("Failed to bind properties under 'spring.config.activate.on-cloud-platform' to {t}:"),
+        &[
+            "    Value: \"k8s\"",
+            &format!(
+                "    Reason: failed to convert java.lang.String to {t} (caused by java.lang.IllegalArgumentException: No enum constant {t}.k8s)"
+            ),
+            "    AZURE_APP_SERVICE",
+            "    CLOUD_FOUNDRY",
+            "    HEROKU",
+            "    KUBERNETES",
+            "    NOMAD",
+            "    NONE",
+            "    SAP",
+        ],
+    );
+    // Cloud-Foundry matches CLOUD_FOUNDRY leniently; no platform is detected
+    parity("config.profile.020-b").expect(DPS, json!(20));
+    parity("config.profile.020-c").expect_analysis(
+        "Failed to bind properties under 'spring.profiles.validate' to java.lang.Boolean:",
+        &[
+            "    Value: \"maybe\"",
+            "    Reason: failed to convert java.lang.String to java.lang.Boolean (caused by java.lang.IllegalArgumentException: Invalid boolean value 'maybe')",
+        ],
+    );
+    for id in ["config.profile.020-d", "config.profile.020-e"] {
+        assert_eq!(parity(id).active(), ["-x"], "{id}: validation is off");
+    }
+    // Reason: after placeholder resolution; Value: the raw value
+    parity("config.profile.020-f").expect_analysis(
+        "Failed to bind properties under 'spring.profiles.validate' to java.lang.Boolean:",
+        &[
+            "    Value: \"${V}\"",
+            "    Reason: failed to convert java.lang.String to java.lang.Boolean (caused by java.lang.IllegalArgumentException: Invalid boolean value 'maybe')",
+        ],
+    );
+    // blank is unset: validation stays on
+    parity("config.profile.020-g").expect_failure();
+}
+
+// covers: config.profile.021
+#[test]
+fn profile_properties_in_documents_that_are_not_active() {
+    assert_eq!(parity("config.profile.021").active(), ["r"]);
+    for (id, name) in [
+        ("config.profile.021-b", "spring.main.cloud-platform"),
+        ("config.profile.021-c", "spring.profiles.validate"),
+        ("config.profile.021-d", "spring.profiles.include"),
+        ("config.profile.021-e", "spring.profiles.include[0]"),
+    ] {
+        let r = parity(id);
+        r.expect_failure();
+        let first = r.chain().first().cloned().unwrap_or_default();
+        assert!(
+            first.starts_with(
+                "org.springframework.boot.context.config.InactiveConfigDataAccessException: Inactive property source '"
+            ) && first.contains(&format!("cannot contain property '{name}' [origin: ")),
+            "{id}: the exception line: {first}"
+        );
+    }
+}
+
+// covers: config.profile.022
+#[test]
+fn malformed_profile_expressions() {
+    parity("config.profile.022").expect_run_failed(&[
+        "java.lang.IllegalArgumentException: Malformed profile expression [a & b | c]",
+    ]);
+    parity("config.profile.022-b").expect_run_failed(&[
+        "java.lang.IllegalArgumentException: Malformed profile expression [()]",
+    ]);
+    parity("config.profile.022-c").expect_run_failed(&[
+        // the scenario quotes `[ ]`; HAPI's record prints the trimmed `[]` (tasks/blockers.md,
+        // task 27 findings, item 7)
+        "java.lang.IllegalArgumentException: Invalid profile expression []: must contain text",
+    ]);
+    // (a)(b) means a | b, and a trailing `a &` means a
+    parity("config.profile.022-d").expect(DPS, json!(7));
+    parity("config.profile.022-e").expect(DPS, json!(7));
+    // a document whose cloud-platform condition fails is not parsed
+    parity("config.profile.022-f").expect(DPS, json!(20));
+    // every expression of a document is parsed before any is matched
+    parity("config.profile.022-g").expect_run_failed(&[
+        "java.lang.IllegalArgumentException: Malformed profile expression [a & b | c]",
+    ]);
+}
+
+// covers: config.profile.023
+#[test]
+fn includes_come_from_every_document_each_validated_by_its_own_setting() {
+    let r = parity("config.profile.023");
+    let active = r.active();
+    assert!(
+        active.contains(&"a".to_string()) && active.contains(&"b".to_string()),
+        "both includes are added: {active:?}"
+    );
+    r.expect(DPS, json!(5))
+        .expect("hapi.fhir.max-page-size", json!(6));
+    parity("config.profile.023-b").expect_analysis(
+        "Failed to bind properties under 'spring.profiles.include' to java.util.List<java.lang.String>:",
+        &[],
+    );
+    // The scenario says an include its own document exempts fails the combined validation. HAPI's
+    // record starts with `-x` active (tasks/blockers.md, task 27 findings, item 8): the test
+    // follows the record
+    assert_eq!(parity("config.profile.023-c").active(), ["-x"]);
+}
+
+// covers: config.profile.024
+#[test]
+fn an_invalid_element_of_an_indexed_profile_list() {
+    parity("config.profile.024").expect_analysis(
+        "Failed to bind properties under 'spring.profiles.active[1]' to java.lang.String:",
+        &[
+            "    Property: spring.profiles.active[1]",
+            "    Reason: java.lang.IllegalStateException: Profile '-x' must start and end with a letter or digit",
+        ],
+    );
+}
+
+// covers: config.profile.025
+#[test]
+fn the_environment_refuses_empty_and_negated_names() {
+    for id in ["config.profile.025", "config.profile.025-b"] {
+        parity(id).expect_run_failed(&[
+            "java.lang.IllegalArgumentException: Invalid profile []: must contain text",
+        ]);
+    }
+    parity("config.profile.025-c").expect_run_failed(&[
+        "java.lang.IllegalArgumentException: Invalid profile [!x]: must not begin with ! operator",
+    ]);
+    // a missing mandatory location is reported first
+    parity("config.profile.025-d")
+        .expect_failure()
+        .expect_no_text("Invalid profile");
+    // default profiles before active ones
+    parity("config.profile.025-e")
+        .expect_run_failed(&[
+            "java.lang.IllegalArgumentException: Invalid profile [!y]: must not begin with ! operator",
+        ])
+        .expect_no_text("[!x]");
+}
+
+// covers: config.profile.026
+#[test]
+fn group_expansion() {
+    // the members come from the highest-ranked source that names the group
+    let r = parity("config.profile.026");
+    let active = r.active();
+    assert!(
+        active.contains(&"b".to_string()) && !active.contains(&"a".to_string()),
+        "{active:?}"
+    );
+    r.expect(DPS, json!(20))
+        .expect("hapi.fhir.max-page-size", json!(6));
+    // recursive, depth first, each name once
+    let b = parity("config.profile.026-b").active();
+    for p in ["g", "a", "h", "b"] {
+        assert_eq!(b.iter().filter(|x| *x == p).count(), 1, "{p} once in {b:?}");
+    }
+    // the default profiles are expanded too
+    parity("config.profile.026-c").expect("hapi.fhir.server-address", json!("dx"));
+    parity("config.profile.026-d").expect_analysis(
+        "Failed to bind properties under 'spring.profiles.group' to org.springframework.util.MultiValueMap<java.lang.String, java.lang.String>:",
+        &[
+            "    Reason: org.springframework.core.convert.ConverterNotFoundException: No converter found capable of converting from type [java.lang.String] to type [org.springframework.util.MultiValueMap<java.lang.String, java.lang.String>]",
+        ],
+    );
+}
+
+// covers: config.profile.027
+#[test]
+fn profile_name_characters_are_java_letters_and_digits() {
+    assert_eq!(parity("config.profile.027").active(), ["pr\u{fc}fung"]);
+    assert_eq!(parity("config.profile.027-b").active(), ["\u{665}"]);
+    parity("config.profile.027-c").expect_failure().expect_text(
+        "Profile 'a\u{1F600}' must contain a letter, digit or allowed char ('-', '_', '.', '+', '@')",
+    );
+}

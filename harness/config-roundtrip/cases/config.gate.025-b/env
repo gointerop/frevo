@@ -1,0 +1,1 @@
+SPRING_APPLICATION_JSON={"hapi":{"fhir":{"mdm_enabled":null,"custom_content_path":null,"app_content_path":null}}}

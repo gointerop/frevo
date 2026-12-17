@@ -119,9 +119,12 @@ public class ConfigRoundtrip {
 			doc.put("reads", reads);
 			doc.put("gates", new LinkedHashMap<>(GateEvaluator.GATES));
 
+			// Properties.getProperty, not System.getProperty, which refuses the empty name that
+			// a -D=v token defines (config.source.040, config.env.016)
 			Map<String, Object> sys = new TreeMap<>();
-			for (String n : System.getProperties().stringPropertyNames()) {
-				sys.put(n, System.getProperty(n));
+			java.util.Properties all = System.getProperties();
+			for (String n : all.stringPropertyNames()) {
+				sys.put(n, all.getProperty(n));
 			}
 
 			Files.createDirectories(OUT);

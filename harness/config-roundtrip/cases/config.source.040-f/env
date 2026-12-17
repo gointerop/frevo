@@ -1,0 +1,1 @@
+JAVA_TOOL_OPTIONS=-Dhapi.fhir.server_address=a-Dhapi.fhir.custom_content_path=b-Dhapi.fhir.app_content_path=c

@@ -13,7 +13,7 @@ effective-configuration document, or fail the same way.
 | `src/main/java/dev/frevo/harness/config/Schema.java` | prints the bean-property schema of the image's classes (`run.py schema`); `schema.tsv` is its committed output, read by `make_cases.py` |
 | `loader.properties` | `loader.main` for the image's `PropertiesLauncher` (read from its home directory, `/app`; not a system property) |
 | `make_cases.py` | writes `cases/`; edit it, not the case directories |
-| `cases/<id>/` | one case: `case.yaml` (`covers:` tags), `files/` (into the working directory `/app`), `root/` (absolute paths), `env`, `args` |
+| `cases/<id>/` | one case: `case.yaml` (`covers:` tags), `files/` (into the working directory `/app`), `root/` (absolute paths), `env`, `args`; a `%3A` in a name under `files/` stands for `:`, which NTFS refuses (config.source.035): `run.py` copies such files through a tar stream with the decoded name, and the test harness decodes it too |
 | `packaged/` | the three `application*.yaml` files exactly as `main.war!/WEB-INF/classes/` holds them (config.source.001); Apache-2.0, from `hapi-fhir-jpaserver-starter@377e6eba` after Maven resource filtering, unmodified |
 | `run.py` | `inspect`, `build`, `record`, `self-test`, `schema`, `case <id>` |
 | `hapi-8.12.0-results.json` | the record the Rust tests compare against (`crates/frevo-config/tests/`); written only by `run.py record` |
@@ -109,7 +109,8 @@ same case with a cleared environment plus the case's variables, in
 `FREVO_CONFIG_TEST_ROOT=<tmp>/root` so absolute paths resolve there (a test
 seam; see `tasks/blockers.md`). Comparison: config.oracle.004 for documents
 (sets sorted, member order ignored, `random:`/`process:` paths compared by
-shape), config.oracle.003 for failures (the masked config-related lines).
+shape; a `random:` path may also name a read, `reads:<key>`, or a gate,
+`gates:<gate>`, which is then compared as a value of its type: config.read.009), config.oracle.003 for failures (the masked config-related lines).
 
 ## Host-dependent values in the record
 

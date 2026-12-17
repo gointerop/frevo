@@ -16,7 +16,7 @@ Each case directory holds:
 
 case.yaml keys other than covers:
     random:     <bean prefix>:<path> or reads:<read name>[, ...] values that are random by design
-                (config.placeholder.010);
+                (config.placeholder.010), or gates:<gate name> (config.read.009);
                 compared by shape, not value
     process:    <bean prefix>:<path> values that depend on the process (PID, user, working directory;
                 config.placeholder.012)
@@ -642,7 +642,7 @@ case("config.error.010", ["config.error.010", "config.key.012"],
 # config.error.008, owed by tasks.md task 2 (review.md, fifth review): a binding failure in
 # each of the other properties beans, which the record did not have.
 # CrProperties (prefix hapi.fhir.cr): a gate key, and a key no gate reads.
-case("config.error.008-cr", "config.error.008", files=app("hapi.fhir.cr.enabled: maybe\n"))
+case("config.error.008-cr", ["config.error.008", "config.error.013"], files=app("hapi.fhir.cr.enabled: maybe\n"))
 case("config.error.008-cr-b", "config.error.008",
      files=app("hapi.fhir.cr.terminology_server_client_settings.max_retry_count: abc\n"))
 # CareGapsProperties (prefix hapi.fhir.cr.caregaps) has String members only: a circular
@@ -655,7 +655,7 @@ case("config.error.008-compiler", "config.error.008", files=app("hapi.fhir.cr.cq
 case("config.error.008-compiler-b", "config.error.008",
      files=app("hapi.fhir.cr.cql.compiler.error_severity_level: Bogus\n"))
 # CdsHooksProperties (prefix hapi.fhir.cdshooks): the gate key, and the String member.
-case("config.error.008-cdshooks", "config.error.008", files=app("hapi.fhir.cdshooks.enabled: maybe\n"))
+case("config.error.008-cdshooks", ["config.error.008", "config.error.013"], files=app("hapi.fhir.cdshooks.enabled: maybe\n"))
 case("config.error.008-cdshooks-b", "config.error.008",
      files=app("hapi.fhir.cdshooks.client_id_header_name: ${hapi.fhir.cdshooks.client_id_header_name}\n"))
 # Which failure surfaces first when one configuration has several (config.error.008's table).
@@ -985,6 +985,651 @@ def generate_all_keys():
     case("all-keys-kebab.yaml", "config.key.007", files={"application.yaml": k})
     case("all-keys.env", "config.key.006", env=e)
 
+
+# ==========================================================================================
+# Phase E (tasks.md task 27; task 32's config.read.009 and .010): the behaviour specified after
+# implementation (revision of 2026-12-16). One block per scenario, variants suffixed -b, -c, ...
+# A file name may hold %3A for ':' (config.source.035): NTFS cannot hold the name, so run.py and
+# tests/common/mod.rs decode it when they copy the case's files.
+# ==========================================================================================
+
+# config.dump.007 (DEV-0035): logging settings. Each case names its base, the same configuration
+# without the logging settings, in its note; the test compares Frevo's output with the base's.
+case("config.dump.007", "config.dump.007", args=["--spring.config.location=file:./x.yaml"],
+     files={"x.yaml": "x: 1\nlogging.level.root: off\n"}, deviation="DEV-0035", note="base config.gate.005")
+case("config.dump.007-b", "config.dump.007",
+     files=app("hapi.fhir.default_page_size: abc\nlogging.pattern.console: \"%m%n\"\n"),
+     deviation="DEV-0035", note="base config.dump.006")
+case("config.dump.007-c", "config.dump.007", files=app("hapi.fhir.default_page_size: abc\n"), args=["--debug"],
+     deviation="DEV-0035", note="base config.dump.006")
+case("config.dump.007-d", "config.dump.007", files=app("hapi.fhir.default_page_size: abc\ndebug: true\n"),
+     deviation="DEV-0035", note="base config.dump.006")
+case("config.dump.007-e", "config.dump.007", files=app("hapi.fhir.default_page_size: abc\n"),
+     env=env(JAVA_TOOL_OPTIONS="-DCONSOLE_LOG_PATTERN=%m%n -DLOG_LEVEL_PATTERN=%p"),
+     deviation="DEV-0035", note="base config.dump.006")
+case("config.dump.007-f", "config.dump.007", files=app("logging.level.root: bogus\n"),
+     deviation="DEV-0035", note="base config.source.002")
+case("config.dump.007-g", "config.dump.007", files=app("logging.config: classpath:nope.xml\n"),
+     deviation="DEV-0035", note="base config.source.002")
+case("config.dump.007-h", "config.dump.007", files=app(
+    "hapi.fhir.default_page_size: abc\n"
+    "logging.threshold.console: \"OFF\"\n"
+    "logging.charset.console: US-ASCII\n"
+    "logging.pattern.level: \"%p %p\"\n"
+    "logging.pattern.dateformat: \"HH:mm\"\n"
+    "logging.pattern.correlation: \"[c] \"\n"
+    "logging.level.ca.uhn: debug\n"), deviation="DEV-0035", note="base config.dump.006")
+
+# config.source.031 (DEV-0034): URL locations other than file: and classpath:.
+for suffix, loc in [("", "http://host/a.yaml"), ("-b", "optional:http://host/a.yaml"), ("-c", "https://host/a.yaml"),
+                    ("-d", "jar:file:/app/x.jar!/a.yaml"), ("-e", "ftp://host/a.yaml"),
+                    ("-f", "nested:/app/x.jar/!a.yaml")]:
+    case(f"config.source.031{suffix}", "config.source.031", args=[f"--spring.config.import={loc}"], deviation="DEV-0034")
+
+# config.source.032: env: locations.
+case("config.source.032", "config.source.032", env=env(SPRING_CONFIG_IMPORT="env:EXTRA", EXTRA="hapi.fhir.default_page_size=5"))
+case("config.source.032-b", "config.source.032",
+     env=env(SPRING_CONFIG_IMPORT="env:EXTRA[.yaml]", EXTRA="hapi.fhir.default_page_size: 6"))
+case("config.source.032-c", "config.source.032", env=env(SPRING_CONFIG_IMPORT="env:EXTRA"))
+case("config.source.032-d", "config.source.032", env=env(SPRING_CONFIG_IMPORT="optional:env:EXTRA"))
+case("config.source.032-e", "config.source.032", env=env(SPRING_CONFIG_IMPORT="env:EXTRA[.txt]", EXTRA="x=1"))
+
+# config.source.033: spring.config.on-not-found.
+case("config.source.033", "config.source.033", args=["--spring.config.on-not-found=ignore", "--spring.config.import=nope.yaml"])
+case("config.source.033-b", "config.source.033",
+     args=["--spring.config.on-not-found=IGNORE", "--spring.config.additional-location=file:./nope/"])
+case("config.source.033-c", "config.source.033", args=["--spring.config.on-not-found=Ignore"],
+     files={"config/application.yaml": "spring.config.import: missing.yaml\nhapi.fhir.default_page_size: 3\n"})
+case("config.source.033-d", "config.source.033", args=["--spring.config.on-not-found=fail", "--spring.config.import=nope.yaml"])
+case("config.source.033-e", "config.source.033", args=["--spring.config.on-not-found=maybe"])
+
+# config.source.034: the extension is matched case-insensitively.
+case("config.source.034", "config.source.034", env=env(SPRING_CONFIG_IMPORT="x.YAML"),
+     files={"x.yaml": "hapi.fhir.default_page_size: 5\n"})
+case("config.source.034-b", "config.source.034", env=env(SPRING_CONFIG_IMPORT="conf/fooyaml"),
+     files={"conf/fo.yaml": "hapi.fhir.max_page_size: 7\n"})
+case("config.source.034-c", "config.source.034", env=env(SPRING_CONFIG_IMPORT="yaml"))
+
+# config.source.035: an unknown scheme is a relative file name (the file is ./foo:bar.yaml).
+case("config.source.035", "config.source.035", env=env(SPRING_CONFIG_IMPORT="foo:bar.yaml"),
+     files={"foo%3Abar.yaml": "hapi.fhir.max_page_size: 7\n"})
+
+# config.source.036: empty elements of a location list.
+case("config.source.036", "config.source.036", args=["--spring.config.location=a.yaml,"],
+     files={"a.yaml": "hapi.fhir.fhir_version: R4\n"})
+case("config.source.036-b", "config.source.036", files={
+    "application.yaml": "spring.config.import: \"a.yaml,\"\n", "a.yaml": "hapi.fhir.max_page_size: 7\n"})
+case("config.source.036-c", "config.source.036", args=["--spring.config.location="])
+
+# config.source.037: invalid and empty spring.config.name.
+case("config.source.037", "config.source.037", args=["--spring.config.name=a*"])
+case("config.source.037-b", "config.source.037", args=["--spring.config.name=", *R4],
+     files=app("hapi.fhir.default_page_size: 5\n"))
+
+# config.source.038: wildcard location rules.
+case("config.source.038", "config.source.038", args=["--spring.config.additional-location=file:./conf/*/"],
+     files={"conf/..x/application.yaml": "hapi.fhir.server_address: dotdot\n",
+            "conf/.hidden/application.yaml": "hapi.fhir.max_page_size: 12\n"})
+case("config.source.038-b", "config.source.038", args=["--spring.config.additional-location=file:./conf/*/"],
+     files={"conf/readme.txt": "no subdirectory\n"})
+case("config.source.038-c", "config.source.038", args=["--spring.config.additional-location=classpath*:/conf/"])
+case("config.source.038-d", "config.source.038", args=["--spring.config.additional-location=file:./conf/*x/"],
+     files={"conf/ax/application.yaml": "hapi.fhir.max_page_size: 12\n"})
+
+# config.source.039: the same resource named twice loads once.
+case("config.source.039", "config.source.039",
+     args=["--spring.config.location=file:./a.yaml,file:./b.yaml,file:./a.yaml", *R4],
+     files={"a.yaml": "hapi.fhir.default_page_size: 1\n", "b.yaml": "hapi.fhir.default_page_size: 2\n"})
+case("config.source.039-b", "config.source.039",
+     args=["--spring.config.location=classpath:/x.yaml,file:./y.yaml,file:/app/extra-classes/x.yaml", *R4],
+     files={"y.yaml": "hapi.fhir.default_page_size: 2\n"},
+     root={"app/extra-classes/x.yaml": "hapi.fhir.default_page_size: 9\n"})
+
+# config.source.040: _JAVA_OPTIONS and the option variables' edge cases.
+case("config.source.040", "config.source.040", env=env(
+    JAVA_TOOL_OPTIONS="-Dhapi.fhir.default_page_size=6", JDK_JAVA_OPTIONS="-Dhapi.fhir.default_page_size=9",
+    _JAVA_OPTIONS="-Dhapi.fhir.default_page_size=8"))
+case("config.source.040-b", "config.source.040", env=env(JAVA_TOOL_OPTIONS="-Dloader.path=/x -Djava.class.path=/y"),
+     files=app('hapi.fhir.server_address: "${loader.path}|${java.class.path}"\n'))
+case("config.source.040-c", "config.source.040", env=env(JDK_JAVA_OPTIONS="-Dloader.path=/x -Djava.class.path=/y"),
+     files=app('hapi.fhir.server_address: "${loader.path}|${java.class.path}"\n'))
+case("config.source.040-d", "config.source.040", env=env(JAVA_TOOL_OPTIONS="", JDK_JAVA_OPTIONS="", _JAVA_OPTIONS=""))
+case("config.source.040-e", ["config.source.040", "config.env.016"], env=env(JAVA_TOOL_OPTIONS="-D=v"))
+case("config.source.040-f", "config.source.040", env=env(
+    JAVA_TOOL_OPTIONS="-Dhapi.fhir.server_address=a\x0b-Dhapi.fhir.custom_content_path=b\x0c-Dhapi.fhir.app_content_path=c"))
+case("config.source.040-g", "config.source.040", env=env(JAVA_TOOL_OPTIONS='-Dhapi.fhir.server_address="a'))
+case("config.source.040-h", "config.source.040", env=env(_JAVA_OPTIONS='-Dhapi.fhir.server_address="a'))
+case("config.source.040-i", "config.source.040",
+     env=env(JDK_JAVA_OPTIONS='-Dhapi.fhir.server_address="a', JAVA_TOOL_OPTIONS="-Dhapi.fhir.default_page_size=6"))
+
+# config.source.041 (DEV-0031): .xml files reached through optional and directory locations.
+XML5 = ('<?xml version="1.0" encoding="UTF-8"?>\n<!DOCTYPE properties SYSTEM "http://java.sun.com/dtd/properties.dtd">\n'
+        '<properties>\n  <entry key="hapi.fhir.default_page_size">5</entry>\n</properties>\n')
+case("config.source.041", "config.source.041", files={"application.xml": XML5}, deviation="DEV-0031")
+case("config.source.041-b", "config.source.041", files={"config/application.xml": XML5}, deviation="DEV-0031")
+case("config.source.041-c", "config.source.041", files={"application-p.xml": XML5}, env=env(SPRING_PROFILES_ACTIVE="p"),
+     deviation="DEV-0031")
+case("config.source.041-d", "config.source.041", files={"x.xml": XML5}, env=env(SPRING_CONFIG_IMPORT="optional:x.xml"),
+     deviation="DEV-0031")
+case("config.source.041-e", "config.source.041", files={"conf/application.xml": XML5},
+     args=["--spring.config.location=file:./conf/", *R4], deviation="DEV-0031")
+
+# config.yaml.017 (DEV-0038): residual differences from SnakeYAML's scanner.
+for suffix, ch in [("", "\u0085"), ("-b", "\u2028"), ("-c", "\u2029")]:
+    case(f"config.yaml.017{suffix}", "config.yaml.017", files=app(f"hapi.fhir.server_address: a{ch}b\n"),
+         deviation="DEV-0038")
+case("config.yaml.017-d", "config.yaml.017",
+     files=app("hapi.fhir.supported_resource_types: [" + "Patient, " * 120 + "Observation}\n"), deviation="DEV-0038")
+
+# config.yaml.018: a tab where SnakeYAML looks for the next token.
+for suffix, text in [("", "\thapi.fhir.server_address: x\n"),
+                     ("-b", "hapi:\n\tfhir:\n\t\tserver_address: x\n"),
+                     ("-c", "hapi.fhir.server_address:\tx\n"),
+                     ("-d", "hapi.fhir.server_address: 'x'\t\n"),
+                     ("-e", "hapi.fhir.supported_resource_types: [\tPatient]\n"),
+                     ("-f", "x: {a: 1,\tb: 2}\n"),
+                     # accepted, as by SnakeYAML
+                     ("-g", "hapi.fhir.server_address: a\tb\t\n"),
+                     ("-h", "hapi.fhir.server_address: 'a\tb'\n"),
+                     ("-i", "# a\tcomment\nhapi.fhir.default_page_size: 3 #\tc\n"),
+                     ("-j", "hapi.fhir.server_address: |\n  a\tb\n")]:
+    case(f"config.yaml.018{suffix}", "config.yaml.018", files=app(text))
+
+# config.yaml.019: a comment directly after a quoted scalar.
+case("config.yaml.019", "config.yaml.019", files=app("hapi.fhir.server_address: 'a'#c\n"))
+case("config.yaml.019-b", "config.yaml.019", files=app('hapi.fhir.server_address: "a"#c\n'))
+
+# config.yaml.020: the escape \/ (and \<TAB>) is refused.
+case("config.yaml.020", "config.yaml.020", files=app('hapi.fhir.server_address: "a\\/b"\n'))
+case("config.yaml.020-b", "config.yaml.020", files=app('hapi.fhir.server_address: "a\\\tb"\n'))
+
+# config.yaml.021: keys of an inline merge source are origin-tracked.
+case("config.yaml.021", "config.yaml.021", files=app("hapi.fhir: {default_page_size: 2, <<: {default_page_size: 1}}\n"))
+case("config.yaml.021-b", "config.yaml.021", files=app("hapi.fhir: {<<: {default_page_size: 1}, default_page_size: 2}\n"))
+case("config.yaml.021-c", "config.yaml.021",
+     files=app("base: &b {default_page_size: 1}\nhapi.fhir: {<<: *b, default_page_size: 2}\n"))
+case("config.yaml.021-d", "config.yaml.021",
+     files=app("a: &a {max_page_size: 1}\nb: &b {max_page_size: 2}\nhapi.fhir: {<<: [*a, *b]}\n"))
+case("config.yaml.021-e", "config.yaml.021", files=app("hapi.fhir: {<<: x}\n"))
+case("config.yaml.021-f", "config.yaml.021", files=app("hapi.fhir: {<<: [[1]]}\n"))
+
+# config.yaml.022: a mapping inside a sequence needs text keys.
+case("config.yaml.022", "config.yaml.022", files=app("hapi.fhir.supported_resource_types: [{1: a}]\n"))
+case("config.yaml.022-b", "config.yaml.022", files=app("hapi.fhir.supported_resource_types: [{true: a}]\n"))
+case("config.yaml.022-c", "config.yaml.022", files=app("hapi.fhir.supported_resource_types: [{<<: {a: 1}}]\n"))
+case("config.yaml.022-d", "config.yaml.022", files=app("hapi.fhir.supported_resource_types: [{~: a}]\n"))
+
+# config.yaml.023: empty and whitespace-only keys contribute no prefix.
+case("config.yaml.023", "config.yaml.023", files=app('"": {hapi.fhir.max_page_size: 3}\n'))
+case("config.yaml.023-b", "config.yaml.023", files=app('" ": {hapi.fhir.max_page_size: 3}\n'))
+
+# config.yaml.024: explicit tags.
+case("config.yaml.024", ["config.yaml.024", "config.coerce.037"], files=app("hapi.fhir.server_address: !!binary QUJD\n"))
+case("config.yaml.024-b", "config.yaml.024", files=app("hapi.fhir.supported_resource_types: !!set {a, b}\n"))
+case("config.yaml.024-c", "config.yaml.024",
+     files=app("hapi.fhir: !!omap [{default_page_size: 3}, {max_page_size: 4}]\n"))
+case("config.yaml.024-d", "config.yaml.024", files=app("x: !!pairs [{a: 1}, {a: 2}]\nhapi.fhir.default_page_size: 3\n"))
+case("config.yaml.024-e", ["config.yaml.024", "config.coerce.037"],
+     files=app("hapi.fhir.server_address: !!timestamp 2001-12-14t21:59:43.10-05:00\n"))
+case("config.yaml.024-f", "config.yaml.024", files=app("hapi.fhir.server_address: !!timestamp nope\n"))
+case("config.yaml.024-g", "config.yaml.024", files=app("hapi.fhir.server_address: !foo x\n"))
+case("config.yaml.024-h", "config.yaml.024", files=app("hapi.fhir.server_address: !!foo x\n"))
+case("config.yaml.024-i", "config.yaml.024", files=app("hapi.fhir.supported_resource_types:\n- ! 010\n- ! '010'\n"))
+
+# config.yaml.025: nesting deeper than 50 fails.
+case("config.yaml.025", "config.yaml.025", files=app("[" * 51 + "]" * 51 + "\n"))
+case("config.yaml.025-b", "config.yaml.025", files=app("[" * 52 + "]" * 52 + "\n"))
+case("config.yaml.025-c", "config.yaml.025", files=app("{a: " * 50 + "1" + "}" * 50 + "\n"))
+case("config.yaml.025-d", "config.yaml.025", files=app("{a: " * 51 + "1" + "}" * 51 + "\n"))
+
+# config.properties.008: document separators and comment prefixes.
+P8H = "spring.config.activate.on-profile=p\nhapi.fhir.default_page_size=5\n"
+case("config.properties.008", "config.properties.008",
+     files={"application.properties": P8H + "! c\n#---\nhapi.fhir.max_page_size=7\n"})
+case("config.properties.008-b", "config.properties.008",
+     files={"application.properties": P8H + "! c\n!---\nhapi.fhir.max_page_size=7\n"})
+case("config.properties.008-c", "config.properties.008",
+     files={"application.properties": P8H + "  #---\n#----\n#--- x\n#--\nhapi.fhir.max_page_size=7\n"})
+case("config.properties.008-d", "config.properties.008",
+     files={"application.properties": "spring.config.activate.on-profile=p\n#---\n# c\nhapi.fhir.max_page_size=7\n"})
+case("config.properties.008-e", "config.properties.008",
+     files={"application.properties": "spring.config.activate.on-profile=p\n#--- \t\nhapi.fhir.max_page_size=7\n"})
+case("config.properties.008-f", "config.properties.008",
+     files={"application.properties": "spring.config.activate.on-profile=p\n# c\n#---\nhapi.fhir.max_page_size=7\n"})
+case("config.properties.008-g", "config.properties.008",
+     files={"application.properties": "hapi.fhir.default_page_size=5\n#---\n#---\nhapi.fhir.max_page_size=7\n"})
+
+# config.properties.009: a key ending [] expands to indexed elements.
+case("config.properties.009", "config.properties.009",
+     files={"application.properties": "hapi.fhir.supported_resource_types[]=Patient, Obs ,a\\,b,,\n"})
+case("config.properties.009-b", "config.properties.009",
+     files={"application.properties": "hapi.fhir.supported_resource_types[]=\n"})
+
+# config.properties.010: a properties file is read as ISO-8859-1.
+case("config.properties.010", "config.properties.010",
+     files={"application.properties": "hapi.fhir.server_address=café\n".encode("utf-8")})
+case("config.properties.010-b", "config.properties.010",
+     files={"application.properties": "hapi.fhir.server_address=café\n".encode("iso-8859-1")})
+
+# config.properties.011: a malformed \u escape.
+case("config.properties.011", "config.properties.011",
+     files={"application.properties": "hapi.fhir.server_address=\\u00g1\n"})
+case("config.properties.011-b", "config.properties.011", files={"application.properties": "a=\\u12\n"})
+case("config.properties.011-c", "config.properties.011",
+     files={"application.properties": "# \\uxyzw\nhapi.fhir.default_page_size=3\n"})
+case("config.properties.011-d", "config.properties.011",
+     files={"application.properties": "#  x \\uxyzw\nhapi.fhir.default_page_size=3\n"})
+
+# config.properties.012: origin columns follow Spring's count.
+case("config.properties.012", "config.properties.012",
+     files={"application.properties": "hapi.fhir.search_prefetch_thresholds[]=12,x\n"})
+case("config.properties.012-b", "config.properties.012",
+     files={"application.properties": "hapi.fhir.search_prefetch_thresholds[]=\\u0031\\u0032,\\x\n"})
+case("config.properties.012-c", ["config.properties.012", "config.coerce.028"],
+     files={"application.properties": "hapi.fhir.cr.cql.compiler.verify_only=\n"})
+case("config.properties.012-d", "config.properties.012",
+     files={"application.properties": "hapi.fhir.cr.cql.compiler.verify_only="})
+
+# config.profile.014, new clause (DEV-0031): whatever is detected or set in spring.main.cloud-platform.
+K8S_DOC = app("hapi.fhir.max_page_size: 1\n---\nspring.config.activate.on-cloud-platform: kubernetes\n"
+              "hapi.fhir.default_page_size: 7\n")
+case("config.profile.014-b", "config.profile.014", files=K8S_DOC, args=["--spring.main.cloud-platform=kubernetes"],
+     deviation="DEV-0031")
+case("config.profile.014-c", "config.profile.014", env=env(DYNO="1"), deviation="DEV-0031",
+     files=app("hapi.fhir.max_page_size: 1\n---\nspring.config.activate.on-cloud-platform: heroku\n"
+               "hapi.fhir.default_page_size: 7\n"))
+case("config.profile.014-d", "config.profile.014", deviation="DEV-0031",
+     files=app("spring.main.cloud-platform: kubernetes\nhapi.fhir.max_page_size: 1\n---\n"
+               "spring.config.activate.on-cloud-platform: kubernetes\nhapi.fhir.default_page_size: 7\n"))
+
+# config.profile.019: on-cloud-platform: none.
+NONE_BODY = "---\nspring.config.activate.on-cloud-platform: none\nhapi.fhir.default_page_size: 7\n"
+NONE_DOC = app("hapi.fhir.max_page_size: 1\n" + NONE_BODY)
+K8S = dict(KUBERNETES_SERVICE_HOST="10.0.0.1", KUBERNETES_SERVICE_PORT="443")
+WEBSITE = dict(WEBSITE_SITE_NAME="s", WEBSITE_INSTANCE_ID="i", WEBSITE_RESOURCE_GROUP="g", WEBSITE_SKU="k")
+for suffix, kw, files, args in [
+        ("", {}, NONE_DOC, []),
+        ("-b", {}, app("hapi.fhir.max_page_size: 1\n" + NONE_BODY.replace(": none", ": NONE")), []),
+        ("-c", dict(VCAP_APPLICATION="{}"), NONE_DOC, []),
+        ("-d", dict(VCAP_SERVICES="{}"), NONE_DOC, []),
+        ("-e", dict(DYNO="1"), NONE_DOC, []),
+        ("-f", dict(HC_LANDSCAPE="x"), NONE_DOC, []),
+        ("-g", dict(NOMAD_ALLOC_ID="x"), NONE_DOC, []),
+        ("-h", K8S, NONE_DOC, []),
+        ("-i", dict(FOO_SERVICE_HOST="10.0.0.2", FOO_SERVICE_PORT="80"), NONE_DOC, []),
+        ("-j", WEBSITE, NONE_DOC, []),
+        ("-k", {k: v for k, v in WEBSITE.items() if k != "WEBSITE_SKU"}, NONE_DOC, []),
+        ("-l", {}, NONE_DOC, ["--DYNO=1"]),
+        ("-m", dict(JAVA_TOOL_OPTIONS="-DDYNO=1"), NONE_DOC, []),
+        ("-n", K8S, app("spring.main.cloud-platform: none\nhapi.fhir.max_page_size: 1\n" + NONE_BODY), []),
+        ("-o", K8S, app("spring.main.cloud-platform: kubernetes\nhapi.fhir.max_page_size: 1\n" + NONE_BODY), []),
+        ("-p", K8S, NONE_DOC, ["--spring.main.cloud-platform=kubernetes"]),
+        ("-q", K8S, NONE_DOC, ["--spring.main.cloud-platform=foo"]),
+        ("-r", K8S, app("spring.main.cloud-platform: foo\nhapi.fhir.max_page_size: 1\n" + NONE_BODY), []),
+        ("-s", K8S, NONE_DOC, ["--spring.main.cloud-platform=none"]),
+        ("-t", dict(KUBERNETES_SERVICE_HOST="10.0.0.1"), NONE_DOC, []),
+        ("-u", {}, NONE_DOC, ["--KUBERNETES_SERVICE_HOST=10.0.0.1", "--KUBERNETES_SERVICE_PORT=443"])]:
+    case(f"config.profile.019{suffix}", "config.profile.019", env=env(**kw), files=files, args=args)
+
+# config.profile.020: invalid on-cloud-platform and spring.profiles.validate values.
+case("config.profile.020", "config.profile.020",
+     files=app("hapi.fhir.max_page_size: 1\n---\nspring.config.activate.on-cloud-platform: k8s\nhapi.fhir.default_page_size: 7\n"))
+case("config.profile.020-b", "config.profile.020",
+     files=app("hapi.fhir.max_page_size: 1\n---\nspring.config.activate.on-cloud-platform: Cloud-Foundry\n"
+               "hapi.fhir.default_page_size: 7\n"))
+case("config.profile.020-c", "config.profile.020", args=["--spring.profiles.validate=maybe"])
+case("config.profile.020-d", "config.profile.020", env=env(SPRING_PROFILES_ACTIVE="-x"), args=["--spring.profiles.validate= OFF "])
+case("config.profile.020-e", "config.profile.020", env=env(SPRING_PROFILES_ACTIVE="-x"), args=["--spring.profiles.validate=0"])
+case("config.profile.020-f", "config.profile.020", env=env(V="maybe"), args=["--spring.profiles.validate=${V}"])
+case("config.profile.020-g", "config.profile.020", env=env(SPRING_PROFILES_ACTIVE="-x"), args=["--spring.profiles.validate= "])
+
+# config.profile.021: profile properties in documents that are not active.
+INACTIVE_Q = "hapi.fhir.default_page_size: 1\n---\nspring.config.activate.on-profile: q\n"
+case("config.profile.021", "config.profile.021", files=app(INACTIVE_Q + "spring.profiles.active: r\n"))
+case("config.profile.021-b", "config.profile.021", files=app(INACTIVE_Q + "spring.main.cloud-platform: none\n"))
+case("config.profile.021-c", "config.profile.021", files=app(INACTIVE_Q + "spring.profiles.validate: false\n"))
+case("config.profile.021-d", "config.profile.021", files=app(INACTIVE_Q + "spring.profiles.include: x\n"))
+case("config.profile.021-e", "config.profile.021", files=app(INACTIVE_Q + "spring.profiles.include[0]: x\n"))
+
+
+# config.profile.022: malformed profile expressions.
+def onp(expr: str, extra: str = "") -> dict:
+    return app(f"hapi.fhir.max_page_size: 1\n---\n{extra}spring.config.activate.on-profile: {expr}\n"
+               "hapi.fhir.default_page_size: 7\n")
+
+
+case("config.profile.022", "config.profile.022", files=onp('"a & b | c"'))
+case("config.profile.022-b", "config.profile.022", files=onp('"()"'))
+case("config.profile.022-c", "config.profile.022", files=onp('" "'))
+case("config.profile.022-d", "config.profile.022", files=onp('"(a)(b)"'), args=["--spring.profiles.active=b"])
+case("config.profile.022-e", "config.profile.022", files=onp('"a &"'), args=["--spring.profiles.active=a"])
+case("config.profile.022-f", "config.profile.022",
+     files=onp('"a & b | c"', "spring.config.activate.on-cloud-platform: kubernetes\n"))
+case("config.profile.022-g", "config.profile.022", files=onp('[x, "a & b | c"]'))
+
+# config.profile.023: includes come from every document.
+case("config.profile.023", "config.profile.023", args=["--spring.profiles.include=b"], files={
+    "application.yaml": "spring.profiles.include: a\n",
+    "application-a.yaml": "hapi.fhir.default_page_size: 5\n", "application-b.yaml": "hapi.fhir.max_page_size: 6\n"})
+case("config.profile.023-b", "config.profile.023", args=["--spring.profiles.validate=false"],
+     files=app("spring.profiles.include: -x\n"))
+case("config.profile.023-c", "config.profile.023", files=app("spring.profiles.validate: false\nspring.profiles.include: -x\n"))
+
+# config.profile.024: an invalid element of an indexed profile list.
+case("config.profile.024", "config.profile.024", args=["--spring.profiles.active[0]=a", "--spring.profiles.active[1]=-x"])
+
+# config.profile.025: the environment refuses empty and negated names.
+NOVALIDATE = ["--spring.profiles.validate=false"]
+case("config.profile.025", "config.profile.025", args=NOVALIDATE, files=app("spring.profiles.active: a,,b\n"))
+case("config.profile.025-b", "config.profile.025", args=[*NOVALIDATE, "--spring.profiles.default=,"])
+case("config.profile.025-c", "config.profile.025", args=[*NOVALIDATE, "--spring.profiles.active=!x"])
+case("config.profile.025-d", "config.profile.025", args=[*NOVALIDATE, "--spring.config.import=missing.yaml"],
+     files=app("spring.profiles.active: a,,b\n"))
+case("config.profile.025-e", "config.profile.025",
+     args=[*NOVALIDATE, "--spring.profiles.default=!y", "--spring.profiles.active=!x"])
+
+# config.profile.026: group expansion.
+case("config.profile.026", "config.profile.026", args=["--spring.profiles.group.g=b", "--spring.profiles.active=g"],
+     files={"application.yaml": "spring.profiles.group.g: a\n",
+            "application-a.yaml": "hapi.fhir.default_page_size: 5\n", "application-b.yaml": "hapi.fhir.max_page_size: 6\n"})
+case("config.profile.026-b", "config.profile.026", args=["--spring.profiles.active=g"],
+     files=app("spring.profiles.group.g: a,h\nspring.profiles.group.h: b,g\n"))
+case("config.profile.026-c", "config.profile.026",
+     files={"application.yaml": "spring.profiles.group.default: dx\n",
+            "application-dx.yaml": "hapi.fhir.server_address: dx\n"})
+case("config.profile.026-d", "config.profile.026", args=["--spring.profiles.group=x"])
+
+# config.profile.027: profile-name characters are Java letters and digits.
+case("config.profile.027", "config.profile.027", files=app("spring.profiles.active: prüfung\n"))
+case("config.profile.027-b", "config.profile.027", files=app("spring.profiles.active: \"\u0665\"\n"))
+case("config.profile.027-c", "config.profile.027", files=app("spring.profiles.active: a\U0001F600\n"))
+
+# config.env.016: names with no element are never found (and config.source.040-e).
+case("config.env.016", "config.env.016", env=[("_", "x"), ("__", "y")])
+case("config.env.016-b", "config.env.016", env=[("--spring.config.location", "file:./nope.yaml")])
+case("config.env.016-c", "config.env.016", env=[("--hapi.fhir.default_page_size", "abc")])
+
+# config.args.013 (DEV-0037): JVM start refusals from the option variables.
+case("config.args.013", "config.args.013", env=env(JDK_JAVA_OPTIONS="Main"), deviation="DEV-0037")
+case("config.args.013-b", "config.args.013", env=env(JAVA_TOOL_OPTIONS="-Xbogus"), deviation="DEV-0037")
+case("config.args.013-c", "config.args.013", env=env(JAVA_TOOL_OPTIONS="-Djava.home=/nonexist"), deviation="DEV-0037")
+case("config.args.013-d", ["config.args.013", "config.source.040"], env=env(JAVA_TOOL_OPTIONS="-Djava.class.path=/x"),
+     files=app('hapi.fhir.server_address: "${java.class.path}"\n'))
+
+# config.args.014: spring.application.json by relaxed name first, only the first read.
+J5 = '{"hapi":{"fhir":{"default_page_size":5}}}'
+J6 = '{"hapi":{"fhir":{"default_page_size":6}}}'
+case("config.args.014", "config.args.014", args=[f"--Spring.Application.Json={J5}"])
+case("config.args.014-b", "config.args.014", args=[f"--spring.application.JSON={J5}"])
+case("config.args.014-c", "config.args.014", env=[("Spring_Application_Json", J5)])
+case("config.args.014-d", "config.args.014", args=[f"--spring.applicationJson={J5}"])
+case("config.args.014-e", "config.args.014", env=[("spring.application-json", J5)])
+case("config.args.014-f", "config.args.014", env=[("SPRING_APPLICATIONJSON", J5)])
+case("config.args.014-g", "config.args.014", args=["--Spring.Application.Json="], env=env(SPRING_APPLICATION_JSON=J6))
+case("config.args.014-h", "config.args.014", args=[f"--spring.application.json={J5}"], env=env(SPRING_APPLICATION_JSON="{bad"))
+case("config.args.014-i", "config.args.014", args=[f"--spring.application.json={J5}", "--hapi.fhir.default_page_size=4"],
+     env=env(JAVA_TOOL_OPTIONS="-Dhapi.fhir.default_page_size=6"))
+case("config.args.014-j", "config.args.014", env=env(
+    JAVA_TOOL_OPTIONS="'-Dspring.application.json={\"hapi.fhir.default_page_size\":5}' -Dhapi.fhir.default_page_size=6"))
+case("config.args.014-k", "config.args.014", env=env(SPRING_APPLICATION_JSON="{}"))
+case("config.args.014-l", ["config.args.014", "config.relaxed.007"],
+     args=[f"--Spring.Application.Json={J5}", f"--spring.application.JSON={J6}"], deviation="DEV-0032")
+
+# config.args.015: SPRING_APPLICATION_JSON as Jackson 2.21.6 parses it.
+for suffix, text in [("", " "), ("-b", "null"), ("-c", "[]"), ("-d", '{"a":'), ("-e", "12345678901234567890"),
+                     ("-f", J5 + " trailing"),
+                     ("-g", '{"hapi":{"fhir":{"supported_resource_types":[]}}}'),
+                     ("-h", '{"hapi":{"fhir":{"server_address":12345678901234567890,"custom_content_path":12345678901}}}'),
+                     ("-i", '{"hapi":{"fhir":{"default_page_size":"a\\ud800b"}}}'),
+                     ("-j", '{"x":' + "[" * 1000 + "]" * 1000 + "}"),
+                     ("-k", '{"hapi":{"fhir":{"server_address":' + "1" * 1001 + "}}}")]:
+    case(f"config.args.015{suffix}", "config.args.015", env=env(SPRING_APPLICATION_JSON=text))
+
+# config.placeholder.014: placeholders in spring.config.* and spring.profiles.* values.
+case("config.placeholder.014", "config.placeholder.014", files={
+    "application.yaml": "base: extra\nspring.config.import: ${base}.yaml\n", "extra.yaml": "hapi.fhir.max_page_size: 7\n"})
+case("config.placeholder.014-b", "config.placeholder.014", env=env(LOC="file:./x.yaml"),
+     args=["--spring.config.location=${LOC}"], files={"x.yaml": "hapi.fhir.fhir_version: R4\nhapi.fhir.default_page_size: 5\n"})
+case("config.placeholder.014-c", "config.placeholder.014", files={
+    "application.yaml": "p: q\nspring.profiles.active: ${p}\n", "application-q.yaml": "hapi.fhir.default_page_size: 5\n"})
+case("config.placeholder.014-d", "config.placeholder.014", args=["--spring.config.import=optional:${base}.yaml"], files={
+    "application.yaml": "base: extra\n", "extra.yaml": "hapi.fhir.max_page_size: 7\n"})
+
+# config.placeholder.015: a placeholder resolved from a document that is not active.
+INACTIVE_X = "---\nspring.config.activate.on-profile: q\nx: extra\n"
+case("config.placeholder.015", "config.placeholder.015", files={
+    "application.yaml": "spring.config.import: optional:${x}.yaml\n" + INACTIVE_X, "extra.yaml": "hapi.fhir.max_page_size: 7\n"})
+case("config.placeholder.015-b", "config.placeholder.015", files={
+    "config/application.yaml": "spring.config.import: optional:${x}.yaml\n",
+    "application.yaml": "hapi.fhir.default_page_size: 1\n" + INACTIVE_X, "extra.yaml": "hapi.fhir.max_page_size: 7\n"})
+case("config.placeholder.015-c", "config.placeholder.015",
+     files=app("spring.main.cloud-platform: ${x}\n" + INACTIVE_X))
+case("config.placeholder.015-d", "config.placeholder.015",
+     files=app("spring.profiles.active: ${x}\n" + INACTIVE_X))
+
+# config.placeholder.016: circular references and bad random ranges in configuration-data values.
+case("config.placeholder.016", "config.placeholder.016", files=app("spring.config.import: ${a}\na: ${a}\n"))
+case("config.placeholder.016-b", "config.placeholder.016",
+     files={"application.yaml": 'spring.config.import: [x.yaml, "${a}"]\na: ${a}\n', "x.yaml": "b: 1\n"})
+case("config.placeholder.016-c", "config.placeholder.016", files=app("spring.profiles.active: ${random.int(0)}\n"))
+case("config.placeholder.016-d", "config.placeholder.016", files=app(
+    "spring.config.import: optional:${b}.yaml\na: x\n---\nspring.config.import: optional:${a}.yaml\nb: y\n"))
+
+# config.placeholder.017: the environment's own reads resolve strictly.
+case("config.placeholder.017", "config.placeholder.017", files=app("spring.profiles.active: ${nope}\n"))
+case("config.placeholder.017-b", "config.placeholder.017", files=app("spring.profiles.default: ${nope}\n"))
+case("config.placeholder.017-c", "config.placeholder.017", files=app("spring.main.cloud-platform: ${nope}\n"))
+case("config.placeholder.017-d", "config.placeholder.017", files={
+    "application.yaml": "myProfile: q\nspring.profiles.active: ${my-profile}\n",
+    "application-q.yaml": "hapi.fhir.default_page_size: 5\n"})
+case("config.placeholder.017-e", "config.placeholder.017", files={
+    "application.yaml": "my-profile: q\nspring.profiles.active: ${myProfile}\n",
+    "application-q.yaml": "hapi.fhir.default_page_size: 5\n"})
+
+# The same with profile validation off: with it on, the profile '${nope}' fails validation before
+# the environment reads the value (tasks/blockers.md, task 27 findings).
+case("config.placeholder.017-f", "config.placeholder.017", args=NOVALIDATE, files=app("spring.profiles.active: ${nope}\n"))
+case("config.placeholder.017-g", "config.placeholder.017", args=NOVALIDATE, files=app("spring.profiles.default: ${nope}\n"))
+case("config.placeholder.017-h", "config.placeholder.017", args=NOVALIDATE, files={
+    "application.yaml": "myProfile: q\nspring.profiles.active: ${my-profile}\n",
+    "application-q.yaml": "hapi.fhir.default_page_size: 5\n"})
+case("config.placeholder.017-i", "config.placeholder.017", args=NOVALIDATE, files={
+    "application.yaml": "my-profile: q\nspring.profiles.active: ${myProfile}\n",
+    "application-q.yaml": "hapi.fhir.default_page_size: 5\n"})
+
+# config.placeholder.018: the escape character system property.
+ESC = "-Dspring.placeholder.escapeCharacter.default="
+case("config.placeholder.018", "config.placeholder.018", env=env(JAVA_TOOL_OPTIONS=ESC + "%"),
+     files=app("x: v\nhapi.fhir.custom_content_path: \"%${x}\"\nhapi.fhir.app_content_path: \"\\\\${x}\"\n"))
+case("config.placeholder.018-b", "config.placeholder.018", env=env(JAVA_TOOL_OPTIONS=ESC),
+     files=app("x: v\nhapi.fhir.custom_content_path: \"\\\\${x}\"\n"))
+case("config.placeholder.018-c", "config.placeholder.018", env=env(JAVA_TOOL_OPTIONS=ESC + "ab"))
+
+# config.placeholder.019: random.* ranges and names.
+for suffix, expr in [("", "${random.int<1,2>}"), ("-b", "${random.int[5, 6]}"), ("-c", "${random.int(0)}"),
+                     ("-d", "${random.int[6,5]}"), ("-e", "${random.int()}"), ("-f", "${random.integer}"),
+                     ("-g", "${random.long<1,2>}")]:
+    case(f"config.placeholder.019{suffix}", "config.placeholder.019", files=app(f"hapi.fhir.default_page_size: {expr}\n"))
+case("config.placeholder.019-h", "config.placeholder.019", files=app("hapi.fhir.server_address: ${random.foo}\n"),
+     random=["hapi.fhir:server-address"])
+case("config.placeholder.019-i", "config.placeholder.019",
+     files=app("random.x: fixed\nhapi.fhir.server_address: ${random.x}\n"), random=["hapi.fhir:server-address"])
+
+# config.placeholder.020: only text is resolved.
+case("config.placeholder.020", "config.placeholder.020",
+     files=app("hapi.fhir.default_page_size: 5\nhapi.fhir.server_address: x${hapi.fhir.default_page_size}\n"))
+case("config.placeholder.020-b", "config.placeholder.020",
+     files=app("hapi.fhir.server_address: x${hapi.fhir.graphql_enabled}\nhapi.fhir.graphql_enabled: true\n"))
+
+# config.coerce.028: an empty value for a primitive property.
+for suffix, text in [("", 'hapi.fhir.delete_enabled: ""\n'), ("-b", "hapi.fhir.cdshooks.enabled:\n"),
+                     ("-c", "hapi.fhir.cr.cql.compiler.verify_only:\n"),
+                     ("-d", "hapi.fhir.cr.terminology_server_client_settings.max_retry_count: \"\"\n"),
+                     ("-e", "hapi.fhir.cr.terminology_server_client_settings.retry_interval_millis: \"\"\n"),
+                     ("-g", 'hapi.fhir.store_resource_in_lucene_index_enabled: ""\n'),
+                     ("-h", "hapi.fhir.mark_resources_for_reindexing_upon_search_parameter_change: maybe\n"),
+                     ("-i", 'hapi.fhir.cr.cql.use_embedded_libraries: ""\n'),
+                     ("-j", 'hapi.fhir.implementationguides.x.fetch_dependencies: ""\n'),
+                     ("-k", 'hapi.fhir.implementationguides.x.package_contents: ""\n')]:
+    case(f"config.coerce.028{suffix}", "config.coerce.028", files=app(text))
+case("config.coerce.028-f", "config.coerce.028", env=env(SPRING_APPLICATION_JSON='{"hapi":{"fhir":{"delete_enabled":[]}}}'))
+
+# config.coerce.029: blank text is not empty for numbers.
+for suffix, text in [("", 'hapi.fhir.default_page_size: "  "\n'), ("-b", 'hapi.fhir.retain_cached_searches_mins: "  "\n'),
+                     ("-c", 'hapi.fhir.cr.terminology_server_client_settings.max_retry_count: "  "\n'),
+                     ("-d", 'hapi.fhir.graphql_enabled: "  "\n'), ("-e", 'hapi.fhir.client_id_strategy: "  "\n'),
+                     ("-f", 'spring.elasticsearch.connection-timeout: "  "\n')]:
+    case(f"config.coerce.029{suffix}", "config.coerce.029", files=app(text))
+
+# config.coerce.030: integer text.
+for suffix, text in [("", "\u20035"), ("-b", "\u00a05"), ("-c", "\u20075"), ("-d", "\u0665\u0660"),
+                     ("-e", "0x\uff26\uff26"), ("-f", "0x80000000"), ("-g", "0x-5"), ("-h", "+0x10"), ("-i", "- 5")]:
+    case(f"config.coerce.030{suffix}", "config.coerce.030", files=app(f'hapi.fhir.default_page_size: "{text}"\n'))
+
+# config.coerce.031: no number converts to Boolean.
+for suffix, text in [("", "hapi.fhir.graphql_enabled: 99999999999\n"), ("-b", "hapi.fhir.graphql_enabled: 1.5\n"),
+                     ("-c", "hapi.fhir.graphql_enabled: 99999999999999999999\n"),
+                     ("-d", "hapi.fhir.delete_enabled: 99999999999\n")]:
+    case(f"config.coerce.031{suffix}", "config.coerce.031", files=app(text))
+
+# config.coerce.032: numbers to integer properties.
+for suffix, text in [("", "hapi.fhir.default_page_size: .nan\n"), ("-b", "hapi.fhir.default_page_size: -.inf\n"),
+                     ("-c", "hapi.fhir.default_page_size: 1.0e10\n"), ("-d", "hapi.fhir.retain_cached_searches_mins: 1e30\n"),
+                     ("-e", "hapi.fhir.default_page_size: 99999999999999999999\n"),
+                     ("-f", "hapi.fhir.retain_cached_searches_mins: 99999999999999999999\n"),
+                     ("-g", "hapi.fhir.cr.terminology_server_client_settings.max_retry_count: 1.0e10\n")]:
+    case(f"config.coerce.032{suffix}", "config.coerce.032", files=app(text))
+
+# config.coerce.033: enum conversion details.
+for suffix, text in [("", 'hapi.fhir.cr.cql.data.profile_mode: "false"\n'),
+                     ("-b", 'hapi.fhir.cr.cql.data.profile_mode: "FALSE"\n'),
+                     ("-c", "hapi.fhir.cr.cql.data.profile_mode: off\n"),
+                     ("-d", "hapi.fhir.cr.cql.data.profile_mode: true\n"),
+                     ("-e", "hapi.fhir.client_id_strategy: 99999999999\n"),
+                     ("-f", "hapi.fhir.client_id_strategy: 1.5\n"),
+                     ("-g", "hapi.fhir.client_id_strategy: -1\n"),
+                     ("-h", 'hapi.fhir.client_id_strategy: " bogus "\n')]:
+    case(f"config.coerce.033{suffix}", "config.coerce.033", files=app(text))
+
+# config.coerce.034: empty elements of a converted list.
+case("config.coerce.034", "config.coerce.034", files=app('hapi.fhir.search_prefetch_thresholds: "1,,2"\n'))
+case("config.coerce.034-b", "config.coerce.034", files=app('hapi.fhir.allowed_bundle_types: "DOCUMENT,,MESSAGE"\n'))
+case("config.coerce.034-c", "config.coerce.034", files=app('hapi.fhir.implementationguides.x.package_contents: "1,,2"\n'))
+
+# config.coerce.035: byte[] text.
+for suffix, text in [("", "0x7f,#10"), ("-b", "300"), ("-c", "0x80")]:
+    case(f"config.coerce.035{suffix}", "config.coerce.035",
+         files=app(f'hapi.fhir.implementationguides.x.package_contents: "{text}"\n'))
+
+# config.coerce.036: Duration failures report the root cause.
+for i, v in enumerate(["5x", "PT", "P1DT", "P9223372036854775807D", "153722867280912931m", "-PT-9223372036854775808S",
+                       "PT99999999999999999999S"]):
+    case(f"config.coerce.036{'-' + 'abcdefg'[i] if i else ''}", "config.coerce.036",
+         files=app(f'spring.elasticsearch.connection-timeout: "{v}"\n'))
+case("config.coerce.036-h", "config.coerce.036", files=app("spring.elasticsearch.connection-timeout: 5\n"))
+case("config.coerce.036-i", "config.coerce.036", files=app("spring.elasticsearch.connection-timeout: 1.5\n"))
+
+# config.coerce.037: values that are neither text nor numbers (and config.yaml.024, .024-e).
+JSON_AT = '{{"hapi":{{"fhir":{{"{}":{}}}}}}}'
+case("config.coerce.037", "config.coerce.037", env=env(SPRING_APPLICATION_JSON=JSON_AT.format("server_address", "{}")))
+case("config.coerce.037-b", "config.coerce.037", env=env(SPRING_APPLICATION_JSON=JSON_AT.format("server_address", "[]")))
+case("config.coerce.037-c", "config.coerce.037",
+     env=env(SPRING_APPLICATION_JSON=JSON_AT.format("supported_resource_types", "[]")))
+case("config.coerce.037-d", "config.coerce.037", env=env(SPRING_APPLICATION_JSON=JSON_AT.format("default_page_size", "[]")))
+case("config.coerce.037-e", "config.coerce.037", files=app("hapi.fhir.default_page_size: !!binary QUJD\n"))
+case("config.coerce.037-f", "config.coerce.037",
+     files=app("hapi.fhir.retain_cached_searches_mins: !!timestamp 2001-12-14t21:59:43.10-05:00\n"))
+
+# config.collection.007: a map entry's fields bind from every source.
+case("config.collection.007", "config.collection.007", files=app("hapi.fhir.tester.home.name: N\n"))
+case("config.collection.007-b", "config.collection.007", args=["--spring.config.location=file:./x.yaml"],
+     files={"x.yaml": "hapi.fhir.fhir_version: R4\nhapi.fhir.tester.x.no_such: 1\n"})
+case("config.collection.007-c", "config.collection.007", args=["--spring.config.location=file:./x.yaml"],
+     env=env(SPRING_APPLICATION_JSON='{"hapi":{"fhir":{"tester":{}}}}'), files={"x.yaml": "hapi.fhir.fhir_version: R4\n"})
+
+# config.collection.008: empty values and null elements in lists.
+case("config.collection.008", "config.collection.008", files=app('hapi.fhir.logical_urls: ""\n'))
+case("config.collection.008-b", "config.collection.008", files=app(
+    "hapi.fhir.search_prefetch_thresholds[0]: 1\nhapi.fhir.search_prefetch_thresholds[1]: \"\"\n"
+    "hapi.fhir.search_prefetch_thresholds[2]: 3\n"))
+
+# config.object.006: a value at a bean's own prefix.
+for suffix, key in [("", "hapi.fhir.cr"), ("-b", "hapi.fhir.cr.cql"), ("-c", "hapi.fhir.cdshooks")]:
+    case(f"config.object.006{suffix}", "config.object.006", args=["--spring.config.location=file:./x.yaml"],
+         files={"x.yaml": f"hapi.fhir.fhir_version: R4\n{key}: x\n"})
+case("config.object.006-d", "config.object.006", args=["--spring.config.location=file:./x.yaml"],
+     files={"x.yaml": "hapi.fhir: x\n"})
+case("config.object.006-e", "config.object.006", args=["--spring.config.location=file:./x.yaml", *R4],
+     files={"x.yaml": "hapi.fhir: x\n"})
+
+# config.unknown.009 (DEV-0036): names beneath a String property.
+case("config.unknown.009", "config.unknown.009", files=app("hapi.fhir.server_address.empty: true\n"), deviation="DEV-0036")
+case("config.unknown.009-b", "config.unknown.009", files=app("hapi.fhir.server_address.bytes: 1\n"), deviation="DEV-0036")
+
+# config.error.011: the application name and group fields of a log line.
+BAD = "hapi.fhir.default_page_size: abc\n"
+case("config.error.011", "config.error.011", files=app("spring.application.group: g\n" + BAD))
+case("config.error.011-b", "config.error.011", files=app("spring.application.name: ${nope}\n" + BAD))
+case("config.error.011-c", "config.error.011", files=app('spring.application.name: ""\n' + BAD))
+case("config.error.011-d", "config.error.011", files=app("spring.application.name: 5\n" + BAD))
+case("config.error.011-e", "config.error.011", files=app("spring.application.name: ${spring.application.name}\n" + BAD))
+case("config.error.011-f", "config.error.011", files=app("logging.include-application-name: false\n" + BAD))
+case("config.error.011-g", "config.error.011",
+     files=app("spring.application.group: g\nlogging.include-application-group: false\n" + BAD))
+case("config.error.011-h", "config.error.011", files=app("logging.include-application-name: maybe\n" + BAD))
+
+# config.error.012: which properties bean fails first.
+case("config.error.012", "config.error.012", files=app("hapi.fhir.cr.cql.terminology.code_lookup_mode: Bogus\n"))
+case("config.error.012-b", "config.error.012", files=app(
+    "hapi.fhir.partitioning.allow_references_across_partitions: maybe\n"
+    "hapi.fhir.partitioning.request_tenant_partitioning_mode: maybe\n"))
+case("config.error.012-c", "config.error.012", files=app(
+    "hapi.fhir.cr.cql.compiler.verify_only: maybe\n"
+    "hapi.fhir.cr.caregaps.reporter: ${hapi.fhir.cr.caregaps.reporter}\n"))
+case("config.error.012-d", "config.error.012", files=app(
+    "hapi.fhir.cr.cql.data.profile_mode: Bogus\nhapi.fhir.cr.cql.compiler.verify_only: maybe\n"))
+
+# config.read.009 (task 32): each condition re-reads its key. ${f${random.int(2)}} is f0 or f1, so
+# each resolution is "true" or "false" at random. cr is on so that HAPI's real Application starts
+# either way, and mcp is off so that its cds-hooks bridge is not wired (config.gate.011, .017).
+case("config.read.009", "config.read.009", files=app(
+    'f0: "true"\nf1: "false"\nhapi.fhir.cdshooks.enabled: ${f${random.int(2)}}\nhapi.fhir.cr.enabled: true\n'
+    "spring.ai.mcp.server.enabled: false\n"),
+     random=["hapi.fhir.cdshooks:enabled", "reads:hapi.fhir.cdshooks.enabled", "gates:cdshooks", "gates:mcp-cdshooks"])
+
+# config.read.010 (task 32): with every version gate off the two reads are not made.
+for suffix, version, key in [("", "r-4", "hapi.fhir.custom-bean-packages"),
+                             ("-b", "DSTU2_HL7ORG", "hapi.fhir.custom-bean-packages"),
+                             ("-c", "r-4", "scheduling_disabled"), ("-d", "DSTU2_HL7ORG", "scheduling_disabled")]:
+    case(f"config.read.010{suffix}", "config.read.010", files=app(f"hapi.fhir.fhir_version: {version}\n{key}: ${{nope}}\n"))
+
+# config.gate.002, new clause: fhir-r4b is R4B.equals(read.toUpperCase()).
+case("config.gate.002-j", "config.gate.002", files=app('hapi.fhir.fhir_version: "r4b"\n'))
+case("config.gate.002-k", "config.gate.002", files=app('hapi.fhir.fhir_version: "4.3"\n'))
+
+# config.gate.025: property conditions ask whether a source holds the name first.
+case("config.gate.025", "config.gate.025", env=env(SPRING_APPLICATION_JSON='{"hapi":{"fhir":{"mdm_enabled":null}}}'))
+case("config.gate.025-b", "config.gate.025", args=["--spring.config.location=file:./x.yaml"],
+     env=env(SPRING_APPLICATION_JSON='{"hapi":{"fhir":{"mdm_enabled":null,"custom_content_path":null,"app_content_path":null}}}'),
+     files={"x.yaml": "hapi.fhir.fhir_version: R4\n"})
+
+# config.gate.026: hapi.fhir.custom-bean-packages is resolved twice.
+case("config.gate.026", "config.gate.026", files=app("hapi.fhir.custom-bean-packages: a.b; c.d\n"))
+case("config.gate.026-b", "config.gate.026", files=app("x: v\nhapi.fhir.custom-bean-packages: \"\\\\${x}\"\n"))
+case("config.gate.026-c", "config.gate.026", files=app("hapi.fhir.custom-bean-packages: \"\\\\${nope}\"\n"))
+case("config.gate.026-d", "config.gate.026",
+     files=app("hapi.fhir.fhir_version: r-4\nhapi.fhir.custom-bean-packages: \"\\\\${nope}\"\n"))
+
+# config.gate.027: case-insensitive gate comparisons fold Unicode.
+for suffix, key in [("", "hapi.fhir.custom_content_path"), ("-b", "hapi.fhir.app_content_path")]:
+    case(f"config.gate.027{suffix}", "config.gate.027", files=app(f"{key}: fal\u017fe\n"))
+
+# config.relaxed.007, new clause (the DEV-0032 extension awaiting the owner): two non-kebab
+# spellings met by a named read or a gate's condition (config.args.014-l: the spring.application.json lookup).
+case("config.relaxed.007-c", "config.relaxed.007", deviation="DEV-0032",
+     files=app("hapi.fhir.customBeanPackages: a.b\nhapi.fhir.custom_bean_packages: c.d\n"))
+case("config.relaxed.007-d", "config.relaxed.007", deviation="DEV-0032",
+     files=app("spring.ai.mcp.server.Enabled: false\nspring.ai.mcp.server.ENABLED: true\n"))
 
 # ==========================================================================================
 # writer

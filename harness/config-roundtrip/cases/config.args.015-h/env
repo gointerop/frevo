@@ -1,0 +1,1 @@
+SPRING_APPLICATION_JSON={"hapi":{"fhir":{"server_address":12345678901234567890,"custom_content_path":12345678901}}}

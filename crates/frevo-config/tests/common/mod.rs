@@ -233,7 +233,8 @@ fn copy_tree(from: &Path, to: &Path) {
     }
     for entry in std::fs::read_dir(from).expect("read case directory") {
         let entry = entry.expect("entry");
-        let target = to.join(entry.file_name());
+        // A case file name may hold %3A for ':' (config.source.035), which NTFS cannot hold.
+        let target = to.join(entry.file_name().to_string_lossy().replace("%3A", ":"));
         if entry.file_type().expect("type").is_dir() {
             std::fs::create_dir_all(&target).expect("mkdir");
             copy_tree(&entry.path(), &target);
@@ -390,6 +391,17 @@ fn mask_path(doc: &mut Value, p: &str, with: &str) {
         }
         return;
     }
+    if prefix == "gates" {
+        // a gate whose condition reads a random value (config.read.009)
+        if let Some(v) = doc.get_mut("gates").and_then(|r| r.get_mut(rest)) {
+            assert!(
+                v.is_boolean(),
+                "{p}: a masked gate must be a boolean, got {v}"
+            );
+            *v = Value::String(with.to_string());
+        }
+        return;
+    }
     let mut node = match doc.get_mut("properties").and_then(|v| v.get_mut(prefix)) {
         Some(n) => n,
         None => return,
@@ -403,9 +415,10 @@ fn mask_path(doc: &mut Value, p: &str, with: &str) {
     }
     if let Value::Object(m) = node {
         if let Some(v) = m.get_mut(parts[parts.len() - 1]) {
+            // text, or a Boolean bound from a random text (config.read.009)
             assert!(
-                v.is_string(),
-                "{p}: a masked value must be a string, got {v}"
+                v.is_string() || v.is_boolean(),
+                "{p}: a masked value must be a string or a boolean, got {v}"
             );
             *v = Value::String(with.to_string());
         }
@@ -413,6 +426,8 @@ fn mask_path(doc: &mut Value, p: &str, with: &str) {
 }
 
 /// One log line of the console pattern: timestamp, level, pid, `---`, app, thread, logger, message.
+/// `app` is every bracketed field before the thread: the application name and the application
+/// group (config.error.011), each `[<value>] `, or `""`.
 pub struct LogLine<'a> {
     pub level: &'a str,
     pub pid: &'a str,
@@ -426,7 +441,7 @@ pub fn parse_log_line(line: &str) -> Option<LogLine<'_>> {
     static RE: OnceLock<regex::Regex> = OnceLock::new();
     let re = RE.get_or_init(|| {
         regex::Regex::new(
-            r"^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d\.\d{3}(?:Z|[+-]\d\d:\d\d)\s+([A-Z]+) (\d*) --- (\[[^\]]*\] )?\[([^\]]*)\] (.{40}) : (.*)$",
+            r"^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d\.\d{3}(?:Z|[+-]\d\d:\d\d)\s+([A-Z]+) (\d*) --- ((?:\[[^\]]*\] )*)\[([^\]]*)\] (.{40}) : (.*)$",
         )
         .unwrap()
     });
@@ -526,13 +541,14 @@ pub fn config_lines(stdout: &str) -> (Vec<String>, Vec<String>) {
     (kept, dropped)
 }
 
-/// The JVM-option notices of config.source.023, in order.
+/// The JVM-option notices of config.source.023 and config.source.040, in order.
 pub fn jvm_notices(stderr_lines: impl IntoIterator<Item = String>) -> Vec<String> {
     stderr_lines
         .into_iter()
         .filter(|l| {
             l.starts_with("NOTE: Picked up JDK_JAVA_OPTIONS: ")
                 || l.starts_with("Picked up JAVA_TOOL_OPTIONS: ")
+                || l.starts_with("Picked up _JAVA_OPTIONS: ")
         })
         .collect()
 }
@@ -564,8 +580,27 @@ pub fn mask_identity_hash(line: &str) -> String {
 }
 
 pub fn assert_parity(r: &Run) {
+    assert_parity_with(r, &r.case.id);
+}
+
+/// Asserts that a run matches the recorded HAPI result of the case `base`: its exit status, and
+/// its document or its config-related failure lines, as `assert_parity` compares them. Standard
+/// error is still compared with the run's own case, whose JVM-option variables HAPI's JVM
+/// noticed. For a case whose scenario states that Frevo's output is that of another
+/// configuration (config.dump.007, `DEV-0035`).
+pub fn assert_parity_as(r: &Run, base: &str) {
+    assert_parity_with(r, base);
+}
+
+/// The lines of a recorded stream (`stdout`, `stderr`, `config_lines`) of a case.
+pub fn recorded_lines(id: &str, stream: &str) -> Vec<String> {
+    lines_of(&hapi(id)[stream])
+}
+
+fn assert_parity_with(r: &Run, record_id: &str) {
     let id = &r.case.id;
-    let h = hapi(id);
+    let own = hapi(id);
+    let h = hapi(record_id);
     let hapi_exit = h["exit"].as_i64().expect("exit");
     assert_eq!(
         i64::from(r.exit),
@@ -575,7 +610,7 @@ pub fn assert_parity(r: &Run) {
         r.stderr
     );
     // Standard error: the JVM-option notices HAPI's JVM printed, and nothing else.
-    let hapi_notices = jvm_notices(lines_of(&h["stderr"]));
+    let hapi_notices = jvm_notices(lines_of(&own["stderr"]));
     let frevo_err: Vec<String> = r.stderr.lines().map(str::to_string).collect();
     assert_eq!(
         frevo_err, hapi_notices,
@@ -905,6 +940,40 @@ impl Run {
     }
 }
 
+impl Run {
+    /// Asserts a failed start whose failure-analysis `Reason:` line contains this text.
+    pub fn expect_reason(&self, text: &str) -> &Self {
+        self.expect_failure();
+        assert!(
+            self.failure_lines()
+                .iter()
+                .any(|l| l.starts_with("    Reason: ") && l.contains(text)),
+            "case {}: no `Reason:` line containing {text:?}\nstdout:\n{}",
+            self.case.id,
+            self.stdout
+        );
+        self
+    }
+
+    /// Asserts a failed start in the run-failed form (config.error.007) with an exception line
+    /// that starts with this text.
+    pub fn expect_chain_line_starting(&self, prefix: &str) -> &Self {
+        self.expect_failure();
+        let chain = self.chain();
+        assert!(
+            chain.iter().any(|l| l.starts_with(prefix)),
+            "case {}: no exception line starting {prefix:?}\n{chain:#?}",
+            self.case.id
+        );
+        self
+    }
+
+    /// The level of every log line, in order.
+    pub fn levels(&self) -> Vec<String> {
+        self.logged().into_iter().map(|l| l.level).collect()
+    }
+}
+
 /// The `WARN` line's message prefix of config.error.008.
 pub const CANCELLING: &str =
     "Exception encountered during context initialization - cancelling refresh attempt: ";
@@ -1081,4 +1150,37 @@ pub fn bean<'a>(doc: &'a Value, prefix: &str) -> &'a Map<String, Value> {
     doc["properties"][prefix]
         .as_object()
         .unwrap_or_else(|| panic!("properties.{prefix} is not an object"))
+}
+
+/// Asserts that a failing run prints the config-related lines of HAPI's real `Application`
+/// for its case (the record's `application` member).
+pub fn assert_as_real_application(r: &Run) {
+    let id = &r.case.id;
+    let h = hapi(id);
+    // the real Application's run: the record itself for a case the probe fails, else its
+    // `application` member
+    let app = if h["runner"] == serde_json::json!("application") {
+        h
+    } else {
+        assert_eq!(
+            h["application"]["started"],
+            serde_json::json!(false),
+            "{id}: HAPI fails"
+        );
+        &h["application"]
+    };
+    let theirs: Vec<String> = strings(&app["config_lines"])
+        .iter()
+        .map(|l| mask_identity_hash(l))
+        .collect();
+    assert!(!theirs.is_empty(), "{id}: HAPI's real Application fails");
+    let ours: Vec<String> = r
+        .failure_lines()
+        .iter()
+        .map(|l| mask_identity_hash(l))
+        .collect();
+    assert_eq!(
+        ours, theirs,
+        "{id}: the real Application's config-related lines"
+    );
 }

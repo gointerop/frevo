@@ -1,0 +1,2 @@
+--spring.profiles.group.g=b
+--spring.profiles.active=g

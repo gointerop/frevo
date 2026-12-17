@@ -1,0 +1,2 @@
+hapi.fhir.partitioning.allow_references_across_partitions: maybe
+hapi.fhir.partitioning.request_tenant_partitioning_mode: maybe

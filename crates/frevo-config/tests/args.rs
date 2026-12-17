@@ -125,3 +125,138 @@ fn double_dash_ends_option_parsing() {
 fn the_first_equals_sign_splits_name_from_value() {
     parity("config.args.012").expect("hapi.fhir.server-address", json!("a=b"));
 }
+
+const DPS: &str = "hapi.fhir.default-page-size";
+
+// covers: config.args.013
+// DEV-0037: HAPI's JVM refuses to start on these option variables; Frevo reads only their -D
+// tokens and starts.
+#[test]
+fn jvm_start_refusals_from_the_option_variables_are_not_reproduced() {
+    for (id, hapi_says) in [
+        (
+            "config.args.013",
+            "Error: Cannot specify main class in environment variable JDK_JAVA_OPTIONS",
+        ),
+        ("config.args.013-b", "Unrecognized option: -Xbogus"),
+        ("config.args.013-c", "java.lang.ExceptionInInitializerError"),
+    ] {
+        let r = common::run(id);
+        assert_eq!(
+            r.doc()["properties"],
+            common::hapi("config.source.002")["document"]["properties"],
+            "{id}: Frevo starts on the packaged configuration"
+        );
+        let h = common::hapi(id);
+        assert_ne!(
+            h["exit"],
+            json!(0),
+            "{id}: HAPI's JVM refuses to start (DEV-0037 evidence)"
+        );
+        let mut text = common::recorded_lines(id, "stderr");
+        text.extend(common::recorded_lines(id, "stdout"));
+        assert!(
+            text.iter().any(|l| l.contains(hapi_says)),
+            "{id}: HAPI's JVM prints {hapi_says:?} (DEV-0037 evidence): {text:#?}"
+        );
+    }
+    let mut text = common::recorded_lines("config.args.013-c", "stderr");
+    text.extend(common::recorded_lines("config.args.013-c", "stdout"));
+    assert!(
+        text.iter()
+            .any(|l| l.contains("NoSuchFileException: /nonexist/lib/modules")),
+        "DEV-0037 evidence for -Djava.home"
+    );
+    // -Djava.class.path does not break HAPI's JVM: graded by equality (config.source.040)
+    parity("config.args.013-d").expect("hapi.fhir.server-address", json!("/app/main.war"));
+}
+
+// covers: config.args.014
+#[test]
+fn spring_application_json_is_found_by_relaxed_name_first_and_only_the_first_is_read() {
+    for id in ["config.args.014", "config.args.014-b", "config.args.014-c"] {
+        parity(id).expect(DPS, json!(5));
+    }
+    // --spring.applicationJson, spring.application-json and SPRING_APPLICATIONJSON are not read
+    for id in [
+        "config.args.014-d",
+        "config.args.014-e",
+        "config.args.014-f",
+    ] {
+        parity(id).expect(DPS, json!(20));
+    }
+    // an empty first value passes the search on to the literal lookups
+    parity("config.args.014-g").expect(DPS, json!(6));
+    // a lower JSON is ignored even when malformed
+    parity("config.args.014-h").expect(DPS, json!(5));
+    // below the arguments, above the system properties, wherever it came from
+    parity("config.args.014-i").expect(DPS, json!(4));
+    parity("config.args.014-j").expect(DPS, json!(5));
+    // an empty object adds no source
+    let k = parity("config.args.014-k");
+    assert_eq!(
+        k.doc()["properties"],
+        common::hapi("config.source.002")["document"]["properties"]
+    );
+}
+
+// covers: config.args.014
+// DEV-0032 (extension awaiting the owner's confirmation, register-entries.md): two relaxed
+// spellings of spring.application.json in one source fail as config.relaxed.007 does, where
+// HAPI starts with the spelling HashSet order puts first.
+#[test]
+fn two_relaxed_spellings_of_spring_application_json_in_one_source_fail() {
+    let r = common::run("config.args.014-l");
+    r.expect_failure();
+    for spelling in ["Spring.Application.Json", "spring.application.JSON"] {
+        assert!(
+            r.stdout.contains(spelling),
+            "the report names {spelling}:\n{}",
+            r.stdout
+        );
+    }
+    assert_eq!(
+        common::hapi("config.args.014-l")["exit"],
+        json!(0),
+        "HAPI starts (DEV-0032 evidence)"
+    );
+}
+
+// covers: config.args.015
+#[test]
+fn spring_application_json_is_parsed_as_jackson_parses_it() {
+    parity("config.args.015")
+        .expect_failure()
+        .expect_text("No content to map due to end-of-input");
+    // null at the root: a NullPointerException not wrapped by Spring's JsonParseException
+    let b = parity("config.args.015-b");
+    b.expect_chain_line_starting("java.lang.NullPointerException");
+    assert!(
+        !b.chain().iter().any(|l| l.contains("JsonParseException")),
+        "{:#?}",
+        b.chain()
+    );
+    parity("config.args.015-c");
+    parity("config.args.015-d")
+        .expect_failure()
+        .expect_text(" at [Source: ");
+    parity("config.args.015-e");
+    // text after the root object is ignored
+    parity("config.args.015-f").expect(DPS, json!(5));
+    // an empty [] below the root stays a value
+    parity("config.args.015-g").expect("hapi.fhir.supported-resource-types", json!([]));
+    // a BigInteger and a Long by size
+    parity("config.args.015-h")
+        .expect("hapi.fhir.server-address", json!("12345678901234567890"))
+        .expect("hapi.fhir.custom-content-path", json!("12345678901"));
+    // a lone surrogate escape prints as ?
+    parity("config.args.015-i")
+        .expect_failure()
+        .expect_line("    Value: \"a?b\"");
+    // Jackson's stream limits: nesting depth 1000, number length 1000
+    for id in ["config.args.015-j", "config.args.015-k"] {
+        parity(id)
+            .expect_failure()
+            .expect_text("exceeds the maximum allowed (1000");
+    }
+}

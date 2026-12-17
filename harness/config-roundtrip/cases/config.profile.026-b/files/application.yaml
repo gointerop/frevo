@@ -1,0 +1,2 @@
+spring.profiles.group.g: a,h
+spring.profiles.group.h: b,g

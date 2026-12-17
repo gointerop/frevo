@@ -1,0 +1,2 @@
+spring.ai.mcp.server.Enabled: false
+spring.ai.mcp.server.ENABLED: true

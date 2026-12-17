@@ -18,7 +18,7 @@ fn main() {
     let mut err = std::io::stderr();
     for l in c["stderr"].as_array().unwrap() {
         let l = l.as_str().unwrap();
-        if l.starts_with("NOTE: Picked up JDK_JAVA_OPTIONS: ") || l.starts_with("Picked up JAVA_TOOL_OPTIONS: ") {
+        if l.starts_with("NOTE: Picked up JDK_JAVA_OPTIONS: ") || l.starts_with("Picked up JAVA_TOOL_OPTIONS: ") || l.starts_with("Picked up _JAVA_OPTIONS: ") {
             writeln!(err, "{l}").unwrap();
         }
     }

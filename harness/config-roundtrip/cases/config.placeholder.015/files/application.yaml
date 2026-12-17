@@ -1,0 +1,4 @@
+spring.config.import: optional:${x}.yaml
+---
+spring.config.activate.on-profile: q
+x: extra

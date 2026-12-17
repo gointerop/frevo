@@ -372,3 +372,54 @@ fn elasticsearch_properties_is_bound_and_type_checked() {
         parity(id).expect_refresh_failure(&scan, true, true);
     }
 }
+
+// covers: config.gate.002
+#[test]
+fn fhir_r4b_is_r4b_equals_the_upper_cased_read() {
+    let r = parity("config.gate.002-j");
+    for g in ["fhir-dstu2", "fhir-dstu3", "fhir-r4", "fhir-r4b", "fhir-r5"] {
+        r.expect_gate(g, g == "fhir-r4b");
+    }
+    // 4.3 does not bind to hapi.fhir.fhir-version (config.coerce.018)
+    parity("config.gate.002-k").expect_failure();
+}
+
+// covers: config.gate.025
+#[test]
+fn property_conditions_ask_whether_a_source_holds_the_name_first() {
+    // the value comes from the next source that has one: the packaged mdm_enabled: false
+    parity("config.gate.025").expect_gate("mdm", false);
+    // with none there is no value: the gates without a havingValue are on
+    parity("config.gate.025-b")
+        .expect_gate("mdm", true)
+        .expect_gate("custom-content", true)
+        .expect_gate("app-content", true);
+}
+
+// covers: config.gate.026
+#[test]
+fn custom_bean_packages_is_resolved_twice() {
+    parity("config.gate.026");
+    // the escaped ${x} left by the lenient pass is resolved by the strict one
+    parity("config.gate.026-b");
+    // The probe does not resolve the packages (it accepts both cases); HAPI's real Application
+    // fails in the second, strict pass, and its record is the expected output
+    // (tasks/blockers.md, task 27 findings, item 4)
+    let c = common::run("config.gate.026-c");
+    c.expect_failure()
+        .expect_text("Could not resolve placeholder 'nope' in value \"${nope}\"");
+    common::assert_as_real_application(&c);
+    let d = common::run("config.gate.026-d");
+    d.expect_run_failed(&[
+        "org.springframework.beans.factory.BeanDefinitionStoreException: Failed to parse configuration class [ca.uhn.fhir.jpa.starter.Application]",
+    ])
+    .expect_chain_line_starting("Caused by: org.springframework.util.PlaceholderResolutionException: ");
+    common::assert_as_real_application(&d);
+}
+
+// covers: config.gate.027
+#[test]
+fn case_insensitive_gate_comparisons_fold_unicode() {
+    parity("config.gate.027").expect_gate("custom-content", false);
+    parity("config.gate.027-b").expect_gate("app-content", false);
+}

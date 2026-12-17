@@ -1,0 +1,1 @@
+--spring.config.import=ftp://host/a.yaml

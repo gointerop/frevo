@@ -1,0 +1,3 @@
+spring.application.group: g
+logging.include-application-group: false
+hapi.fhir.default_page_size: abc

@@ -380,3 +380,26 @@ fn every_bound_key_set_to_a_non_default_value_is_accepted_silently() {
         );
     }
 }
+
+// covers: config.unknown.009
+// DEV-0036: HAPI treats java.lang.String as a JavaBean, binding String.isEmpty() as a
+// setter-less property, and fails for `bytes` with `No setter found for property: bytes`;
+// Frevo binds nothing beneath a String property.
+#[test]
+fn names_beneath_a_string_property_bind_nothing() {
+    for id in ["config.unknown.009", "config.unknown.009-b"] {
+        let r = common::run(id);
+        assert_eq!(
+            r.doc()["properties"],
+            common::hapi("config.source.002")["document"]["properties"],
+            "{id}: nothing is bound beneath hapi.fhir.server-address"
+        );
+    }
+    let lines = common::recorded_lines("config.unknown.009-b", "config_lines");
+    assert!(
+        lines
+            .iter()
+            .any(|l| l.contains("No setter found for property: bytes")),
+        "HAPI fails for bytes (DEV-0036 evidence): {lines:#?}"
+    );
+}

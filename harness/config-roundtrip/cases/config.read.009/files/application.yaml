@@ -1,0 +1,5 @@
+f0: "true"
+f1: "false"
+hapi.fhir.cdshooks.enabled: ${f${random.int(2)}}
+hapi.fhir.cr.enabled: true
+spring.ai.mcp.server.enabled: false

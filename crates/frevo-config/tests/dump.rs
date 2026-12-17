@@ -142,3 +142,52 @@ fn a_failure_prints_no_document() {
     );
     assert_eq!(r.stderr, "", "nothing is written to standard error");
 }
+
+// covers: config.dump.007
+// DEV-0035: HAPI's lines take the configured pattern, `logging.level.root: off` silences the
+// failure report, an invalid level or a missing `logging.config` fails the start, and `debug`
+// prints the condition-evaluation report. Each case records HAPI's result; Frevo's output is
+// asserted to be the output of the same configuration without the logging settings, which is
+// HAPI's recorded result for the base case (named in the case's note).
+#[test]
+fn logging_settings_do_not_change_frevos_console_output() {
+    for (id, base) in [
+        ("config.dump.007", "config.gate.005"),
+        ("config.dump.007-b", "config.dump.006"),
+        ("config.dump.007-c", "config.dump.006"),
+        ("config.dump.007-d", "config.dump.006"),
+        ("config.dump.007-e", "config.dump.006"),
+        ("config.dump.007-f", "config.source.002"),
+        ("config.dump.007-g", "config.source.002"),
+        ("config.dump.007-h", "config.dump.006"),
+    ] {
+        let r = common::run(id);
+        common::assert_parity_as(&r, base);
+    }
+    // the scenario's example: config.gate.005's lines and exit 1, nothing silenced
+    let r = common::run("config.dump.007");
+    r.expect_failure();
+    assert!(
+        !r.failure_lines().is_empty(),
+        "logging.level.root: off silences nothing"
+    );
+    // DEV-0035 evidence: HAPI exits 1 with no failure report
+    let h = common::hapi("config.dump.007");
+    assert_eq!(
+        h["exit"],
+        json!(1),
+        "HAPI fails to start (DEV-0035 evidence)"
+    );
+    assert_eq!(
+        h["config_lines"],
+        json!([]),
+        "HAPI prints no failure report with logging.level.root: off (DEV-0035 evidence)"
+    );
+    for id in ["config.dump.007-f", "config.dump.007-g"] {
+        assert_ne!(
+            common::hapi(id)["exit"],
+            json!(0),
+            "{id}: HAPI fails to start (DEV-0035 evidence)"
+        );
+    }
+}

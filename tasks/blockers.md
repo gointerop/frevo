@@ -7026,3 +7026,101 @@ about 12.6 ms load there; see `bench/micro/README.md`).
 
 `NOTICE` was edited on this change branch (required by CLAUDE.md section 10,
 though not listed in the branch table).
+
+## 2026-12-16 - `add-config-application-yaml` - task 27 findings: records that contradict a THEN clause
+
+Task 27 (and the oracle part of task 32) recorded 346 new `config-roundtrip`
+cases (799 in all). The tests follow HAPI's record where it contradicts the
+delta; each such test carries a comment pointing here. **Decision needed
+(proposer, then spec-reviewer):** correct each clause below to the record.
+
+1. config.env.016: a dotted variable `--hapi.fhir.default_page_size` is printed
+   with both dashes (`Origin: System Environment Property
+   "--hapi.fhir.default_page_size"`), not one. For `--spring.config.location`
+   the location report does not print the variable's name at all, so the
+   clause's `-spring.config.location` example cannot be observed.
+2. config.error.012: `code_lookup_mode: Bogus` fails in `cqlProperties` (the
+   `WARN` line's bean name), not `cqlTerminologyProperties`.
+3. config.error.013: config.error.008-cdshooks has the `INFO` line (the record
+   committed before this change has it too); the clause says it has none.
+   Lines for `fhir_version` and `AppProperties`: none, as stated.
+4. config.gate.026: the no-version-gate text is now recorded (case -d,
+   `fhir_version: r-4` and an escaped `\${nope}`, from the real
+   `Application`): `Failed to parse configuration class
+   [ca.uhn.fhir.jpa.starter.Application]` with a `Caused by:
+   PlaceholderResolutionException`, as derived. With the packaged R4 (case -c)
+   the same package fails as `Failed to process import candidates for
+   configuration class [...]`, which the clause does not state. The probe
+   accepts both cases, so the tests grade them against the record's
+   `application` member.
+5. config.object.006: `hapi.fhir: x` with the packaged file dropped
+   (`--spring.config.location`) does not fail with `Failed to bind properties
+   under 'hapi.fhir' to ...AppProperties`: without a version it fails as
+   config.gate.005 does (`NullPointerException` in `FhirServerConfigDstu2`),
+   and with `fhir_version: R4` (case -e) the configuration layer accepts it.
+6. config.placeholder.017: `spring.profiles.active: ${nope}` and
+   `spring.profiles.default: ${nope}` do not fail with a
+   `PlaceholderResolutionException`. The profile lists keep the text
+   `${nope}`. With validation on, they fail profile validation (`Profile
+   '${nope}' must contain a letter, digit or allowed char`). With
+   `--spring.profiles.validate=false` (new cases -f to -i), `${nope}`,
+   `${my-profile}` and `${myProfile}` are themselves the profile names.
+   `spring.main.cloud-platform: ${nope}` starts. The relaxed and literal
+   lookup clause therefore cannot be observed through these reads.
+7. config.profile.022: blank `" "` is reported as `Invalid profile expression
+   []: must contain text` (trimmed), not `[ ]`.
+8. config.profile.023: an include that its own document exempts
+   (`spring.profiles.validate: false` beside `spring.profiles.include: -x`) is
+   not rejected by a combined validation: HAPI starts with `-x` active.
+9. config.source.034: the JVM's text is `Caused by:
+   java.lang.StringIndexOutOfBoundsException: Range [0, -1) out of bounds for
+   length 4`, not `begin 0, end -1, length 4`.
+10. config.source.038: the wildcard messages name the derived resource
+    location, not the location as written: `Location
+    'classpath*:/conf/application.yaml' cannot use classpath wildcards` and
+    `Location 'file:./conf/*x/application.yaml' must end with '*/'`.
+11. config.source.039: a resource named twice is loaded at its last position,
+    not only once at its first: `a,b,a` gives `default-page-size` = `1`, not
+    `2`. With `classpath:/x.yaml` and `file:/app/extra-classes/x.yaml` the
+    later one wins (`9`), not `2`.
+12. config.read.010 (task 32): with every version gate off, HAPI's real
+    `Application` still resolves `hapi.fhir.custom-bean-packages`:
+    `${nope}` fails as config.gate.026's no-version-gate text (cases plain and
+    -b). `scheduling_disabled: ${nope}` is not read: those cases (-c, -d) fail
+    as config.gate.004 does. The THEN clause ("does not fail on either read")
+    holds only for `scheduling_disabled`. The tests follow the AND clause (the
+    outcome the record holds).
+
+Clauses that cannot be recorded as written (no case):
+- config.placeholder.018: a value of U+0000 cannot be passed, because an
+  environment variable cannot hold NUL.
+- config.yaml.017: "an unmapped parser failure" names no input, and every
+  recorded YAML failure maps to a message.
+
+Cases redesigned while recording: config.dump.007-d and config.args.015-i
+(the probe's own failures on the bean properties `hapi.fhir.cr.enabled` and
+`server_address` became `default_page_size`). The probe's dump of system
+properties now uses `Properties.getProperty`, because `System.getProperty("")`
+threw for `-D=v` (config.source.040-e). This is harness code, not product code.
+
+**Open (owner or governance): config.placeholder.016-d is not reproducible.** HAPI's
+`StackOverflowError` (the circular `spring.config.import` clause) is recorded
+from the real `Application`. Its `config_lines` and exit are stable. Its
+standard error is the JVM's trace, which is cut at 1024 frames that start
+wherever the stack overflowed, so it differs between runs. The record's
+`self_test.differing` is therefore `["config.placeholder.016-d"]`, and
+`oracle.rs` `self_test_two_runs_are_identical` fails. `run.py self-test`
+(which does not compare standard error) reports 799/799 identical.
+`-XX:MaxJavaStackTraceDepth=0` was tried: it prints the whole stack, which
+varies too. The tests compare only the JVM's notices in standard error, not
+the trace. Decision needed: either the record's comparison masks the frames of
+a `StackOverflowError` trace (a change to the oracle's check, not made here,
+because CLAUDE.md section 3 forbids narrowing an oracle), or the case goes to
+`docs/known-gaps.md`. Task 27 stays unticked until this is decided.
+
+Record check: no case recorded before this change changed outcome. Runner,
+exit, document, config lines, standard error and the real `Application`'s
+outcome are all equal. The only exceptions are the `random:`-masked paths of
+config.placeholder.010 and -b. `runner_disagreements` is `[]` and
+`diagnostic` is false. The corpus has 799 cases, 514 that the probe passes,
+425 that the real `Application` starts, and 89 `application_failures`.

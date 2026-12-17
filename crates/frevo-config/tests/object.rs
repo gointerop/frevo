@@ -71,3 +71,23 @@ fn which_objects_exist_by_default() {
         packaged.get("hapi.fhir.cors").is_object() && packaged.get("hapi.fhir.tester").is_object()
     );
 }
+
+// covers: config.object.006
+#[test]
+fn a_value_at_a_beans_own_prefix() {
+    // the eight beans ConfigurationPropertiesBinder binds ignore it
+    for id in [
+        "config.object.006",
+        "config.object.006-b",
+        "config.object.006-c",
+    ] {
+        parity(id);
+    }
+    // The scenario says `hapi.fhir: x` with the packaged file dropped fails with the description
+    // `Failed to bind properties under 'hapi.fhir' to ca.uhn.fhir.jpa.starter.AppProperties:`.
+    // HAPI's record fails as config.gate.005 does without a version, and starts with one
+    // (tasks/blockers.md, task 27 findings, item 5): the test follows the record
+    let d = parity("config.object.006-d");
+    common::assert_parity_as(&d, "config.gate.005");
+    parity("config.object.006-e");
+}

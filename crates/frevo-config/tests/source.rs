@@ -413,3 +413,268 @@ fn the_default_classpath_locations_include_app_extra_classes() {
         .expect("hapi.fhir.default-page-size", json!(51))
         .expect("hapi.fhir.max-page-size", json!(52));
 }
+
+const DPS: &str = "hapi.fhir.default-page-size";
+const MPS: &str = "hapi.fhir.max-page-size";
+
+// covers: config.source.031
+// DEV-0034: HAPI fetches the resource, and skips a missing one when the location is optional
+// or a directory; Frevo refuses every URL location that is not file: or classpath:.
+#[test]
+fn url_locations_other_than_file_and_classpath_are_refused() {
+    for (id, url) in [
+        ("config.source.031", "http://host/a.yaml"),
+        ("config.source.031-b", "http://host/a.yaml"),
+        ("config.source.031-c", "https://host/a.yaml"),
+        ("config.source.031-d", "jar:file:/app/x.jar!/a.yaml"),
+        ("config.source.031-e", "ftp://host/a.yaml"),
+        ("config.source.031-f", "nested:/app/x.jar/!a.yaml"),
+    ] {
+        let r = run(id);
+        r.expect_failure();
+        let want = format!(
+            "java.lang.IllegalStateException: Config data resource 'URL [{url}]' is not supported: Frevo reads file: and classpath: resources only"
+        );
+        // the exception lines end with the refusal (it is the last line, a `Caused by:` of
+        // config.error.007's chain)
+        let last = r.chain().last().cloned().unwrap_or_default();
+        assert!(
+            last == want || last == format!("Caused by: {want}"),
+            "{id}: the last exception line is {last:?}, not {want:?}"
+        );
+    }
+    assert_eq!(
+        common::hapi("config.source.031-b")["exit"],
+        json!(0),
+        "HAPI skips a missing optional URL resource (DEV-0034 evidence)"
+    );
+}
+
+// covers: config.source.032
+#[test]
+fn env_locations_load_a_variables_content() {
+    parity("config.source.032").expect(DPS, json!(5));
+    parity("config.source.032-b").expect(DPS, json!(6));
+    parity("config.source.032-c")
+        .expect_analysis("Config data location 'env:EXTRA' does not exist", &[]);
+    parity("config.source.032-d").expect(DPS, json!(20));
+    let e = parity("config.source.032-e");
+    e.expect_failure();
+    assert_eq!(
+        e.chain().last().map(String::as_str),
+        Some(
+            "java.lang.IllegalStateException: File extension 'txt' is not known to any PropertySourceLoader"
+        )
+    );
+}
+
+// covers: config.source.033
+#[test]
+fn spring_config_on_not_found() {
+    parity("config.source.033").expect(DPS, json!(20));
+    parity("config.source.033-b").expect(DPS, json!(20));
+    parity("config.source.033-c").expect(DPS, json!(3));
+    parity("config.source.033-d").expect_failure();
+    let t = "org.springframework.boot.context.config.ConfigDataNotFoundAction";
+    parity("config.source.033-e").expect_analysis(
+        &format!("Failed to bind properties under 'spring.config.on-not-found' to {t}:"),
+        &[
+            "    Property: spring.config.on-not-found",
+            "    Value: \"maybe\"",
+            "    Origin: \"spring.config.on-not-found\" from property source \"commandLineArgs\"",
+            &format!(
+                "    Reason: failed to convert java.lang.String to {t} (caused by java.lang.IllegalArgumentException: No enum constant {t}.maybe)"
+            ),
+            "    FAIL",
+            "    IGNORE",
+        ],
+    );
+}
+
+// covers: config.source.034
+#[test]
+fn the_file_extension_is_matched_case_insensitively_without_a_dot_check() {
+    parity("config.source.034").expect(DPS, json!(5));
+    parity("config.source.034-b").expect(MPS, json!(7));
+    parity("config.source.034-c").expect_chain(&[
+        "java.lang.IllegalStateException: Unable to load config data from 'yaml'",
+        // the scenario quotes `begin 0, end -1, length 4`; the record's JVM text is this
+        // (tasks/blockers.md, task 27 findings, item 9)
+        "Caused by: java.lang.StringIndexOutOfBoundsException: Range [0, -1) out of bounds for length 4",
+    ]);
+}
+
+// covers: config.source.035
+#[test]
+fn a_location_with_an_unknown_scheme_is_a_relative_file_name() {
+    parity("config.source.035").expect(MPS, json!(7));
+}
+
+// covers: config.source.036
+#[test]
+fn empty_elements_of_a_location_list() {
+    parity("config.source.036").expect_chain(&["java.lang.NullPointerException"]);
+    parity("config.source.036-b").expect(MPS, json!(7));
+    // no location at all: the packaged files are not loaded, and the start fails as
+    // config.gate.005 does
+    let c = parity("config.source.036-c");
+    common::assert_parity_as(&c, "config.gate.005");
+}
+
+// covers: config.source.037
+#[test]
+fn invalid_and_empty_spring_config_name() {
+    parity("config.source.037").expect_chain(&[
+        "java.lang.IllegalArgumentException: Unable to instantiate factory class [org.springframework.boot.context.config.StandardConfigDataLocationResolver] for factory type [org.springframework.boot.context.config.ConfigDataLocationResolver]",
+        "Caused by: java.lang.reflect.InvocationTargetException",
+        "Caused by: java.lang.IllegalStateException: Config name 'a*' cannot contain '*'",
+    ]);
+    // ./application.yaml (5) is not loaded, nor are the packaged files
+    parity("config.source.037-b").expect(DPS, json!(20));
+}
+
+// covers: config.source.038
+#[test]
+fn wildcard_location_rules() {
+    let r = parity("config.source.038");
+    r.expect(MPS, json!(12));
+    assert_ne!(
+        r.get("hapi.fhir.server-address"),
+        json!("dotdot"),
+        "a subdirectory whose name starts with .. is skipped"
+    );
+    parity("config.source.038-b")
+        .expect_analysis("Config data location 'file:./conf/*/' does not exist", &[]);
+    for (id, tail) in [
+        (
+            // the scenario names the location; HAPI's record names the resource it derives,
+            // 'classpath*:/conf/application.yaml' (tasks/blockers.md, task 27 findings, item 10)
+            "config.source.038-c",
+            "Location 'classpath*:/conf/application.yaml' cannot use classpath wildcards",
+        ),
+        (
+            "config.source.038-d",
+            "Location 'file:./conf/*x/application.yaml' must end with '*/'",
+        ),
+    ] {
+        let r = parity(id);
+        r.expect_failure();
+        assert!(
+            r.chain().last().is_some_and(|l| l.ends_with(tail)),
+            "{id}: the exception lines end with {tail:?}: {:#?}",
+            r.chain()
+        );
+    }
+}
+
+// covers: config.source.039
+#[test]
+fn the_same_resource_named_twice_loads_once() {
+    // The scenario says the second file:./a.yaml is not loaded again (2), and classpath:/x.yaml and
+    // file:/app/extra-classes/x.yaml are one resource (2). HAPI's record has 1 and 9: the repeated
+    // resource is loaded at its last position (tasks/blockers.md, task 27 findings, item 11). The
+    // test follows the record.
+    parity("config.source.039").expect(DPS, json!(1));
+    parity("config.source.039-b").expect(DPS, json!(9));
+}
+
+// covers: config.source.040
+#[test]
+fn java_options_and_the_jvm_option_variables_edge_cases() {
+    let r = parity("config.source.040");
+    r.expect(DPS, json!(8));
+    assert_eq!(
+        r.stderr,
+        "NOTE: Picked up JDK_JAVA_OPTIONS: -Dhapi.fhir.default_page_size=9\n\
+         Picked up JAVA_TOOL_OPTIONS: -Dhapi.fhir.default_page_size=6\n\
+         Picked up _JAVA_OPTIONS: -Dhapi.fhir.default_page_size=8\n"
+    );
+    // the ENTRYPOINT's -Dloader.path and the JVM's java.class.path win
+    for id in ["config.source.040-b", "config.source.040-c"] {
+        parity(id).expect(
+            "hapi.fhir.server-address",
+            json!("main.war!/WEB-INF/classes/,main.war!/WEB-INF/,/app/extra-classes|/app/main.war"),
+        );
+    }
+    let d = parity("config.source.040-d");
+    assert_eq!(
+        d.stderr,
+        "NOTE: Picked up JDK_JAVA_OPTIONS: \nPicked up JAVA_TOOL_OPTIONS: \nPicked up _JAVA_OPTIONS: \n",
+        "a variable set to the empty string still prints its notice"
+    );
+    // -D=v defines the empty name, which changes nothing
+    let e = parity("config.source.040-e");
+    assert_eq!(
+        e.doc()["properties"],
+        common::hapi("config.source.002")["document"]["properties"]
+    );
+    parity("config.source.040-f")
+        .expect("hapi.fhir.server-address", json!("a"))
+        .expect("hapi.fhir.custom-content-path", json!("b"))
+        .expect("hapi.fhir.app-content-path", json!("c"));
+    // an unmatched quote stops the start, with the JVM's own standard error
+    for (id, name) in [
+        ("config.source.040-g", "JAVA_TOOL_OPTIONS"),
+        ("config.source.040-h", "_JAVA_OPTIONS"),
+    ] {
+        let r = run(id);
+        unmatched_quote(&r);
+        let err: Vec<&str> = r.stderr.lines().collect();
+        let at = err
+            .iter()
+            .position(|l| *l == format!("Unmatched quote in {name}"))
+            .unwrap_or_else(|| panic!("{id}: no `Unmatched quote in {name}` line: {err:#?}"));
+        assert_eq!(err.len(), at + 3, "{id}: two lines follow it");
+        assert!(err[at + 1].starts_with("Error: ") && err[at + 2].starts_with("Error: "));
+    }
+    let r = run("config.source.040-i");
+    unmatched_quote(&r);
+    assert_eq!(
+        r.stderr.lines().last(),
+        Some("Error: Unmatched quote in environment variable JDK_JAVA_OPTIONS"),
+        "no later notice"
+    );
+}
+
+/// A start the JVM refuses: exit 1, nothing on standard output, and HAPI's standard error.
+fn unmatched_quote(r: &common::Run) {
+    let id = &r.case.id;
+    let h = common::hapi(id);
+    assert_eq!(r.exit, 1, "{id}: exit status");
+    assert_eq!(h["exit"], json!(1), "{id}: HAPI's exit status");
+    assert_eq!(r.stdout, "", "{id}: nothing on standard output");
+    assert_eq!(
+        r.stderr.lines().map(str::to_string).collect::<Vec<_>>(),
+        common::recorded_lines(id, "stderr"),
+        "{id}: standard error is the JVM's"
+    );
+}
+
+// covers: config.source.041
+// DEV-0031 (hazard DEBT-0027): HAPI loads each .xml file (its record shows 5); Frevo ignores
+// one reached through an optional location and refuses one found by a mandatory location.
+#[test]
+fn xml_files_reached_through_optional_and_directory_locations() {
+    for id in [
+        "config.source.041",
+        "config.source.041-b",
+        "config.source.041-c",
+        "config.source.041-d",
+    ] {
+        run(id).expect(DPS, json!(20));
+        assert_eq!(
+            common::hapi(id)["document"]["properties"]["hapi.fhir"]["default-page-size"],
+            json!(5),
+            "{id}: HAPI loads the .xml file (DEV-0031 evidence)"
+        );
+    }
+    run("config.source.041-e").expect_chain(&[
+        "java.lang.IllegalStateException: Unable to load config data from 'file:./conf/'",
+        "Caused by: java.lang.IllegalStateException: Config data resource 'file [conf/application.xml]' is not supported: .xml files are not supported (DEV-0031); the supported kinds are file: and classpath: locations of .properties, .yml and .yaml files",
+    ]);
+    assert_eq!(
+        common::hapi("config.source.041-e")["document"]["properties"]["hapi.fhir"]["default-page-size"],
+        json!(5),
+        "HAPI loads ./conf/application.xml (DEV-0031 evidence)"
+    );
+}

@@ -116,3 +116,48 @@ fn map_keys_are_matched_case_insensitively_but_kept_verbatim() {
             );
     }
 }
+
+// covers: config.relaxed.007
+// DEV-0032, extension awaiting the owner's confirmation (register-entries.md): a named read or a
+// gate's condition that meets two non-kebab spellings in one source fails as binding does;
+// HAPI starts (its record holds the spelling HashSet order put first).
+#[test]
+fn two_non_kebab_spellings_met_by_a_read_or_a_gate_fail_to_start() {
+    for (id, a, b) in [
+        (
+            "config.relaxed.007-c",
+            "customBeanPackages",
+            "custom_bean_packages",
+        ),
+        ("config.relaxed.007-d", "Enabled", "ENABLED"),
+        (
+            "config.args.014-l",
+            "Spring.Application.Json",
+            "spring.application.JSON",
+        ),
+    ] {
+        let r = run(id);
+        r.expect_failure();
+        assert!(
+            r.failure_lines()
+                .iter()
+                .any(|l| l.ends_with(": Application run failed")),
+            "{id}: the run-failed form of config.error.007:\n{}",
+            r.stdout
+        );
+        assert!(
+            r.stdout.contains(a) && r.stdout.contains(b),
+            "{id}: the report names both spellings:\n{}",
+            r.stdout
+        );
+        assert!(
+            !r.levels().iter().any(|l| l == "WARN" || l == "INFO"),
+            "{id}: no WARN or INFO line"
+        );
+        assert_eq!(
+            common::hapi(id)["exit"],
+            json!(0),
+            "{id}: HAPI starts (DEV-0032 evidence)"
+        );
+    }
+}

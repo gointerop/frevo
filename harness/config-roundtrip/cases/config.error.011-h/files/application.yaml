@@ -1,0 +1,2 @@
+logging.include-application-name: maybe
+hapi.fhir.default_page_size: abc

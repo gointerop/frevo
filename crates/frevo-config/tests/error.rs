@@ -610,3 +610,92 @@ fn the_property_line_inside_a_map_entry_keeps_the_source_spelling_of_its_parents
     parity("config.error.010")
         .expect_line("    Property: hapi.fhir.implementationguides.x.package-contents");
 }
+
+// covers: config.error.011
+#[test]
+fn the_application_name_and_group_fields_of_a_log_line() {
+    for (id, app) in [
+        ("config.error.011", "[hapi-fhir-jpaserver-starter] [g] "),
+        ("config.error.011-b", "[${nope}] "),
+        ("config.error.011-c", ""),
+        ("config.error.011-d", "[5] "),
+        ("config.error.011-f", ""),
+        ("config.error.011-g", "[hapi-fhir-jpaserver-starter] "),
+    ] {
+        let r = parity(id);
+        r.expect_failure();
+        let logged = r.logged();
+        assert!(!logged.is_empty(), "{id}: log lines");
+        for l in logged {
+            assert_eq!(l.app, app, "{id}: the name and group fields");
+        }
+    }
+    // failures before the context: the run-failed form with no process id
+    let e = parity("config.error.011-e");
+    e.expect_chain_line_starting(
+        "org.springframework.util.PlaceholderResolutionException: Circular placeholder reference 'spring.application.name'",
+    );
+    let h = parity("config.error.011-h");
+    h.expect_chain(&[
+        "org.springframework.core.convert.ConversionFailedException: Failed to convert from type [java.lang.String] to type [java.lang.Boolean] for value [maybe]",
+        "Caused by: java.lang.IllegalArgumentException: Invalid boolean value 'maybe'",
+    ]);
+    for r in [&e, &h] {
+        for l in r.logged() {
+            assert_eq!(l.pid, "", "{}: no process id before the context", r.case.id);
+        }
+    }
+}
+
+// covers: config.error.012
+#[test]
+fn which_properties_bean_fails_first() {
+    for (id, bean) in [
+        // the scenario names cqlTerminologyProperties; HAPI's record fails in cqlProperties
+        // (tasks/blockers.md, task 27 findings, item 2): the test follows the record
+        ("config.error.012", "cqlProperties"),
+        ("config.error.012-c", "careGapsProperties"),
+        ("config.error.012-d", "cqlCompilerProperties"),
+    ] {
+        let r = parity(id);
+        r.expect_failure();
+        let warn = r
+            .logged()
+            .into_iter()
+            .find(|l| l.level == "WARN")
+            .unwrap_or_else(|| panic!("{id}: no WARN line"));
+        assert!(
+            warn.message
+                .contains(&format!("Error creating bean with name '{bean}'")),
+            "{id}: the WARN line names {bean}: {}",
+            warn.message
+        );
+    }
+    // within partitioning, request-tenant-partitioning-mode binds first
+    parity("config.error.012-b")
+        .expect_line("    Property: hapi.fhir.partitioning.request-tenant-partitioning-mode")
+        .expect_no_text("Property: hapi.fhir.partitioning.allow-references-across-partitions");
+}
+
+// covers: config.error.013
+#[test]
+fn when_the_info_line_is_written() {
+    // a line for cr.enabled; none for fhir_version and AppProperties. The scenario says none for
+    // cdshooks.enabled; HAPI's record has one (tasks/blockers.md, task 27 findings, item 3): the
+    // test follows the record
+    for (id, info) in [
+        ("config.error.008-cr", true),
+        ("config.error.008-cdshooks", true),
+        ("config.gate.005", false),
+        ("config.dump.006", false),
+    ] {
+        let r = parity(id);
+        r.expect_failure();
+        assert_eq!(
+            r.levels().iter().any(|l| l == "INFO"),
+            info,
+            "{id}: the INFO line\n{}",
+            r.stdout
+        );
+    }
+}

@@ -143,3 +143,78 @@ fn a_variable_named_like_an_argument() {
     // version is set, and it fails with config.gate.005's NullPointerException).
     parity("config.env.014").expect_failure();
 }
+
+// covers: config.env.015
+// Source-derived (JDK 21 ProcessEnvironment): the recorded System.getenv() orders of the pinned
+// image (src/sources/testdata/getenv-order.jsonl) are the iteration order of a Java HashMap
+// sized environ.length / 2 + 3, filled from the last variable to the first, keyed by
+// Arrays.hashCode of the name's bytes. The test models that map independently of Frevo.
+#[test]
+fn names_are_enumerated_in_java_hashmap_order() {
+    let text = std::fs::read_to_string(
+        common::repo().join("crates/frevo-config/src/sources/testdata/getenv-order.jsonl"),
+    )
+    .expect("getenv-order.jsonl");
+    let mut n = 0;
+    for line in text.lines().filter(|l| !l.trim().is_empty()) {
+        let rec: Value = serde_json::from_str(line).expect("a JSON line");
+        let environ: Vec<String> = common::strings(&rec["environ"]);
+        let keys: Vec<String> = common::strings(&rec["keys"]);
+        let names: Vec<String> = environ
+            .iter()
+            .map(|e| e.split_once('=').map_or(e.as_str(), |(k, _)| k).to_string())
+            .collect();
+        assert_eq!(java_getenv_order(&names), keys, "{line}");
+        n += 1;
+    }
+    assert!(n >= 2, "the record has several environments");
+}
+
+/// The key order of `new HashMap<>(names.len() + 3)` filled from the last name to the first.
+fn java_getenv_order(names: &[String]) -> Vec<String> {
+    let hash = |s: &str| -> i32 {
+        s.as_bytes().iter().fold(1i32, |h, b| {
+            h.wrapping_mul(31).wrapping_add(i32::from(*b as i8))
+        })
+    };
+    let spread = |h: i32| -> u32 { (h as u32) ^ ((h as u32) >> 16) };
+    let mut cap = (names.len() + 3).next_power_of_two().max(1);
+    let mut inserted: Vec<&String> = Vec::new();
+    for name in names.iter().rev() {
+        if inserted.contains(&name) {
+            continue; // a later definition is overwritten in place: the first one wins
+        }
+        inserted.push(name);
+        if inserted.len() * 4 > cap * 3 {
+            cap *= 2;
+        }
+    }
+    // a bucket keeps insertion order across resizes, and buckets are iterated in index order
+    let mut order: Vec<(u32, usize, &String)> = inserted
+        .iter()
+        .enumerate()
+        .map(|(i, k)| (spread(hash(k)) & (cap as u32 - 1), i, *k))
+        .collect();
+    order.sort();
+    order.into_iter().map(|(_, _, k)| k.clone()).collect()
+}
+
+// covers: config.env.016
+#[test]
+fn names_with_no_element_are_never_found() {
+    let r = parity("config.env.016");
+    assert_eq!(
+        r.doc()["properties"],
+        common::hapi("config.source.002")["document"]["properties"],
+        "_ and __ change nothing"
+    );
+    // a dotted variable name with a leading -- still names the property (config.env.014); the
+    // location report does not print the variable's name
+    parity("config.env.016-b").expect_failure();
+    // the scenario says one dash is kept in the printed spelling; HAPI's record prints the name
+    // as it is, with both dashes (tasks/blockers.md, task 27 findings, item 1): the test follows
+    // the record
+    parity("config.env.016-c")
+        .expect_failure()
+        .expect_line("    Origin: System Environment Property \"--hapi.fhir.default_page_size\"");
+}

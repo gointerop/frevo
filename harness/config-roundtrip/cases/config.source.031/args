@@ -1,0 +1,1 @@
+--spring.config.import=http://host/a.yaml
