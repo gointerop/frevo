@@ -2984,7 +2984,14 @@ prints.
   `%esb(){APPLICATION_NAME}%esb{APPLICATION_GROUP}`), so `spring.application.group:
   g` adds `[g] ` after the name field
 - **AND** both are read after the config data, leniently: `${nope}` prints
-  `[${nope}] `, an empty value prints no field, and a YAML number prints its
+  `[${nope}] `; but the context-id step then reads `spring.application.name`
+  strictly, so `spring.application.name: ${nope}` fails to start in the
+  run-failed form before any other failure of the configuration (with
+  `hapi.fhir.default_page_size: abc` beside it too), with the process id and
+  the `[${nope}] ` field, no `WARN` or `INFO` line, and the one exception
+  line `org.springframework.util.PlaceholderResolutionException: Could not
+  resolve placeholder 'nope' in value "${nope}"` (case config.error.011-b);
+  an empty value prints no field, and a YAML number prints its
   Java text; a circular reference fails before the context in the run-failed
   form with no process id: `org.springframework.util.PlaceholderResolutionException:
   Circular placeholder reference 'spring.application.name' …`
