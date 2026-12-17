@@ -1,4 +1,36 @@
-CHANGES_REQUESTED
+APPROVED
+
+Twelfth review, at `94f1cb5` over `5644c83`. The eleventh review's four
+findings are resolved.
+
+1. **config.error.012's bean order.** The order clause now puts `cqlProperties`
+   before `cqlTerminologyProperties`. The `BEAN_ORDER` fix is owed by task 31.
+2. **Record counts and section 7.**
+   - config.oracle.001, design.md and proposal.md state 89 failures in 799
+     cases, against 425 that start. That agrees with `tests/oracle.rs:154`.
+   - I cross-checked the section 7 table against `application_failures`. All 89
+     cases are listed, and the 23 marked † are exactly the new ones.
+   - The 23 new cases are F-7 (2), F-9 (2), F-11 (1), F-20 (12), F-21 (2),
+     F-22 (1), F-23 (1) and F-24 (2).
+   - **F-24 is right to be in scope.** In config.gate.026-c and -d, the second,
+     strict resolution of `custom-bean-packages` is a configuration-layer read
+     that the probe does not make. The record shows `Failed to process import
+     candidates … FhirServerConfigR4` (-c) and `Failed to parse configuration class
+     [ca.uhn.fhir.jpa.starter.Application]` (-d). config.gate.026 states both
+     texts, and config.oracle.001 grades them on the `"application"` member.
+   - F-21 and F-22 are wiring failures, correctly assigned.
+3. **The two clauses with no recordable input.** U+0000 is dropped from
+   config.placeholder.018, and the unmapped-failure clause from config.yaml.017.
+   Both are kept as notes in design.md, not as scenarios.
+4. **Task 33.** It is ticked, with pointers to the code.
+
+**One note, not a finding.** F-23 (config.placeholder.017-c) is assigned to
+`add-observability` "as proposed, to be confirmed by the owner". The entry for
+that confirmation is not yet in `tasks/blockers.md`, and it should be, so that the
+owner sees it. The case is graded on the probe's document either way, so the
+differential gate is not affected.
+
+---
 
 Eleventh review of `add-config-application-yaml`, at `5644c83` over `639ae81`.
 I reviewed `git diff 639ae81 -- openspec/changes/add-config-application-yaml`

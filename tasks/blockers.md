@@ -7124,3 +7124,19 @@ outcome are all equal. The only exceptions are the `random:`-masked paths of
 config.placeholder.010 and -b. `runner_disagreements` is `[]` and
 `diagnostic` is false. The corpus has 799 cases, 514 that the probe passes,
 425 that the real `Application` starts, and 89 `application_failures`.
+
+## 2026-12-16 - `add-config-application-yaml` - owner decisions open after the owner's "Ok" (DEV-0034..0038 approved)
+
+1. **`DEV-0032` extension.** Frevo fails where HAPI starts (HashSet-order pick) not only when binding but in
+   named reads, gate conditions and the `spring.application.json` lookup (config.relaxed.007, config.args.014).
+   `docs/deviations.md` holds the approved 2026-11-22 scope only; the extended wording is in
+   `openspec/changes/add-config-application-yaml/register-entries.md`. Approve (then apply it), or have Frevo
+   match HAPI there.
+2. **`config.placeholder.016-d` records a different stderr on every run** (JVM StackOverflowError trace, cut at
+   1024 frames from wherever the stack overflowed), so `self_test_two_runs_are_identical` fails. Options: mask
+   those frames in the comparison (narrows an oracle: needs approval, CLAUDE.md section 3), or a
+   `docs/known-gaps.md` entry (needs approval).
+3. **F-23: `config.placeholder.017-c`.** Actuator reads `spring.main.cloud-platform` strictly and fails on
+   `${nope}`; proposed owner `add-observability`.
+4. **Timestamps are written in UTC; HAPI uses `TZ`** (task 19 B.2). Fix (may need time-zone data) or a DEV entry.
+5. **`spring.main.*` binding failures** are left to `add-server-skeleton` (task 19 C).
