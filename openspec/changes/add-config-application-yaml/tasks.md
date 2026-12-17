@@ -497,7 +497,7 @@ are `implementer` work.
   which yaml-rust2 accepts, is refused too, with `found unknown escape
   character <TAB>(9)` (a literal tab) and the tab's mark. Satisfies
   config.yaml.020.
-- [ ] **31. Reconcile with the records.** Make every test of task 27 pass.
+- [x] **31. Reconcile with the records.** Make every test of task 27 pass.
   Known points to check against the record: the JVM's text of the
   `ClassCastException` and `NullPointerException` of config.yaml.022 (Frevo
   writes `class <K> cannot be cast to class java.lang.String` with no module

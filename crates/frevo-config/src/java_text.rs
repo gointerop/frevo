@@ -151,7 +151,7 @@ pub fn date_to_string(millis: i64) -> String {
     let weekday = DAYS[usize::try_from(days.rem_euclid(7)).unwrap_or(0)];
     let month = MONTHS[usize::try_from(m - 1).unwrap_or(0)];
     format!(
-        "{weekday} {month} {d:02} {:02}:{:02}:{:02} UTC {y}",
+        "{weekday} {month} {d:02} {:02}:{:02}:{:02} GMT {y}",
         secs / 3600,
         (secs / 60) % 60,
         secs % 60

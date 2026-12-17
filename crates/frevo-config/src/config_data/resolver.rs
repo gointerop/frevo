@@ -637,7 +637,7 @@ fn references_for_file(
             JavaException::new(
                 "java.lang.StringIndexOutOfBoundsException",
                 format!(
-                    "begin 0, end {}, length {length}",
+                    "Range [0, {}) out of bounds for length {length}",
                     i64::try_from(length).unwrap_or(i64::MAX)
                         - i64::try_from(extension.len() + 1).unwrap_or(0)
                 ),
