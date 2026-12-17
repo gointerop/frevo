@@ -1534,7 +1534,11 @@ Deviations are expected to concentrate in:
 - **HAPI 8.12.0 behaviour:** SnakeYAML 2.4 scans YAML 1.1: `\u0085`, `\u2028` and `\u2029` break lines, so a plain scalar holding one reads differently; a long line's error snippet is cut at the reader's 1023-character window; its messages cover every scanner failure.
 - **Specification requirement:** none; configuration loading is outside the
   FHIR specification.
-- **Chosen behaviour:** Frevo. Frevo scans these characters by YAML 1.2's rules, shows the snippet cut only by the 75-character rule, and reports a failure with no mapping in the parser's own text in SnakeYAML's layout. Both fail or start alike in every recorded case. The tab, comment-after-quote and `\/` differences are not covered by this entry: they are fixed.
+- **Chosen behaviour:** Frevo. Frevo scans these characters by YAML 1.2's rules, shows the snippet cut only by the 75-character rule, and reports a failure with no mapping in the parser's own text in SnakeYAML's layout. Both fail or start alike in every recorded case. The tab, comment-after-quote and `\/` differences are not covered by this entry: they are fixed. Where SnakeYAML would fail with a message the
+  parser adapter does not build (a tab after a tag or a block-scalar header, a bad
+  character after an anchor, a malformed `\x`, `\u` or `\U` escape, a tab on a
+  directive line, a character that cannot start any token), Frevo reports
+  yaml-rust2's failure in SnakeYAML's layout, or accepts the file.
 - **Configuration flag:** none.
 - **Debt:** `DEBT-0032`
 - **Rationale:** matching them means writing a YAML 1.1 scanner to replace the ADR 0007 parser, for inputs no configuration file is expected to hold.

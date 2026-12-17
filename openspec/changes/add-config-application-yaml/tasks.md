@@ -509,7 +509,7 @@ are `implementer` work.
   binds before `cqlTerminologyProperties`, as the record of config.error.012
   shows (`tests/error.rs` `which_properties_bean_fails_first`). Satisfies the scenarios
   of task 27.
-- [ ] **32. Re-read per condition; skip `scheduling_disabled` with no version gate.**
+- [x] **32. Re-read per condition; skip `scheduling_disabled` with no version gate.**
   Record the cases of config.read.009 and .010 (oracle-builder, with tests
   first), then change `src/startup/` so that each condition reads its key
   again, as HAPI does (`random.*` drawn afresh per condition), and so that with
