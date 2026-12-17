@@ -1,101 +1,124 @@
-APPROVED
+CHANGES_REQUESTED
 
-Tenth review, at `639ae81` over `0544fe9`. The ninth review's one finding is
-resolved:
-- config.args.014's two-spellings clause now carries the "awaits the owner's
-confirmation … not an approved deviation" marker, worded like config.relaxed.007's.
-- register-entries.md says that `DEV-0031` and `DEV-0037` are applied in
-`docs/deviations.md`, that `DEV-0032` is at its approved scope, and that the
-extension is the only open item.
+Eleventh review of `add-config-application-yaml`, at `5644c83` over `639ae81`.
+I reviewed `git diff 639ae81 -- openspec/changes/add-config-application-yaml`
+(the twelve corrected clauses, tasks 32 and 33). I checked it against:
+- `harness/config-roundtrip/hapi-8.12.0-results.json` (799 cases), case by case,
+  together with each case's inputs under `cases/`;
+- `tasks/blockers.md`, entry "task 27 findings";
+- `crates/frevo-config/src`.
 
-The artifacts now agree on the pending status. Nothing else changed. The ninth
-review follows for the record.
+## The twelve corrected clauses
 
----
+Eleven match the record exactly:
 
+| Clause | Record |
+|---|---|
+| config.source.034 | `Range [0, -1) out of bounds for length 4` (034-c) |
+| config.source.038 | `'classpath*:/conf/application.yaml'`, `'file:./conf/*x/application.yaml'` (038-c, -d) |
+| config.source.039 | `a,b,a` gives `1`; `classpath:/x.yaml,y,file:/app/extra-classes/x.yaml` gives `9` |
+| config.env.016 | `Origin: System Environment Property "--hapi.fhir.default_page_size"` (016-c) |
+| config.error.013 | `INFO` line in 008-cdshooks, 008-cr and read.007-c; none in read.007-b, -d |
+| config.gate.026 | `Failed to process import candidates … FhirServerConfigR4` (-c); `Failed to parse configuration class [ca.uhn.fhir.jpa.starter.Application]` (-d) |
+| config.object.006 | 006-d fails as config.gate.005 does; 006-e is accepted |
+| config.placeholder.017 | the profile-validation failure (`-`, `-b`, `-d`, `-e`); `["${nope}"]` and the others with validation off (`-f` to `-i`); `-c` accepted |
+| config.profile.022 | `Invalid profile expression []: must contain text` (022-c) |
+| config.profile.023 | 023-c starts with `["-x"]` |
+| config.read.010 | `custom-bean-packages` fails as gate.026-d (plain, `-b`); `scheduling_disabled` fails as F-18 (`-c`, `-d`) |
 
-Ninth review of `add-config-application-yaml`, at `0544fe9` over `cc973d0`. I
-re-checked the six findings of the eighth review and read
-`git diff cc973d0..HEAD`: the delta, design.md, spec.md, tasks.md,
-register-entries.md and `docs/deviations.md`. I also checked the new claims
-against the pinned SnakeYAML and Spring Boot sources and against the runs on the
-pinned image recorded in the eighth review.
+The twelfth, config.error.012's corrected AND clause (the `cqlProperties` bean
+name and the description), is also exact. It makes the scenario contradict
+itself, though: see finding 1.
 
-## The eighth review's findings
-
-1. **`\<TAB>`: resolved.**
-   - config.yaml.020's accepted list now equals SnakeYAML's `ESCAPE_REPLACEMENTS`
-     and `ESCAPE_CODES`.
-   - `\<TAB>` is refused with `found unknown escape character <TAB>(9)` and the
-     tab's mark, as the image printed.
-   - Task 30 says the same.
-2. **`spring.main.cloud-platform`: resolved.**
-   - config.profile.019 states that the value is bound after the defaults and
-     their imports, over every contributor, so a plain document enforces the
-     platform.
-   - It states that detection reads only the initial sources, and that a `foo` in
-     a file leaves detection on.
-   - It states the per-platform detection sources (`--DYNO=1`,
-     `-DDYNO=1`; Kubernetes from the environment only).
-   - All of this matches `ConfigDataEnvironment.java:238-240`,
-     `ConfigDataActivationContext.java:58-64` and `CloudPlatform.java:178-180`,
-     and the two image runs.
-   - Task 27 owes the cases, and the new task 33 owes the code. design.md
-     section 3.2 agrees.
-3. **`-Djava.class.path`: resolved.**
-   - config.args.013 now names only `java.home`, with the
-     `ExceptionInInitializerError` and `NoSuchFileException` texts.
-   - The `java.class.path` case is graded by equality under config.source.040.
-   - `DEV-0037`'s HAPI paragraph in `docs/deviations.md` is corrected to match.
-4. **`.xml` under optional and directory locations: resolved.**
-   - config.source.041 covers `./application.xml`, `./config/application.xml`, a
-     profile `.xml` and `optional:x.xml`. Frevo ignores each one and HAPI loads it.
-   - It also covers `conf/application.xml` under a mandatory `file:./conf/`, where
-     Frevo fails. The text agrees with `resolver.rs:493-495`.
-   - It cites `DEV-0031`, which now lists the ID. Task 27 lists the five cases.
-5. **`DEV-0032`: the scope is resolved, the HAPI wording is resolved, but the
-   pending status is not stated consistently** (finding 1 below).
-   - `docs/deviations.md` is back at the 2026-11-22 approved scope and lists
-     config.relaxed.007 only.
-   - config.relaxed.007 now describes HAPI correctly: no exception, the
-     `HashSet`-first spelling's value, and the oracle records HAPI's pick.
-   - config.relaxed.007 marks the extension as awaiting the owner, and so does the
-     table in spec.md.
-6. **Nesting depth: resolved.**
-   - config.yaml.025 states the boundary in nodes, and gives examples that load
-     and examples that fail.
-   - I checked them against `Composer.java:402-405`. 51 flow sequences ending in
-     `[]` load and 52 fail. 51 nested mappings fail. 50 nested mappings holding
-     `a: 1` load.
+**Task 32**'s text is right. It now skips only `scheduling_disabled` and cites item
+12.
 
 ## Findings
 
-1. **The pending `DEV-0032` extension and the state of `docs/deviations.md` are
-   not stated the same way everywhere.**
-   - **config.args.014 cites the extension as if it were approved.** Its
-     second-last AND clause ("two relaxed spellings in one source fail as
-     config.relaxed.007 does (`DEV-0032`)") is the extension. That is how the
-     spec.md table classes it. But the clause has no "awaiting the owner's
-     confirmation" marker, and `DEV-0032`'s `Scenario IDs` no longer list
-     config.args.014.
-     - As written, a test of config.args.014 would cite `DEV-0032` for a
-       behaviour the entry does not cover.
-     - Mark the clause as config.relaxed.007's last clause is marked: "extension
-       awaiting the owner's confirmation; until it is confirmed it is not an
-       approved deviation".
-   - **register-entries.md's opening paragraph describes a register that no longer
-     exists.**
-     - It says `docs/deviations.md` "already carries an extended `DEV-0032` whose
-       `Reviewed:` line … records no owner approval … it should be replaced …
-       or reverted". The entry has already been reverted.
-     - It presents the `DEV-0031` changes (config.source.041 in the
-       `Scenario IDs`, the 2026-12-16 `Reviewed:` note) and the `DEV-0037`
-       correction as proposals "not yet confirmed". Both are already applied in
-       `docs/deviations.md`. The applied `DEV-0031` `Reviewed:` wording also
-       differs slightly from the proposed one.
-     - Restate the section so that the `DEV-0032` extension is the only open
-       item, and say that the `DEV-0031` and `DEV-0037` corrections are applied.
-       As it stands, a coordinator following it would try to replace or revert
-       text that has already changed.
+1. **config.error.012's order clause contradicts its corrected example.**
+   - **The order clause.** The THEN clause orders the beans `… cqlData,
+     cqlTerminologyProperties, cqlProperties, …`.
+   - **The example.** `hapi.fhir.cr.cql.terminology.code_lookup_mode: Bogus` is
+     bound by both of those beans with the same type:
+     - `CqlTerminologyProperties.setCodeLookupMode(CODE_LOOKUP_MODE)` at prefix
+       `hapi.fhir.cr.cql.terminology`;
+     - `CqlProperties.terminology`, a `TerminologySettings`.
 
-No other new claim is wrong. Once these two places agree, I would approve.
+     With `ignoreInvalidFields=false`, whichever bean is created first fails. The
+     record has `cqlProperties` (the `WARN` line of config.error.012). So
+     `cqlProperties` is created before `cqlTerminologyProperties`, and the order
+     list is wrong. The record does pair `cqlTerminologyProperties` with nothing:
+     config.unknown.008-c is its only failure.
+   - **The code.** `crates/frevo-config/src/binder/mod.rs:876-885` (`BEAN_ORDER`)
+     uses the same wrong order. Frevo will report `cqlTerminologyProperties`, and
+     `tests/error.rs` `which_properties_bean_fails_first` expects `cqlProperties`.
+   - **Fix.** Put `cqlProperties` before `cqlTerminologyProperties` in the clause,
+     and add the `BEAN_ORDER` fix to task 31.
+
+2. **The record has 89 `application_failures` in 799 cases. The delta still
+   states and classifies 66 of 453.**
+   - **Stale counts.**
+     - config.oracle.001 says "66 cases in the record of 453, against 274 that
+       start". `tests/oracle.rs:154` asserts `(799, 425, 89)`.
+     - design.md section 7 (lines 140-152, 588 and 629) says 66, and so does
+       proposal.md "Out of scope".
+   - **Unclassified failures.** Section 7's F-1 to F-20 table does not classify
+     the 23 new failures. The owner rule of 2026-11-23 needs each group classified
+     as wiring or subsystem, with its owning change. Most of the 23 fall into
+     existing groups:
+     - F-20: object.006, -b, -c, -e; collection.007-b, -c; gate.025-b;
+       placeholder.014-b; and others.
+     - F-9: coerce.028-k, coerce.035.
+     - F-7: coerce.030-i, coerce.032.
+     - F-11: coerce.036-h.
+
+     These would only need listing. Three groups are new:
+     - **config.coerce.034 and -b**: `NullPointerException: Cannot invoke
+       "java.lang.Integer.intValue()" because "nextInt" is null`, and a bare
+       `NullPointerException`. The `[1, null, 2]` prefetch list fails in wiring.
+     - **config.placeholder.018**: `URISyntaxException: Illegal character in path
+       at index 1: ${x}`. `custom_content_path` becomes the literal `${x}`.
+     - **config.placeholder.017-c**: `HealthEndpointAutoConfiguration` →
+       `CloudFoundryEndpointExposureOutcomeContributor` →
+       `PlaceholderResolutionException: Could not resolve placeholder 'nope'`.
+       Actuator reads `spring.main.cloud-platform` strictly.
+
+     The third is a strict placeholder read of a configuration value. That is the
+     kind of failure config.read.007 reproduces, so it needs an explicit decision:
+     either it is an actuator wiring failure owned by `add-observability`, or the
+     configuration layer reproduces it. The decision must be made before
+     config.placeholder.017's "accepted by the configuration layer" can stand.
+   - **Fix.** Update config.oracle.001, design.md section 7 and proposal.md to the
+     record, classify the three new groups, and list the new cases in the existing
+     groups.
+
+3. **Rulings on the two clauses with no recordable input.**
+   - **config.placeholder.018, U+0000: drop it.** The value can reach HAPI only
+     as a `-D` token of an option variable. Neither an environment variable nor an
+     argument can hold NUL, so the input cannot be made for HAPI or for Frevo. It
+     is not a behaviour anyone can observe, and a scenario must have a test. The
+     two-units clause stays: it is recordable. If design.md wants the
+     `AbstractPropertyResolver.java:369-371` text, it may keep it as a
+     source-derived note, not as a THEN clause.
+   - **config.yaml.017, "an unmapped parser failure": drop it from the scenario.**
+     It names no input, and the record has no YAML failure that lacks a mapping.
+     A THEN clause no test can drive is untestable. Keep it as an implementation
+     note in design.md section 4. `DEV-0038`'s text is the owner's and may stay as
+     it is. The scenario keeps its U+0085/U+2028/U+2029 and long-line clauses,
+     which are recordable.
+
+4. **Task 33 is already implemented. Tick it with a pointer to the code, or
+   remove it.**
+   - `src/config_data/mod.rs:469-491` already runs `process_imports(None)`
+     (`processInitial`) and only then binds `spring.main.cloud-platform` over
+     every contributor, with the inactive-source check (`check_inactive`,
+     `unwrap_inactive`).
+   - The fallback reads `self.environment.get_property`, which holds the initial
+     sources only.
+   - `CloudPlatform::deduce` and `is_detected` (`src/config_data/profiles.rs:645-695`)
+     port `deduceCloudPlatform` and `getActive`: Cloud Foundry, Heroku, SAP, Nomad
+     and Azure are detected from every initial source, Kubernetes from the
+     system environment only.
+
+   That is what task 33 asks for. Left unticked, it asks an implementer to redo
+   code that already passes the config.profile.019 tests.

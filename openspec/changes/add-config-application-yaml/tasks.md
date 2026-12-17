@@ -505,7 +505,9 @@ are `implementer` work.
   failures of config.placeholder.018, which HAPI throws before logging is
   configured; the `StackOverflowError` of config.placeholder.016; the
   failure texts of config.error.011, config.gate.026 and config.profile.026,
-  which were read from the sources and not recorded. Satisfies the scenarios
+  which were read from the sources and not recorded. Also fix `BEAN_ORDER` in `crates/frevo-config/src/binder/mod.rs`: `cqlProperties`
+  binds before `cqlTerminologyProperties`, as the record of config.error.012
+  shows (`tests/error.rs` `which_properties_bean_fails_first`). Satisfies the scenarios
   of task 27.
 - [ ] **32. Re-read per condition; skip `scheduling_disabled` with no version gate.**
   Record the cases of config.read.009 and .010 (oracle-builder, with tests
@@ -516,7 +518,7 @@ are `implementer` work.
   still resolved and fails with config.gate.026's no-version-gate output
   (`tasks/blockers.md`, task 18 items 5 and 9, and "task 27 findings" item
   12). Satisfies config.read.009, .010.
-- [ ] **33. `spring.main.cloud-platform` as HAPI binds it.** After the tests of
+- [x] **33. `spring.main.cloud-platform` as HAPI binds it.** Already implemented, nothing to change: `crates/frevo-config/src/config_data/mod.rs` runs `process_imports(None)` (`processInitial`) and then binds `spring.main.cloud-platform` over every contributor with the inactive-source check, and the detection fallback reads the initial sources only; `src/config_data/profiles.rs` (`CloudPlatform::deduce`, `is_detected`) ports `deduceCloudPlatform` and `getActive`. Its tests are task 27's config.profile.019 cases, which pass. The original text follows. After the tests of
   task 27: bind `spring.main.cloud-platform` for the activation context after
   the default locations and their imports are processed, over every
   contributor (`ConfigDataEnvironment.processInitial`, then

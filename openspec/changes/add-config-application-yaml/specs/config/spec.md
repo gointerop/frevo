@@ -30,7 +30,7 @@ appender does.
 
 "Starts" is the configuration layer's verdict, the same as the oracle
 probe's exit 0 (config.oracle.001); it does not say that a HAPI server
-starts. For 66 cases the configuration layer accepts, HAPI's real
+starts. For 89 cases the configuration layer accepts, HAPI's real
 `Application` then fails while wiring beans or connecting to a subsystem
 (the record's `application_failures`). Each of those failures is out of
 scope of this change and owed by the change that owns the subsystem; the
@@ -890,14 +890,11 @@ and SHALL flatten it into properties the way Spring's `YamlProcessor` does.
 #### Scenario: [config.yaml.017] residual differences from SnakeYAML's YAML 1.1 scanner
 
 - **WHEN** a plain scalar holds U+0085, U+2028 or U+2029; or a YAML syntax
-  error falls on a line longer than SnakeYAML's 1023-character reader window;
-  or the parser fails in a way that has no SnakeYAML mapping
+  error falls on a line longer than SnakeYAML's 1023-character reader window
 - **THEN** Frevo scans these characters by YAML 1.2's rules (not as line
-  breaks), cuts the error snippet only by the 75-character rule, and reports
-  an unmapped failure in the parser's own text in SnakeYAML's layout of
-  config.yaml.003 (`DEV-0038`: SnakeYAML breaks lines at the three characters,
-  cuts the snippet at its window and has a message for every scanner
-  failure)
+  breaks) and cuts the error snippet only by the 75-character rule
+  (`DEV-0038`: SnakeYAML breaks lines at the three characters and cuts the
+  snippet at its window)
 - **AND** the tab, comment and `\/` cases of config.yaml.018 to .020 are not
   part of this: they match SnakeYAML
 - **AND** oracle: `config-roundtrip`, recordable; the case records HAPI's
@@ -2006,11 +2003,9 @@ when the starter reads a key by name.
 - **AND** an empty value disables escaping; a value of two or more UTF-16
   units fails to start with `java.lang.IllegalArgumentException: Value [<v>]
   for property [spring.placeholder.escapeCharacter.default] must be a single
-  character or an empty string`, and U+0000 with `… must not be
-  Character.MIN_VALUE`; Frevo writes these in the run-failed form of
-  config.error.007
+  character or an empty string`, in the run-failed form of config.error.007
 - **AND** oracle: `config-roundtrip`, recordable; cases owed (task 27). HAPI
-  throws these two while constructing its environment, before logging is
+  throws this while constructing its environment, before logging is
   configured; the output form is to be taken from the record
 
 #### Scenario: [config.placeholder.019] random.* ranges and names
@@ -3012,8 +3007,8 @@ prints.
 - **WHEN** several properties beans have invalid values
 - **THEN** the failure reported is the first of `AppProperties`,
   `ElasticsearchProperties`, then `cdsHooksProperties`, `careGapsProperties`,
-  `cqlCompilerProperties`, `cqlData`, `cqlTerminologyProperties`,
-  `cqlProperties`, `cqlRuntimeProperties`, `crProperties`, which agrees with
+  `cqlCompilerProperties`, `cqlData`, `cqlProperties`,
+  `cqlTerminologyProperties`, `cqlRuntimeProperties`, `crProperties`, which agrees with
   config.error.008's recorded pairs
 - **AND** an invalid `hapi.fhir.cr.cql.terminology.code_lookup_mode: Bogus`,
   which `CqlTerminologyProperties`, `CqlProperties` and `CrProperties` all
@@ -3718,11 +3713,14 @@ fixture is judged against HAPI rather than against this text.
   accepts the case (its locations, parsing, binding, placeholders,
   conversion, reads and gates), not that HAPI starts: the record's
   `application_failures` member lists every case the probe passes and the
-  real `Application` does not start (66 cases in the record of 453, against
-  274 that start), and design.md section 7 classifies each of its groups as
-  a wiring or subsystem failure that this change does not own, with the
-  change that owes it. For those cases Frevo is graded on the probe's
-  document, and the `"application"` member is not compared with Frevo
+  real `Application` does not start (89 cases in the record of 799, against
+  425 that start), and design.md section 7 classifies each of its groups,
+  with the change that owes it. For a case of a group that is a wiring or
+  subsystem failure this change does not own, Frevo is graded on the probe's
+  document, and the `"application"` member is not compared with Frevo; the
+  one group in scope (F-24, config.gate.026-c and -d: a strict read of a
+  configuration value that the probe does not make) is graded on the
+  `"application"` member
 - **AND** each recorded case names its runner (`"runner": "probe"` or
   `"application"`, with `"application_main":
   "ca.uhn.fhir.jpa.starter.Application"` for the latter); every case whose

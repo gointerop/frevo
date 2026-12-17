@@ -140,16 +140,19 @@ entry of 2026-11-23, "every case on HAPI's real `Application`"): 445 cases,
 of which 274 probe-passing cases start the server, **66 probe-passing cases
 fail to start** (the record's `application_failures`), and 105 fail on both
 runners and are recorded from the real `Application`. `runner_disagreements`
-is still `[]`.
+is still `[]`. After task 27 (2026-12-16) the record holds 799 cases: 514
+the probe passes, of which 425 start the server and **89** are
+`application_failures`; the 23 new ones are classified in section 7.
 
-The owner's rule (2026-11-23) decides the 66: `frevo-config` is the
+The owner's rule (2026-11-23) decides the 66 (and the 89 of the current record): `frevo-config` is the
 configuration layer (locations, parsing, binding, placeholders, conversion,
 gates, reads, and the failure output for those). A failure of the real
 `Application` that arises from wiring or from an external subsystem after
 the configuration layer has accepted the case is out of scope here and owed
 by the change that owns that subsystem; a failure that arises in the
 configuration layer is in scope, and its scenario states HAPI's failure.
-Every one of the 66 is a wiring or subsystem failure, so each scenario they
+Every one of the 66 is a wiring or subsystem failure (of the 23 added later, all
+but F-24 are too), so each scenario they
 cover keeps its configuration-layer THEN clause (the probe's document) and
 the startup failure is owed elsewhere; the classification is in section 7,
 "Cases the probe passes and the real `Application` does not start".
@@ -342,6 +345,14 @@ as a table generated from the oracle's record. The JVM-option notices
 to standard error first, as the JVM writes them (config.source.023), and
 `Picked up _JAVA_OPTIONS: …` last (config.source.040).
 
+**Source-derived note (not a scenario).** A
+`spring.placeholder.escapeCharacter.default` of U+0000 fails with
+`IllegalArgumentException: Value [<v>] for property
+[spring.placeholder.escapeCharacter.default] must not be Character.MIN_VALUE`
+(`AbstractPropertyResolver.java:369-371`). The value can reach HAPI only as a
+`-D` token, and no environment variable or argument can hold NUL, so no case
+can record it; config.placeholder.018 states only the two-unit failure.
+
 `APPLICATION_NAME` and `APPLICATION_GROUP` (the log-line fields of
 config.error.011) are not fixed values: Spring's `LoggingSystemProperties`
 sets them from `spring.application.name` and `spring.application.group`,
@@ -350,6 +361,11 @@ read leniently after the config data, and only when set and not turned off by
 name is `hapi-fhir-jpaserver-starter`, which is the recorded value.
 
 ## 4. YAML: the parser and the resolver (ADR 0007)
+
+**Implementation note (not a scenario).** A yaml-rust2 failure with no
+mapping to a SnakeYAML message is reported in the parser's own text in
+SnakeYAML's layout of config.yaml.003 (`DEV-0038`). No recorded input
+produces one, so no scenario states it (spec review of 2026-12-16).
 
 SnakeYAML under Spring Boot is YAML 1.1 with timestamps turned off. That is
 not what Rust's YAML crates do. `serde_yaml_ng` (already named, unused, in the
@@ -585,7 +601,7 @@ New, in `harness/config-roundtrip/` (oracle-builder), shaped like
   run on the real `Application` too (review of `71965e8`): that outcome is
   kept beside the probe's as `"application"` (`started`, `start_signal`,
   `exit`, `config_lines`), and a case the probe passes but the real
-  `Application` does not start is listed in `application_failures` (66; see
+  `Application` does not start is listed in `application_failures` (89 of 799; see
   "Cases the probe passes and the real `Application` does not start" below).
   A probe exit 0 therefore means that HAPI's configuration layer accepts the
   case, not that HAPI starts. The
@@ -626,7 +642,8 @@ New, in `harness/config-roundtrip/` (oracle-builder), shaped like
 
 ### Cases the probe passes and the real `Application` does not start
 
-The record's `application_failures` lists 66 cases. Each group below is one
+The record's `application_failures` lists 89 cases of 799 (66 before task
+27; the 23 added by task 27 are marked † below). Each group below is one
 distinct output of the real `Application` (`tasks/blockers.md`, 2026-11-23,
 Appendix A). Rule (owner, 2026-11-23): a failure that arises after the
 configuration layer has accepted the case, from wiring or from an external
@@ -636,7 +653,7 @@ placeholders, conversion, gates or reads is in scope. For an out-of-scope
 group, the scenarios the cases cover state the configuration layer's result,
 which Frevo must produce (`frevo-config effective` exits 0 with the probe's
 document); HAPI's startup failure is the owning change's to reproduce or to
-register as a deviation. No group is in scope.
+register as a deviation. Every group but F-24 is out of scope.
 
 | Group | Cases | Real `Application`'s failure | Arises in | Owed by |
 |---|---|---|---|---|
@@ -646,11 +663,11 @@ register as a deviation. No group is in scope.
 | F-4 | config.coerce.012, config.dump.005 (both cases), config.key.010, config.object.002 | `emailSender`: `SMTP server host missing` (a `subscription.email` member set without `host`) | wiring: the e-mail sender | `add-subscriptions-resthook` (`keys.md`, `subscription.email.*`) |
 | F-5 | config.gate.009-c | `filesystemBinaryStorageSvc`: `binary_storage_filesystem_base_directory must be provided when binary_storage_mode=FILESYSTEM` | wiring: the binary store's own check | `add-store-binary-and-offload` |
 | F-6 | config.gate.020-d | `elasticsearchRestClient`: `hosts must not be null nor empty` (`spring.elasticsearch.uris: []`) | external subsystem: the Elasticsearch client | `add-search-fulltext` |
-| F-7 | config.coerce.007-c | `databaseBackedPagingProvider`: `size must be greater than 0` (`"-0x10"` binds `-16`, config.coerce.007) | wiring: the paging provider's own check | `add-search-core` |
+| F-7 | config.coerce.007-c, config.coerce.030-i †, config.coerce.032 † | `databaseBackedPagingProvider`: `size must be greater than 0` (`"-0x10"` binds `-16`, config.coerce.007) | wiring: the paging provider's own check | `add-search-core` |
 | F-8 | config.collection.003 | `testerConfig`: `theBaseUrl can not be blank` | wiring: the tester UI | `add-tester-ui` |
-| F-9 | config.coerce.017-e, config.coerce.024, config.key.012, config.relaxed.003 | `packageInstaller`: `thePackageId must not be blank` | wiring: package installation at startup | `add-package-install` |
+| F-9 | config.coerce.017-e, config.coerce.024, config.key.012, config.relaxed.003, config.coerce.028-k †, config.coerce.035 † | `packageInstaller`: `thePackageId must not be blank` | wiring: package installation at startup | `add-package-install` |
 | F-10 | config.collection.004, config.env.009 (both cases), config.gate.013-b, config.key.009 (both cases), config.yaml.012, config.yaml.013 | `thePackageVersion must not be blank` | wiring: package installation at startup | `add-package-install` |
-| F-11 | config.gate.020-b, -c, config.gate.024, -b, -c, config.profile.002 | `HAPI-1175: Failed to create document index`, `ConnectException: Connection refused` (the default `localhost:9200`) | external subsystem: Elasticsearch | `add-search-fulltext` (Frevo never connects to Elasticsearch, constitution section 5) |
+| F-11 | config.gate.020-b, -c, config.gate.024, -b, -c, config.profile.002, config.coerce.036-h † | `HAPI-1175: Failed to create document index`, `ConnectException: Connection refused` (the default `localhost:9200`) | external subsystem: Elasticsearch | `add-search-fulltext` (Frevo never connects to Elasticsearch, constitution section 5) |
 | F-12 | config.gate.024-d | `UnknownHostException: b: Name or service not known` | external subsystem: Elasticsearch | `add-search-fulltext` |
 | F-13 | config.env.013 | `UnknownHostException: hapi-db` (the case's PostgreSQL data source) | external subsystem: the database | `add-store-schema` (`spring.datasource.*`) |
 | F-14 | config.gate.020 | `UnknownHostException: x: Name or service not known` | external subsystem: Elasticsearch | `add-search-fulltext` |
@@ -659,7 +676,11 @@ register as a deviation. No group is in scope.
 | F-17 | config.unknown.004 | `Invalid value 'not-a-number' for configuration property 'server.port'` (failure analysis) | typed binding of `server.port` by Spring Boot's auto-configuration | `add-server-skeleton` (owner ruling of 2026-11-22, `tasks/graph.yaml` notes: typed binding of `server.*` and its startup failures; proposal.md "Out of scope") |
 | F-18 | config.coerce.016-b, config.coerce.017-b, -d, config.coerce.026, config.gate.004, -b | `Parameter 0 of method restfulServer in ca.uhn.fhir.jpa.starter.common.StarterJpaConfig required a bean of type 'ca.uhn.fhir.context.FhirContext' that could not be found.` (no version gate is on, as each scenario states) | wiring: no FHIR context without a version gate | `add-server-skeleton` |
 | F-19 | config.gate.006-h, config.gate.011-b, config.gate.017 | `Parameter 1 of method mcpCdsBridge in ca.uhn.fhir.jpa.starter.mcp.McpServerConfig required a bean of type 'ca.uhn.hapi.fhir.cdshooks.api.ICdsServiceRegistry' that could not be found.` (`cdshooks.enabled` on, `cr.enabled` off, MCP on by default) | wiring | `add-mcp` (with `add-cds-hooks`, which owns the registry) |
-| F-20 | config.gate.006-e, config.gate.007-f, config.gate.012, -b, config.gate.016, -b, config.gate.022, config.key.001-v, config.key.002, config.object.005, config.source.007-v, config.source.009-v, config.source.010-p, -v, config.source.011, config.source.013, config.source.017-b, config.source.018, config.source.026-c | `The dependencies of some of the beans in the application context form a cycle:` (`hapiServletRegistration` → `restfulServer` → `mySystemDaoR4` (the packaged `R4`; the version's DAO at another version) → `searchParamRegistry` ↔ `resourceChangeListenerRegistry` ↔ `inMemoryResourceMatcher`), with the action naming `spring.main.allow-circular-references` | wiring: Spring's bean-cycle check, which `spring.main.allow-circular-references` disables | `add-server-skeleton` (`spring.main.*`) |
+| F-20 | config.gate.006-e, config.gate.007-f, config.gate.012, -b, config.gate.016, -b, config.gate.022, config.key.001-v, config.key.002, config.object.005, config.source.007-v, config.source.009-v, config.source.010-p, -v, config.source.011, config.source.013, config.source.017-b, config.source.018, config.source.026-c; † config.collection.007-b, -c, config.gate.025-b, config.object.006, -b, -c, -e, config.placeholder.014-b, config.source.037-b, config.source.039, -b, config.source.041-e | `The dependencies of some of the beans in the application context form a cycle:` (`hapiServletRegistration` → `restfulServer` → `mySystemDaoR4` (the packaged `R4`; the version's DAO at another version) → `searchParamRegistry` ↔ `resourceChangeListenerRegistry` ↔ `inMemoryResourceMatcher`), with the action naming `spring.main.allow-circular-references` | wiring: Spring's bean-cycle check, which `spring.main.allow-circular-references` disables | `add-server-skeleton` (`spring.main.*`) |
+| F-21 † | config.coerce.034, -b | `NullPointerException: Cannot invoke "java.lang.Integer.intValue()" because "nextInt" is null` (and a bare `NullPointerException` for -b): the bound prefetch list `[1, null, 2]` (config.coerce.034) is used by the search layer | wiring: the search prefetch thresholds | `add-search-core` (`keys.md`, `search_prefetch_thresholds`) |
+| F-22 † | config.placeholder.018 | `URISyntaxException: Illegal character in path at index 1: ${x}`: `custom_content_path` keeps the escaped `${x}` as text, and the custom-content configurer parses it as a path | wiring: the custom content files | `add-tester-ui` (`keys.md`, `custom_content_path`) |
+| F-23 † | config.placeholder.017-c | `HealthEndpointAutoConfiguration` → `CloudFoundryEndpointExposureOutcomeContributor` → `PlaceholderResolutionException: Could not resolve placeholder 'nope'`: Spring Boot Actuator reads `spring.main.cloud-platform` strictly while its endpoint conditions are evaluated | wiring: Actuator's endpoint exposure, after the configuration layer has accepted the value (config.placeholder.017) | `add-observability` (proposed: it owns `management.*` and Actuator, proposal.md "Out of scope"; to be confirmed by the owner) |
+| F-24 † | config.gate.026-c, -d | the second, strict resolution of `hapi.fhir.custom-bean-packages` fails (`Failed to process import candidates …` with the packaged `R4`, `Failed to parse configuration class [ca.uhn.fhir.jpa.starter.Application]` with no version gate) | **in scope**: a strict placeholder read of a configuration value, which the probe does not make; config.gate.026 states it and Frevo reproduces it, graded on the `"application"` member (config.oracle.001) | this change |
 
 **F-20 and the "class defaults" reading.** Every F-20 case replaces the
 default locations (`--spring.config.location=…`) with sources that do not
