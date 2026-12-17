@@ -1,5 +1,30 @@
 APPROVED
 
+Thirteenth review: the two delta edits made since `94f1cb5`, both checked against
+the record.
+
+- **config.error.011, the failing application-name read.** The record of case
+  `config.error.011-b` (`spring.application.name: ${nope}` beside
+  `hapi.fhir.default_page_size: abc`) shows HAPI failing on the name, not on the
+  page size. The output is the run-failed form, with `<pid>` and the
+  `[${nope}] ` field, no `WARN` or `INFO` line, and the single exception line
+  `PlaceholderResolutionException: Could not resolve placeholder 'nope' in value
+  "${nope}"`. That is exactly what the new clause says.
+- **config.read.010, recorded versus source-derived.** The clause now says which
+  parts are recorded and which are read from the source, and both claims hold:
+  - The failures are recorded. Cases `-c` and `-d` show the real `Application`
+    failing with F-18, and the probe failing on the placeholder, so the record
+    has no HAPI document for these cases.
+  - The document value is source-derived. The read `scheduling_disabled` is
+    `null` and the gate is `false`, from hapi-fhir `7ab4c7c7`
+    `BaseSchedulerServiceImpl.java`: `:67` defines the key and `:319` is its only
+    read.
+- **The `!!timestamp` zone.** The record of config.yaml.024-e prints `"Sat Dec
+  15 02:59:43 GMT 2001"`. The delta never says UTC anywhere; config.coerce.037
+  says only "its `Date.toString()`", which is correct.
+
+---
+
 Twelfth review, at `94f1cb5` over `5644c83`. The eleventh review's four
 findings are resolved.
 
