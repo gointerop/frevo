@@ -507,14 +507,15 @@ are `implementer` work.
   failure texts of config.error.011, config.gate.026 and config.profile.026,
   which were read from the sources and not recorded. Satisfies the scenarios
   of task 27.
-- [ ] **32. Re-read per condition; skip the two reads with no version gate.**
+- [ ] **32. Re-read per condition; skip `scheduling_disabled` with no version gate.**
   Record the cases of config.read.009 and .010 (oracle-builder, with tests
   first), then change `src/startup/` so that each condition reads its key
   again, as HAPI does (`random.*` drawn afresh per condition), and so that with
-  every version gate off `hapi.fhir.custom-bean-packages` and
-  `scheduling_disabled` are not read, as HAPI's real `Application` does not
-  read them (`tasks/blockers.md`, task 18 items 5 and 9). Satisfies
-  config.read.009, .010.
+  every version gate off `scheduling_disabled` is not read, as HAPI's real
+  `Application` does not read it, while `hapi.fhir.custom-bean-packages` is
+  still resolved and fails with config.gate.026's no-version-gate output
+  (`tasks/blockers.md`, task 18 items 5 and 9, and "task 27 findings" item
+  12). Satisfies config.read.009, .010.
 - [ ] **33. `spring.main.cloud-platform` as HAPI binds it.** After the tests of
   task 27: bind `spring.main.cloud-platform` for the activation context after
   the default locations and their imports are processed, over every

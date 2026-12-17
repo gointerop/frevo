@@ -609,7 +609,8 @@ treating the starter's packaged files as the `classpath:` location.
 - **AND** `yaml` fails to start with the run-failed output of config.error.007
   whose exception lines are `java.lang.IllegalStateException: Unable to load
   config data from 'yaml'` and `Caused by:
-  java.lang.StringIndexOutOfBoundsException: begin 0, end -1, length 4`
+  java.lang.StringIndexOutOfBoundsException: Range [0, -1) out of bounds for
+  length 4`
 - **AND** oracle: `config-roundtrip`, recordable; cases owed (task 27)
 
 #### Scenario: [config.source.035] a location with an unknown scheme is a relative file name
@@ -658,21 +659,27 @@ treating the starter's packaged files as the `classpath:` location.
   config.error.002 whose description is `Config data location '<location>'
   does not exist`
 - **AND** a `classpath*:` location fails with the run-failed output of
-  config.error.007 whose exception lines end with `Location '<location>'
-  cannot use classpath wildcards`, and a pattern that does not end in `*/`
-  (`file:./conf/*x/`) with `Location '<location>' must end with '*/'`
+  config.error.007 whose exception line names the derived resource location,
+  not the location as written: `classpath*:/conf/` fails with
+  `java.lang.IllegalStateException: Location
+  'classpath*:/conf/application.yaml' cannot use classpath wildcards`, and a
+  pattern that does not end in `*/` (`file:./conf/*x/`) with
+  `java.lang.IllegalStateException: Location
+  'file:./conf/*x/application.yaml' must end with '*/'`
 - **AND** oracle: `config-roundtrip`, recordable; cases owed (task 27)
 
-#### Scenario: [config.source.039] the same resource named twice loads once
+#### Scenario: [config.source.039] the same resource named twice loads at its last position
 
 - **WHEN** `--spring.config.location=file:./a.yaml,file:./b.yaml,file:./a.yaml
   --hapi.fhir.fhir_version=R4`, `a.yaml` setting `default_page_size: 1` and
   `b.yaml` setting it to `2`
-- **THEN** `default-page-size` = `2`: the second `file:./a.yaml` is the same
-  resource and is not loaded again
+- **THEN** `default-page-size` = `1`: the resource is loaded once, at the last
+  position it is named, so the later `file:./a.yaml` wins over `b.yaml`
 - **AND** resources are equal by their underlying file, so with
   `/app/extra-classes/x.yaml` present `classpath:/x.yaml` and
-  `file:/app/extra-classes/x.yaml` are the same resource
+  `file:/app/extra-classes/x.yaml` are the same resource, and the later of
+  the two names decides its position (`x.yaml` setting `9` over a file
+  between them setting `2` gives `9`)
 - **AND** oracle: `config-roundtrip`, recordable; cases owed (task 27)
 
 #### Scenario: [config.source.040] _JAVA_OPTIONS and the JVM option variables' edge cases
@@ -1377,7 +1384,7 @@ documents as Spring Boot 3.5.14 does, including the starter's packaged `cds` and
 - **THEN** Frevo fails to start with the run-failed output of config.error.007
   whose exception line is `java.lang.IllegalArgumentException: Malformed
   profile expression [a & b | c]` (or `[()]`), or `Invalid profile expression
-  [ ]: must contain text`
+  []: must contain text` (the expression trimmed)
 - **AND** it fails only once the profiles are known, only for a document whose
   cloud-platform condition passes, and every expression of a document is
   parsed before any is matched
@@ -1394,10 +1401,9 @@ documents as Spring Boot 3.5.14 does, including the starter's packaged `cds` and
   `spring.profiles.include: -x` written in `application.yaml`, which fails with
   the failure-analysis output `Failed to bind properties under
   'spring.profiles.include' to java.util.List<java.lang.String>:`
-- **AND** an include its own document exempts but the combined validation
-  rejects fails with the run-failed output of config.error.007 whose exception
-  lines are `java.lang.IllegalStateException: Invalid profile property value
-  found in additional profiles` and the `Caused by:` of config.profile.015
+- **AND** an include its own document exempts (`spring.profiles.validate:
+  false` beside `spring.profiles.include: -x`) is accepted: Frevo starts with
+  `profiles.active` = `["-x"]`
 - **AND** oracle: `config-roundtrip`, recordable; cases owed (task 27)
 
 #### Scenario: [config.profile.024] an invalid element of an indexed profile list
@@ -1588,10 +1594,12 @@ with Spring Boot 3.5.14's `SystemEnvironmentPropertyMapper` and
 - **WHEN** the environment has variables named `_` or `__`, or an argument or
   system property has the empty name (`-D=v`)
 - **THEN** they map to no property and change nothing
-- **AND** a dotted variable name with a leading `--` keeps one dash in its
-  printed source spelling: `--spring.config.location` is printed as
-  `-spring.config.location`, while it still names `spring.config.location`
-  (config.env.014)
+- **AND** a dotted variable name with a leading `--` is printed as set, both
+  dashes kept, while it still names the property without them:
+  `--hapi.fhir.default_page_size=abc` fails with `Property:
+  hapi.fhir.default-page-size` and `Origin: System Environment Property
+  "--hapi.fhir.default_page_size"` (for `--spring.config.location`,
+  config.env.014, no report prints the variable's name)
 - **AND** oracle: `config-roundtrip`, recordable; cases owed (task 27)
 
 ### Requirement: Command-line arguments and SPRING_APPLICATION_JSON
@@ -1971,19 +1979,22 @@ when the starter reads a key by name.
 - **AND** oracle: `config-roundtrip`, recordable; cases owed (task 27); the
   `StackOverflowError` case is to be confirmed by its record
 
-#### Scenario: [config.placeholder.017] the environment's own reads resolve strictly
+#### Scenario: [config.placeholder.017] unresolvable placeholders in the profile and cloud-platform values stay text
 
 - **WHEN** `spring.profiles.active`, `spring.profiles.default` or
   `spring.main.cloud-platform` holds `${nope}` and no source sets `nope`
-- **THEN** Frevo fails to start with the run-failed output of config.error.007
-  whose exception line is
-  `org.springframework.util.PlaceholderResolutionException: Could not resolve
-  placeholder 'nope' in value "${nope}"`
-- **AND** such a read looks a name up by the relaxed rules when it is a valid
-  configuration property name and literally otherwise, while the binder's
-  resolver tries the relaxed rules, then each source literally; the named
-  reads of config.read.* resolve by the first rule
-- **AND** oracle: `config-roundtrip`, recordable; cases owed (task 27)
+- **THEN** no `PlaceholderResolutionException` is raised: the profile lists
+  keep the text `${nope}`, which profile validation rejects with the
+  failure-analysis output of config.profile.015 (`Property:
+  spring.profiles.active`, `Value: "${nope}"`, `Reason:
+  java.lang.IllegalStateException: Profile '${nope}' must contain a letter,
+  digit or allowed char ('-', '_', '.', '+', '@')`)
+- **AND** with `--spring.profiles.validate=false` the text is itself the
+  profile name: `profiles.active` = `["${nope}"]` (likewise `${my-profile}`
+  and `${myProfile}`), or `profiles.default` = `["${nope}"]`
+- **AND** `spring.main.cloud-platform: ${nope}` is accepted by the
+  configuration layer (no platform is enforced)
+- **AND** oracle: `config-roundtrip`, recorded
 
 #### Scenario: [config.placeholder.018] the escape character system property
 
@@ -2577,12 +2588,12 @@ has any element; a map merges entry by entry.
 - **AND** for the two classes the starter's conditions bind, `AppProperties`
   and `ElasticsearchProperties`, it is converted and fails with
   `ConverterNotFoundException` when nothing binds beneath the prefix: recorded
-  for `spring.elasticsearch:` (config.gate.024); for `hapi.fhir: x` with
-  `--spring.config.location` dropping the packaged file it fails with the
-  description `Failed to bind properties under 'hapi.fhir' to
-  ca.uhn.fhir.jpa.starter.AppProperties:`
-- **AND** oracle: `config-roundtrip`, recordable; the `hapi.fhir: x` case is
-  owed (task 27)
+  for `spring.elasticsearch:` (config.gate.024)
+- **AND** `hapi.fhir: x` with `--spring.config.location` dropping the
+  packaged file does not fail on the prefix: with no `fhir_version` it fails
+  as config.gate.005 does, and with `--hapi.fhir.fhir_version=R4` the
+  configuration layer accepts it
+- **AND** oracle: `config-roundtrip`, recorded
 
 ### Requirement: Unknown, unbound and setter-less keys
 
@@ -3006,7 +3017,10 @@ prints.
   config.error.008's recorded pairs
 - **AND** an invalid `hapi.fhir.cr.cql.terminology.code_lookup_mode: Bogus`,
   which `CqlTerminologyProperties`, `CqlProperties` and `CrProperties` all
-  bind, fails in `cqlTerminologyProperties` (the `WARN` line's bean name)
+  bind, fails in `cqlProperties` (the `WARN` line's bean name; the
+  description is `Failed to bind properties under
+  'hapi.fhir.cr.cql.terminology.code-lookup-mode' to
+  org.opencds.cqf.fhir.cql.engine.terminology.TerminologySettings$CODE_LOOKUP_MODE:`)
 - **AND** within `AppProperties.partitioning`, `request-tenant-partitioning-mode`
   binds first, so with it and `allow-references-across-partitions` both
   invalid the former is reported
@@ -3021,8 +3035,11 @@ prints.
   starter's component scan the first is the `@ConditionalOnProperty` of
   `common/validation/RepositoryValidationInterceptorFactoryDstu3`, after
   `common/PartitionModeConfigurer` and before `cr/`, which gives no line for
-  the `cdshooks.enabled`, `fhir_version` and `AppProperties` failures and a
-  line for `cr.enabled`, as config.error.008's table records
+  the strict reads of `hapi.fhir.cdshooks.enabled` and
+  `hapi.fhir.fhir_version` (config.read.007) and for an `AppProperties`
+  binding failure, and a line for the strict read of `hapi.fhir.cr.enabled`
+  and for a `CdsHooksProperties` binding failure (`hapi.fhir.cdshooks.enabled:
+  maybe`, config.error.008), as the record shows
 - **AND** oracle: `config-roundtrip`, the cases of config.error.008; the rule
   is derived from `ConditionEvaluationReportLogger` and the scan order
 
@@ -3189,21 +3206,28 @@ form, exact (plus the environment-variable variants) for a name that contains
 - **AND** oracle: `config-roundtrip`, recordable; cases owed (task 32); a
   random value is compared as config.oracle.002 marks it
 
-#### Scenario: [config.read.010] with every version gate off the custom-bean-packages and scheduling_disabled reads are not made
+#### Scenario: [config.read.010] with every version gate off scheduling_disabled is not read
 
 - **WHEN** every version gate is off (config.gate.004: `fhir_version: r-4` or
   `DSTU2_HL7ORG`) and `hapi.fhir.custom-bean-packages` or
   `scheduling_disabled` is `${nope}` (config.read.007)
-- **THEN** Frevo does not fail on either read: HAPI's real `Application`
-  processes `hapi.fhir.custom-bean-packages` only inside a version
-  configuration's import, and reads `scheduling_disabled` only when its web
-  server starts, and with no version gate on it reaches neither
+- **THEN** `scheduling_disabled` is not read: HAPI reads it only when its
+  web server starts, which with no version gate on it does not reach, so the
+  case fails as config.gate.004's configuration does in HAPI's real
+  `Application` (the `WARN` exception `ApplicationContextException: Unable to
+  start web server`, the `INFO` line and the failure-analysis output), not on
+  the placeholder
+- **AND** `hapi.fhir.custom-bean-packages` is still resolved: `${nope}` fails
+  with config.gate.026's no-version-gate output (`Failed to parse
+  configuration class [ca.uhn.fhir.jpa.starter.Application]` and the `Caused
+  by:` `PlaceholderResolutionException`)
 - **AND** the outcome is the one the record of HAPI's real `Application`
   holds for the case (config.oracle.001); where that is a failure the
   configuration layer does not own (design.md section 7), it is graded as
   config.oracle.001 grades `application_failures`
-- **AND** oracle: `config-roundtrip`, recorded from the real `Application`;
-  cases owed (task 32)
+- **AND** oracle: `config-roundtrip`, recorded from the real `Application`
+  (cases `config.read.010`, `-b`: `custom-bean-packages`; `-c`, `-d`:
+  `scheduling_disabled`)
 
 ### Requirement: Starter gates
 
@@ -3476,14 +3500,21 @@ reaches, including where that answer disagrees with the bound property.
   line feed and trimmed (`a.b`, `c.d`), and each package is then resolved
   strictly, so the escaped `${x}` left by the first pass is resolved in the
   second
-- **AND** with no version gate on, a package that does not resolve fails with
-  the run-failed output whose exception lines are
+- **AND** a package that does not resolve in the second pass (an escaped
+  `\${nope}`) fails in the run-failed form, preceded by the `WARN` line whose
+  exception is the first exception line and by the `INFO` line: with a
+  version gate on (the packaged `R4`) the exception lines are config.read.007's
+  `BeanDefinitionStoreException: Failed to process import candidates for
+  configuration class [ca.uhn.fhir.jpa.starter.common.FhirServerConfig<V>]:
+  Could not resolve placeholder 'nope' in value "${nope}"` and its `Caused
+  by:`; with no version gate on (`fhir_version: r-4`) they are
   `org.springframework.beans.factory.BeanDefinitionStoreException: Failed to
-  parse configuration class [ca.uhn.fhir.jpa.starter.Application]` and the
-  `Caused by:` `PlaceholderResolutionException`
-- **AND** oracle: `config-roundtrip`, recordable; cases owed (task 27); the
-  no-version-gate text is derived from Spring Framework's
-  `ConfigurationClassParser`, not yet recorded
+  parse configuration class [ca.uhn.fhir.jpa.starter.Application]` and
+  `Caused by: org.springframework.util.PlaceholderResolutionException: Could
+  not resolve placeholder 'nope' in value "${nope}"`
+- **AND** oracle: `config-roundtrip`, recorded from the real `Application`
+  (the probe accepts both, so they are graded against the record's
+  `application` member, config.oracle.001)
 
 #### Scenario: [config.gate.027] case-insensitive gate comparisons fold Unicode
 

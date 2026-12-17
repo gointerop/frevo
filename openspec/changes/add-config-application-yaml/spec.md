@@ -221,7 +221,7 @@ three YAML differences that are fixed (tasks 28 to 30):
 | `config.object` | `006` | a value at a bean's own prefix |
 | `config.unknown` | `009` | names beneath a `String` (`DEV-0036`) |
 | `config.error` | `011`-`013` | name and group fields, bean failure order, when the `INFO` line is written |
-| `config.read` | `009`, `010` | each condition re-reads its key; the two reads not made with every version gate off |
+| `config.read` | `009`, `010` | each condition re-reads its key; `scheduling_disabled` not read with every version gate off |
 | `config.gate` | `025`-`027` | `containsProperty` first, `custom-bean-packages` twice, Unicode case folding |
 
 **3 scenarios were edited in place**, keeping their subject:
