@@ -1,0 +1,2 @@
+hapi.fhir.fhir_version: DSTU2_HL7ORG
+hapi.fhir.custom-bean-packages: ${nope}

@@ -1,18 +1,22 @@
 //! Shared recording for the `bench/micro/` workloads.
 //!
-//! Three bench binaries write rows into the same two files --
+//! Four bench binaries write rows into the same two files --
 //! `crates/frevo-model/benches/model_micro.rs` (the `model-*` rows),
 //! `crates/frevo-model/benches/path_bytes.rs` (`path-eval-compiled`,
-//! `path-extract-patient`) and `crates/frevo-path/benches/path_micro.rs`
-//! (`path-compile`, `path-suite-wallclock`). Each
+//! `path-extract-patient`), `crates/frevo-path/benches/path_micro.rs`
+//! (`path-compile`, `path-suite-wallclock`) and
+//! `crates/frevo-config/benches/config_micro.rs` (`config-load-packaged`,
+//! `config-get`). Each
 //! includes this file with `#[path]`, so there is one writer implementation
 //! and no dependency.
 //!
 //! A writer **replaces only the rows it owns** and keeps every other row
 //! byte-for-byte, so running one bench never drops another's measurement.
-//! Every row names the bench, the commit and the time it was measured at,
-//! because the rows of one file can come from different runs; the top-level
-//! `commit` is the commit of the last write.
+//! Every row names the bench, the commit, the time and the environment it was
+//! measured in, because the rows of one file can come from different runs and
+//! different hosts; the top-level `commit` and `environment` are those of the
+//! last write. (Rows written before the row-level `environment` was added carry
+//! none; theirs is the top-level `environment` of the write that took them.)
 //!
 //! The file is written one row per line, and that layout is what the merge
 //! reads back: a file in any other layout is refused rather than guessed at.
@@ -133,14 +137,14 @@ impl Row {
         self
     }
 
-    fn line(&self, bench: &str, commit: &str, dirty: bool, at: &str) -> String {
+    fn line(&self, bench: &str, commit: &str, dirty: bool, at: &str, environment: &str) -> String {
         let mut s = format!("{ROW_PREFIX}{}", json_string(&self.name));
         for (key, value) in &self.members {
             let _ = write!(s, ", \"{key}\": {value}");
         }
         let _ = write!(
             s,
-            ", \"bench\": {}, \"commit\": {}, \"worktree_dirty\": {dirty}, \"measured_at\": {} }}",
+            ", \"bench\": {}, \"commit\": {}, \"worktree_dirty\": {dirty}, \"measured_at\": {}, \"environment\": {environment} }}",
             json_string(bench),
             json_string(commit),
             json_string(at)
@@ -218,6 +222,12 @@ pub fn write_merged(
         .map(|n| n.get())
         .unwrap_or(0);
 
+    let environment = format!(
+        "{{ \"os\": {}, \"arch\": {}, \"cpus\": {cpus} }}",
+        json_string(std::env::consts::OS),
+        json_string(std::env::consts::ARCH)
+    );
+
     let mut lines: Vec<String> = existing_rows(path)
         .into_iter()
         .filter(|line| row_name(line).is_some_and(|name| !owns(name)))
@@ -240,22 +250,17 @@ pub fn write_merged(
             "{bench}: the row {} must record {RUNS} per-run medians under {RUN_MEDIANS}",
             row.name
         );
-        lines.push(row.line(bench, &commit, dirty, &at));
+        lines.push(row.line(bench, &commit, dirty, &at, &environment));
     }
 
     let mut s = String::new();
     s.push_str("{\n");
-    s.push_str("  \"label\": \"frevo bench/micro (crates/frevo-model/benches/model_micro.rs, crates/frevo-model/benches/path_bytes.rs, crates/frevo-path/benches/path_micro.rs)\",\n");
+    s.push_str("  \"label\": \"frevo bench/micro (crates/frevo-model/benches/model_micro.rs, crates/frevo-model/benches/path_bytes.rs, crates/frevo-path/benches/path_micro.rs, crates/frevo-config/benches/config_micro.rs)\",\n");
     s.push_str("  \"profile\": \"release\",\n");
     let _ = writeln!(s, "  \"commit\": {},", json_string(&commit));
     let _ = writeln!(s, "  \"worktree_dirty\": {dirty},");
     let _ = writeln!(s, "  \"generated_at\": {},", json_string(&at));
-    let _ = writeln!(
-        s,
-        "  \"environment\": {{ \"os\": {}, \"arch\": {}, \"cpus\": {cpus} }},",
-        json_string(std::env::consts::OS),
-        json_string(std::env::consts::ARCH)
-    );
+    let _ = writeln!(s, "  \"environment\": {environment},");
     s.push_str("  \"method\": \"see bench/micro/README.md; each row names the bench that measured it and its own method\",\n");
     s.push_str("  \"workloads\": [\n");
     for (i, line) in lines.iter().enumerate() {

@@ -1,0 +1,3 @@
+--spring.profiles.validate=false
+--spring.profiles.default=!y
+--spring.profiles.active=!x

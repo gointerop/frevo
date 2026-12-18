@@ -36,7 +36,28 @@ green; it is a way to make a red gate visible.
 
 ## Entries
 
-_None yet._ Phase 0 implements no capability, so there is nothing to fail.
+### GAP-0001 — config-roundtrip record: the StackOverflowError trace of `config.placeholder.016-d` differs on every run
+
+- **Suite:** differential (`harness/config-roundtrip`, self-test of the record)
+- **Cases:** `config.placeholder.016-d`
+- **Observed:** the case is a circular `spring.config.import` clause; HAPI's real
+  `Application` fails with a JVM `StackOverflowError`. Its config-related lines
+  and exit status are identical on every run, but its standard error is the
+  JVM's trace, cut at 1024 frames that begin wherever the stack happened to
+  overflow, so it differs between two runs. `self_test.differing` in
+  `hapi-8.12.0-results.json` is therefore `["config.placeholder.016-d"]`.
+  `-XX:MaxJavaStackTraceDepth=0` prints the whole stack, which varies too.
+  `run.py self-test`, which does not compare standard error, reports 799/799
+  identical, and the Rust tests compare this case's config lines, exit status
+  and the JVM's notices in standard error, not the trace.
+- **HAPI 8.12.0 on the same cases:** not applicable (the case records HAPI;
+  the gap is that its record is not byte-reproducible).
+- **Cause:** a JVM stack trace is not a function of the input. Masking its
+  frames would narrow the oracle, which CLAUDE.md section 3 forbids.
+- **Decision:** accepted. The self-test in `crates/frevo-config/tests/oracle.rs`
+  names this case, cites GAP-0001, and requires that it and only it differs.
+- **Unblocked by:** nothing; revisit if the JVM trace ever becomes stable.
+- **Approved:** 2026-12-18, owner ("Sim").
 
 ## Expected sources of gaps
 

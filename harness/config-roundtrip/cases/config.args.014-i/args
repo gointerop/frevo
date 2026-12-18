@@ -1,0 +1,2 @@
+--spring.application.json={"hapi":{"fhir":{"default_page_size":5}}}
+--hapi.fhir.default_page_size=4

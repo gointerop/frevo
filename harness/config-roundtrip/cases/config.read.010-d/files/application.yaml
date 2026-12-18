@@ -1,0 +1,2 @@
+hapi.fhir.fhir_version: DSTU2_HL7ORG
+scheduling_disabled: ${nope}

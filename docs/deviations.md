@@ -1321,3 +1321,239 @@ Deviations are expected to concentrate in:
 - validator severity levels on profile-slicing edge cases;
 - `$expand` paging and `ValueSet.expansion.total` on pre-expanded value sets;
 - HAPI's identifier and placeholder-reference handling in transactions.
+
+### DEV-0031 — `configtree:` and `.xml` configuration locations fail loudly; `on-cloud-platform` for a real platform never matches
+
+- **Area:** config
+- **Scenario IDs:** config.source.020, config.profile.014, config.profile.019, config.source.041
+- **HAPI 8.12.0 behaviour:** Spring Boot 3.5.14 in the starter loads three
+  things Frevo does not. (1) `spring.config.import=configtree:<dir>/`, one
+  property per file under the directory. (2) `.xml` files in Java
+  `Properties.loadFromXML` format at any location. (3) Documents with `spring.config.activate.on-cloud-platform`
+  naming a real platform (`kubernetes`, `cloud_foundry`, `heroku`, `sap`,
+  `nomad`, `azure_app_service`), activated when Spring Boot detects that
+  platform or `spring.main.cloud-platform` enforces it. `on-cloud-platform:
+  none` is not part of this entry: Frevo activates it, as HAPI does, when no
+  platform is enforced or detected (config.profile.019).
+  `classpath:` locations are **not** part of this entry: Frevo resolves them
+  as the image does, to the packaged files and then the fixed directory
+  `/app/extra-classes/` (the last entry of the ENTRYPOINT's `loader.path`),
+  for explicitly named and default locations alike (config.source.017, .030).
+- **Specification requirement:** none; this is configuration loading, which
+  the FHIR specification does not address. The reference is HAPI's behaviour
+  alone.
+- **Chosen behaviour:** Frevo. A `configtree:` or `.xml` location fails to
+  start with a report naming the location and the supported kinds (`file:`,
+  `classpath:`, `.properties`, `.yml`, `.yaml`); `optional:` makes it a no-op
+  instead, as it does for a missing file. An `on-cloud-platform` document for a
+  real platform never activates, whatever is detected or enforced.
+- **Configuration flag:** none.
+- **Debt:** `DEBT-0027`
+- **Rationale:** Owner ruling of 2026-11-22: support is owed when, and only
+  when, a deployment needs one of the three; the failure is loud precisely so
+  that such a deployment finds out at startup rather than running with
+  configuration silently missing. (1) and (2) are rare in starter deployments; the starter's
+  own Helm chart uses `SPRING_CONFIG_IMPORT` with a plain file path, which
+  Frevo supports. Failing loudly turns both into a startup error instead of a
+  silent difference in effective configuration. `on-cloud-platform` cannot
+  fail loudly without failing every Kubernetes deployment that never uses it,
+  so it is the one silent case, and it is listed here for that reason.
+- **Normalizer impact:** none. The `config-roundtrip` cases for these three
+  record HAPI's result and assert Frevo's documented failure (or, for
+  `on-cloud-platform`, its non-activation) instead of equality; no
+  normalisation rule is added.
+- **Reviewed:** 2026-11-22, owner: chosen as written (relayed by the
+  coordinator); narrowed the same day after review finding 8, by the
+  coordinator's direction that `classpath:` match HAPI. Narrowed on
+  2026-12-16 toward HAPI (`none`), under the standing rule that HAPI prevails.
+
+### DEV-0032 — two non-kebab spellings of one property in one source fail to start
+
+- **Area:** config
+- **Scenario IDs:** config.relaxed.007, config.args.014
+- **HAPI 8.12.0 behaviour:** when one configuration source spells the same
+  property two ways, neither of them the canonical kebab-case form — for
+  example one YAML mapping holding both `defaultPageSize: 4` and
+  `default_page_size: 3` — HAPI starts and binds one of them, chosen by the
+  iteration order of a `java.util.HashSet` of the source's names inside
+  Spring Boot's `SpringIterableConfigurationPropertySource`. Measured on
+  Spring Boot 3.5.14: it took `default_page_size` (3) over `defaultPageSize`
+  (4), and `max_page_size` (5) over `maxPageSize` (6), whatever their order in
+  the file. When one of the two spellings is the kebab-case form, that one
+  wins deterministically (`config.relaxed.006`), and Frevo matches that.
+  The same holds for a named read (`Environment.getProperty`), a gate's
+  condition and the `spring.application.json` lookup: HAPI's relaxed lookup
+  throws nothing for two spellings; `SpringIterableConfigurationPropertySource`
+  returns the value of the spelling that `HashSet` iteration order puts first,
+  and HAPI starts with it.
+- **Specification requirement:** none; configuration binding is outside the
+  FHIR specification.
+- **Chosen behaviour:** Frevo. Frevo fails to start with a report naming both
+  spellings and their origins (file and `line:column`).
+  The failure is also raised wherever a named read, a gate's condition or the
+  `spring.application.json` lookup meets two such spellings in one source. The
+  report is written in the run-failed form (`ERROR … Application run failed`, a
+  blank line, the report as the only exception lines, no class name, no `WARN`
+  or `INFO` line), with the process id and application name only when met
+  during context refresh.
+- **Configuration flag:** none.
+- **Debt:** none.
+- **Rationale:** the configuration is ambiguous, and HAPI's answer is an
+  accident of `String.hashCode` and hash-table capacity, not a rule anyone
+  could rely on or document. Reproducing it would mean porting Java's
+  `HashSet` iteration order into the binder. Refusing to start costs a
+  deployment one edit, made once, with the report saying exactly which two
+  lines collide.
+- **Normalizer impact:** none. The `config-roundtrip` cases record HAPI's
+  pick and assert Frevo's failure instead of equality.
+- **Reviewed:** 2026-11-22, owner: chosen as written (relayed by the
+  coordinator).
+  Extended to named reads, gate conditions and the `spring.application.json`
+  lookup (`config.args.014`) on 2026-12-18, owner: approved ("Sim").
+
+### DEV-0033 — startup-failure output keeps only the config-related lines: no Java stack frames, no other log lines, no logback status lines
+
+- **Area:** config
+- **Scenario IDs:** config.dump.006, config.error.007, config.error.008,
+  config.error.009, config.oracle.003
+- **HAPI 8.12.0 behaviour:** when startup fails, HAPI's standard output holds,
+  besides the failure itself, (1) Java stack frames after the exception
+  chain of the `Application run failed` form, each led by a tab
+  (`\tat <class>.<method>(<file>:<line>)`, `\t... N more` and `\t... N
+  common frames omitted`; with no `hapi.fhir.fhir_version`, for example, 35
+  frame lines from `ca.uhn.fhir.jpa.starter.annotations.On*Condition.matches`
+  down to `ca.uhn.fhir.jpa.starter.Application.main`), and (2) log lines that
+  are not about configuration: the startup-info lines `Starting Application
+  using Java … with PID …` and `No active profile set, falling back to 1
+  default profile: "default"` (or the active-profiles variant), embedded
+  Tomcat's startup lines, the servlet context's initialisation lines,
+  whatever HAPI components, beans and libraries (Hibernate, Hikari, Quartz)
+  log before the failing bean is created, and their shutdown lines after the
+  `WARN … cancelling refresh attempt` line, in an order set by HAPI's bean
+  graph. (3) logback prints its own status lines (`HH:MM:SS,mmm |-<LEVEL> in
+  …`, among them `|-WARN in …ConfigurationModelHandlerFull - Missing
+  watchable .xml or .properties files.` and `Watching .xml files requires
+  …`), because the packaged `logback.xml` sets `scan="true"` while it is read
+  from inside a jar: on standard output on every run, failing or not (57
+  lines in each of the oracle's 419 runs), and on standard error on every run
+  except those that fail before the application context exists (2 lines in
+  396 runs, none in the other 23).
+- **Specification requirement:** none.
+- **Chosen behaviour:** Frevo. It reproduces verbatim the failure-analysis
+  block or the `Application run failed` exception chain (each exception class
+  and message, SnakeYAML's position and caret lines, Jackson's space-led
+  ` at [Source: …]` location line, each `Caused by:`), the `ERROR` line that
+  introduces it, and the config-related `WARN` (`Exception encountered during
+  context initialization - cancelling refresh attempt: <exception>`, with
+  HAPI's `ConfigServletWebServerApplicationContext` logger name and HAPI's
+  exception text, including the `BeanDefinitionStoreException` that names a
+  class file under `jar:file:/app/main.war!/WEB-INF/classes!/`) and `INFO`
+  (`.s.b.a.l.ConditionEvaluationReportLogger`, `Error starting
+  ApplicationContext …`) lines, for exactly the failure kinds in which HAPI's
+  `Application` prints them (config.error.008), all on standard output in the
+  starter's logback console format. It writes no stack-frame line and none of
+  the other log lines: no startup-info line, no Tomcat line, no
+  servlet-context, component, library or shutdown line, and no logback status
+  line on either stream, whether startup fails or succeeds.
+- **Configuration flag:** none.
+- **Debt:** none
+- **Rationale:** the frames describe the JVM call stack of HAPI's own code
+  and the other lines describe a Java servlet container, a Spring bean graph
+  and a logback configuration scanner that a Rust process does not have;
+  reproducing them would be
+  fabricated output that no operator can act on and that changes with every
+  HAPI build. The lines an operator reads and alerts on — the failure itself
+  and its config-related context — are kept identical.
+- **Normalizer impact:** the `config-roundtrip` failure comparison
+  (config.oracle.003) compares only the config-related lines of the record,
+  which for every failing case is the image's own `Application`
+  (config.oracle.001): the `ERROR` line and every line after it with
+  stack-frame lines (`^\t+at `, `^\t+\.\.\. [0-9]+ more$`,
+  `^\t+\.\.\. [0-9]+ common frames omitted$`; tab-led only, so Jackson's
+  space-led location line is kept) removed, and the `WARN` and `INFO` lines
+  above when HAPI has them, logger field included. In each compared log line
+  the timestamp and process id are masked, and in every compared line the
+  number of `Bindable@<hex>`. Every other line of
+  HAPI's output is stripped before comparing, and Frevo's output must contain
+  no line outside the compared set. Logback status lines, matching
+  `^\d\d:\d\d:\d\d,\d\d\d \|-(INFO|WARN|ERROR) in `, are removed from
+  both of HAPI's streams, for every case, before anything is compared, and
+  counted in the record (`logback_status_lines`).
+- **Reviewed:** owner approved 2026-11-22; scope extended same day; extended
+  again the same day to logback's status lines (oracle finding O-1); text
+  restated the same day against the record of HAPI's real `Application`
+  (fourth review, findings 1 to 3), with no change of scope.
+
+### DEV-0034 — URL configuration locations other than `file:` and `classpath:` are refused
+
+- **Area:** config
+- **Scenario IDs:** config.source.031
+- **HAPI 8.12.0 behaviour:** a location such as `--spring.config.import=http://host/a.yaml` (also `https:`, `jar:`, `ftp:`, `nested:`) is a `UrlResource`: HAPI fetches it, and skips a missing one when the location is optional or a directory (read from Spring Boot 3.5.14's sources).
+- **Specification requirement:** none; configuration loading is outside the
+  FHIR specification.
+- **Chosen behaviour:** Frevo. Frevo fails to start with `Config data resource 'URL [...]' is not supported: Frevo reads file: and classpath: resources only`.
+- **Configuration flag:** none.
+- **Debt:** `DEBT-0028`
+- **Rationale:** Frevo has no HTTP client, and PostgreSQL is the only runtime dependency. Failing loudly avoids running with configuration missing.
+- **Normalizer impact:** none. A case for this records HAPI's result and asserts Frevo's documented one instead of equality.
+- **Reviewed:** 2026-12-16, owner: approved registering this difference with a debt trigger.
+
+### DEV-0035 — logging settings do not change Frevo's console output
+
+- **Area:** config
+- **Scenario IDs:** config.dump.007
+- **HAPI 8.12.0 behaviour:** `logging.pattern.*`, `logging.threshold.console`, `logging.charset.console` (also as `-D` properties) change the console lines; `logging.level.*` can silence the startup failure or fail on an invalid level; `logging.config` swaps the logback file or fails when it is missing; `debug: true` or `--debug` prints the condition-evaluation report in place of the `INFO` line. For example, `logging.level.root: off` with no `hapi.fhir.fhir_version` exits 1 with no failure report.
+- **Specification requirement:** none; configuration loading is outside the
+  FHIR specification.
+- **Chosen behaviour:** Frevo. Frevo ignores these settings and always writes the default pattern and lines.
+- **Configuration flag:** none.
+- **Debt:** `DEBT-0029`
+- **Rationale:** they configure logback, which this change does not port.
+- **Normalizer impact:** none. A case for this records HAPI's result and asserts Frevo's documented one instead of equality.
+- **Reviewed:** 2026-12-16, owner: approved registering this difference with a debt trigger.
+
+### DEV-0036 — names beneath a `String` property bind nothing
+
+- **Area:** config
+- **Scenario IDs:** config.unknown.009
+- **HAPI 8.12.0 behaviour:** Spring Boot treats `java.lang.String` as a JavaBean for a name beneath one: `hapi.fhir.server_address.empty: true` binds against `String.isEmpty()`, and `hapi.fhir.server_address.bytes: 1` fails with `No setter found for property: bytes` (read from the sources, not recorded).
+- **Specification requirement:** none; configuration loading is outside the
+  FHIR specification.
+- **Chosen behaviour:** Frevo. Frevo binds nothing beneath a `String` property and starts.
+- **Configuration flag:** none.
+- **Debt:** `DEBT-0030`
+- **Rationale:** it is an accident of Java reflection that no deployment can use.
+- **Normalizer impact:** none. A case for this records HAPI's result and asserts Frevo's documented one instead of equality.
+- **Reviewed:** 2026-12-16, owner: approved registering this difference with a debt trigger.
+
+### DEV-0037 — JVM start refusals from the option variables are not reproduced
+
+- **Area:** config
+- **Scenario IDs:** config.args.013
+- **HAPI 8.12.0 behaviour:** `JDK_JAVA_OPTIONS=Main` fails with `Error: Cannot specify main class in environment variable JDK_JAVA_OPTIONS`; an unknown option (`JAVA_TOOL_OPTIONS=-Xbogus`) fails with `Unrecognized option`; `-Djava.home=/nonexist` stops the JVM with `java.lang.ExceptionInInitializerError`. `-Djava.class.path` does not break it: the ENTRYPOINT's class path wins, and Frevo matches that (config.source.040).
+- **Specification requirement:** none; configuration loading is outside the
+  FHIR specification.
+- **Chosen behaviour:** Frevo. Frevo reads only the `-D` tokens and starts. An unmatched quote still fails as the JVM does.
+- **Configuration flag:** none.
+- **Debt:** `DEBT-0031`
+- **Rationale:** Frevo is not a JVM, and reproducing its launcher's option table has no use.
+- **Normalizer impact:** none. A case for this records HAPI's result and asserts Frevo's documented one instead of equality.
+- **Reviewed:** 2026-12-16, owner: approved registering this difference with a debt trigger.
+
+### DEV-0038 — residual differences from SnakeYAML's YAML 1.1 parser
+
+- **Area:** config
+- **Scenario IDs:** config.yaml.017
+- **HAPI 8.12.0 behaviour:** SnakeYAML 2.4 scans YAML 1.1: `\u0085`, `\u2028` and `\u2029` break lines, so a plain scalar holding one reads differently; a long line's error snippet is cut at the reader's 1023-character window; its messages cover every scanner failure.
+- **Specification requirement:** none; configuration loading is outside the
+  FHIR specification.
+- **Chosen behaviour:** Frevo. Frevo scans these characters by YAML 1.2's rules, shows the snippet cut only by the 75-character rule, and reports a failure with no mapping in the parser's own text in SnakeYAML's layout. Both fail or start alike in every recorded case. The tab, comment-after-quote and `\/` differences are not covered by this entry: they are fixed. Where SnakeYAML would fail with a message the
+  parser adapter does not build (a tab after a tag or a block-scalar header, a bad
+  character after an anchor, a malformed `\x`, `\u` or `\U` escape, a tab on a
+  directive line, a character that cannot start any token), Frevo reports
+  yaml-rust2's failure in SnakeYAML's layout, or accepts the file.
+- **Configuration flag:** none.
+- **Debt:** `DEBT-0032`
+- **Rationale:** matching them means writing a YAML 1.1 scanner to replace the ADR 0007 parser, for inputs no configuration file is expected to hold.
+- **Normalizer impact:** none. A case for this records HAPI's result and asserts Frevo's documented one instead of equality.
+- **Reviewed:** 2026-12-16, owner: approved registering this difference with a debt trigger.

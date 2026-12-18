@@ -8,4 +8,28 @@ authors.workspace = true
 repository.workspace = true
 description = "application.yaml-compatible configuration with the starter's hapi.fhir.* key semantics."
 
+# `frevo-config effective` (design.md sections 8 and 11): the tests find it through
+# `CARGO_BIN_EXE_frevo-config`.
+[[bin]]
+name = "frevo-config"
+path = "src/main.rs"
+
+# The `bench/micro/` configuration workloads (design.md section 9): `config-load-packaged`
+# and `config-get`. A plain `main` timed with `std::time::Instant`, as the model and path
+# benches are, so the workspace adds no dependency for it. See bench/micro/README.md.
+[[bench]]
+name = "config_micro"
+harness = false
+
 [dependencies]
+# The YAML event parser of ADR 0007; see src/yaml/events.rs, the only module that names it.
+yaml-rust2.workspace = true
+# SnakeYAML 2.4's resolver patterns (src/yaml/resolve.rs).
+regex.workspace = true
+
+[dev-dependencies]
+# Test-only, for the config-roundtrip tests (tests/common/mod.rs): reading the recorded
+# HAPI documents and parsing the console log-line form of config.error.008. Both are
+# already workspace dependencies.
+serde_json.workspace = true
+regex.workspace = true

@@ -1,0 +1,4 @@
+spring.main.cloud-platform: ${x}
+---
+spring.config.activate.on-profile: q
+x: extra

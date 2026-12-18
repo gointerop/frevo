@@ -4003,3 +4003,3267 @@ the same. Both are for a `chore/` branch, per the 2026-11-12 task-27
 resolution. `r4_classes.tsv` itself needs no row: the owed "rows" are the
 `design.md` rows that name it, and the file is `@generated`.
 
+
+---
+
+## 2026-11-22 — `add-config-application-yaml` — config-roundtrip: recording blocked by the image's Spring Framework 6.2.19; thirteen oracle findings against the delta
+
+**Raised by** `oracle-builder`, tasks 1 to 3.
+
+**What ran.** I ran this on Docker Desktop's Linux engine (WSL 2) on the
+Windows workstation. The pinned `hapiproject/hapi:v8.12.0-2@sha256:0ff86aac…`
+was already pulled.
+
+- **Task 1.** `harness/config-roundtrip/` builds the probe in a Docker build
+  stage (`eclipse-temurin:21-jdk@sha256:8ad118b1…`). It compiles against the
+  image's own `WEB-INF/lib` and `WEB-INF/classes`, then adds the probe to the
+  unchanged image at `/app/extra-classes/`. Every case runs through the image's
+  own `ENTRYPOINT` (`PropertiesLauncher`, with `loader.main` from
+  `/app/loader.properties`), with `/app` as the working directory.
+- **Task 2.** The corpus has 419 cases in `harness/config-roundtrip/cases/`,
+  written by `make_cases.py`. It ran twice in full.
+
+The probe is compiled with `javac` in that stage, not by Maven. A Maven build
+would compile against Maven Central copies; the stage compiles against the
+exact jars the image runs. If a `pom.xml` is still wanted, that is for the
+coordinator to say.
+
+**1. Recording is blocked (decision needed, owner).** `run.py inspect` fails,
+as task 1 requires:
+
+- `main.war!/WEB-INF/lib` holds `spring-core`, `spring-beans`,
+  `spring-context`, `spring-aop` and `spring-expression` **6.2.19**.
+  Proposal Risk 1 and design.md section 2 expect 6.2.18.
+- `spring-boot` 3.5.14 and `snakeyaml` 2.4 match.
+- `slf4j-api` is 2.0.16, not 2.0.17. There is no `spring-jcl` jar.
+- No `WEB-INF/lib` jar carries an application file.
+- The three packaged YAML files are byte-identical to
+  `hapi-fhir-jpaserver-starter@377e6eba` after filtering. They are committed as
+  `harness/config-roundtrip/packaged/`.
+
+Because inspection fails, `hapi-8.12.0-results.json` was **not** written. The
+full run was kept as evidence instead, in
+`harness/config-roundtrip/diagnostic-spring-core-6.2.19.json`. No test reads
+it.
+
+Decide whether 6.2.19 is the reference. The image is HAPI 8.12.0, so presumably
+it is. If so:
+1. set `EXPECTED_JARS["spring-core"]` in `run.py`;
+2. correct design.md section 2, proposal Risk 1 and task 5's pin;
+3. run `python harness/config-roundtrip/run.py record`.
+
+Until then, once Frevo exists, every config-roundtrip test fails on the
+missing record.
+
+**2. Recorded HAPI results that contradict THEN clauses (decision needed,
+proposer, before task 3 is final).** Task 2 says the delta is corrected before
+task 3, but the delta is in the proposer's paths, not mine. Where the record
+and a THEN clause differ, the tests follow the record and name the finding.
+
+- **O-1, standard error.** Every run writes two logback status lines to
+  standard error, because the packaged `logback.xml` sets `scan="true"` inside
+  a jar:
+  - `|-WARN in …ConfigurationModelHandlerFull - Missing watchable .xml or .properties files.`
+  - `Watching .xml files requires …`
+
+  config.dump.006 and config.error.007 say that only the JVM notices reach
+  standard error. `run.py` strips logback status lines and counts them, and
+  Frevo writes none. The delta should say so, or `DEV-0033` should cover it.
+- **O-2, config.env.004.** On Linux the lower-case
+  `hapi_fhir_default_page_size=15` **binds** (15). Only the mixed case
+  `Hapi_Fhir_…` does not. The read `hapi.fhir.ips_enabled` also sees
+  `hapi_fhir_ips_enabled` (case `config.read.004-d`).
+- **O-3, config.env.014.** An environment variable named
+  `--spring.config.location` is applied as the location. The packaged files
+  are not loaded, and HAPI fails with config.gate.005's
+  `NullPointerException`. The scenario defers to the record, but its "ignore
+  it" reasoning is wrong.
+- **O-4, config.args.007 and .009.** The image ships Jackson, so
+  `JsonParserFactory` uses it. The cause line is not the `NullPointerException`
+  or `IllegalStateException` the scenarios quote. It is:
+  - `Caused by: com.fasterxml.jackson.core.JsonParseException: Unexpected character ('b' (code 98)): was expecting double-quote to start field name`
+  - with `'h' (code 104)` instead for .009.
+- **O-5, config.yaml.003 and .016.** HAPI prints the SnakeYAML message lines
+  without an `org.yaml.snakeyaml.…Exception: ` prefix. Each source line is
+  indented 4 spaces plus its own indentation, so the lines read
+  `        default_page_size: 3` and
+  `        supported_resource_types: [${nope3}]`.
+- **O-6, config.source.007, .009, .010 and config.key.001 as written.** These
+  cases replace the defaults with `--spring.config.location`, and no source
+  sets `hapi.fhir.fhir_version`. HAPI therefore does not start: it fails with
+  config.gate.005's `NullPointerException`.
+  - Each case is recorded twice: exactly as stated, and with
+    `--hapi.fhir.fhir_version=R4` (the `-v` variant).
+  - The tests assert the failure, then the THEN values on the `-v` variant.
+  - source.011 and .013 have the same problem and have only the `-v` form.
+- **O-7, config.placeholder.011.** `GateEvaluator` evaluates each starter
+  condition on the starter's own annotation metadata. The class names that
+  gives are:
+  - `WebAppFilesConfigurer`
+  - `CustomContentFilesConfigurer`
+  - `MdmConfig`
+  - `FhirServerConfigCommon.filesystemBinaryStorageSvc`
+  - `StarterJpaConfig.repositoryValidatingInterceptor`
+  - `ImplementationGuideR4OperationProvider`
+  - `StarterIpsConfig`
+  - `McpServerConfig`
+
+  Three gates have several sites: repository validation, IG upload and binary
+  storage. For those, the site is the probe's choice. Which site HAPI's real
+  `Application` context evaluates first was not measured.
+- **O-8, config.collection.002 and config.oracle.002/.003.** HAPI's
+  description line is `Binding to target [Bindable@e25951c type = …] failed:`.
+  The identity hash changes between runs (`Bindable@15f47664` on the next
+  run). So the self-test reports the case as differing, and an exact
+  config.oracle.003 comparison is impossible. That one test masks
+  `Bindable@<hex>` on both sides and says why. The delta needs a rule.
+- **O-9, the WARN line when a properties bean fails to bind on creation**
+  (config.unknown.005, .008). The message is the probe context's
+  `ConfigurationPropertiesBindException: Error creating bean with name
+  '<prefix>-<class>' …`. HAPI's servlet context may reach that bean through a
+  different dependency chain, and so word the message differently.
+  config.oracle.003 compares that message.
+- **O-10, config.gate.002.** `4.0` and `4.0.1` fail to bind
+  (config.coerce.018) before any gate is reported. "Turn on `fhir-r4`"
+  therefore cannot be observed through `frevo-config effective`.
+- **O-11, config.key.011.** The scenario counts 209 inventory rows, but after
+  #39 (task 6, merged) `docs/inventory.md` has 220. The test checks that every
+  current row is in keys.md section 5 or 6.
+- **O-12, config.relaxed.007-b.** HAPI picks the snake spelling, as the
+  scenario says (`DEV-0032` evidence). This is not a contradiction; it is
+  recorded for completeness.
+- **O-13, config.key.007.** The kebab-case properties equal config.key.005's,
+  but the reads and gates do not, in HAPI too. The exact-name reads
+  (`fhir_version`, `mdm_enabled`, …) do not see kebab spellings
+  (config.read.002, `DEBT-0022`). The test compares properties.
+
+**3. Test contracts the implementer must accept or replace (decision needed,
+implementer).**
+
+- **`FREVO_CONFIG_TEST_ROOT`.** A test cannot create absolute paths
+  (`/app/extra-classes/`, `/app/config/…`, `/configs/…`). So the harness runs
+  `frevo-config effective` in `<tmp>/root/app/`, mirroring the image's
+  `WORKDIR /app`, and sets this variable to `<tmp>/root`. Every absolute path
+  is expected to resolve beneath it. It is a test seam, not a setting.
+- **Embedded copies.** config.source.001 expects the embedded copies of the
+  three packaged files in `crates/frevo-config/packaged/`.
+- **Binary target.** It is named `frevo-config`, and the tests find it through
+  `CARGO_BIN_EXE_frevo-config`.
+
+**4. What could not be run here.** Windows Application Control intermittently
+blocks freshly built test executables (`os error 4551`). On different runs it
+refused `perf`, `placeholder`, `gate` and `source`. Each ran on a later
+attempt or after a rebuild. All 19 test targets compile. CI runs on Linux and
+is not affected.
+
+**Oracle self-check.** I stood `harness/config-roundtrip/replay/` in for the
+binary and ran the tests against the diagnostic record. Every test passed
+except those with no HAPI counterpart:
+- config.source.001;
+- the `DEV-0031` and `DEV-0032` tests (source.020, profile.014, relaxed.007);
+- error.008's servlet logger name;
+- placeholder.012's process values;
+- oracle.001's `diagnostic` flag;
+- oracle.002's two differing cases: collection.002 (O-8), and placeholder.010-b, whose random reads were not yet marked `random:` when the diagnostic ran (they are now);
+- `config.perf.*`.
+
+---
+
+## 2026-11-22 — `add-config-application-yaml` — re-recorded from HAPI's real `Application`: THEN clauses that now differ from the record
+
+**Raised by** `oracle-builder`, after review.md (CHANGES_REQUESTED at `831c5ba`)
+findings 1 and 2 and the lead's ruling of 2026-11-22: the HAPI reference is the
+image's real `Application`. Re-recorded rather than taking a `DEV`.
+
+**What changed in the oracle** (`harness/config-roundtrip/`):
+
+- `run.py` `EXPECTED_JARS`: spring-core, -beans, -context, -aop and
+  -expression 6.2.19, spring-boot 3.5.14, snakeyaml 2.4, slf4j-api 2.0.16; a
+  `spring-jcl` jar fails inspection. `inspect` passes.
+- Two runners, named per case in the record (`"runner"`). Every case runs the
+  probe. The 80 cases the probe fails are run again on the **unchanged** pinned
+  image, whose launcher starts the war's `Start-Class`
+  `ca.uhn.fhir.jpa.starter.Application` (`"runner": "application"`). That run
+  is the case's record. The probe's run is kept under `"probe"`. 339 cases are
+  `probe`, 80 are `application`. `runner_disagreements` is `[]`: every case the
+  probe fails, the real `Application` fails too. `self_test.differing` is `[]`.
+- A frame is tab-led only (`^\t+at `, `^\t+... N more`,
+  `^\t+... N common frames omitted`) in `run.py` and in `replay/`. Jackson's
+  ` at [Source: …]` line is now kept.
+- 23 of the 80 have the same config lines in both runners. These are the
+  pre-context failures: args.007 and .009-e (but see the Jackson line below),
+  args.010, error.007, profile.012/.015*/.017/.018*, source.008, .016, .017-c,
+  .020-c/-e, .027-b, .028-c, .029-c, yaml.003 and .016. The other 57 differ.
+- The real `WARN` line's logger field is `ConfigServletWebServerApplicationContext`
+  in all 57 runs that have one.
+
+**Blocked: `crates/frevo-config/tests/**` cannot be edited.** The
+`PreToolUse` hook keeps `crates/` closed while review.md reads
+`CHANGES_REQUESTED`. I did not route around it. These test edits are still
+owed, by whoever may edit `crates/` once the review is approved:
+
+1. `tests/common/mod.rs` `is_frame`: tab-led only, as in `run.py` `FRAME`
+   (`line.starts_with('\t')`, then `at ` or `... <digits> more` or
+   `... <digits> common frames omitted` after the tabs). With the old rule
+   still in place, the replay check fails config.args.007 and .009-e with
+   "frevo wrote lines outside the compared set: [\" at [Source: REDACTED …\"]".
+   The Frevo side drops the Jackson line as a frame, and the HAPI side keeps it.
+2. `tests/error.rs` `stack_frames_and_non_config_log_lines_are_not_reproduced`:
+   the frame check should be `line.starts_with("\tat ")`, not
+   `trim_start().starts_with("at ")`.
+3. `tests/oracle.rs` config.oracle.003 `SAMPLE`: add a space-led Jackson line
+   (kept) and a `\t... 3 common frames omitted` line (dropped).
+4. `tests/oracle.rs` config.oracle.001: the assertion
+   `!dockerfile.contains("ENTRYPOINT")` fails on the Dockerfile's comment
+   ("The image's ENTRYPOINT is kept"). It should check that no line *starts
+   with* `ENTRYPOINT`. It should also assert that every case with exit ≠ 0 has
+   `"runner": "application"` and that `runner_disagreements` is `[]`.
+5. The THEN-clause tests below follow the record, once the proposer has
+   rewritten the clauses.
+
+**Scenarios whose THEN clauses now differ from the record** (for the proposer
+to rewrite against `hapi-8.12.0-results.json`; `<ts>`/`<pid>` masked as in
+config.oracle.003):
+
+1. **config.error.008.**
+   - **The `WARN` line for an `AppProperties` (`hapi.fhir.*`) binding failure.**
+     The exception is
+     `org.springframework.beans.factory.BeanDefinitionStoreException: Failed to read candidate component class: URL [jar:file:/app/main.war!/WEB-INF/classes!/ca/uhn/fhir/jpa/starter/common/PartitionModeConfigurer.class]`.
+     It is not the `BindException`.
+     - Cases: dump.006, error.002/.003*/.004*/.006/.009/.010, coerce.003*/.004/.008*/.010*/.018*/.026-b/.027,
+       collection.002, gate.002-h/-i, key.012-b, object.003, placeholder.005/.007,
+       placeholder.011-c…-g, args.008-d, args.009-d, source.023-e, unknown.006.
+   - **The `INFO` line is absent** for those binding failures. It is present
+     only in these cases:
+     - the `spring.elasticsearch.*` binding failures (gate.024-e…-j);
+     - the strict-placeholder condition failures (placeholder.011, -b, -h);
+     - the CQL bean-creation failures (unknown.005, .008, -b, -c).
+     It is absent for the gate.005 family. The clause "for a binding failure
+     and a strict-placeholder gate failure" is therefore wrong in both
+     directions.
+   - **The logger name `ConfigServletWebServerApplicationContext` is now
+     measured** (57 of 57 runs).
+2. **config.error.002.** The block itself is unchanged. "After the
+   config-related log lines of config.error.008" now means the `WARN` line
+   only, with no `INFO` line.
+3. **config.gate.005, and the "fails to start as config.gate.005 does"
+   definition (spec.md lines 44-50).** Affects config.source.007, .009, .010,
+   config.key.001 and config.env.014.
+   - The `WARN` exception is
+     `org.springframework.beans.factory.BeanDefinitionStoreException: Failed to read candidate component class: URL [jar:file:/app/main.war!/WEB-INF/classes!/ca/uhn/fhir/jpa/starter/common/FhirServerConfigDstu2.class]`.
+   - The exception chain is that same line, then
+     `Caused by: java.lang.NullPointerException: Cannot invoke "String.toUpperCase()" because the return value of "org.springframework.core.env.Environment.getProperty(String)" is null`.
+   - There is no `INFO` line, which is unchanged.
+   - config.source.011 and .013 start in the record (exit 0, probe runner), so
+     they are not in this family.
+4. **config.placeholder.011.**
+   - **`app_content_path`, `custom_content_path` and `spring.ai.mcp.server.enabled`
+     (cases -, -b, -h).** The `WARN` line and the first chain line are
+     `org.springframework.beans.factory.BeanDefinitionStoreException: Failed to read candidate component class: URL [jar:file:/app/main.war!/WEB-INF/classes!/ca/uhn/fhir/jpa/starter/web/WebAppFilesConfigurer.class]`.
+     For -b the class is `…/web/CustomContentFilesConfigurer.class`, and for -h
+     it is `…/mcp/McpServerConfig.class`. They are followed by
+     `Caused by: java.lang.IllegalStateException: Error processing condition on ca.uhn.fhir.jpa.starter.web.WebAppFilesConfigurer`
+     (or `…CustomContentFilesConfigurer`, or `…mcp.McpServerConfig`) and
+     `Caused by: org.springframework.util.PlaceholderResolutionException: Could not resolve placeholder 'nope' in value "${nope}"`.
+     The `INFO` line is present.
+   - **`mdm_enabled`, `binary_storage_mode`, `enable_repository_validating_interceptor`,
+     `ig_runtime_upload_enabled` and `ips_enabled` (cases -c…-g).** No gate is
+     reached. These cases fail with config.error.002's failure analysis. The
+     `WARN` line is the `PartitionModeConfigurer` wrapper, and there is no
+     `INFO` line.
+     - `Failed to bind properties under 'hapi.fhir.mdm-enabled' to java.lang.Boolean:`,
+       with `Value: "${nope}"`, `Origin: URL [file:application.yaml] - 1:24` and
+       `Reason: failed to convert java.lang.String to java.lang.Boolean (caused by java.lang.IllegalArgumentException: Invalid boolean value '${nope}')`.
+     - `hapi.fhir.enable-repository-validating-interceptor` (1:53),
+       `hapi.fhir.ig-runtime-upload-enabled` (1:38) and `hapi.fhir.ips-enabled`
+       (1:24) fail the same way.
+     - `binary_storage_mode` gives
+       `Failed to bind properties under 'hapi.fhir.binary-storage-mode' to ca.uhn.fhir.jpa.starter.AppProperties$BinaryStorageMode:`
+       (1:32), with `Reason: failed to convert java.lang.String to ca.uhn.fhir.jpa.starter.AppProperties$BinaryStorageMode (caused by java.lang.IllegalArgumentException: No enum constant ca.uhn.fhir.jpa.starter.AppProperties.BinaryStorageMode.${nope})`.
+       Its `Action:` is
+       `Update your application's configuration. The following values are valid:`,
+       followed by `    DATABASE` and `    FILESYSTEM`.
+   - The "not measured in HAPI's real context" caveat is now measured: drop it.
+5. **config.unknown.005.**
+   - The `WARN` line is
+     `…cancelling refresh attempt: org.springframework.boot.context.properties.ConfigurationPropertiesBindException: Error creating bean with name 'cqlProperties': Could not bind properties to 'CqlProperties' : prefix=hapi.fhir.cr.cql, ignoreInvalidFields=false, ignoreUnknownFields=true`.
+     The bean is `cqlProperties` with prefix `hapi.fhir.cr.cql`, not the
+     probe's `CqlRuntimeProperties`.
+   - The `INFO` line is present.
+   - The analysis description is unchanged:
+     `Failed to bind properties under 'hapi.fhir.cr.cql.runtime' to ca.uhn.fhir.jpa.starter.cr.CqlRuntimeProperties:`,
+     with no CGLIB suffix.
+6. **config.unknown.008.** The `INFO` line is present in all three runs.
+   - **First run.** Description
+     `Failed to bind properties under 'hapi.fhir.cr.cql.data' to ca.uhn.fhir.jpa.starter.cr.CqlData$$SpringCGLIB$$0:`.
+     The `WARN` line has `Error creating bean with name 'cqlData': Could not bind properties to 'CqlData' : prefix=hapi.fhir.cr.cql.data, ignoreInvalidFields=false, ignoreUnknownFields=true`.
+   - **-b.** Description
+     `Failed to bind properties under 'hapi.fhir.cr.cql' to ca.uhn.fhir.jpa.starter.cr.CqlProperties$$SpringCGLIB$$0:`.
+     The `WARN` line has `'cqlProperties': Could not bind properties to 'CqlProperties' : prefix=hapi.fhir.cr.cql, …`.
+     The delta's `CrProperties` / `prefix=hapi.fhir.cr` is wrong.
+   - **-c.** Description
+     `Failed to bind properties under 'hapi.fhir.cr.cql.terminology' to ca.uhn.fhir.jpa.starter.cr.CqlTerminologyProperties$$SpringCGLIB$$0:`.
+     The `WARN` line has `'cqlTerminologyProperties': Could not bind properties to 'CqlTerminologyProperties' : prefix=hapi.fhir.cr.cql.terminology, …`.
+7. **config.args.007 and config.args.009 (the unquoted run, case -e).** The
+   exception lines are three, not two. The third is
+   ` at [Source: REDACTED (`StreamReadFeature.INCLUDE_SOURCE_IN_LOCATION` disabled); line: 1, column: 2]`,
+   with one leading space. Both cases print `column: 2`.
+8. **config.error.009.** Frames are tab-led: `\tat …`, `\t... N more` **and
+   `\t... N common frames omitted`**. A line led by a space is not a frame.
+9. **config.oracle.003.**
+   - The same frame definition applies.
+   - Failures are now recorded from the real `Application`, so the reason given
+     for not comparing the `WARN`/`INFO` logger field ("the oracle's application
+     context is not the starter's servlet context") no longer holds.
+   - The `Error creating bean with name` prefix-only rule no longer has a cause:
+     HAPI's names are now recorded.
+   - The `Bindable@<hex>` mask is still needed. The probe and application runs
+     differ (`Bindable@15f47664` against `Bindable@19b89d4`), although the two
+     application runs of the self-test agreed.
+10. **config.oracle.001.** It should state the two runners: the probe for
+    documents, reads, gates and properties; the unchanged image's own
+    `Application` for every case the probe fails.
+11. **config.gate.024 (the `spring.elasticsearch` failures, cases -e…-j).**
+    The failure-analysis text matches. If the clause names the log lines, it
+    needs:
+    - a `WARN` line with
+      `org.springframework.beans.factory.BeanDefinitionStoreException: Failed to read candidate component class: URL [jar:file:/app/main.war!/WEB-INF/classes!/ca/uhn/fhir/jpa/starter/elastic/ElasticsearchBootSvcImpl.class]`;
+    - and the `INFO` line, which the probe did not have.
+
+**Replay stand-in check** (`replay/` as `FREVO_CONFIG_TEST_BIN`, committed
+record). Every test passes except:
+
+- the 11 targets of the THEN clauses above that the record now contradicts:
+  - args.007 and .009, through the `is_frame` item above;
+  - error.008 (`the WARN, INFO and ERROR lines`: 2 against 3, for dump.006);
+  - gate.005;
+  - placeholder.011;
+  - unknown.008 (the CGLIB description);
+- oracle.001 (item 4 above);
+- those with no HAPI counterpart: source.001 (the embedded copies),
+  placeholder.012 (process values), the `DEV-0031`/`DEV-0032` tests
+  (profile.014, relaxed.007, source.020) and `config.perf.*`.
+
+unknown.005 and collection.002 pass only because of config.oracle.003's
+prefix rule and `Bindable` mask.
+
+**Decision needed.**
+
+- **Proposer:** rewrite items 1-11 against the record. Task 2 stays unticked
+  until then.
+- **Whoever may edit `crates/` after approval:** make the four test edits
+  above.
+
+## 2026-11-23 — `add-config-application-yaml` — every case on HAPI's real `Application`: 66 probe-passing cases fail to start; task 2's owed cases recorded
+
+**Raised by** `oracle-builder`, after review.md (CHANGES_REQUESTED at `71965e8`)
+finding 1, finding 2's owed cases and the non-blocking note on the logger
+field. Work limited to `harness/config-roundtrip/` and this file. Tasks 2 and
+3 stay unticked.
+
+**What changed in the oracle** (`harness/config-roundtrip/`):
+
+- **Every case now runs on both runners.** A case the probe passes (exit 0)
+  is also run on the unchanged pinned image's own
+  `ca.uhn.fhir.jpa.starter.Application`, in the same way as the cases the
+  probe fails (`run_container`, fresh container, same files, environment and
+  arguments). Its record is still the probe's run: the document, reads,
+  gates and properties come from the probe, and the top-level `exit`,
+  `stdout`, `config_lines` are unchanged in meaning. The real `Application`'s
+  outcome is added beside it as `"application"`: `main`, `started`,
+  `start_signal`, `exit` (`null` when started), `config_lines`,
+  `stack_frame_lines`, `stderr`, and `stdout` for a failure.
+- **Started.** A real `Application` has started the server when it prints
+  Spring Boot's start line (`ca.uhn.fhir.jpa.starter.Application : Started
+  Application in …`) and is still running 15 s later
+  (`CONFIG_ROUNDTRIP_APP_SETTLE`; `start_signal: "start line"`), or when it
+  is still running after 600 s (`CONFIG_ROUNDTRIP_APP_TIMEOUT`, the
+  safeguard; `start_signal: "timeout"`). It is then killed. All 274 starts in
+  this record are `"start line"`; none reached the safeguard. A server start
+  takes about 30 s on this host.
+- **`application_failures`**, a new record member, lists the cases the probe
+  passes and the real `Application` fails: the reverse of
+  `runner_disagreements`. It has **66** cases. `runner_disagreements` is
+  still `[]`.
+- **`runners.probe`** now states that a probe exit 0 means the configuration
+  layer accepts the case, not that HAPI starts. config.oracle.001 should say
+  the same (review finding 1); that is the proposer's.
+- **The logger field is kept** (review note, config.oracle.003): `run.py`
+  `mask` no longer writes `<logger>`. Every `config_lines` line keeps it,
+  `WARN` and `INFO` included: `ConfigServletWebServerApplicationContext` and
+  `.s.b.a.l.ConditionEvaluationReportLogger` in the real `Application`'s
+  runs, `s.c.a.AnnotationConfigApplicationContext` in the probe's. Only the
+  timestamp and PID are masked.
+- `replay/src/main.rs` prints the recorded lines unmasked and never masked
+  the logger, so it is unchanged.
+- Every container `run.py` creates carries the label
+  `dev.frevo.config-roundtrip=1`. None was left after the record.
+- **26 new cases** (`make_cases.py`; 445 in all, from 419): see "Owed cases"
+  below.
+- **Re-recorded** (`run.py record`, not `--diagnostic`; `inspect` passes).
+  `self_test`: 2 runs, 445 cases, `differing: []`. The self-test now also
+  compares the real `Application`'s outcome of a probe-passing case
+  (`started`, `exit`, `config_lines`).
+- Record counts: 274 probe-passing cases start on the real `Application`, 66
+  fail, and 105 cases are `runner: application` (the old 80 and 25 of the 26
+  new ones).
+
+**Replay stand-in check** (`replay/` as `FREVO_CONFIG_TEST_BIN`, given as an
+absolute path to the `.exe` because the test runs the binary from a
+temporary directory; committed record). The same 16 tests fail as in the
+2026-11-22 entry, and no others: args.007 and .009 (`is_frame`), error.008,
+gate.005, placeholder.011, unknown.008, oracle.001, source.001,
+placeholder.012, profile.014, relaxed.007, source.020 and the three
+`config.perf.*` tests. The 26 new cases add no failure, and
+config.oracle.002's `cases` count (445) matches.
+
+**Still owed in `crates/frevo-config/tests/` (hook-locked while review.md
+reads `CHANGES_REQUESTED`)**, in addition to items 1 to 5 of the 2026-11-22
+entry:
+
+6. `tests/common/mod.rs` `config_lines` calls `masked(&l, false)` for the
+   `WARN` and `INFO` lines, so the Frevo side still compares them as
+   `<logger>` on both sides. config.oracle.003 now compares the logger, and
+   `run.py` keeps it: both calls should keep the logger, as the `ERROR` line
+   does. After that change the replay check still passes these lines,
+   because the replay prints HAPI's lines unmasked.
+7. Whatever the proposer decides for the 66 cases below. A test that asserts
+   a probe-passing case's document is unaffected, because the document is
+   still the probe's. A scenario rewritten to HAPI's failure would need its
+   test to read `application.config_lines`, or the case to move to
+   `runner: application`.
+
+### Decision needed (proposer): the 66 cases the probe starts and HAPI's real `Application` does not
+
+For each group: classify it as **out of scope**, naming the change that owes
+the failure, or as **in scope**, and rewrite the scenario to HAPI's failure.
+All six cases the fifth review measured fail here with the same cause:
+unknown.004 (F-17), coerce.026 (F-18), collection.006 (F-1), key.012 (F-9),
+gate.024-b (F-11) and all-keys.yaml (F-2). The other two it sampled,
+coerce.017-g and gate.006-d, start.
+
+The full recorded config lines of every case follow in the appendix
+("Appendix A"), one block per distinct output. These are the summaries:
+
+| Group | Cases | Real `Application`'s failure (description, or last `Caused by`) |
+|---|---|---|
+| F-20 | gate.006-e, gate.007-f, gate.012, gate.012-b, gate.016, gate.016-b, gate.022, key.001-v, key.002, object.005, source.007-v, source.009-v, source.010-p, source.010-v, source.011, source.013, source.017-b, source.018, source.026-c (19) | `The dependencies of some of the beans in the application context form a cycle:` (`hapiServletRegistration` → `restfulServer` → `mySystemDaoR4` → `searchParamRegistry` ↔ `resourceChangeListenerRegistry` …). Every one of these cases keeps the packaged `application.yaml` out (`--spring.config.location=…`, or `NO_FILES`), and that file sets `spring.main.allow-circular-references: true` (`packaged/application.yaml:96`). This is a configuration outcome of the "class defaults" reading the scenarios use. |
+| F-10 | collection.004, env.009, env.009-b, gate.013-b, key.009, key.009-b, yaml.012, yaml.013 (8) | `Caused by: java.lang.NullPointerException: thePackageVersion must not be blank` (an `implementationguides` entry with no version) |
+| F-18 | coerce.016-b, coerce.017-b, coerce.017-d, coerce.026, gate.004, gate.004-b (6) | `Parameter 0 of method restfulServer in ca.uhn.fhir.jpa.starter.common.StarterJpaConfig required a bean of type 'ca.uhn.fhir.context.FhirContext' that could not be found.` (no version gate is true) |
+| F-11 | gate.020-b, gate.020-c, gate.024, gate.024-b, gate.024-c, profile.002 (6) | `Caused by: java.net.ConnectException: Connection refused` (Elasticsearch at the default `localhost:9200`; `HAPI-1175: Failed to create document index` in the chain) |
+| F-4 | coerce.012, dump.005, dump.005-b, key.010, object.002 (5) | `Caused by: java.lang.IllegalArgumentException: SMTP server host missing` (a `subscription.email` member set without its host) |
+| F-9 | coerce.017-e, coerce.024, key.012, relaxed.003 (4) | `Caused by: java.lang.NullPointerException: thePackageId must not be blank` |
+| F-2 | all-keys.yaml, all-keys.env, all-keys-kebab.yaml (3) | `Caused by: java.lang.IllegalArgumentException: Invalid path for auto-version reference at path: auto-version-reference-at-paths-a` (`jpaStorageSettings`) |
+| F-19 | gate.006-h, gate.011-b, gate.017 (3) | `Parameter 1 of method mcpCdsBridge in ca.uhn.fhir.jpa.starter.mcp.McpServerConfig required a bean of type 'ca.uhn.hapi.fhir.cdshooks.api.ICdsServiceRegistry' that could not be found.` (`cdshooks.enabled` true, `cr.enabled` false, MCP on by default) |
+| F-7 | coerce.007-c | `Caused by: java.lang.IllegalArgumentException: size must be greater than 0` (`default_page_size: "-0x10"` binds -16) |
+| F-8 | collection.003 | `Caused by: java.lang.NullPointerException: theBaseUrl can not be blank` |
+| F-1 | collection.006 | `Caused by: java.lang.ClassNotFoundException: a.B` (`Interceptor class was not found on classpath: a.B`) |
+| F-13 | env.013 | `Caused by: java.net.UnknownHostException: hapi-db` (the PostgreSQL data source the case configures) |
+| F-5 | gate.009-c | `Caused by: java.lang.IllegalArgumentException: binary_storage_filesystem_base_directory must be provided when binary_storage_mode=FILESYSTEM` |
+| F-16 | gate.009-d | `Field myBinaryStorageSvc in ca.uhn.fhir.jpa.binary.interceptor.BinaryStorageInterceptor required a bean of type 'ca.uhn.fhir.jpa.binary.api.IBinaryStorageSvc' that could not be found.` (`binary_storage_mode: "file-system"`) |
+| F-14 | gate.020 | `Caused by: java.net.UnknownHostException: x: Name or service not known` (`spring.elasticsearch.uris=http://x`) |
+| F-6 | gate.020-d | `Caused by: java.lang.IllegalArgumentException: hosts must not be null nor empty` (`spring.elasticsearch.uris: []`) |
+| F-12 | gate.024-d | `Caused by: java.net.UnknownHostException: b: Name or service not known` (`spring.elasticsearch.uris: http://a, http://b`) |
+| F-15 | read.002 | `Caused by: java.util.NoSuchElementException: No value present` (`mdm-enabled: true` binds, and the MDM setup finds no rules file) |
+| F-17 | unknown.004 | `Invalid value 'not-a-number' for configuration property 'server.port' (originating from 'URL [file:application.yaml] - 2:14'). Validation failed for the following reason:` |
+| F-3 | yaml.008 | `Caused by: java.lang.IllegalArgumentException: Logger name can not be null/empty` (`hapi.fhir.logger.name: NULL`) |
+
+The parenthesised readings are mine, taken from the case files and the
+chain. They are not measured separately. The proposer should check them
+against the appendix.
+
+### Owed cases (tasks.md task 2), recorded on both runners
+
+Full output in "Appendix B". Every case below except
+config.error.008-caregaps-b fails on both runners, so each is
+`runner: application` and its record is the real `Application`'s output.
+
+**A binding failure in each of the four other properties beans
+(config.error.008).** The real `Application` has the same shape as the CQL
+bean row of config.error.008's table. The `WARN` line is
+`…cancelling refresh attempt: org.springframework.boot.context.properties.ConfigurationPropertiesBindException: Error creating bean with name '<bean>': Could not bind properties to '<Class>' : prefix=<prefix>, ignoreInvalidFields=false, ignoreUnknownFields=true`,
+then the `INFO` line, then config.error.002's failure analysis:
+
+| Case | Configuration | `<bean>` / `<Class>` / `<prefix>` | Description line |
+|---|---|---|---|
+| error.008-cr | `hapi.fhir.cr.enabled: maybe` | `crProperties` / `CrProperties` / `hapi.fhir.cr` | `Failed to bind properties under 'hapi.fhir.cr.enabled' to java.lang.Boolean:` |
+| error.008-cr-b | `hapi.fhir.cr.terminology_server_client_settings.max_retry_count: abc` | the same | `Failed to bind properties under 'hapi.fhir.cr.terminology-server-client-settings.max-retry-count' to int:` |
+| error.008-caregaps | `hapi.fhir.cr.caregaps.reporter: ${hapi.fhir.cr.caregaps.reporter}` | `careGapsProperties` / `CareGapsProperties` / `hapi.fhir.cr.caregaps` | `Failed to bind properties under 'hapi.fhir.cr.caregaps.reporter' to java.lang.String:` (circular reference, config.placeholder.007's reason) |
+| error.008-compiler | `hapi.fhir.cr.cql.compiler.verify_only: maybe` | `cqlCompilerProperties` / `CqlCompilerProperties` / `hapi.fhir.cr.cql.compiler` | `Failed to bind properties under 'hapi.fhir.cr.cql.compiler.verify-only' to boolean:` |
+| error.008-compiler-b | `hapi.fhir.cr.cql.compiler.error_severity_level: Bogus` | the same | `… 'hapi.fhir.cr.cql.compiler.error-severity-level' to org.cqframework.cql.cql2elm.CqlCompilerException$ErrorSeverity:`, with the enum `Action:` list `Error`, `Info`, `Warning` |
+| error.008-cdshooks | `hapi.fhir.cdshooks.enabled: maybe` | `cdsHooksProperties` / `CdsHooksProperties` / `hapi.fhir.cdshooks` | `Failed to bind properties under 'hapi.fhir.cdshooks.enabled' to boolean:` |
+| error.008-cdshooks-b | `hapi.fhir.cdshooks.client_id_header_name: ${hapi.fhir.cdshooks.client_id_header_name}` | the same | `… 'hapi.fhir.cdshooks.client-id-header-name' to java.lang.String:` (circular reference) |
+
+- The description lines have no `$$SpringCGLIB$$0` suffix, unlike
+  config.unknown.008.
+- **The probe disagrees on two of them.** For error.008-caregaps, the
+  probe's bean is `CrProperties`, and its description is under
+  `hapi.fhir.cr.care-gaps.reporter`. For error.008-compiler-b (the enum),
+  the probe's bean is `CqlProperties` (`prefix=hapi.fhir.cr.cql`); for
+  error.008-compiler it is `CqlCompilerProperties`, as in HAPI. HAPI reaches
+  the `@ConfigurationProperties` beans `careGapsProperties` and
+  `cqlCompilerProperties` first. (The probe's bean names are
+  `'<prefix>-<class>'`, as before.)
+- **error.008-caregaps-b** (`hapi.fhir.cr.caregaps: abc`, a scalar for the
+  bean's own prefix) does not fail. The probe exits 0 and the real
+  `Application` starts.
+
+**`${nope}` in the five other reads (config.read.007).** None of them is the
+lenient binding failure. Each is a strict resolution during the component
+scan or bean creation, in the run-failed form (`ERROR … o.s.boot.SpringApplication : Application run failed`):
+
+| Case | Read | `WARN` exception (first chain line) | `INFO` | Chain ends |
+|---|---|---|---|---|
+| read.007-b | `hapi.fhir.fhir_version` | `BeanDefinitionStoreException: Failed to read candidate component class: URL [jar:file:/app/main.war!/WEB-INF/classes!/ca/uhn/fhir/jpa/starter/common/FhirServerConfigDstu2.class]` | no | `Caused by: org.springframework.util.PlaceholderResolutionException: Could not resolve placeholder 'nope' in value "${nope}"` |
+| read.007-c | `hapi.fhir.cr.enabled` | the same with `cr/CrCommonConfig.class` | yes | the same |
+| read.007-d | `hapi.fhir.cdshooks.enabled` | the same with `cdshooks/StarterCdsHooksConfig.class` | no | the same |
+| read.007-e | `hapi.fhir.custom-bean-packages` | `BeanDefinitionStoreException: Failed to process import candidates for configuration class [ca.uhn.fhir.jpa.starter.common.FhirServerConfigR4]: Could not resolve placeholder 'nope' in value "${nope}"` | yes | the same |
+| read.007-f | `scheduling_disabled` | `org.springframework.context.ApplicationContextException: Unable to start web server` | yes | a nine-line chain through `hapiServletRegistration`, `restfulServer`, `mySystemDaoR4`, … `schedulerService` (`Invocation of init method failed`), then the same `PlaceholderResolutionException` |
+
+- `fhir_version` and `cr.enabled` are also bound, by `AppProperties` and
+  `CrProperties`. In both, the strict read fails before the binding.
+- read.007-f fails only after the JPA layer has started. Its chain names
+  HAPI JPA beans, which is the kind of output config.error.009 says Frevo
+  does not reproduce. The proposer decides whether that case is in scope.
+- The probe also fails all five, but differently. For -b, -c, -d and -f its
+  `WARN` exception is the bare `PlaceholderResolutionException`. For -e it
+  has no `WARN` line.
+
+**Which failure surfaces first (config.error.008).** Each case has two
+failures. The table names the one the real `Application` reports. Its
+`WARN`, `INFO` and `ERROR` lines are exactly those of that kind's row in
+config.error.008's table.
+
+| Case | Failures in the configuration | Surfaces |
+|---|---|---|
+| order-noversion-bind | no version + `AppProperties` binding | no version (config.gate.005's `FhirServerConfigDstu2` wrapper and NPE, no `INFO`, no application name) |
+| order-noversion-es | no version + `spring.elasticsearch` binding | no version |
+| order-noversion-strict | no version + strict placeholder (`app_content_path`) | no version |
+| order-noversion-cql | no version + the CQL bean (`cr.cql.runtime.enable_validation`) | no version |
+| order-bind-es, order-es-bind | `AppProperties` + `spring.elasticsearch`, in both file orders | `AppProperties` (`PartitionModeConfigurer` wrapper, no `INFO`); file order does not matter, and the origin line follows the file (1:30 or 2:30) |
+| order-bind-strict | `AppProperties` + strict placeholder | `AppProperties` |
+| order-bind-cql | `AppProperties` + the CQL bean | `AppProperties` |
+| order-bind-cds | `AppProperties` + `CdsHooksProperties` | `AppProperties` |
+| order-es-strict | `spring.elasticsearch` + strict placeholder | `spring.elasticsearch` (`ElasticsearchBootSvcImpl` wrapper, `INFO`) |
+| order-es-cql | `spring.elasticsearch` + the CQL bean | `spring.elasticsearch` |
+| order-es-cds | `spring.elasticsearch` + `CdsHooksProperties` | `spring.elasticsearch` |
+| order-strict-cql | strict placeholder + the CQL bean | strict placeholder (`WebAppFilesConfigurer` wrapper, `INFO`) |
+
+The measured order is: no version, then `AppProperties` binding, then
+`spring.elasticsearch` binding, then the strict placeholders, then the
+properties-bean binding failures. That is consistent with the scan order of
+the class files: `common/FhirServerConfigDstu2` before
+`common/PartitionModeConfigurer` before `elastic/` before `web/`, all of
+them before any bean is created. That explanation is my reading, not a
+measurement. The strict placeholders in `custom_content_path` and
+`spring.ai.mcp.server.enabled` were not combined with anything.
+
+**Decision needed.**
+
+- **Proposer:**
+  - classify the 66 cases (F-1 to F-20);
+  - state config.oracle.001's meaning of a probe exit 0;
+  - extend config.error.008 with the four beans and the order;
+  - make config.read.007 state the five reads from the table above.
+- **Whoever may edit `crates/` after approval:** item 6 above, with items 1
+  to 5 of the 2026-11-22 entry.
+
+#### Appendix A: the 66 cases, the real `Application`'s config lines (`cases.<id>.application.config_lines`)
+
+One block per distinct output, verbatim from the record (timestamp and PID
+masked, the logger field kept, stack frames removed).
+
+##### F-1: `config.collection.006`
+
+- `config.collection.006` (covers config.collection.006; real `Application` exit 1): `files/application.yaml`: `hapi.fhir.custom_interceptor_classes: a.B\nhapi.fhir.custom_provider_classes: c.D\nhapi.fhir.local_base_urls: http://l\nhapi.fhir.auto_version_reference_at_paths: "Device.patient, Observation.subject"`
+
+```
+<ts>  WARN <pid> --- [hapi-fhir-jpaserver-starter] [           main] ConfigServletWebServerApplicationContext : Exception encountered during context initialization - cancelling refresh attempt: org.springframework.context.ApplicationContextException: Unable to start web server
+<ts>  INFO <pid> --- [hapi-fhir-jpaserver-starter] [           main] .s.b.a.l.ConditionEvaluationReportLogger : 
+
+Error starting ApplicationContext. To display the condition evaluation report re-run your application with 'debug' enabled.
+<ts> ERROR <pid> --- [hapi-fhir-jpaserver-starter] [           main] o.s.boot.SpringApplication               : Application run failed
+
+org.springframework.context.ApplicationContextException: Unable to start web server
+Caused by: org.springframework.boot.web.server.WebServerException: Unable to start embedded Tomcat
+Caused by: org.springframework.beans.factory.UnsatisfiedDependencyException: Error creating bean with name 'hapiServletRegistration' defined in ca.uhn.fhir.jpa.starter.Application: Unsatisfied dependency expressed through method 'hapiServletRegistration' parameter 0: Error creating bean with name 'restfulServer' defined in class path resource [ca/uhn/fhir/jpa/starter/common/StarterJpaConfig.class]: Failed to instantiate [ca.uhn.fhir.rest.server.RestfulServer]: Factory method 'restfulServer' threw exception with message: Interceptor class was not found on classpath: a.B
+Caused by: org.springframework.beans.factory.BeanCreationException: Error creating bean with name 'restfulServer' defined in class path resource [ca/uhn/fhir/jpa/starter/common/StarterJpaConfig.class]: Failed to instantiate [ca.uhn.fhir.rest.server.RestfulServer]: Factory method 'restfulServer' threw exception with message: Interceptor class was not found on classpath: a.B
+Caused by: org.springframework.beans.BeanInstantiationException: Failed to instantiate [ca.uhn.fhir.rest.server.RestfulServer]: Factory method 'restfulServer' threw exception with message: Interceptor class was not found on classpath: a.B
+Caused by: ca.uhn.fhir.context.ConfigurationException: Interceptor class was not found on classpath: a.B
+Caused by: java.lang.ClassNotFoundException: a.B
+```
+
+##### F-2: `all-keys-kebab.yaml`, `all-keys.env`, `all-keys.yaml`
+
+- `all-keys-kebab.yaml` (covers config.key.007; real `Application` exit 1): `files/application.yaml`: 200 lines
+- `all-keys.env` (covers config.key.006; real `Application` exit 1): env: 200 entries
+- `all-keys.yaml` (covers config.key.005; real `Application` exit 1): `files/application.yaml`: 200 lines
+
+```
+<ts>  WARN <pid> --- [hapi-fhir-jpaserver-starter] [           main] ConfigServletWebServerApplicationContext : Exception encountered during context initialization - cancelling refresh attempt: org.springframework.context.ApplicationContextException: Unable to start web server
+<ts>  INFO <pid> --- [hapi-fhir-jpaserver-starter] [           main] .s.b.a.l.ConditionEvaluationReportLogger : 
+
+Error starting ApplicationContext. To display the condition evaluation report re-run your application with 'debug' enabled.
+<ts> ERROR <pid> --- [hapi-fhir-jpaserver-starter] [           main] o.s.boot.SpringApplication               : Application run failed
+
+org.springframework.context.ApplicationContextException: Unable to start web server
+Caused by: org.springframework.boot.web.server.WebServerException: Unable to start embedded Tomcat
+Caused by: org.springframework.beans.factory.BeanCreationException: Error creating bean with name 'cdsHooksRegistrationBean' defined in class path resource [ca/uhn/fhir/jpa/starter/cdshooks/StarterCdsHooksConfig.class]: Failed to instantiate [org.springframework.boot.web.servlet.ServletRegistrationBean]: Factory method 'cdsHooksRegistrationBean' threw exception with message: Error creating bean with name 'ca.uhn.fhir.jpa.starter.cdshooks.CdsHooksServlet': Unsatisfied dependency expressed through field 'cdsServiceRegistry': Error creating bean with name 'ca.uhn.hapi.fhir.cdshooks.config.CdsHooksConfig': Unsatisfied dependency expressed through field 'myMatchUrlService': Error creating bean with name 'matchUrlService': Unsatisfied dependency expressed through field 'mySearchParamRegistry': Error creating bean with name 'searchParamRegistry': Unsatisfied dependency expressed through field 'myStorageSettings': Error creating bean with name 'jpaStorageSettings' defined in class path resource [ca/uhn/fhir/jpa/starter/common/FhirServerConfigCommon.class]: Failed to instantiate [ca.uhn.fhir.jpa.api.config.JpaStorageSettings]: Factory method 'jpaStorageSettings' threw exception with message: Invalid path for auto-version reference at path: auto-version-reference-at-paths-a
+Caused by: org.springframework.beans.BeanInstantiationException: Failed to instantiate [org.springframework.boot.web.servlet.ServletRegistrationBean]: Factory method 'cdsHooksRegistrationBean' threw exception with message: Error creating bean with name 'ca.uhn.fhir.jpa.starter.cdshooks.CdsHooksServlet': Unsatisfied dependency expressed through field 'cdsServiceRegistry': Error creating bean with name 'ca.uhn.hapi.fhir.cdshooks.config.CdsHooksConfig': Unsatisfied dependency expressed through field 'myMatchUrlService': Error creating bean with name 'matchUrlService': Unsatisfied dependency expressed through field 'mySearchParamRegistry': Error creating bean with name 'searchParamRegistry': Unsatisfied dependency expressed through field 'myStorageSettings': Error creating bean with name 'jpaStorageSettings' defined in class path resource [ca/uhn/fhir/jpa/starter/common/FhirServerConfigCommon.class]: Failed to instantiate [ca.uhn.fhir.jpa.api.config.JpaStorageSettings]: Factory method 'jpaStorageSettings' threw exception with message: Invalid path for auto-version reference at path: auto-version-reference-at-paths-a
+Caused by: org.springframework.beans.factory.UnsatisfiedDependencyException: Error creating bean with name 'ca.uhn.fhir.jpa.starter.cdshooks.CdsHooksServlet': Unsatisfied dependency expressed through field 'cdsServiceRegistry': Error creating bean with name 'ca.uhn.hapi.fhir.cdshooks.config.CdsHooksConfig': Unsatisfied dependency expressed through field 'myMatchUrlService': Error creating bean with name 'matchUrlService': Unsatisfied dependency expressed through field 'mySearchParamRegistry': Error creating bean with name 'searchParamRegistry': Unsatisfied dependency expressed through field 'myStorageSettings': Error creating bean with name 'jpaStorageSettings' defined in class path resource [ca/uhn/fhir/jpa/starter/common/FhirServerConfigCommon.class]: Failed to instantiate [ca.uhn.fhir.jpa.api.config.JpaStorageSettings]: Factory method 'jpaStorageSettings' threw exception with message: Invalid path for auto-version reference at path: auto-version-reference-at-paths-a
+Caused by: org.springframework.beans.factory.UnsatisfiedDependencyException: Error creating bean with name 'ca.uhn.hapi.fhir.cdshooks.config.CdsHooksConfig': Unsatisfied dependency expressed through field 'myMatchUrlService': Error creating bean with name 'matchUrlService': Unsatisfied dependency expressed through field 'mySearchParamRegistry': Error creating bean with name 'searchParamRegistry': Unsatisfied dependency expressed through field 'myStorageSettings': Error creating bean with name 'jpaStorageSettings' defined in class path resource [ca/uhn/fhir/jpa/starter/common/FhirServerConfigCommon.class]: Failed to instantiate [ca.uhn.fhir.jpa.api.config.JpaStorageSettings]: Factory method 'jpaStorageSettings' threw exception with message: Invalid path for auto-version reference at path: auto-version-reference-at-paths-a
+Caused by: org.springframework.beans.factory.UnsatisfiedDependencyException: Error creating bean with name 'matchUrlService': Unsatisfied dependency expressed through field 'mySearchParamRegistry': Error creating bean with name 'searchParamRegistry': Unsatisfied dependency expressed through field 'myStorageSettings': Error creating bean with name 'jpaStorageSettings' defined in class path resource [ca/uhn/fhir/jpa/starter/common/FhirServerConfigCommon.class]: Failed to instantiate [ca.uhn.fhir.jpa.api.config.JpaStorageSettings]: Factory method 'jpaStorageSettings' threw exception with message: Invalid path for auto-version reference at path: auto-version-reference-at-paths-a
+Caused by: org.springframework.beans.factory.UnsatisfiedDependencyException: Error creating bean with name 'searchParamRegistry': Unsatisfied dependency expressed through field 'myStorageSettings': Error creating bean with name 'jpaStorageSettings' defined in class path resource [ca/uhn/fhir/jpa/starter/common/FhirServerConfigCommon.class]: Failed to instantiate [ca.uhn.fhir.jpa.api.config.JpaStorageSettings]: Factory method 'jpaStorageSettings' threw exception with message: Invalid path for auto-version reference at path: auto-version-reference-at-paths-a
+Caused by: org.springframework.beans.factory.BeanCreationException: Error creating bean with name 'jpaStorageSettings' defined in class path resource [ca/uhn/fhir/jpa/starter/common/FhirServerConfigCommon.class]: Failed to instantiate [ca.uhn.fhir.jpa.api.config.JpaStorageSettings]: Factory method 'jpaStorageSettings' threw exception with message: Invalid path for auto-version reference at path: auto-version-reference-at-paths-a
+Caused by: org.springframework.beans.BeanInstantiationException: Failed to instantiate [ca.uhn.fhir.jpa.api.config.JpaStorageSettings]: Factory method 'jpaStorageSettings' threw exception with message: Invalid path for auto-version reference at path: auto-version-reference-at-paths-a
+Caused by: java.lang.IllegalArgumentException: Invalid path for auto-version reference at path: auto-version-reference-at-paths-a
+```
+
+##### F-3: `config.yaml.008`
+
+- `config.yaml.008` (covers config.yaml.008; real `Application` exit 1): `files/application.yaml`: `hapi.fhir.server_address:\nhapi.fhir.custom_content_path: ~\nhapi.fhir.mdm_rules_json_location: null\nhapi.fhir.binary_storage_filesystem_base_directory: Null\nhapi.fhir.logger.name: NULL`
+
+```
+<ts>  WARN <pid> --- [hapi-fhir-jpaserver-starter] [           main] ConfigServletWebServerApplicationContext : Exception encountered during context initialization - cancelling refresh attempt: org.springframework.context.ApplicationContextException: Unable to start web server
+<ts>  INFO <pid> --- [hapi-fhir-jpaserver-starter] [           main] .s.b.a.l.ConditionEvaluationReportLogger : 
+
+Error starting ApplicationContext. To display the condition evaluation report re-run your application with 'debug' enabled.
+<ts> ERROR <pid> --- [hapi-fhir-jpaserver-starter] [           main] o.s.boot.SpringApplication               : Application run failed
+
+org.springframework.context.ApplicationContextException: Unable to start web server
+Caused by: org.springframework.boot.web.server.WebServerException: Unable to start embedded Tomcat
+Caused by: org.springframework.beans.factory.UnsatisfiedDependencyException: Error creating bean with name 'hapiServletRegistration' defined in ca.uhn.fhir.jpa.starter.Application: Unsatisfied dependency expressed through method 'hapiServletRegistration' parameter 0: Error creating bean with name 'restfulServer' defined in class path resource [ca/uhn/fhir/jpa/starter/common/StarterJpaConfig.class]: Unsatisfied dependency expressed through method 'restfulServer' parameter 12: Error creating bean with name 'loggingInterceptor' defined in class path resource [ca/uhn/fhir/jpa/starter/common/StarterJpaConfig.class]: Failed to instantiate [ca.uhn.fhir.rest.server.interceptor.LoggingInterceptor]: Factory method 'loggingInterceptor' threw exception with message: Logger name can not be null/empty
+Caused by: org.springframework.beans.factory.UnsatisfiedDependencyException: Error creating bean with name 'restfulServer' defined in class path resource [ca/uhn/fhir/jpa/starter/common/StarterJpaConfig.class]: Unsatisfied dependency expressed through method 'restfulServer' parameter 12: Error creating bean with name 'loggingInterceptor' defined in class path resource [ca/uhn/fhir/jpa/starter/common/StarterJpaConfig.class]: Failed to instantiate [ca.uhn.fhir.rest.server.interceptor.LoggingInterceptor]: Factory method 'loggingInterceptor' threw exception with message: Logger name can not be null/empty
+Caused by: org.springframework.beans.factory.BeanCreationException: Error creating bean with name 'loggingInterceptor' defined in class path resource [ca/uhn/fhir/jpa/starter/common/StarterJpaConfig.class]: Failed to instantiate [ca.uhn.fhir.rest.server.interceptor.LoggingInterceptor]: Factory method 'loggingInterceptor' threw exception with message: Logger name can not be null/empty
+Caused by: org.springframework.beans.BeanInstantiationException: Failed to instantiate [ca.uhn.fhir.rest.server.interceptor.LoggingInterceptor]: Factory method 'loggingInterceptor' threw exception with message: Logger name can not be null/empty
+Caused by: java.lang.IllegalArgumentException: Logger name can not be null/empty
+```
+
+##### F-4: `config.coerce.012`, `config.dump.005`, `config.dump.005-b`, `config.key.010`, `config.object.002`
+
+- `config.coerce.012` (covers config.coerce.012; real `Application` exit 1): `files/application.yaml`: `hapi.fhir.subscription.email.port:\nhapi.fhir.subscription.email.username:`
+- `config.dump.005` (covers config.dump.005; real `Application` exit 1): `files/application.yaml`: `hapi.fhir.subscription.email.password: s3cret`
+- `config.dump.005-b` (covers config.dump.005; real `Application` exit 1): `files/application.yaml`: `hapi.fhir.subscription.email.password: ''`
+- `config.key.010` (covers config.key.010; real `Application` exit 1): `files/application.yaml`: 7 lines
+- `config.object.002` (covers config.object.002; real `Application` exit 1): `files/application.yaml`: `hapi.fhir.subscription.email.username:`
+
+```
+<ts>  WARN <pid> --- [hapi-fhir-jpaserver-starter] [           main] ConfigServletWebServerApplicationContext : Exception encountered during context initialization - cancelling refresh attempt: org.springframework.beans.factory.BeanCreationException: Error creating bean with name 'emailSender' defined in class path resource [ca/uhn/fhir/jpa/starter/common/FhirServerConfigCommon.class]: Failed to instantiate [ca.uhn.fhir.jpa.subscription.match.deliver.email.IEmailSender]: Factory method 'emailSender' threw exception with message: SMTP server host missing
+<ts>  INFO <pid> --- [hapi-fhir-jpaserver-starter] [           main] .s.b.a.l.ConditionEvaluationReportLogger : 
+
+Error starting ApplicationContext. To display the condition evaluation report re-run your application with 'debug' enabled.
+<ts> ERROR <pid> --- [hapi-fhir-jpaserver-starter] [           main] o.s.boot.SpringApplication               : Application run failed
+
+org.springframework.beans.factory.BeanCreationException: Error creating bean with name 'emailSender' defined in class path resource [ca/uhn/fhir/jpa/starter/common/FhirServerConfigCommon.class]: Failed to instantiate [ca.uhn.fhir.jpa.subscription.match.deliver.email.IEmailSender]: Factory method 'emailSender' threw exception with message: SMTP server host missing
+Caused by: org.springframework.beans.BeanInstantiationException: Failed to instantiate [ca.uhn.fhir.jpa.subscription.match.deliver.email.IEmailSender]: Factory method 'emailSender' threw exception with message: SMTP server host missing
+Caused by: java.lang.IllegalArgumentException: SMTP server host missing
+```
+
+##### F-5: `config.gate.009-c`
+
+- `config.gate.009-c` (covers config.gate.009; real `Application` exit 1): `files/application.yaml`: `hapi.fhir.binary_storage_mode: "filesystem"`
+
+```
+<ts>  WARN <pid> --- [hapi-fhir-jpaserver-starter] [           main] ConfigServletWebServerApplicationContext : Exception encountered during context initialization - cancelling refresh attempt: org.springframework.context.ApplicationContextException: Unable to start web server
+<ts>  INFO <pid> --- [hapi-fhir-jpaserver-starter] [           main] .s.b.a.l.ConditionEvaluationReportLogger : 
+
+Error starting ApplicationContext. To display the condition evaluation report re-run your application with 'debug' enabled.
+<ts> ERROR <pid> --- [hapi-fhir-jpaserver-starter] [           main] o.s.boot.SpringApplication               : Application run failed
+
+org.springframework.context.ApplicationContextException: Unable to start web server
+Caused by: org.springframework.boot.web.server.WebServerException: Unable to start embedded Tomcat
+Caused by: org.springframework.beans.factory.UnsatisfiedDependencyException: Error creating bean with name 'hapiServletRegistration' defined in ca.uhn.fhir.jpa.starter.Application: Unsatisfied dependency expressed through method 'hapiServletRegistration' parameter 0: Error creating bean with name 'restfulServer' defined in class path resource [ca/uhn/fhir/jpa/starter/common/StarterJpaConfig.class]: Unsatisfied dependency expressed through method 'restfulServer' parameter 10: Error creating bean with name 'myJpaValidationSupportChain': Unsatisfied dependency expressed through field 'myNpmJpaValidationSupport': Error creating bean with name 'npmJpaValidationSupport': Unsatisfied dependency expressed through field 'myHapiPackageCacheManager': Error creating bean with name 'loaderWithCache': Unsatisfied dependency expressed through field 'myBinaryStorageSvc': Error creating bean with name 'filesystemBinaryStorageSvc' defined in class path resource [ca/uhn/fhir/jpa/starter/common/FhirServerConfigCommon.class]: Failed to instantiate [ca.uhn.fhir.jpa.binstore.FilesystemBinaryStorageSvcImpl]: Factory method 'filesystemBinaryStorageSvc' threw exception with message: binary_storage_filesystem_base_directory must be provided when binary_storage_mode=FILESYSTEM
+Caused by: org.springframework.beans.factory.UnsatisfiedDependencyException: Error creating bean with name 'restfulServer' defined in class path resource [ca/uhn/fhir/jpa/starter/common/StarterJpaConfig.class]: Unsatisfied dependency expressed through method 'restfulServer' parameter 10: Error creating bean with name 'myJpaValidationSupportChain': Unsatisfied dependency expressed through field 'myNpmJpaValidationSupport': Error creating bean with name 'npmJpaValidationSupport': Unsatisfied dependency expressed through field 'myHapiPackageCacheManager': Error creating bean with name 'loaderWithCache': Unsatisfied dependency expressed through field 'myBinaryStorageSvc': Error creating bean with name 'filesystemBinaryStorageSvc' defined in class path resource [ca/uhn/fhir/jpa/starter/common/FhirServerConfigCommon.class]: Failed to instantiate [ca.uhn.fhir.jpa.binstore.FilesystemBinaryStorageSvcImpl]: Factory method 'filesystemBinaryStorageSvc' threw exception with message: binary_storage_filesystem_base_directory must be provided when binary_storage_mode=FILESYSTEM
+Caused by: org.springframework.beans.factory.UnsatisfiedDependencyException: Error creating bean with name 'myJpaValidationSupportChain': Unsatisfied dependency expressed through field 'myNpmJpaValidationSupport': Error creating bean with name 'npmJpaValidationSupport': Unsatisfied dependency expressed through field 'myHapiPackageCacheManager': Error creating bean with name 'loaderWithCache': Unsatisfied dependency expressed through field 'myBinaryStorageSvc': Error creating bean with name 'filesystemBinaryStorageSvc' defined in class path resource [ca/uhn/fhir/jpa/starter/common/FhirServerConfigCommon.class]: Failed to instantiate [ca.uhn.fhir.jpa.binstore.FilesystemBinaryStorageSvcImpl]: Factory method 'filesystemBinaryStorageSvc' threw exception with message: binary_storage_filesystem_base_directory must be provided when binary_storage_mode=FILESYSTEM
+Caused by: org.springframework.beans.factory.UnsatisfiedDependencyException: Error creating bean with name 'npmJpaValidationSupport': Unsatisfied dependency expressed through field 'myHapiPackageCacheManager': Error creating bean with name 'loaderWithCache': Unsatisfied dependency expressed through field 'myBinaryStorageSvc': Error creating bean with name 'filesystemBinaryStorageSvc' defined in class path resource [ca/uhn/fhir/jpa/starter/common/FhirServerConfigCommon.class]: Failed to instantiate [ca.uhn.fhir.jpa.binstore.FilesystemBinaryStorageSvcImpl]: Factory method 'filesystemBinaryStorageSvc' threw exception with message: binary_storage_filesystem_base_directory must be provided when binary_storage_mode=FILESYSTEM
+Caused by: org.springframework.beans.factory.UnsatisfiedDependencyException: Error creating bean with name 'loaderWithCache': Unsatisfied dependency expressed through field 'myBinaryStorageSvc': Error creating bean with name 'filesystemBinaryStorageSvc' defined in class path resource [ca/uhn/fhir/jpa/starter/common/FhirServerConfigCommon.class]: Failed to instantiate [ca.uhn.fhir.jpa.binstore.FilesystemBinaryStorageSvcImpl]: Factory method 'filesystemBinaryStorageSvc' threw exception with message: binary_storage_filesystem_base_directory must be provided when binary_storage_mode=FILESYSTEM
+Caused by: org.springframework.beans.factory.BeanCreationException: Error creating bean with name 'filesystemBinaryStorageSvc' defined in class path resource [ca/uhn/fhir/jpa/starter/common/FhirServerConfigCommon.class]: Failed to instantiate [ca.uhn.fhir.jpa.binstore.FilesystemBinaryStorageSvcImpl]: Factory method 'filesystemBinaryStorageSvc' threw exception with message: binary_storage_filesystem_base_directory must be provided when binary_storage_mode=FILESYSTEM
+Caused by: org.springframework.beans.BeanInstantiationException: Failed to instantiate [ca.uhn.fhir.jpa.binstore.FilesystemBinaryStorageSvcImpl]: Factory method 'filesystemBinaryStorageSvc' threw exception with message: binary_storage_filesystem_base_directory must be provided when binary_storage_mode=FILESYSTEM
+Caused by: java.lang.IllegalArgumentException: binary_storage_filesystem_base_directory must be provided when binary_storage_mode=FILESYSTEM
+```
+
+##### F-6: `config.gate.020-d`
+
+- `config.gate.020-d` (covers config.gate.020; real `Application` exit 1): `files/application.yaml`: `spring.elasticsearch.uris: []`
+
+```
+<ts>  WARN <pid> --- [hapi-fhir-jpaserver-starter] [           main] ConfigServletWebServerApplicationContext : Exception encountered during context initialization - cancelling refresh attempt: org.springframework.context.ApplicationContextException: Unable to start web server
+<ts>  INFO <pid> --- [hapi-fhir-jpaserver-starter] [           main] .s.b.a.l.ConditionEvaluationReportLogger : 
+
+Error starting ApplicationContext. To display the condition evaluation report re-run your application with 'debug' enabled.
+<ts> ERROR <pid> --- [hapi-fhir-jpaserver-starter] [           main] o.s.boot.SpringApplication               : Application run failed
+
+org.springframework.context.ApplicationContextException: Unable to start web server
+Caused by: org.springframework.boot.web.server.WebServerException: Unable to start embedded Tomcat
+Caused by: org.springframework.beans.factory.UnsatisfiedDependencyException: Error creating bean with name 'hapiServletRegistration' defined in ca.uhn.fhir.jpa.starter.Application: Unsatisfied dependency expressed through method 'hapiServletRegistration' parameter 0: Error creating bean with name 'restfulServer' defined in class path resource [ca/uhn/fhir/jpa/starter/common/StarterJpaConfig.class]: Unsatisfied dependency expressed through method 'restfulServer' parameter 1: Error creating bean with name 'mySystemDaoR4': Injection of persistence dependencies failed
+Caused by: org.springframework.beans.factory.UnsatisfiedDependencyException: Error creating bean with name 'restfulServer' defined in class path resource [ca/uhn/fhir/jpa/starter/common/StarterJpaConfig.class]: Unsatisfied dependency expressed through method 'restfulServer' parameter 1: Error creating bean with name 'mySystemDaoR4': Injection of persistence dependencies failed
+Caused by: org.springframework.beans.factory.BeanCreationException: Error creating bean with name 'mySystemDaoR4': Injection of persistence dependencies failed
+Caused by: org.springframework.beans.factory.UnsatisfiedDependencyException: Error creating bean with name 'entityManagerFactory' defined in class path resource [ca/uhn/fhir/jpa/starter/common/StarterJpaConfig.class]: Unsatisfied dependency expressed through method 'entityManagerFactory' parameter 0: Error creating bean with name 'elasticsearchBootSvcImpl' defined in URL [jar:file:/app/main.war!/WEB-INF/classes!/ca/uhn/fhir/jpa/starter/elastic/ElasticsearchBootSvcImpl.class]: Unsatisfied dependency expressed through constructor parameter 0: Error creating bean with name 'elasticsearchClient' defined in class path resource [ca/uhn/fhir/jpa/starter/elastic/ElasticsearchConfig.class]: Unsatisfied dependency expressed through method 'elasticsearchClient' parameter 0: Error creating bean with name 'elasticsearchRestClient' defined in class path resource [ca/uhn/fhir/jpa/starter/elastic/ElasticsearchConfig.class]: Failed to instantiate [org.elasticsearch.client.RestClient]: Factory method 'elasticsearchRestClient' threw exception with message: hosts must not be null nor empty
+Caused by: org.springframework.beans.factory.UnsatisfiedDependencyException: Error creating bean with name 'elasticsearchBootSvcImpl' defined in URL [jar:file:/app/main.war!/WEB-INF/classes!/ca/uhn/fhir/jpa/starter/elastic/ElasticsearchBootSvcImpl.class]: Unsatisfied dependency expressed through constructor parameter 0: Error creating bean with name 'elasticsearchClient' defined in class path resource [ca/uhn/fhir/jpa/starter/elastic/ElasticsearchConfig.class]: Unsatisfied dependency expressed through method 'elasticsearchClient' parameter 0: Error creating bean with name 'elasticsearchRestClient' defined in class path resource [ca/uhn/fhir/jpa/starter/elastic/ElasticsearchConfig.class]: Failed to instantiate [org.elasticsearch.client.RestClient]: Factory method 'elasticsearchRestClient' threw exception with message: hosts must not be null nor empty
+Caused by: org.springframework.beans.factory.UnsatisfiedDependencyException: Error creating bean with name 'elasticsearchClient' defined in class path resource [ca/uhn/fhir/jpa/starter/elastic/ElasticsearchConfig.class]: Unsatisfied dependency expressed through method 'elasticsearchClient' parameter 0: Error creating bean with name 'elasticsearchRestClient' defined in class path resource [ca/uhn/fhir/jpa/starter/elastic/ElasticsearchConfig.class]: Failed to instantiate [org.elasticsearch.client.RestClient]: Factory method 'elasticsearchRestClient' threw exception with message: hosts must not be null nor empty
+Caused by: org.springframework.beans.factory.BeanCreationException: Error creating bean with name 'elasticsearchRestClient' defined in class path resource [ca/uhn/fhir/jpa/starter/elastic/ElasticsearchConfig.class]: Failed to instantiate [org.elasticsearch.client.RestClient]: Factory method 'elasticsearchRestClient' threw exception with message: hosts must not be null nor empty
+Caused by: org.springframework.beans.BeanInstantiationException: Failed to instantiate [org.elasticsearch.client.RestClient]: Factory method 'elasticsearchRestClient' threw exception with message: hosts must not be null nor empty
+Caused by: java.lang.IllegalArgumentException: hosts must not be null nor empty
+```
+
+##### F-7: `config.coerce.007-c`
+
+- `config.coerce.007-c` (covers config.coerce.007; real `Application` exit 1): `files/application.yaml`: `hapi.fhir.default_page_size: "-0x10"`
+
+```
+<ts>  WARN <pid> --- [hapi-fhir-jpaserver-starter] [           main] ConfigServletWebServerApplicationContext : Exception encountered during context initialization - cancelling refresh attempt: org.springframework.context.ApplicationContextException: Unable to start web server
+<ts>  INFO <pid> --- [hapi-fhir-jpaserver-starter] [           main] .s.b.a.l.ConditionEvaluationReportLogger : 
+
+Error starting ApplicationContext. To display the condition evaluation report re-run your application with 'debug' enabled.
+<ts> ERROR <pid> --- [hapi-fhir-jpaserver-starter] [           main] o.s.boot.SpringApplication               : Application run failed
+
+org.springframework.context.ApplicationContextException: Unable to start web server
+Caused by: org.springframework.boot.web.server.WebServerException: Unable to start embedded Tomcat
+Caused by: org.springframework.beans.factory.UnsatisfiedDependencyException: Error creating bean with name 'hapiServletRegistration' defined in ca.uhn.fhir.jpa.starter.Application: Unsatisfied dependency expressed through method 'hapiServletRegistration' parameter 0: Error creating bean with name 'restfulServer' defined in class path resource [ca/uhn/fhir/jpa/starter/common/StarterJpaConfig.class]: Unsatisfied dependency expressed through method 'restfulServer' parameter 11: Error creating bean with name 'databaseBackedPagingProvider' defined in class path resource [ca/uhn/fhir/jpa/starter/common/StarterJpaConfig.class]: Failed to instantiate [ca.uhn.fhir.jpa.search.DatabaseBackedPagingProvider]: Factory method 'databaseBackedPagingProvider' threw exception with message: size must be greater than 0
+Caused by: org.springframework.beans.factory.UnsatisfiedDependencyException: Error creating bean with name 'restfulServer' defined in class path resource [ca/uhn/fhir/jpa/starter/common/StarterJpaConfig.class]: Unsatisfied dependency expressed through method 'restfulServer' parameter 11: Error creating bean with name 'databaseBackedPagingProvider' defined in class path resource [ca/uhn/fhir/jpa/starter/common/StarterJpaConfig.class]: Failed to instantiate [ca.uhn.fhir.jpa.search.DatabaseBackedPagingProvider]: Factory method 'databaseBackedPagingProvider' threw exception with message: size must be greater than 0
+Caused by: org.springframework.beans.factory.BeanCreationException: Error creating bean with name 'databaseBackedPagingProvider' defined in class path resource [ca/uhn/fhir/jpa/starter/common/StarterJpaConfig.class]: Failed to instantiate [ca.uhn.fhir.jpa.search.DatabaseBackedPagingProvider]: Factory method 'databaseBackedPagingProvider' threw exception with message: size must be greater than 0
+Caused by: org.springframework.beans.BeanInstantiationException: Failed to instantiate [ca.uhn.fhir.jpa.search.DatabaseBackedPagingProvider]: Factory method 'databaseBackedPagingProvider' threw exception with message: size must be greater than 0
+Caused by: java.lang.IllegalArgumentException: size must be greater than 0
+```
+
+##### F-8: `config.collection.003`
+
+- `config.collection.003` (covers config.collection.003; real `Application` exit 1): `files/application.yaml`: `hapi.fhir.tester.other.name: Other`
+
+```
+<ts>  WARN <pid> --- [hapi-fhir-jpaserver-starter] [           main] ConfigServletWebServerApplicationContext : Exception encountered during context initialization - cancelling refresh attempt: org.springframework.beans.factory.UnsatisfiedDependencyException: Error creating bean with name 'controller': Unsatisfied dependency expressed through field 'myConfig': Error creating bean with name 'testerConfig' defined in class path resource [ca/uhn/fhir/jpa/starter/common/FhirTesterConfig.class]: Failed to instantiate [ca.uhn.fhir.to.TesterConfig]: Factory method 'testerConfig' threw exception with message: theBaseUrl can not be blank
+<ts>  INFO <pid> --- [hapi-fhir-jpaserver-starter] [           main] .s.b.a.l.ConditionEvaluationReportLogger : 
+
+Error starting ApplicationContext. To display the condition evaluation report re-run your application with 'debug' enabled.
+<ts> ERROR <pid> --- [hapi-fhir-jpaserver-starter] [           main] o.s.boot.SpringApplication               : Application run failed
+
+org.springframework.beans.factory.UnsatisfiedDependencyException: Error creating bean with name 'controller': Unsatisfied dependency expressed through field 'myConfig': Error creating bean with name 'testerConfig' defined in class path resource [ca/uhn/fhir/jpa/starter/common/FhirTesterConfig.class]: Failed to instantiate [ca.uhn.fhir.to.TesterConfig]: Factory method 'testerConfig' threw exception with message: theBaseUrl can not be blank
+Caused by: org.springframework.beans.factory.BeanCreationException: Error creating bean with name 'testerConfig' defined in class path resource [ca/uhn/fhir/jpa/starter/common/FhirTesterConfig.class]: Failed to instantiate [ca.uhn.fhir.to.TesterConfig]: Factory method 'testerConfig' threw exception with message: theBaseUrl can not be blank
+Caused by: org.springframework.beans.BeanInstantiationException: Failed to instantiate [ca.uhn.fhir.to.TesterConfig]: Factory method 'testerConfig' threw exception with message: theBaseUrl can not be blank
+Caused by: java.lang.NullPointerException: theBaseUrl can not be blank
+```
+
+##### F-9: `config.coerce.017-e`, `config.coerce.024`, `config.key.012`, `config.relaxed.003`
+
+- `config.coerce.017-e` (covers config.coerce.017; real `Application` exit 1): `files/application.yaml`: `hapi.fhir.implementationguides.x.installMode: store-and-install`
+- `config.coerce.024` (covers config.coerce.024; real `Application` exit 1): `files/application.yaml`: `hapi.fhir.implementationguides.x.additional_resource_folders: [ex1, ex1]`
+- `config.key.012` (covers config.key.012; real `Application` exit 1): `files/application.yaml`: `hapi.fhir.implementationguides.x.packageContents: "65,66"`
+- `config.relaxed.003` (covers config.relaxed.003; real `Application` exit 1): `files/application.yaml`: 9 lines
+
+```
+<ts>  WARN <pid> --- [hapi-fhir-jpaserver-starter] [           main] ConfigServletWebServerApplicationContext : Exception encountered during context initialization - cancelling refresh attempt: org.springframework.context.ApplicationContextException: Unable to start web server
+<ts>  INFO <pid> --- [hapi-fhir-jpaserver-starter] [           main] .s.b.a.l.ConditionEvaluationReportLogger : 
+
+Error starting ApplicationContext. To display the condition evaluation report re-run your application with 'debug' enabled.
+<ts> ERROR <pid> --- [hapi-fhir-jpaserver-starter] [           main] o.s.boot.SpringApplication               : Application run failed
+
+org.springframework.context.ApplicationContextException: Unable to start web server
+Caused by: org.springframework.boot.web.server.WebServerException: Unable to start embedded Tomcat
+Caused by: org.springframework.beans.factory.UnsatisfiedDependencyException: Error creating bean with name 'hapiServletRegistration' defined in ca.uhn.fhir.jpa.starter.Application: Unsatisfied dependency expressed through method 'hapiServletRegistration' parameter 0: Error creating bean with name 'restfulServer' defined in class path resource [ca/uhn/fhir/jpa/starter/common/StarterJpaConfig.class]: Unsatisfied dependency expressed through method 'restfulServer' parameter 25: Error creating bean with name 'packageInstaller' defined in class path resource [ca/uhn/fhir/jpa/starter/common/StarterJpaConfig.class]: Failed to instantiate [ca.uhn.fhir.jpa.packages.IPackageInstallerSvc]: Factory method 'packageInstaller' threw exception with message: thePackageId must not be blank
+Related cause: org.springframework.beans.factory.UnsatisfiedDependencyException: Error creating bean with name 'installPackageJobDefinition' defined in ca.uhn.fhir.batch2.jobs.installpackage.InstallPackageAppCtx: Unsatisfied dependency expressed through method 'installPackageJobDefinition' parameter 4: Error creating bean with name 'packageInstaller': Requested bean is currently in creation: Is there an unresolvable circular reference or an asynchronous initialization dependency?
+Caused by: org.springframework.beans.factory.UnsatisfiedDependencyException: Error creating bean with name 'restfulServer' defined in class path resource [ca/uhn/fhir/jpa/starter/common/StarterJpaConfig.class]: Unsatisfied dependency expressed through method 'restfulServer' parameter 25: Error creating bean with name 'packageInstaller' defined in class path resource [ca/uhn/fhir/jpa/starter/common/StarterJpaConfig.class]: Failed to instantiate [ca.uhn.fhir.jpa.packages.IPackageInstallerSvc]: Factory method 'packageInstaller' threw exception with message: thePackageId must not be blank
+Caused by: org.springframework.beans.factory.BeanCreationException: Error creating bean with name 'packageInstaller' defined in class path resource [ca/uhn/fhir/jpa/starter/common/StarterJpaConfig.class]: Failed to instantiate [ca.uhn.fhir.jpa.packages.IPackageInstallerSvc]: Factory method 'packageInstaller' threw exception with message: thePackageId must not be blank
+Caused by: org.springframework.beans.BeanInstantiationException: Failed to instantiate [ca.uhn.fhir.jpa.packages.IPackageInstallerSvc]: Factory method 'packageInstaller' threw exception with message: thePackageId must not be blank
+Caused by: java.lang.NullPointerException: thePackageId must not be blank
+```
+
+##### F-10: `config.collection.004`, `config.env.009`, `config.env.009-b`, `config.gate.013-b`, `config.key.009`, `config.key.009-b`, `config.yaml.012`, `config.yaml.013`
+
+- `config.collection.004` (covers config.collection.004; real `Application` exit 1): `files/application.yaml`: `hapi.fhir.implementationguides:\n  ips_1_0_0:\n    name: ips\n  Swiss:\n    name: swiss\nhapi.fhir.cr.cql.namespaces:\n  Mixed_Key: http://m`
+- `config.env.009` (covers config.env.009; real `Application` exit 1): env: `HAPI_FHIR_IMPLEMENTATIONGUIDES_SWISS_NAME=swiss.x | HAPI_FHIR_CR_CQL_NAMESPACES_FOO=http://foo`
+- `config.env.009-b` (covers config.env.009; real `Application` exit 1): env: `hapi.fhir.implementationguides.someIg.name=com.org.something`
+- `config.gate.013-b` (covers config.gate.013; real `Application` exit 1): `files/application.yaml`: `hapi.fhir.implementationguides.x.name: x`
+- `config.key.009` (covers config.key.009, config.gate.013; real `Application` exit 1): `files/application.yaml`: `hapi.fhir.implementationguides.x.name: x`
+- `config.key.009-b` (covers config.key.009; real `Application` exit 1): `files/application.yaml`: `hapi.fhir.implementationguides.x:\n  name: x\n  installResourceTypes: CodeSystem, ValueSet\n  fetch_dependencies: yes\n  reloadExisting: false`
+- `config.yaml.012` (covers config.yaml.012; real `Application` exit 1): `files/application.yaml`: `hapi.fhir.implementationguides:\n  no:\n    name: x`
+- `config.yaml.013` (covers config.yaml.013; real `Application` exit 1): `files/application.yaml`: `hapi.fhir.implementationguides:\n  "[a.b]":\n    name: e`
+
+```
+<ts>  WARN <pid> --- [hapi-fhir-jpaserver-starter] [           main] ConfigServletWebServerApplicationContext : Exception encountered during context initialization - cancelling refresh attempt: org.springframework.context.ApplicationContextException: Unable to start web server
+<ts>  INFO <pid> --- [hapi-fhir-jpaserver-starter] [           main] .s.b.a.l.ConditionEvaluationReportLogger : 
+
+Error starting ApplicationContext. To display the condition evaluation report re-run your application with 'debug' enabled.
+<ts> ERROR <pid> --- [hapi-fhir-jpaserver-starter] [           main] o.s.boot.SpringApplication               : Application run failed
+
+org.springframework.context.ApplicationContextException: Unable to start web server
+Caused by: org.springframework.boot.web.server.WebServerException: Unable to start embedded Tomcat
+Caused by: org.springframework.beans.factory.UnsatisfiedDependencyException: Error creating bean with name 'hapiServletRegistration' defined in ca.uhn.fhir.jpa.starter.Application: Unsatisfied dependency expressed through method 'hapiServletRegistration' parameter 0: Error creating bean with name 'restfulServer' defined in class path resource [ca/uhn/fhir/jpa/starter/common/StarterJpaConfig.class]: Unsatisfied dependency expressed through method 'restfulServer' parameter 25: Error creating bean with name 'packageInstaller' defined in class path resource [ca/uhn/fhir/jpa/starter/common/StarterJpaConfig.class]: Failed to instantiate [ca.uhn.fhir.jpa.packages.IPackageInstallerSvc]: Factory method 'packageInstaller' threw exception with message: thePackageVersion must not be blank
+Related cause: org.springframework.beans.factory.UnsatisfiedDependencyException: Error creating bean with name 'installPackageJobDefinition' defined in ca.uhn.fhir.batch2.jobs.installpackage.InstallPackageAppCtx: Unsatisfied dependency expressed through method 'installPackageJobDefinition' parameter 4: Error creating bean with name 'packageInstaller': Requested bean is currently in creation: Is there an unresolvable circular reference or an asynchronous initialization dependency?
+Caused by: org.springframework.beans.factory.UnsatisfiedDependencyException: Error creating bean with name 'restfulServer' defined in class path resource [ca/uhn/fhir/jpa/starter/common/StarterJpaConfig.class]: Unsatisfied dependency expressed through method 'restfulServer' parameter 25: Error creating bean with name 'packageInstaller' defined in class path resource [ca/uhn/fhir/jpa/starter/common/StarterJpaConfig.class]: Failed to instantiate [ca.uhn.fhir.jpa.packages.IPackageInstallerSvc]: Factory method 'packageInstaller' threw exception with message: thePackageVersion must not be blank
+Caused by: org.springframework.beans.factory.BeanCreationException: Error creating bean with name 'packageInstaller' defined in class path resource [ca/uhn/fhir/jpa/starter/common/StarterJpaConfig.class]: Failed to instantiate [ca.uhn.fhir.jpa.packages.IPackageInstallerSvc]: Factory method 'packageInstaller' threw exception with message: thePackageVersion must not be blank
+Caused by: org.springframework.beans.BeanInstantiationException: Failed to instantiate [ca.uhn.fhir.jpa.packages.IPackageInstallerSvc]: Factory method 'packageInstaller' threw exception with message: thePackageVersion must not be blank
+Caused by: java.lang.NullPointerException: thePackageVersion must not be blank
+```
+
+##### F-11: `config.gate.020-b`, `config.gate.020-c`, `config.gate.024`, `config.gate.024-b`, `config.gate.024-c`, `config.profile.002`
+
+- `config.gate.020-b` (covers config.gate.020; real `Application` exit 1): env: `spring.elasticsearch.connection-timeout=5s`
+- `config.gate.020-c` (covers config.gate.020; real `Application` exit 1): `files/application.yaml`: `spring.elasticsearch.restclient.sniffer.interval: 10s`
+- `config.gate.024` (covers config.gate.024; real `Application` exit 1): `files/application.yaml`: `spring.elasticsearch.connection-timeout: PT5S\nspring.elasticsearch.socket-timeout: pt5s\nspring.elasticsearch.restclient.sniffer.interval: 10\nspring.elasticsearch.restclient.sniffer.delay-after-failure: -5s`
+- `config.gate.024-b` (covers config.gate.024; real `Application` exit 1): `files/application.yaml`: `spring.elasticsearch.connection-timeout: 5S\nspring.elasticsearch.socket-timeout: 3d\nspring.elasticsearch.restclient.sniffer.interval: 500ms\nspring.elasticsearch.restclient.sniffer.delay-after-failure: 7us`
+- `config.gate.024-c` (covers config.gate.024; real `Application` exit 1): `files/application.yaml`: `spring.elasticsearch.connection-timeout: 9ns\nspring.elasticsearch.socket-timeout: 1m\nspring.elasticsearch.restclient.sniffer.interval: 2h\nspring.elasticsearch.restclient.sniffer.delay-after-failure: 5m`
+- `config.profile.002` (covers config.profile.002, config.gate.020; real `Application` exit 1): env: `SPRING_PROFILES_ACTIVE=elastic`
+
+```
+<ts>  WARN <pid> --- [hapi-fhir-jpaserver-starter] [           main] ConfigServletWebServerApplicationContext : Exception encountered during context initialization - cancelling refresh attempt: org.springframework.context.ApplicationContextException: Unable to start web server
+<ts>  INFO <pid> --- [hapi-fhir-jpaserver-starter] [           main] .s.b.a.l.ConditionEvaluationReportLogger : 
+
+Error starting ApplicationContext. To display the condition evaluation report re-run your application with 'debug' enabled.
+<ts> ERROR <pid> --- [hapi-fhir-jpaserver-starter] [           main] o.s.boot.SpringApplication               : Application run failed
+
+org.springframework.context.ApplicationContextException: Unable to start web server
+Caused by: org.springframework.boot.web.server.WebServerException: Unable to start embedded Tomcat
+Caused by: org.springframework.beans.factory.UnsatisfiedDependencyException: Error creating bean with name 'hapiServletRegistration' defined in ca.uhn.fhir.jpa.starter.Application: Unsatisfied dependency expressed through method 'hapiServletRegistration' parameter 0: Error creating bean with name 'restfulServer' defined in class path resource [ca/uhn/fhir/jpa/starter/common/StarterJpaConfig.class]: Unsatisfied dependency expressed through method 'restfulServer' parameter 1: Error creating bean with name 'mySystemDaoR4': Injection of persistence dependencies failed
+Caused by: org.springframework.beans.factory.UnsatisfiedDependencyException: Error creating bean with name 'restfulServer' defined in class path resource [ca/uhn/fhir/jpa/starter/common/StarterJpaConfig.class]: Unsatisfied dependency expressed through method 'restfulServer' parameter 1: Error creating bean with name 'mySystemDaoR4': Injection of persistence dependencies failed
+Caused by: org.springframework.beans.factory.BeanCreationException: Error creating bean with name 'mySystemDaoR4': Injection of persistence dependencies failed
+Caused by: org.springframework.beans.factory.UnsatisfiedDependencyException: Error creating bean with name 'entityManagerFactory' defined in class path resource [ca/uhn/fhir/jpa/starter/common/StarterJpaConfig.class]: Unsatisfied dependency expressed through method 'entityManagerFactory' parameter 0: Error creating bean with name 'elasticsearchBootSvcImpl' defined in URL [jar:file:/app/main.war!/WEB-INF/classes!/ca/uhn/fhir/jpa/starter/elastic/ElasticsearchBootSvcImpl.class]: Failed to instantiate [ca.uhn.fhir.jpa.starter.elastic.ElasticsearchBootSvcImpl]: Constructor threw exception
+Caused by: org.springframework.beans.factory.BeanCreationException: Error creating bean with name 'elasticsearchBootSvcImpl' defined in URL [jar:file:/app/main.war!/WEB-INF/classes!/ca/uhn/fhir/jpa/starter/elastic/ElasticsearchBootSvcImpl.class]: Failed to instantiate [ca.uhn.fhir.jpa.starter.elastic.ElasticsearchBootSvcImpl]: Constructor threw exception
+Caused by: org.springframework.beans.BeanInstantiationException: Failed to instantiate [ca.uhn.fhir.jpa.starter.elastic.ElasticsearchBootSvcImpl]: Constructor threw exception
+Caused by: java.lang.RuntimeException: HAPI-1175: Failed to create document index
+Caused by: java.net.ConnectException: Connection refused
+Caused by: java.net.ConnectException: Connection refused
+```
+
+##### F-12: `config.gate.024-d`
+
+- `config.gate.024-d` (covers config.gate.024; real `Application` exit 1): `files/application.yaml`: 6 lines
+
+```
+<ts>  WARN <pid> --- [hapi-fhir-jpaserver-starter] [           main] ConfigServletWebServerApplicationContext : Exception encountered during context initialization - cancelling refresh attempt: org.springframework.context.ApplicationContextException: Unable to start web server
+<ts>  INFO <pid> --- [hapi-fhir-jpaserver-starter] [           main] .s.b.a.l.ConditionEvaluationReportLogger : 
+
+Error starting ApplicationContext. To display the condition evaluation report re-run your application with 'debug' enabled.
+<ts> ERROR <pid> --- [hapi-fhir-jpaserver-starter] [           main] o.s.boot.SpringApplication               : Application run failed
+
+org.springframework.context.ApplicationContextException: Unable to start web server
+Caused by: org.springframework.boot.web.server.WebServerException: Unable to start embedded Tomcat
+Caused by: org.springframework.beans.factory.UnsatisfiedDependencyException: Error creating bean with name 'hapiServletRegistration' defined in ca.uhn.fhir.jpa.starter.Application: Unsatisfied dependency expressed through method 'hapiServletRegistration' parameter 0: Error creating bean with name 'restfulServer' defined in class path resource [ca/uhn/fhir/jpa/starter/common/StarterJpaConfig.class]: Unsatisfied dependency expressed through method 'restfulServer' parameter 1: Error creating bean with name 'mySystemDaoR4': Injection of persistence dependencies failed
+Caused by: org.springframework.beans.factory.UnsatisfiedDependencyException: Error creating bean with name 'restfulServer' defined in class path resource [ca/uhn/fhir/jpa/starter/common/StarterJpaConfig.class]: Unsatisfied dependency expressed through method 'restfulServer' parameter 1: Error creating bean with name 'mySystemDaoR4': Injection of persistence dependencies failed
+Caused by: org.springframework.beans.factory.BeanCreationException: Error creating bean with name 'mySystemDaoR4': Injection of persistence dependencies failed
+Caused by: org.springframework.beans.factory.UnsatisfiedDependencyException: Error creating bean with name 'entityManagerFactory' defined in class path resource [ca/uhn/fhir/jpa/starter/common/StarterJpaConfig.class]: Unsatisfied dependency expressed through method 'entityManagerFactory' parameter 0: Error creating bean with name 'elasticsearchBootSvcImpl' defined in URL [jar:file:/app/main.war!/WEB-INF/classes!/ca/uhn/fhir/jpa/starter/elastic/ElasticsearchBootSvcImpl.class]: Failed to instantiate [ca.uhn.fhir.jpa.starter.elastic.ElasticsearchBootSvcImpl]: Constructor threw exception
+Caused by: org.springframework.beans.factory.BeanCreationException: Error creating bean with name 'elasticsearchBootSvcImpl' defined in URL [jar:file:/app/main.war!/WEB-INF/classes!/ca/uhn/fhir/jpa/starter/elastic/ElasticsearchBootSvcImpl.class]: Failed to instantiate [ca.uhn.fhir.jpa.starter.elastic.ElasticsearchBootSvcImpl]: Constructor threw exception
+Caused by: org.springframework.beans.BeanInstantiationException: Failed to instantiate [ca.uhn.fhir.jpa.starter.elastic.ElasticsearchBootSvcImpl]: Constructor threw exception
+Caused by: java.lang.RuntimeException: HAPI-1175: Failed to create document index
+Caused by: java.io.IOException: b: Name or service not known
+	Suppressed: java.io.IOException: a: Name or service not known
+	Caused by: java.net.UnknownHostException: a: Name or service not known
+Caused by: java.net.UnknownHostException: b: Name or service not known
+```
+
+##### F-13: `config.env.013`
+
+- `config.env.013` (covers config.env.013, config.unknown.001; real `Application` exit 1): env: 29 entries
+
+```
+<ts>  WARN <pid> --- [hapi-fhir-jpaserver-starter] [           main] ConfigServletWebServerApplicationContext : Exception encountered during context initialization - cancelling refresh attempt: org.springframework.context.ApplicationContextException: Unable to start web server
+<ts>  INFO <pid> --- [hapi-fhir-jpaserver-starter] [           main] .s.b.a.l.ConditionEvaluationReportLogger : 
+
+Error starting ApplicationContext. To display the condition evaluation report re-run your application with 'debug' enabled.
+<ts> ERROR <pid> --- [hapi-fhir-jpaserver-starter] [           main] o.s.boot.SpringApplication               : Application run failed
+
+org.springframework.context.ApplicationContextException: Unable to start web server
+Caused by: org.springframework.boot.web.server.WebServerException: Unable to start embedded Tomcat
+Caused by: org.springframework.beans.factory.UnsatisfiedDependencyException: Error creating bean with name 'hapiServletRegistration' defined in ca.uhn.fhir.jpa.starter.Application: Unsatisfied dependency expressed through method 'hapiServletRegistration' parameter 0: Error creating bean with name 'restfulServer' defined in class path resource [ca/uhn/fhir/jpa/starter/common/StarterJpaConfig.class]: Unsatisfied dependency expressed through method 'restfulServer' parameter 1: Error creating bean with name 'mySystemDaoR4': Injection of persistence dependencies failed
+Caused by: org.springframework.beans.factory.UnsatisfiedDependencyException: Error creating bean with name 'restfulServer' defined in class path resource [ca/uhn/fhir/jpa/starter/common/StarterJpaConfig.class]: Unsatisfied dependency expressed through method 'restfulServer' parameter 1: Error creating bean with name 'mySystemDaoR4': Injection of persistence dependencies failed
+Caused by: org.springframework.beans.factory.BeanCreationException: Error creating bean with name 'mySystemDaoR4': Injection of persistence dependencies failed
+Caused by: org.springframework.beans.factory.BeanCreationException: Error creating bean with name 'entityManagerFactory' defined in class path resource [ca/uhn/fhir/jpa/starter/common/StarterJpaConfig.class]: [PersistenceUnit: HAPI_PU] Unable to build Hibernate SessionFactory; nested exception is org.hibernate.exception.JDBCConnectionException: Unable to open JDBC Connection for DDL execution [The connection attempt failed.] [n/a]
+Caused by: jakarta.persistence.PersistenceException: [PersistenceUnit: HAPI_PU] Unable to build Hibernate SessionFactory; nested exception is org.hibernate.exception.JDBCConnectionException: Unable to open JDBC Connection for DDL execution [The connection attempt failed.] [n/a]
+Caused by: org.hibernate.exception.JDBCConnectionException: Unable to open JDBC Connection for DDL execution [The connection attempt failed.] [n/a]
+Caused by: org.postgresql.util.PSQLException: The connection attempt failed.
+Caused by: java.net.UnknownHostException: hapi-db
+```
+
+##### F-14: `config.gate.020`
+
+- `config.gate.020` (covers config.gate.020; real `Application` exit 1): env: `spring.elasticsearch.uris=http://x`
+
+```
+<ts>  WARN <pid> --- [hapi-fhir-jpaserver-starter] [           main] ConfigServletWebServerApplicationContext : Exception encountered during context initialization - cancelling refresh attempt: org.springframework.context.ApplicationContextException: Unable to start web server
+<ts>  INFO <pid> --- [hapi-fhir-jpaserver-starter] [           main] .s.b.a.l.ConditionEvaluationReportLogger : 
+
+Error starting ApplicationContext. To display the condition evaluation report re-run your application with 'debug' enabled.
+<ts> ERROR <pid> --- [hapi-fhir-jpaserver-starter] [           main] o.s.boot.SpringApplication               : Application run failed
+
+org.springframework.context.ApplicationContextException: Unable to start web server
+Caused by: org.springframework.boot.web.server.WebServerException: Unable to start embedded Tomcat
+Caused by: org.springframework.beans.factory.UnsatisfiedDependencyException: Error creating bean with name 'hapiServletRegistration' defined in ca.uhn.fhir.jpa.starter.Application: Unsatisfied dependency expressed through method 'hapiServletRegistration' parameter 0: Error creating bean with name 'restfulServer' defined in class path resource [ca/uhn/fhir/jpa/starter/common/StarterJpaConfig.class]: Unsatisfied dependency expressed through method 'restfulServer' parameter 1: Error creating bean with name 'mySystemDaoR4': Injection of persistence dependencies failed
+Caused by: org.springframework.beans.factory.UnsatisfiedDependencyException: Error creating bean with name 'restfulServer' defined in class path resource [ca/uhn/fhir/jpa/starter/common/StarterJpaConfig.class]: Unsatisfied dependency expressed through method 'restfulServer' parameter 1: Error creating bean with name 'mySystemDaoR4': Injection of persistence dependencies failed
+Caused by: org.springframework.beans.factory.BeanCreationException: Error creating bean with name 'mySystemDaoR4': Injection of persistence dependencies failed
+Caused by: org.springframework.beans.factory.UnsatisfiedDependencyException: Error creating bean with name 'entityManagerFactory' defined in class path resource [ca/uhn/fhir/jpa/starter/common/StarterJpaConfig.class]: Unsatisfied dependency expressed through method 'entityManagerFactory' parameter 0: Error creating bean with name 'elasticsearchBootSvcImpl' defined in URL [jar:file:/app/main.war!/WEB-INF/classes!/ca/uhn/fhir/jpa/starter/elastic/ElasticsearchBootSvcImpl.class]: Failed to instantiate [ca.uhn.fhir.jpa.starter.elastic.ElasticsearchBootSvcImpl]: Constructor threw exception
+Caused by: org.springframework.beans.factory.BeanCreationException: Error creating bean with name 'elasticsearchBootSvcImpl' defined in URL [jar:file:/app/main.war!/WEB-INF/classes!/ca/uhn/fhir/jpa/starter/elastic/ElasticsearchBootSvcImpl.class]: Failed to instantiate [ca.uhn.fhir.jpa.starter.elastic.ElasticsearchBootSvcImpl]: Constructor threw exception
+Caused by: org.springframework.beans.BeanInstantiationException: Failed to instantiate [ca.uhn.fhir.jpa.starter.elastic.ElasticsearchBootSvcImpl]: Constructor threw exception
+Caused by: java.lang.RuntimeException: HAPI-1175: Failed to create document index
+Caused by: java.io.IOException: x: Name or service not known
+Caused by: java.net.UnknownHostException: x: Name or service not known
+```
+
+##### F-15: `config.read.002`
+
+- `config.read.002` (covers config.read.002; real `Application` exit 1): `files/application.yaml`: `hapi:\n  fhir:\n    mdm-enabled: true\n    IPS_ENABLED: "true"`
+
+```
+<ts>  WARN <pid> --- [hapi-fhir-jpaserver-starter] [           main] ConfigServletWebServerApplicationContext : Exception encountered during context initialization - cancelling refresh attempt: org.springframework.context.ApplicationContextException: Unable to start web server
+<ts>  INFO <pid> --- [hapi-fhir-jpaserver-starter] [           main] .s.b.a.l.ConditionEvaluationReportLogger : 
+
+Error starting ApplicationContext. To display the condition evaluation report re-run your application with 'debug' enabled.
+<ts> ERROR <pid> --- [hapi-fhir-jpaserver-starter] [           main] o.s.boot.SpringApplication               : Application run failed
+
+org.springframework.context.ApplicationContextException: Unable to start web server
+Caused by: org.springframework.boot.web.server.WebServerException: Unable to start embedded Tomcat
+Caused by: org.springframework.beans.factory.UnsatisfiedDependencyException: Error creating bean with name 'hapiServletRegistration' defined in ca.uhn.fhir.jpa.starter.Application: Unsatisfied dependency expressed through method 'hapiServletRegistration' parameter 0: Error creating bean with name 'restfulServer' defined in class path resource [ca/uhn/fhir/jpa/starter/common/StarterJpaConfig.class]: Failed to instantiate [ca.uhn.fhir.rest.server.RestfulServer]: Factory method 'restfulServer' threw exception with message: No value present
+Caused by: org.springframework.beans.factory.BeanCreationException: Error creating bean with name 'restfulServer' defined in class path resource [ca/uhn/fhir/jpa/starter/common/StarterJpaConfig.class]: Failed to instantiate [ca.uhn.fhir.rest.server.RestfulServer]: Factory method 'restfulServer' threw exception with message: No value present
+Caused by: org.springframework.beans.BeanInstantiationException: Failed to instantiate [ca.uhn.fhir.rest.server.RestfulServer]: Factory method 'restfulServer' threw exception with message: No value present
+Caused by: java.util.NoSuchElementException: No value present
+```
+
+##### F-16: `config.gate.009-d`
+
+- `config.gate.009-d` (covers config.gate.009; real `Application` exit 1): `files/application.yaml`: `hapi.fhir.binary_storage_mode: "file-system"`
+
+```
+<ts>  WARN <pid> --- [hapi-fhir-jpaserver-starter] [           main] ConfigServletWebServerApplicationContext : Exception encountered during context initialization - cancelling refresh attempt: org.springframework.beans.factory.UnsatisfiedDependencyException: Error creating bean with name 'binaryStorageInterceptorRegistrar' defined in URL [jar:file:/app/main.war!/WEB-INF/classes!/ca/uhn/fhir/jpa/starter/common/BinaryStorageInterceptorRegistrar.class]: Unsatisfied dependency expressed through constructor parameter 1: Error creating bean with name 'myBinaryStorageInterceptor': Unsatisfied dependency expressed through field 'myBinaryStorageSvc': No qualifying bean of type 'ca.uhn.fhir.jpa.binary.api.IBinaryStorageSvc' available: expected at least 1 bean which qualifies as autowire candidate. Dependency annotations: {@org.springframework.beans.factory.annotation.Autowired(required=true)}
+<ts>  INFO <pid> --- [hapi-fhir-jpaserver-starter] [           main] .s.b.a.l.ConditionEvaluationReportLogger : 
+
+Error starting ApplicationContext. To display the condition evaluation report re-run your application with 'debug' enabled.
+<ts> ERROR <pid> --- [hapi-fhir-jpaserver-starter] [           main] o.s.b.d.LoggingFailureAnalysisReporter   : 
+
+***************************
+APPLICATION FAILED TO START
+***************************
+
+Description:
+
+Field myBinaryStorageSvc in ca.uhn.fhir.jpa.binary.interceptor.BinaryStorageInterceptor required a bean of type 'ca.uhn.fhir.jpa.binary.api.IBinaryStorageSvc' that could not be found.
+
+
+Action:
+
+Consider defining a bean of type 'ca.uhn.fhir.jpa.binary.api.IBinaryStorageSvc' in your configuration.
+```
+
+##### F-17: `config.unknown.004`
+
+- `config.unknown.004` (covers config.unknown.004; real `Application` exit 1): `files/application.yaml`: `spring.ai.mcp.server.enabled: false\nserver.port: not-a-number\nmanagement.endpoints.web.exposure.include: abc\nspring.main.banner-mode: off`
+
+```
+<ts>  WARN <pid> --- [hapi-fhir-jpaserver-starter] [           main] ConfigServletWebServerApplicationContext : Exception encountered during context initialization - cancelling refresh attempt: org.springframework.beans.factory.BeanDefinitionStoreException: Failed to process import candidates for configuration class [ca.uhn.fhir.jpa.starter.Application]: Error processing condition on org.springdoc.webmvc.core.configuration.MultipleOpenApiSupportConfiguration$SpringDocWebMvcActuatorDifferentConfiguration
+<ts>  INFO <pid> --- [hapi-fhir-jpaserver-starter] [           main] .s.b.a.l.ConditionEvaluationReportLogger : 
+
+Error starting ApplicationContext. To display the condition evaluation report re-run your application with 'debug' enabled.
+<ts> ERROR <pid> --- [hapi-fhir-jpaserver-starter] [           main] o.s.b.d.LoggingFailureAnalysisReporter   : 
+
+***************************
+APPLICATION FAILED TO START
+***************************
+
+Description:
+
+Invalid value 'not-a-number' for configuration property 'server.port' (originating from 'URL [file:application.yaml] - 2:14'). Validation failed for the following reason:
+
+Failed to convert to type java.lang.Integer
+
+Additionally, this property is also set in the following property source:
+
+	- In 'Config resource 'class path resource [application.yaml]' via location 'optional:classpath:/'' with the value '8080' (originating from 'class path resource [application.yaml] - 8:9').
+
+
+Action:
+
+Review the value of the property with the provided reason.
+```
+
+##### F-18: `config.coerce.016-b`, `config.coerce.017-b`, `config.coerce.017-d`, `config.coerce.026`, `config.gate.004`, `config.gate.004-b`
+
+- `config.coerce.016-b` (covers config.coerce.016; real `Application` exit 1): `files/application.yaml`: `hapi.fhir.fhir_version: DSTU2_HL7ORG`
+- `config.coerce.017-b` (covers config.coerce.017; real `Application` exit 1): `files/application.yaml`: `hapi.fhir.fhir_version: r-4`
+- `config.coerce.017-d` (covers config.coerce.017; real `Application` exit 1): `files/application.yaml`: `hapi.fhir.fhir_version: " R5 "`
+- `config.coerce.026` (covers config.coerce.026; real `Application` exit 1): `files/application.yaml`: `hapi.fhir.fhir_version: 6\nhapi.fhir.binary_storage_mode: 1`
+- `config.gate.004` (covers config.gate.004; real `Application` exit 1): `files/application.yaml`: `hapi.fhir.fhir_version: r-4`
+- `config.gate.004-b` (covers config.gate.004; real `Application` exit 1): `files/application.yaml`: `hapi.fhir.fhir_version: DSTU2_HL7ORG`
+
+```
+<ts>  WARN <pid> --- [hapi-fhir-jpaserver-starter] [           main] ConfigServletWebServerApplicationContext : Exception encountered during context initialization - cancelling refresh attempt: org.springframework.context.ApplicationContextException: Unable to start web server
+<ts>  INFO <pid> --- [hapi-fhir-jpaserver-starter] [           main] .s.b.a.l.ConditionEvaluationReportLogger : 
+
+Error starting ApplicationContext. To display the condition evaluation report re-run your application with 'debug' enabled.
+<ts> ERROR <pid> --- [hapi-fhir-jpaserver-starter] [           main] o.s.b.d.LoggingFailureAnalysisReporter   : 
+
+***************************
+APPLICATION FAILED TO START
+***************************
+
+Description:
+
+Parameter 0 of method restfulServer in ca.uhn.fhir.jpa.starter.common.StarterJpaConfig required a bean of type 'ca.uhn.fhir.context.FhirContext' that could not be found.
+
+
+Action:
+
+Consider defining a bean of type 'ca.uhn.fhir.context.FhirContext' in your configuration.
+```
+
+##### F-19: `config.gate.006-h`, `config.gate.011-b`, `config.gate.017`
+
+- `config.gate.006-h` (covers config.gate.006; real `Application` exit 1): `files/application.yaml`: `hapi.fhir.cdshooks.enabled: "TRUE"`
+- `config.gate.011-b` (covers config.gate.011; real `Application` exit 1): `files/application.yaml`: `hapi.fhir.cdshooks.enabled: "TRUE"`
+- `config.gate.017` (covers config.gate.017; real `Application` exit 1): `files/application.yaml`: `hapi.fhir.cdshooks.enabled: true`
+
+```
+<ts>  WARN <pid> --- [hapi-fhir-jpaserver-starter] [           main] ConfigServletWebServerApplicationContext : Exception encountered during context initialization - cancelling refresh attempt: org.springframework.beans.factory.UnsatisfiedDependencyException: Error creating bean with name 'syncServer' defined in class path resource [ca/uhn/fhir/jpa/starter/mcp/McpServerConfig.class]: Unsatisfied dependency expressed through method 'syncServer' parameter 0: Error creating bean with name 'mcpCdsBridge' defined in class path resource [ca/uhn/fhir/jpa/starter/mcp/McpServerConfig.class]: Unsatisfied dependency expressed through method 'mcpCdsBridge' parameter 1: No qualifying bean of type 'ca.uhn.hapi.fhir.cdshooks.api.ICdsServiceRegistry' available: expected at least 1 bean which qualifies as autowire candidate. Dependency annotations: {}
+<ts>  INFO <pid> --- [hapi-fhir-jpaserver-starter] [           main] .s.b.a.l.ConditionEvaluationReportLogger : 
+
+Error starting ApplicationContext. To display the condition evaluation report re-run your application with 'debug' enabled.
+<ts> ERROR <pid> --- [hapi-fhir-jpaserver-starter] [           main] o.s.b.d.LoggingFailureAnalysisReporter   : 
+
+***************************
+APPLICATION FAILED TO START
+***************************
+
+Description:
+
+Parameter 1 of method mcpCdsBridge in ca.uhn.fhir.jpa.starter.mcp.McpServerConfig required a bean of type 'ca.uhn.hapi.fhir.cdshooks.api.ICdsServiceRegistry' that could not be found.
+
+
+Action:
+
+Consider defining a bean of type 'ca.uhn.hapi.fhir.cdshooks.api.ICdsServiceRegistry' in your configuration.
+```
+
+##### F-20: `config.gate.006-e`, `config.gate.007-f`, `config.gate.012`, `config.gate.012-b`, `config.gate.016`, `config.gate.016-b`, `config.gate.022`, `config.key.001-v`, `config.key.002`, `config.object.005`, `config.source.007-v`, `config.source.009-v`, `config.source.010-p`, `config.source.010-v`, `config.source.011`, `config.source.013`, `config.source.017-b`, `config.source.018`, `config.source.026-c`
+
+- `config.gate.006-e` (covers config.gate.006; real `Application` exit 1): args: `--spring.config.location=optional:file:./none.yaml | --hapi.fhir.fhir_version=R4`
+- `config.gate.007-f` (covers config.gate.007; real `Application` exit 1): args: `--spring.config.location=optional:file:./none.yaml | --hapi.fhir.fhir_version=R4`
+- `config.gate.012` (covers config.gate.012; real `Application` exit 1): args: `--spring.config.location=optional:file:./none.yaml | --hapi.fhir.fhir_version=R4 | --hapi.fhir.CORS.allow_credentials=true`
+- `config.gate.012-b` (covers config.gate.012; real `Application` exit 1): `files/x.yaml`: `hapi.fhir.fhir_version: R4`; args: `--spring.config.location=file:./x.yaml`
+- `config.gate.016` (covers config.gate.016; real `Application` exit 1): `files/x.yaml`: `hapi.fhir.fhir_version: R4\nhapi.fhir.testerx: 1`; args: `--spring.config.location=file:./x.yaml`
+- `config.gate.016-b` (covers config.gate.016; real `Application` exit 1): `files/x.yaml`: `hapi.fhir.fhir_version: R4`; env: `HAPI_FHIR_TESTER_HOME_NAME=x`; args: `--spring.config.location=file:./x.yaml`
+- `config.gate.022` (covers config.gate.022; real `Application` exit 1): `files/x.yaml`: `hapi.fhir.fhir_version: R4`; env: `JAVA_TOOL_OPTIONS=-Dhapi.fhir.testerx=1`; args: `--spring.config.location=file:./x.yaml`
+- `config.key.001-v` (covers config.key.001, config.key.003; real `Application` exit 1): args: `--spring.config.location=optional:file:./none.yaml | --hapi.fhir.fhir_version=R4`
+- `config.key.002` (covers config.key.002; real `Application` exit 1): `files/x.yaml`: 7 lines; args: `--spring.config.location=file:./x.yaml`
+- `config.object.005` (covers config.object.005; real `Application` exit 1): args: `--spring.config.location=optional:file:./none.yaml | --hapi.fhir.fhir_version=R4`
+- `config.source.007-v` (covers config.source.007; real `Application` exit 1): `files/application.yaml`: `hapi.fhir.max_page_size: 1`; `files/other/x.yaml`: `hapi.fhir.default_page_size: 5`; args: `--spring.config.location=file:./other/x.yaml | --hapi.fhir.fhir_version=R4`
+- `config.source.009-v` (covers config.source.009; real `Application` exit 1): args: `--spring.config.location=optional:file:./nope.yaml | --hapi.fhir.fhir_version=R4`
+- `config.source.010-p` (covers config.source.010; real `Application` exit 1): `files/dir/application-p.yaml`: `hapi.fhir.max_page_size: 34`; `files/dir/application.yaml`: `hapi.fhir.default_page_size: 33`; env: `SPRING_PROFILES_ACTIVE=p`; args: `--spring.config.location=file:./dir/ | --hapi.fhir.fhir_version=R4`
+- `config.source.010-v` (covers config.source.010; real `Application` exit 1): `files/dir/application.yaml`: `hapi.fhir.default_page_size: 33`; args: `--spring.config.location=file:./dir/ | --hapi.fhir.fhir_version=R4`
+- `config.source.011` (covers config.source.011; real `Application` exit 1): `files/dir/application.yaml`: `hapi.fhir.default_page_size: 33`; `files/dir/frevo.yaml`: `hapi.fhir.max_page_size: 44`; args: `--spring.config.location=file:./dir/ | --spring.config.name=frevo | --hapi.fhir.fhir_version=R4`
+- `config.source.013` (covers config.source.013; real `Application` exit 1): `files/l/1.yaml`: `hapi.fhir.default_page_size: 31`; `files/l/2.yaml`: `hapi.fhir.default_page_size: 32`; args: `--spring.config.location=file:./l/1.yaml,file:./l/2.yaml | --hapi.fhir.fhir_version=R4`
+- `config.source.017-b` (covers config.source.017; real `Application` exit 1): `root/app/extra-classes/another.application.yaml`: `hapi.fhir.default_page_size: 9`; args: `--spring.config.location=classpath:/another.application.yaml | --hapi.fhir.fhir_version=R4`
+- `config.source.018` (covers config.source.018; real `Application` exit 1): `root/configs/another.application.yaml`: `hapi.fhir.default_page_size: 9`; args: `--spring.config.location=file:///configs/another.application.yaml | --hapi.fhir.fhir_version=R4`
+- `config.source.026-c` (covers config.source.026; real `Application` exit 1): `files/conf/extra-p.yaml`: `hapi.fhir.default_page_size: 6`; `files/conf/extra.yaml`: `hapi.fhir.fhir_version: R4\nhapi.fhir.default_page_size: 5`; env: `SPRING_PROFILES_ACTIVE=p`; args: `--spring.config.location=file:./conf/extra.yaml`
+
+```
+<ts>  WARN <pid> --- [           main] ConfigServletWebServerApplicationContext : Exception encountered during context initialization - cancelling refresh attempt: org.springframework.context.ApplicationContextException: Unable to start web server
+<ts>  INFO <pid> --- [           main] .s.b.a.l.ConditionEvaluationReportLogger : 
+
+Error starting ApplicationContext. To display the condition evaluation report re-run your application with 'debug' enabled.
+<ts> ERROR <pid> --- [           main] o.s.b.d.LoggingFailureAnalysisReporter   : 
+
+***************************
+APPLICATION FAILED TO START
+***************************
+
+Description:
+
+The dependencies of some of the beans in the application context form a cycle:
+
+   hapiServletRegistration defined in ca.uhn.fhir.jpa.starter.Application
+      ↓
+   restfulServer defined in class path resource [ca/uhn/fhir/jpa/starter/common/StarterJpaConfig.class]
+      ↓
+   mySystemDaoR4 (field protected ca.uhn.fhir.rest.server.util.ISearchParamRegistry ca.uhn.fhir.jpa.dao.BaseStorageDao.mySearchParamRegistry)
+┌─────┐
+|  searchParamRegistry (field private ca.uhn.fhir.jpa.cache.IResourceChangeListenerRegistry ca.uhn.fhir.jpa.searchparam.registry.SearchParamRegistryImpl.myResourceChangeListenerRegistry)
+↑     ↓
+|  resourceChangeListenerRegistry defined in class path resource [ca/uhn/fhir/jpa/searchparam/config/SearchParamConfig.class]
+↑     ↓
+|  inMemoryResourceMatcher (field ca.uhn.fhir.rest.server.util.ISearchParamRegistry ca.uhn.fhir.jpa.searchparam.matcher.InMemoryResourceMatcher.mySearchParamRegistry)
+└─────┘
+
+
+Action:
+
+Relying upon circular references is discouraged and they are prohibited by default. Update your application to remove the dependency cycle between beans. As a last resort, it may be possible to break the cycle automatically by setting spring.main.allow-circular-references to true.
+```
+
+#### Appendix B: the 26 owed cases
+
+For a case that fails on both runners, the probe's `WARN` exception and description (or last cause) are summarised, and the real `Application`'s config lines (the record) are verbatim.
+
+##### `config.error.008-caregaps`
+
+- `files/application.yaml`: `hapi.fhir.cr.caregaps.reporter: ${hapi.fhir.cr.caregaps.reporter}`
+- probe: exit 1; `WARN` exception `org.springframework.boot.context.properties.ConfigurationPropertiesBindException: Error creating bean with name 'hapi.fhir.cr-ca.uhn.fhir.jpa.starter.cr.CrProperties': Could not bind properties to 'CrProperties' : prefix=hapi.fhir.cr, ignoreInvalidFields=false, ignoreUnknownFields=true`; description `Failed to bind properties under 'hapi.fhir.cr.care-gaps.reporter' to java.lang.String:`
+- real `Application` (the record, `runner: application`): exit 1, config lines:
+
+```
+<ts>  WARN <pid> --- [hapi-fhir-jpaserver-starter] [           main] ConfigServletWebServerApplicationContext : Exception encountered during context initialization - cancelling refresh attempt: org.springframework.boot.context.properties.ConfigurationPropertiesBindException: Error creating bean with name 'careGapsProperties': Could not bind properties to 'CareGapsProperties' : prefix=hapi.fhir.cr.caregaps, ignoreInvalidFields=false, ignoreUnknownFields=true
+<ts>  INFO <pid> --- [hapi-fhir-jpaserver-starter] [           main] .s.b.a.l.ConditionEvaluationReportLogger : 
+
+Error starting ApplicationContext. To display the condition evaluation report re-run your application with 'debug' enabled.
+<ts> ERROR <pid> --- [hapi-fhir-jpaserver-starter] [           main] o.s.b.d.LoggingFailureAnalysisReporter   : 
+
+***************************
+APPLICATION FAILED TO START
+***************************
+
+Description:
+
+Failed to bind properties under 'hapi.fhir.cr.caregaps.reporter' to java.lang.String:
+
+    Property: hapi.fhir.cr.caregaps.reporter
+    Value: "${hapi.fhir.cr.caregaps.reporter}"
+    Origin: URL [file:application.yaml] - 1:33
+    Reason: org.springframework.util.PlaceholderResolutionException: Circular placeholder reference 'hapi.fhir.cr.caregaps.reporter' in value "${hapi.fhir.cr.caregaps.reporter}" <-- "${hapi.fhir.cr.caregaps.reporter}"
+
+Action:
+
+Update your application's configuration
+```
+
+##### `config.error.008-caregaps-b`
+
+- `files/application.yaml`: `hapi.fhir.cr.caregaps: abc`
+- probe: exit 0 (the record); real `Application`: started
+
+##### `config.error.008-cdshooks`
+
+- `files/application.yaml`: `hapi.fhir.cdshooks.enabled: maybe`
+- probe: exit 1; `WARN` exception `org.springframework.boot.context.properties.ConfigurationPropertiesBindException: Error creating bean with name 'hapi.fhir.cdshooks-ca.uhn.fhir.jpa.starter.cdshooks.CdsHooksProperties': Could not bind properties to 'CdsHooksProperties' : prefix=hapi.fhir.cdshooks, ignoreInvalidFields=false, ignoreUnknownFields=true`; description `Failed to bind properties under 'hapi.fhir.cdshooks.enabled' to boolean:`
+- real `Application` (the record, `runner: application`): exit 1, config lines:
+
+```
+<ts>  WARN <pid> --- [hapi-fhir-jpaserver-starter] [           main] ConfigServletWebServerApplicationContext : Exception encountered during context initialization - cancelling refresh attempt: org.springframework.boot.context.properties.ConfigurationPropertiesBindException: Error creating bean with name 'cdsHooksProperties': Could not bind properties to 'CdsHooksProperties' : prefix=hapi.fhir.cdshooks, ignoreInvalidFields=false, ignoreUnknownFields=true
+<ts>  INFO <pid> --- [hapi-fhir-jpaserver-starter] [           main] .s.b.a.l.ConditionEvaluationReportLogger : 
+
+Error starting ApplicationContext. To display the condition evaluation report re-run your application with 'debug' enabled.
+<ts> ERROR <pid> --- [hapi-fhir-jpaserver-starter] [           main] o.s.b.d.LoggingFailureAnalysisReporter   : 
+
+***************************
+APPLICATION FAILED TO START
+***************************
+
+Description:
+
+Failed to bind properties under 'hapi.fhir.cdshooks.enabled' to boolean:
+
+    Property: hapi.fhir.cdshooks.enabled
+    Value: "maybe"
+    Origin: URL [file:application.yaml] - 1:29
+    Reason: failed to convert java.lang.String to boolean (caused by java.lang.IllegalArgumentException: Invalid boolean value 'maybe')
+
+Action:
+
+Update your application's configuration
+```
+
+##### `config.error.008-cdshooks-b`
+
+- `files/application.yaml`: `hapi.fhir.cdshooks.client_id_header_name: ${hapi.fhir.cdshooks.client_id_header_name}`
+- probe: exit 1; `WARN` exception `org.springframework.boot.context.properties.ConfigurationPropertiesBindException: Error creating bean with name 'hapi.fhir.cdshooks-ca.uhn.fhir.jpa.starter.cdshooks.CdsHooksProperties': Could not bind properties to 'CdsHooksProperties' : prefix=hapi.fhir.cdshooks, ignoreInvalidFields=false, ignoreUnknownFields=true`; description `Failed to bind properties under 'hapi.fhir.cdshooks.client-id-header-name' to java.lang.String:`
+- real `Application` (the record, `runner: application`): exit 1, config lines:
+
+```
+<ts>  WARN <pid> --- [hapi-fhir-jpaserver-starter] [           main] ConfigServletWebServerApplicationContext : Exception encountered during context initialization - cancelling refresh attempt: org.springframework.boot.context.properties.ConfigurationPropertiesBindException: Error creating bean with name 'cdsHooksProperties': Could not bind properties to 'CdsHooksProperties' : prefix=hapi.fhir.cdshooks, ignoreInvalidFields=false, ignoreUnknownFields=true
+<ts>  INFO <pid> --- [hapi-fhir-jpaserver-starter] [           main] .s.b.a.l.ConditionEvaluationReportLogger : 
+
+Error starting ApplicationContext. To display the condition evaluation report re-run your application with 'debug' enabled.
+<ts> ERROR <pid> --- [hapi-fhir-jpaserver-starter] [           main] o.s.b.d.LoggingFailureAnalysisReporter   : 
+
+***************************
+APPLICATION FAILED TO START
+***************************
+
+Description:
+
+Failed to bind properties under 'hapi.fhir.cdshooks.client-id-header-name' to java.lang.String:
+
+    Property: hapi.fhir.cdshooks.client-id-header-name
+    Value: "${hapi.fhir.cdshooks.client_id_header_name}"
+    Origin: URL [file:application.yaml] - 1:43
+    Reason: org.springframework.util.PlaceholderResolutionException: Circular placeholder reference 'hapi.fhir.cdshooks.client_id_header_name' in value "${hapi.fhir.cdshooks.client_id_header_name}" <-- "${hapi.fhir.cdshooks.client_id_header_name}"
+
+Action:
+
+Update your application's configuration
+```
+
+##### `config.error.008-compiler`
+
+- `files/application.yaml`: `hapi.fhir.cr.cql.compiler.verify_only: maybe`
+- probe: exit 1; `WARN` exception `org.springframework.boot.context.properties.ConfigurationPropertiesBindException: Error creating bean with name 'hapi.fhir.cr.cql.compiler-ca.uhn.fhir.jpa.starter.cr.CqlCompilerProperties': Could not bind properties to 'CqlCompilerProperties' : prefix=hapi.fhir.cr.cql.compiler, ignoreInvalidFields=false, ignoreUnknownFields=true`; description `Failed to bind properties under 'hapi.fhir.cr.cql.compiler.verify-only' to boolean:`
+- real `Application` (the record, `runner: application`): exit 1, config lines:
+
+```
+<ts>  WARN <pid> --- [hapi-fhir-jpaserver-starter] [           main] ConfigServletWebServerApplicationContext : Exception encountered during context initialization - cancelling refresh attempt: org.springframework.boot.context.properties.ConfigurationPropertiesBindException: Error creating bean with name 'cqlCompilerProperties': Could not bind properties to 'CqlCompilerProperties' : prefix=hapi.fhir.cr.cql.compiler, ignoreInvalidFields=false, ignoreUnknownFields=true
+<ts>  INFO <pid> --- [hapi-fhir-jpaserver-starter] [           main] .s.b.a.l.ConditionEvaluationReportLogger : 
+
+Error starting ApplicationContext. To display the condition evaluation report re-run your application with 'debug' enabled.
+<ts> ERROR <pid> --- [hapi-fhir-jpaserver-starter] [           main] o.s.b.d.LoggingFailureAnalysisReporter   : 
+
+***************************
+APPLICATION FAILED TO START
+***************************
+
+Description:
+
+Failed to bind properties under 'hapi.fhir.cr.cql.compiler.verify-only' to boolean:
+
+    Property: hapi.fhir.cr.cql.compiler.verify-only
+    Value: "maybe"
+    Origin: URL [file:application.yaml] - 1:40
+    Reason: failed to convert java.lang.String to boolean (caused by java.lang.IllegalArgumentException: Invalid boolean value 'maybe')
+
+Action:
+
+Update your application's configuration
+```
+
+##### `config.error.008-compiler-b`
+
+- `files/application.yaml`: `hapi.fhir.cr.cql.compiler.error_severity_level: Bogus`
+- probe: exit 1; `WARN` exception `org.springframework.boot.context.properties.ConfigurationPropertiesBindException: Error creating bean with name 'hapi.fhir.cr.cql-ca.uhn.fhir.jpa.starter.cr.CqlProperties': Could not bind properties to 'CqlProperties' : prefix=hapi.fhir.cr.cql, ignoreInvalidFields=false, ignoreUnknownFields=true`; description `Failed to bind properties under 'hapi.fhir.cr.cql.compiler.error-severity-level' to org.cqframework.cql.cql2elm.CqlCompilerException$ErrorSeverity:`
+- real `Application` (the record, `runner: application`): exit 1, config lines:
+
+```
+<ts>  WARN <pid> --- [hapi-fhir-jpaserver-starter] [           main] ConfigServletWebServerApplicationContext : Exception encountered during context initialization - cancelling refresh attempt: org.springframework.boot.context.properties.ConfigurationPropertiesBindException: Error creating bean with name 'cqlCompilerProperties': Could not bind properties to 'CqlCompilerProperties' : prefix=hapi.fhir.cr.cql.compiler, ignoreInvalidFields=false, ignoreUnknownFields=true
+<ts>  INFO <pid> --- [hapi-fhir-jpaserver-starter] [           main] .s.b.a.l.ConditionEvaluationReportLogger : 
+
+Error starting ApplicationContext. To display the condition evaluation report re-run your application with 'debug' enabled.
+<ts> ERROR <pid> --- [hapi-fhir-jpaserver-starter] [           main] o.s.b.d.LoggingFailureAnalysisReporter   : 
+
+***************************
+APPLICATION FAILED TO START
+***************************
+
+Description:
+
+Failed to bind properties under 'hapi.fhir.cr.cql.compiler.error-severity-level' to org.cqframework.cql.cql2elm.CqlCompilerException$ErrorSeverity:
+
+    Property: hapi.fhir.cr.cql.compiler.error-severity-level
+    Value: "Bogus"
+    Origin: URL [file:application.yaml] - 1:49
+    Reason: failed to convert java.lang.String to org.cqframework.cql.cql2elm.CqlCompilerException$ErrorSeverity (caused by java.lang.IllegalArgumentException: No enum constant org.cqframework.cql.cql2elm.CqlCompilerException.ErrorSeverity.Bogus)
+
+Action:
+
+Update your application's configuration. The following values are valid:
+
+    Error
+    Info
+    Warning
+```
+
+##### `config.error.008-cr`
+
+- `files/application.yaml`: `hapi.fhir.cr.enabled: maybe`
+- probe: exit 1; `WARN` exception `org.springframework.boot.context.properties.ConfigurationPropertiesBindException: Error creating bean with name 'hapi.fhir.cr-ca.uhn.fhir.jpa.starter.cr.CrProperties': Could not bind properties to 'CrProperties' : prefix=hapi.fhir.cr, ignoreInvalidFields=false, ignoreUnknownFields=true`; description `Failed to bind properties under 'hapi.fhir.cr.enabled' to java.lang.Boolean:`
+- real `Application` (the record, `runner: application`): exit 1, config lines:
+
+```
+<ts>  WARN <pid> --- [hapi-fhir-jpaserver-starter] [           main] ConfigServletWebServerApplicationContext : Exception encountered during context initialization - cancelling refresh attempt: org.springframework.boot.context.properties.ConfigurationPropertiesBindException: Error creating bean with name 'crProperties': Could not bind properties to 'CrProperties' : prefix=hapi.fhir.cr, ignoreInvalidFields=false, ignoreUnknownFields=true
+<ts>  INFO <pid> --- [hapi-fhir-jpaserver-starter] [           main] .s.b.a.l.ConditionEvaluationReportLogger : 
+
+Error starting ApplicationContext. To display the condition evaluation report re-run your application with 'debug' enabled.
+<ts> ERROR <pid> --- [hapi-fhir-jpaserver-starter] [           main] o.s.b.d.LoggingFailureAnalysisReporter   : 
+
+***************************
+APPLICATION FAILED TO START
+***************************
+
+Description:
+
+Failed to bind properties under 'hapi.fhir.cr.enabled' to java.lang.Boolean:
+
+    Property: hapi.fhir.cr.enabled
+    Value: "maybe"
+    Origin: URL [file:application.yaml] - 1:23
+    Reason: failed to convert java.lang.String to java.lang.Boolean (caused by java.lang.IllegalArgumentException: Invalid boolean value 'maybe')
+
+Action:
+
+Update your application's configuration
+```
+
+##### `config.error.008-cr-b`
+
+- `files/application.yaml`: `hapi.fhir.cr.terminology_server_client_settings.max_retry_count: abc`
+- probe: exit 1; `WARN` exception `org.springframework.boot.context.properties.ConfigurationPropertiesBindException: Error creating bean with name 'hapi.fhir.cr-ca.uhn.fhir.jpa.starter.cr.CrProperties': Could not bind properties to 'CrProperties' : prefix=hapi.fhir.cr, ignoreInvalidFields=false, ignoreUnknownFields=true`; description `Failed to bind properties under 'hapi.fhir.cr.terminology-server-client-settings.max-retry-count' to int:`
+- real `Application` (the record, `runner: application`): exit 1, config lines:
+
+```
+<ts>  WARN <pid> --- [hapi-fhir-jpaserver-starter] [           main] ConfigServletWebServerApplicationContext : Exception encountered during context initialization - cancelling refresh attempt: org.springframework.boot.context.properties.ConfigurationPropertiesBindException: Error creating bean with name 'crProperties': Could not bind properties to 'CrProperties' : prefix=hapi.fhir.cr, ignoreInvalidFields=false, ignoreUnknownFields=true
+<ts>  INFO <pid> --- [hapi-fhir-jpaserver-starter] [           main] .s.b.a.l.ConditionEvaluationReportLogger : 
+
+Error starting ApplicationContext. To display the condition evaluation report re-run your application with 'debug' enabled.
+<ts> ERROR <pid> --- [hapi-fhir-jpaserver-starter] [           main] o.s.b.d.LoggingFailureAnalysisReporter   : 
+
+***************************
+APPLICATION FAILED TO START
+***************************
+
+Description:
+
+Failed to bind properties under 'hapi.fhir.cr.terminology-server-client-settings.max-retry-count' to int:
+
+    Property: hapi.fhir.cr.terminology-server-client-settings.max-retry-count
+    Value: "abc"
+    Origin: URL [file:application.yaml] - 1:66
+    Reason: failed to convert java.lang.String to int (caused by java.lang.NumberFormatException: For input string: "abc")
+
+Action:
+
+Update your application's configuration
+```
+
+##### `config.error.008-order-bind-cds`
+
+- `files/application.yaml`: `hapi.fhir.default_page_size: abc
+hapi.fhir.cdshooks.enabled: maybe`
+- probe: exit 1; `WARN` exception `org.springframework.boot.context.properties.bind.BindException: Failed to bind properties under 'hapi.fhir.default-page-size' to java.lang.Integer`; description `Failed to bind properties under 'hapi.fhir.default-page-size' to java.lang.Integer:`
+- real `Application` (the record, `runner: application`): exit 1, config lines:
+
+```
+<ts>  WARN <pid> --- [hapi-fhir-jpaserver-starter] [           main] ConfigServletWebServerApplicationContext : Exception encountered during context initialization - cancelling refresh attempt: org.springframework.beans.factory.BeanDefinitionStoreException: Failed to read candidate component class: URL [jar:file:/app/main.war!/WEB-INF/classes!/ca/uhn/fhir/jpa/starter/common/PartitionModeConfigurer.class]
+<ts> ERROR <pid> --- [hapi-fhir-jpaserver-starter] [           main] o.s.b.d.LoggingFailureAnalysisReporter   : 
+
+***************************
+APPLICATION FAILED TO START
+***************************
+
+Description:
+
+Failed to bind properties under 'hapi.fhir.default-page-size' to java.lang.Integer:
+
+    Property: hapi.fhir.default-page-size
+    Value: "abc"
+    Origin: URL [file:application.yaml] - 1:30
+    Reason: failed to convert java.lang.String to java.lang.Integer (caused by java.lang.NumberFormatException: For input string: "abc")
+
+Action:
+
+Update your application's configuration
+```
+
+##### `config.error.008-order-bind-cql`
+
+- `files/application.yaml`: `hapi.fhir.default_page_size: abc
+hapi.fhir.cr.cql.runtime.enable_validation: true`
+- probe: exit 1; `WARN` exception `org.springframework.boot.context.properties.bind.BindException: Failed to bind properties under 'hapi.fhir.default-page-size' to java.lang.Integer`; description `Failed to bind properties under 'hapi.fhir.default-page-size' to java.lang.Integer:`
+- real `Application` (the record, `runner: application`): exit 1, config lines:
+
+```
+<ts>  WARN <pid> --- [hapi-fhir-jpaserver-starter] [           main] ConfigServletWebServerApplicationContext : Exception encountered during context initialization - cancelling refresh attempt: org.springframework.beans.factory.BeanDefinitionStoreException: Failed to read candidate component class: URL [jar:file:/app/main.war!/WEB-INF/classes!/ca/uhn/fhir/jpa/starter/common/PartitionModeConfigurer.class]
+<ts> ERROR <pid> --- [hapi-fhir-jpaserver-starter] [           main] o.s.b.d.LoggingFailureAnalysisReporter   : 
+
+***************************
+APPLICATION FAILED TO START
+***************************
+
+Description:
+
+Failed to bind properties under 'hapi.fhir.default-page-size' to java.lang.Integer:
+
+    Property: hapi.fhir.default-page-size
+    Value: "abc"
+    Origin: URL [file:application.yaml] - 1:30
+    Reason: failed to convert java.lang.String to java.lang.Integer (caused by java.lang.NumberFormatException: For input string: "abc")
+
+Action:
+
+Update your application's configuration
+```
+
+##### `config.error.008-order-bind-es`
+
+- `files/application.yaml`: `hapi.fhir.default_page_size: abc
+spring.elasticsearch.connection-timeout: abc`
+- probe: exit 1; `WARN` exception `org.springframework.boot.context.properties.bind.BindException: Failed to bind properties under 'hapi.fhir.default-page-size' to java.lang.Integer`; description `Failed to bind properties under 'hapi.fhir.default-page-size' to java.lang.Integer:`
+- real `Application` (the record, `runner: application`): exit 1, config lines:
+
+```
+<ts>  WARN <pid> --- [hapi-fhir-jpaserver-starter] [           main] ConfigServletWebServerApplicationContext : Exception encountered during context initialization - cancelling refresh attempt: org.springframework.beans.factory.BeanDefinitionStoreException: Failed to read candidate component class: URL [jar:file:/app/main.war!/WEB-INF/classes!/ca/uhn/fhir/jpa/starter/common/PartitionModeConfigurer.class]
+<ts> ERROR <pid> --- [hapi-fhir-jpaserver-starter] [           main] o.s.b.d.LoggingFailureAnalysisReporter   : 
+
+***************************
+APPLICATION FAILED TO START
+***************************
+
+Description:
+
+Failed to bind properties under 'hapi.fhir.default-page-size' to java.lang.Integer:
+
+    Property: hapi.fhir.default-page-size
+    Value: "abc"
+    Origin: URL [file:application.yaml] - 1:30
+    Reason: failed to convert java.lang.String to java.lang.Integer (caused by java.lang.NumberFormatException: For input string: "abc")
+
+Action:
+
+Update your application's configuration
+```
+
+##### `config.error.008-order-bind-strict`
+
+- `files/application.yaml`: `hapi.fhir.default_page_size: abc
+hapi.fhir.app_content_path: ${nope}`
+- probe: exit 1; `WARN` exception `java.lang.IllegalStateException: Error processing condition on ca.uhn.fhir.jpa.starter.web.WebAppFilesConfigurer`; last cause `Caused by: org.springframework.util.PlaceholderResolutionException: Could not resolve placeholder 'nope' in value "${nope}"`
+- real `Application` (the record, `runner: application`): exit 1, config lines:
+
+```
+<ts>  WARN <pid> --- [hapi-fhir-jpaserver-starter] [           main] ConfigServletWebServerApplicationContext : Exception encountered during context initialization - cancelling refresh attempt: org.springframework.beans.factory.BeanDefinitionStoreException: Failed to read candidate component class: URL [jar:file:/app/main.war!/WEB-INF/classes!/ca/uhn/fhir/jpa/starter/common/PartitionModeConfigurer.class]
+<ts> ERROR <pid> --- [hapi-fhir-jpaserver-starter] [           main] o.s.b.d.LoggingFailureAnalysisReporter   : 
+
+***************************
+APPLICATION FAILED TO START
+***************************
+
+Description:
+
+Failed to bind properties under 'hapi.fhir.default-page-size' to java.lang.Integer:
+
+    Property: hapi.fhir.default-page-size
+    Value: "abc"
+    Origin: URL [file:application.yaml] - 1:30
+    Reason: failed to convert java.lang.String to java.lang.Integer (caused by java.lang.NumberFormatException: For input string: "abc")
+
+Action:
+
+Update your application's configuration
+```
+
+##### `config.error.008-order-es-bind`
+
+- `files/application.yaml`: `spring.elasticsearch.connection-timeout: abc
+hapi.fhir.default_page_size: abc`
+- probe: exit 1; `WARN` exception `org.springframework.boot.context.properties.bind.BindException: Failed to bind properties under 'hapi.fhir.default-page-size' to java.lang.Integer`; description `Failed to bind properties under 'hapi.fhir.default-page-size' to java.lang.Integer:`
+- real `Application` (the record, `runner: application`): exit 1, config lines:
+
+```
+<ts>  WARN <pid> --- [hapi-fhir-jpaserver-starter] [           main] ConfigServletWebServerApplicationContext : Exception encountered during context initialization - cancelling refresh attempt: org.springframework.beans.factory.BeanDefinitionStoreException: Failed to read candidate component class: URL [jar:file:/app/main.war!/WEB-INF/classes!/ca/uhn/fhir/jpa/starter/common/PartitionModeConfigurer.class]
+<ts> ERROR <pid> --- [hapi-fhir-jpaserver-starter] [           main] o.s.b.d.LoggingFailureAnalysisReporter   : 
+
+***************************
+APPLICATION FAILED TO START
+***************************
+
+Description:
+
+Failed to bind properties under 'hapi.fhir.default-page-size' to java.lang.Integer:
+
+    Property: hapi.fhir.default-page-size
+    Value: "abc"
+    Origin: URL [file:application.yaml] - 2:30
+    Reason: failed to convert java.lang.String to java.lang.Integer (caused by java.lang.NumberFormatException: For input string: "abc")
+
+Action:
+
+Update your application's configuration
+```
+
+##### `config.error.008-order-es-cds`
+
+- `files/application.yaml`: `spring.elasticsearch.connection-timeout: abc
+hapi.fhir.cdshooks.enabled: maybe`
+- probe: exit 1; `WARN` exception `org.springframework.boot.context.properties.bind.BindException: Failed to bind properties under 'spring.elasticsearch.connection-timeout' to java.time.Duration`; description `Failed to bind properties under 'spring.elasticsearch.connection-timeout' to java.time.Duration:`
+- real `Application` (the record, `runner: application`): exit 1, config lines:
+
+```
+<ts>  WARN <pid> --- [hapi-fhir-jpaserver-starter] [           main] ConfigServletWebServerApplicationContext : Exception encountered during context initialization - cancelling refresh attempt: org.springframework.beans.factory.BeanDefinitionStoreException: Failed to read candidate component class: URL [jar:file:/app/main.war!/WEB-INF/classes!/ca/uhn/fhir/jpa/starter/elastic/ElasticsearchBootSvcImpl.class]
+<ts>  INFO <pid> --- [hapi-fhir-jpaserver-starter] [           main] .s.b.a.l.ConditionEvaluationReportLogger : 
+
+Error starting ApplicationContext. To display the condition evaluation report re-run your application with 'debug' enabled.
+<ts> ERROR <pid> --- [hapi-fhir-jpaserver-starter] [           main] o.s.b.d.LoggingFailureAnalysisReporter   : 
+
+***************************
+APPLICATION FAILED TO START
+***************************
+
+Description:
+
+Failed to bind properties under 'spring.elasticsearch.connection-timeout' to java.time.Duration:
+
+    Property: spring.elasticsearch.connection-timeout
+    Value: "abc"
+    Origin: URL [file:application.yaml] - 1:42
+    Reason: failed to convert java.lang.String to java.time.Duration (caused by java.lang.IllegalArgumentException: 'abc' is not a valid duration)
+
+Action:
+
+Update your application's configuration
+```
+
+##### `config.error.008-order-es-cql`
+
+- `files/application.yaml`: `spring.elasticsearch.connection-timeout: abc
+hapi.fhir.cr.cql.runtime.enable_validation: true`
+- probe: exit 1; `WARN` exception `org.springframework.boot.context.properties.bind.BindException: Failed to bind properties under 'spring.elasticsearch.connection-timeout' to java.time.Duration`; description `Failed to bind properties under 'spring.elasticsearch.connection-timeout' to java.time.Duration:`
+- real `Application` (the record, `runner: application`): exit 1, config lines:
+
+```
+<ts>  WARN <pid> --- [hapi-fhir-jpaserver-starter] [           main] ConfigServletWebServerApplicationContext : Exception encountered during context initialization - cancelling refresh attempt: org.springframework.beans.factory.BeanDefinitionStoreException: Failed to read candidate component class: URL [jar:file:/app/main.war!/WEB-INF/classes!/ca/uhn/fhir/jpa/starter/elastic/ElasticsearchBootSvcImpl.class]
+<ts>  INFO <pid> --- [hapi-fhir-jpaserver-starter] [           main] .s.b.a.l.ConditionEvaluationReportLogger : 
+
+Error starting ApplicationContext. To display the condition evaluation report re-run your application with 'debug' enabled.
+<ts> ERROR <pid> --- [hapi-fhir-jpaserver-starter] [           main] o.s.b.d.LoggingFailureAnalysisReporter   : 
+
+***************************
+APPLICATION FAILED TO START
+***************************
+
+Description:
+
+Failed to bind properties under 'spring.elasticsearch.connection-timeout' to java.time.Duration:
+
+    Property: spring.elasticsearch.connection-timeout
+    Value: "abc"
+    Origin: URL [file:application.yaml] - 1:42
+    Reason: failed to convert java.lang.String to java.time.Duration (caused by java.lang.IllegalArgumentException: 'abc' is not a valid duration)
+
+Action:
+
+Update your application's configuration
+```
+
+##### `config.error.008-order-es-strict`
+
+- `files/application.yaml`: `spring.elasticsearch.connection-timeout: abc
+hapi.fhir.app_content_path: ${nope}`
+- probe: exit 1; `WARN` exception `java.lang.IllegalStateException: Error processing condition on ca.uhn.fhir.jpa.starter.web.WebAppFilesConfigurer`; last cause `Caused by: org.springframework.util.PlaceholderResolutionException: Could not resolve placeholder 'nope' in value "${nope}"`
+- real `Application` (the record, `runner: application`): exit 1, config lines:
+
+```
+<ts>  WARN <pid> --- [hapi-fhir-jpaserver-starter] [           main] ConfigServletWebServerApplicationContext : Exception encountered during context initialization - cancelling refresh attempt: org.springframework.beans.factory.BeanDefinitionStoreException: Failed to read candidate component class: URL [jar:file:/app/main.war!/WEB-INF/classes!/ca/uhn/fhir/jpa/starter/elastic/ElasticsearchBootSvcImpl.class]
+<ts>  INFO <pid> --- [hapi-fhir-jpaserver-starter] [           main] .s.b.a.l.ConditionEvaluationReportLogger : 
+
+Error starting ApplicationContext. To display the condition evaluation report re-run your application with 'debug' enabled.
+<ts> ERROR <pid> --- [hapi-fhir-jpaserver-starter] [           main] o.s.b.d.LoggingFailureAnalysisReporter   : 
+
+***************************
+APPLICATION FAILED TO START
+***************************
+
+Description:
+
+Failed to bind properties under 'spring.elasticsearch.connection-timeout' to java.time.Duration:
+
+    Property: spring.elasticsearch.connection-timeout
+    Value: "abc"
+    Origin: URL [file:application.yaml] - 1:42
+    Reason: failed to convert java.lang.String to java.time.Duration (caused by java.lang.IllegalArgumentException: 'abc' is not a valid duration)
+
+Action:
+
+Update your application's configuration
+```
+
+##### `config.error.008-order-noversion-bind`
+
+- `files/x.yaml`: `hapi.fhir.default_page_size: abc`
+- args: `--spring.config.location=file:./x.yaml`
+- probe: exit 1; `WARN` exception `java.lang.NullPointerException: Cannot invoke "String.toUpperCase()" because the return value of "org.springframework.core.env.Environment.getProperty(String)" is null`; last cause `None`
+- real `Application` (the record, `runner: application`): exit 1, config lines:
+
+```
+<ts>  WARN <pid> --- [           main] ConfigServletWebServerApplicationContext : Exception encountered during context initialization - cancelling refresh attempt: org.springframework.beans.factory.BeanDefinitionStoreException: Failed to read candidate component class: URL [jar:file:/app/main.war!/WEB-INF/classes!/ca/uhn/fhir/jpa/starter/common/FhirServerConfigDstu2.class]
+<ts> ERROR <pid> --- [           main] o.s.boot.SpringApplication               : Application run failed
+
+org.springframework.beans.factory.BeanDefinitionStoreException: Failed to read candidate component class: URL [jar:file:/app/main.war!/WEB-INF/classes!/ca/uhn/fhir/jpa/starter/common/FhirServerConfigDstu2.class]
+Caused by: java.lang.NullPointerException: Cannot invoke "String.toUpperCase()" because the return value of "org.springframework.core.env.Environment.getProperty(String)" is null
+```
+
+##### `config.error.008-order-noversion-cql`
+
+- `files/x.yaml`: `hapi.fhir.cr.cql.runtime.enable_validation: true`
+- args: `--spring.config.location=file:./x.yaml`
+- probe: exit 1; `WARN` exception `java.lang.NullPointerException: Cannot invoke "String.toUpperCase()" because the return value of "org.springframework.core.env.Environment.getProperty(String)" is null`; last cause `None`
+- real `Application` (the record, `runner: application`): exit 1, config lines:
+
+```
+<ts>  WARN <pid> --- [           main] ConfigServletWebServerApplicationContext : Exception encountered during context initialization - cancelling refresh attempt: org.springframework.beans.factory.BeanDefinitionStoreException: Failed to read candidate component class: URL [jar:file:/app/main.war!/WEB-INF/classes!/ca/uhn/fhir/jpa/starter/common/FhirServerConfigDstu2.class]
+<ts> ERROR <pid> --- [           main] o.s.boot.SpringApplication               : Application run failed
+
+org.springframework.beans.factory.BeanDefinitionStoreException: Failed to read candidate component class: URL [jar:file:/app/main.war!/WEB-INF/classes!/ca/uhn/fhir/jpa/starter/common/FhirServerConfigDstu2.class]
+Caused by: java.lang.NullPointerException: Cannot invoke "String.toUpperCase()" because the return value of "org.springframework.core.env.Environment.getProperty(String)" is null
+```
+
+##### `config.error.008-order-noversion-es`
+
+- `files/x.yaml`: `spring.elasticsearch.connection-timeout: abc`
+- args: `--spring.config.location=file:./x.yaml`
+- probe: exit 1; `WARN` exception `java.lang.NullPointerException: Cannot invoke "String.toUpperCase()" because the return value of "org.springframework.core.env.Environment.getProperty(String)" is null`; last cause `None`
+- real `Application` (the record, `runner: application`): exit 1, config lines:
+
+```
+<ts>  WARN <pid> --- [           main] ConfigServletWebServerApplicationContext : Exception encountered during context initialization - cancelling refresh attempt: org.springframework.beans.factory.BeanDefinitionStoreException: Failed to read candidate component class: URL [jar:file:/app/main.war!/WEB-INF/classes!/ca/uhn/fhir/jpa/starter/common/FhirServerConfigDstu2.class]
+<ts> ERROR <pid> --- [           main] o.s.boot.SpringApplication               : Application run failed
+
+org.springframework.beans.factory.BeanDefinitionStoreException: Failed to read candidate component class: URL [jar:file:/app/main.war!/WEB-INF/classes!/ca/uhn/fhir/jpa/starter/common/FhirServerConfigDstu2.class]
+Caused by: java.lang.NullPointerException: Cannot invoke "String.toUpperCase()" because the return value of "org.springframework.core.env.Environment.getProperty(String)" is null
+```
+
+##### `config.error.008-order-noversion-strict`
+
+- `files/x.yaml`: `hapi.fhir.app_content_path: ${nope}`
+- args: `--spring.config.location=file:./x.yaml`
+- probe: exit 1; `WARN` exception `java.lang.NullPointerException: Cannot invoke "String.toUpperCase()" because the return value of "org.springframework.core.env.Environment.getProperty(String)" is null`; last cause `None`
+- real `Application` (the record, `runner: application`): exit 1, config lines:
+
+```
+<ts>  WARN <pid> --- [           main] ConfigServletWebServerApplicationContext : Exception encountered during context initialization - cancelling refresh attempt: org.springframework.beans.factory.BeanDefinitionStoreException: Failed to read candidate component class: URL [jar:file:/app/main.war!/WEB-INF/classes!/ca/uhn/fhir/jpa/starter/common/FhirServerConfigDstu2.class]
+<ts> ERROR <pid> --- [           main] o.s.boot.SpringApplication               : Application run failed
+
+org.springframework.beans.factory.BeanDefinitionStoreException: Failed to read candidate component class: URL [jar:file:/app/main.war!/WEB-INF/classes!/ca/uhn/fhir/jpa/starter/common/FhirServerConfigDstu2.class]
+Caused by: java.lang.NullPointerException: Cannot invoke "String.toUpperCase()" because the return value of "org.springframework.core.env.Environment.getProperty(String)" is null
+```
+
+##### `config.error.008-order-strict-cql`
+
+- `files/application.yaml`: `hapi.fhir.app_content_path: ${nope}
+hapi.fhir.cr.cql.runtime.enable_validation: true`
+- probe: exit 1; `WARN` exception `java.lang.IllegalStateException: Error processing condition on ca.uhn.fhir.jpa.starter.web.WebAppFilesConfigurer`; last cause `Caused by: org.springframework.util.PlaceholderResolutionException: Could not resolve placeholder 'nope' in value "${nope}"`
+- real `Application` (the record, `runner: application`): exit 1, config lines:
+
+```
+<ts>  WARN <pid> --- [hapi-fhir-jpaserver-starter] [           main] ConfigServletWebServerApplicationContext : Exception encountered during context initialization - cancelling refresh attempt: org.springframework.beans.factory.BeanDefinitionStoreException: Failed to read candidate component class: URL [jar:file:/app/main.war!/WEB-INF/classes!/ca/uhn/fhir/jpa/starter/web/WebAppFilesConfigurer.class]
+<ts>  INFO <pid> --- [hapi-fhir-jpaserver-starter] [           main] .s.b.a.l.ConditionEvaluationReportLogger : 
+
+Error starting ApplicationContext. To display the condition evaluation report re-run your application with 'debug' enabled.
+<ts> ERROR <pid> --- [hapi-fhir-jpaserver-starter] [           main] o.s.boot.SpringApplication               : Application run failed
+
+org.springframework.beans.factory.BeanDefinitionStoreException: Failed to read candidate component class: URL [jar:file:/app/main.war!/WEB-INF/classes!/ca/uhn/fhir/jpa/starter/web/WebAppFilesConfigurer.class]
+Caused by: java.lang.IllegalStateException: Error processing condition on ca.uhn.fhir.jpa.starter.web.WebAppFilesConfigurer
+Caused by: org.springframework.util.PlaceholderResolutionException: Could not resolve placeholder 'nope' in value "${nope}"
+```
+
+##### `config.read.007-b`
+
+- `files/application.yaml`: `hapi.fhir.fhir_version: ${nope}`
+- probe: exit 1; `WARN` exception `org.springframework.util.PlaceholderResolutionException: Could not resolve placeholder 'nope' in value "${nope}"`; last cause `None`
+- real `Application` (the record, `runner: application`): exit 1, config lines:
+
+```
+<ts>  WARN <pid> --- [hapi-fhir-jpaserver-starter] [           main] ConfigServletWebServerApplicationContext : Exception encountered during context initialization - cancelling refresh attempt: org.springframework.beans.factory.BeanDefinitionStoreException: Failed to read candidate component class: URL [jar:file:/app/main.war!/WEB-INF/classes!/ca/uhn/fhir/jpa/starter/common/FhirServerConfigDstu2.class]
+<ts> ERROR <pid> --- [hapi-fhir-jpaserver-starter] [           main] o.s.boot.SpringApplication               : Application run failed
+
+org.springframework.beans.factory.BeanDefinitionStoreException: Failed to read candidate component class: URL [jar:file:/app/main.war!/WEB-INF/classes!/ca/uhn/fhir/jpa/starter/common/FhirServerConfigDstu2.class]
+Caused by: org.springframework.util.PlaceholderResolutionException: Could not resolve placeholder 'nope' in value "${nope}"
+```
+
+##### `config.read.007-c`
+
+- `files/application.yaml`: `hapi.fhir.cr.enabled: ${nope}`
+- probe: exit 1; `WARN` exception `org.springframework.util.PlaceholderResolutionException: Could not resolve placeholder 'nope' in value "${nope}"`; last cause `None`
+- real `Application` (the record, `runner: application`): exit 1, config lines:
+
+```
+<ts>  WARN <pid> --- [hapi-fhir-jpaserver-starter] [           main] ConfigServletWebServerApplicationContext : Exception encountered during context initialization - cancelling refresh attempt: org.springframework.beans.factory.BeanDefinitionStoreException: Failed to read candidate component class: URL [jar:file:/app/main.war!/WEB-INF/classes!/ca/uhn/fhir/jpa/starter/cr/CrCommonConfig.class]
+<ts>  INFO <pid> --- [hapi-fhir-jpaserver-starter] [           main] .s.b.a.l.ConditionEvaluationReportLogger : 
+
+Error starting ApplicationContext. To display the condition evaluation report re-run your application with 'debug' enabled.
+<ts> ERROR <pid> --- [hapi-fhir-jpaserver-starter] [           main] o.s.boot.SpringApplication               : Application run failed
+
+org.springframework.beans.factory.BeanDefinitionStoreException: Failed to read candidate component class: URL [jar:file:/app/main.war!/WEB-INF/classes!/ca/uhn/fhir/jpa/starter/cr/CrCommonConfig.class]
+Caused by: org.springframework.util.PlaceholderResolutionException: Could not resolve placeholder 'nope' in value "${nope}"
+```
+
+##### `config.read.007-d`
+
+- `files/application.yaml`: `hapi.fhir.cdshooks.enabled: ${nope}`
+- probe: exit 1; `WARN` exception `org.springframework.util.PlaceholderResolutionException: Could not resolve placeholder 'nope' in value "${nope}"`; last cause `None`
+- real `Application` (the record, `runner: application`): exit 1, config lines:
+
+```
+<ts>  WARN <pid> --- [hapi-fhir-jpaserver-starter] [           main] ConfigServletWebServerApplicationContext : Exception encountered during context initialization - cancelling refresh attempt: org.springframework.beans.factory.BeanDefinitionStoreException: Failed to read candidate component class: URL [jar:file:/app/main.war!/WEB-INF/classes!/ca/uhn/fhir/jpa/starter/cdshooks/StarterCdsHooksConfig.class]
+<ts> ERROR <pid> --- [hapi-fhir-jpaserver-starter] [           main] o.s.boot.SpringApplication               : Application run failed
+
+org.springframework.beans.factory.BeanDefinitionStoreException: Failed to read candidate component class: URL [jar:file:/app/main.war!/WEB-INF/classes!/ca/uhn/fhir/jpa/starter/cdshooks/StarterCdsHooksConfig.class]
+Caused by: org.springframework.util.PlaceholderResolutionException: Could not resolve placeholder 'nope' in value "${nope}"
+```
+
+##### `config.read.007-e`
+
+- `files/application.yaml`: `hapi.fhir.custom-bean-packages: ${nope}`
+- probe: exit 1; `WARN` exception `None`; last cause `None`
+- real `Application` (the record, `runner: application`): exit 1, config lines:
+
+```
+<ts>  WARN <pid> --- [hapi-fhir-jpaserver-starter] [           main] ConfigServletWebServerApplicationContext : Exception encountered during context initialization - cancelling refresh attempt: org.springframework.beans.factory.BeanDefinitionStoreException: Failed to process import candidates for configuration class [ca.uhn.fhir.jpa.starter.common.FhirServerConfigR4]: Could not resolve placeholder 'nope' in value "${nope}"
+<ts>  INFO <pid> --- [hapi-fhir-jpaserver-starter] [           main] .s.b.a.l.ConditionEvaluationReportLogger : 
+
+Error starting ApplicationContext. To display the condition evaluation report re-run your application with 'debug' enabled.
+<ts> ERROR <pid> --- [hapi-fhir-jpaserver-starter] [           main] o.s.boot.SpringApplication               : Application run failed
+
+org.springframework.beans.factory.BeanDefinitionStoreException: Failed to process import candidates for configuration class [ca.uhn.fhir.jpa.starter.common.FhirServerConfigR4]: Could not resolve placeholder 'nope' in value "${nope}"
+Caused by: org.springframework.util.PlaceholderResolutionException: Could not resolve placeholder 'nope' in value "${nope}"
+```
+
+##### `config.read.007-f`
+
+- `files/application.yaml`: `scheduling_disabled: ${nope}`
+- probe: exit 1; `WARN` exception `org.springframework.util.PlaceholderResolutionException: Could not resolve placeholder 'nope' in value "${nope}"`; last cause `None`
+- real `Application` (the record, `runner: application`): exit 1, config lines:
+
+```
+<ts>  WARN <pid> --- [hapi-fhir-jpaserver-starter] [           main] ConfigServletWebServerApplicationContext : Exception encountered during context initialization - cancelling refresh attempt: org.springframework.context.ApplicationContextException: Unable to start web server
+<ts>  INFO <pid> --- [hapi-fhir-jpaserver-starter] [           main] .s.b.a.l.ConditionEvaluationReportLogger : 
+
+Error starting ApplicationContext. To display the condition evaluation report re-run your application with 'debug' enabled.
+<ts> ERROR <pid> --- [hapi-fhir-jpaserver-starter] [           main] o.s.boot.SpringApplication               : Application run failed
+
+org.springframework.context.ApplicationContextException: Unable to start web server
+Caused by: org.springframework.boot.web.server.WebServerException: Unable to start embedded Tomcat
+Caused by: org.springframework.beans.factory.UnsatisfiedDependencyException: Error creating bean with name 'hapiServletRegistration' defined in ca.uhn.fhir.jpa.starter.Application: Unsatisfied dependency expressed through method 'hapiServletRegistration' parameter 0: Error creating bean with name 'restfulServer' defined in class path resource [ca/uhn/fhir/jpa/starter/common/StarterJpaConfig.class]: Unsatisfied dependency expressed through method 'restfulServer' parameter 1: Error creating bean with name 'mySystemDaoR4': Unsatisfied dependency expressed through field 'myExpungeService': Error creating bean with name 'expungeService': Unsatisfied dependency expressed through field 'myExpungeEverythingService': Error creating bean with name 'expungeEverythingService': Unsatisfied dependency expressed through field 'myJobMaintenanceService': Error creating bean with name 'batch2JobMaintenanceService' defined in ca.uhn.fhir.jpa.batch2.JpaBatch2Config: Unsatisfied dependency expressed through method 'batch2JobMaintenanceService' parameter 0: Error creating bean with name 'schedulerService': Invocation of init method failed
+Caused by: org.springframework.beans.factory.UnsatisfiedDependencyException: Error creating bean with name 'restfulServer' defined in class path resource [ca/uhn/fhir/jpa/starter/common/StarterJpaConfig.class]: Unsatisfied dependency expressed through method 'restfulServer' parameter 1: Error creating bean with name 'mySystemDaoR4': Unsatisfied dependency expressed through field 'myExpungeService': Error creating bean with name 'expungeService': Unsatisfied dependency expressed through field 'myExpungeEverythingService': Error creating bean with name 'expungeEverythingService': Unsatisfied dependency expressed through field 'myJobMaintenanceService': Error creating bean with name 'batch2JobMaintenanceService' defined in ca.uhn.fhir.jpa.batch2.JpaBatch2Config: Unsatisfied dependency expressed through method 'batch2JobMaintenanceService' parameter 0: Error creating bean with name 'schedulerService': Invocation of init method failed
+Caused by: org.springframework.beans.factory.UnsatisfiedDependencyException: Error creating bean with name 'mySystemDaoR4': Unsatisfied dependency expressed through field 'myExpungeService': Error creating bean with name 'expungeService': Unsatisfied dependency expressed through field 'myExpungeEverythingService': Error creating bean with name 'expungeEverythingService': Unsatisfied dependency expressed through field 'myJobMaintenanceService': Error creating bean with name 'batch2JobMaintenanceService' defined in ca.uhn.fhir.jpa.batch2.JpaBatch2Config: Unsatisfied dependency expressed through method 'batch2JobMaintenanceService' parameter 0: Error creating bean with name 'schedulerService': Invocation of init method failed
+Caused by: org.springframework.beans.factory.UnsatisfiedDependencyException: Error creating bean with name 'expungeService': Unsatisfied dependency expressed through field 'myExpungeEverythingService': Error creating bean with name 'expungeEverythingService': Unsatisfied dependency expressed through field 'myJobMaintenanceService': Error creating bean with name 'batch2JobMaintenanceService' defined in ca.uhn.fhir.jpa.batch2.JpaBatch2Config: Unsatisfied dependency expressed through method 'batch2JobMaintenanceService' parameter 0: Error creating bean with name 'schedulerService': Invocation of init method failed
+Caused by: org.springframework.beans.factory.UnsatisfiedDependencyException: Error creating bean with name 'expungeEverythingService': Unsatisfied dependency expressed through field 'myJobMaintenanceService': Error creating bean with name 'batch2JobMaintenanceService' defined in ca.uhn.fhir.jpa.batch2.JpaBatch2Config: Unsatisfied dependency expressed through method 'batch2JobMaintenanceService' parameter 0: Error creating bean with name 'schedulerService': Invocation of init method failed
+Caused by: org.springframework.beans.factory.UnsatisfiedDependencyException: Error creating bean with name 'batch2JobMaintenanceService' defined in ca.uhn.fhir.jpa.batch2.JpaBatch2Config: Unsatisfied dependency expressed through method 'batch2JobMaintenanceService' parameter 0: Error creating bean with name 'schedulerService': Invocation of init method failed
+Caused by: org.springframework.beans.factory.BeanCreationException: Error creating bean with name 'schedulerService': Invocation of init method failed
+Caused by: org.springframework.util.PlaceholderResolutionException: Could not resolve placeholder 'nope' in value "${nope}"
+```
+
+
+---
+
+## 2026-11-24 - `add-config-application-yaml` - RESUME POINT (written by the lead when the session was stopped)
+
+**Where we stopped.** Spec review round 5 (`review.md`, commit `959446c`) reads
+CHANGES_REQUESTED with one blocking finding: in `config.read.007`, the strict
+reads `scheduling_disabled: ${nope}` and `custom-bean-packages: ${nope}` print
+version-specific names (`FhirServerConfigR5`/`mySystemDaoR5`,
+`FhirServerConfigDstu3`/`mySystemDaoDstu3`, ...), but the spec fixes them as
+R4 text. The oracle-builder was stopped mid-run while recording the eight
+version cases; its partial work is committed as WIP (not verified, not in
+`hapi-8.12.0-results.json`).
+
+**Resume, in this order.**
+1. Oracle-builder (harness/ and tasks/blockers.md only; `crates/` is hook-locked
+   until `review.md` reads APPROVED): finish `config.read.007-e` and `-f` for
+   DSTU2, DSTU3, R4B and R5 (cases are in `harness/config-roundtrip/cases/`;
+   WIP in `make_cases.py`/`run.py`; check them, do not trust them). Run both
+   runners, record into `hapi-8.12.0-results.json`, rerun the two-run self-test
+   (0 differing) and the replay stand-in check (only the 16 known failures).
+   Also scan all recorded failure blocks for other text that depends on
+   `fhir_version` or another config value but is fixed in the spec. Containers:
+   label `dev.frevo.config-roundtrip=1`, remove your own, never touch
+   `goguideline-*`. Do not tick tasks 2 or 3.
+2. Proposer: state those names as depending on `hapi.fhir.fhir_version`; take back
+   task 2's "no record gap remains" until recorded; fold in the review's
+   non-blocking notes: record the 2026-11-23 owner ruling on F-17 outside this
+   change's prose; note the F-15/F-16 start-up failure in DEBT-0022; plan the
+   "design.md section 7" pointer that breaks on archive (like task 26).
+3. Spec-reviewer: round 6. If APPROVED, `crates/` unlocks.
+4. Oracle-builder: the owed test edits in `crates/frevo-config/tests/` (blockers
+   entries of 2026-11-22 items 1-6 and 2026-11-23), tick tasks 2 and 3, check
+   scenario-coverage is 232/232.
+5. Lead: open the change PR as a DRAFT (ask the owner before marking ready), then
+   launch the implementer for tasks 7-21. Small chore PR: add to the graph notes
+   of the owning changes (add-server-skeleton, add-store-transactions,
+   add-subscriptions-resthook, add-store-binary-and-offload, add-search-fulltext,
+   add-search-core, add-tester-ui, add-package-install, add-store-schema, add-mdm,
+   add-mcp, add-cds-hooks) the start-up failure each now owes (design.md section 7,
+   F-1..F-20).
+
+**Standing owner rules (also in memory).** Auto-merge a PR when green and CLEAN.
+When in doubt, HAPI 8.12.0 behaviour prevails (the image's real `Application`,
+not the probe). DEV-0005 ruled "Do as hapi does" (PR #41, merged); the code fix is
+the graph node `fix-fhirpath-quantity-unit-comparison`.
+
+**State of the checkout.** Worktrees: main and `C:/gointerop/git/frevo-change`
+only. Local branch `worktree-agent-a9e71bab4ceeac10d` was kept (37 old commits
+from the add-fhirpath work, pushed to origin on 2026-12-15); delete it once someone confirms #28's
+squash covers them. Cargo target dirs `C:/gointerop/git/frevo-gate-target` and
+`frevo-gate-target-ctl` are build caches and safe to delete. The empty folder
+`C:/gi` is left for the owner to delete. Windows Application Control (os error
+4551) can block fresh test executables locally; CI decides.
+
+## 2026-12-16 - `add-config-application-yaml` - RESUME POINT step 1 blocked: no Docker on this machine
+
+**What was tried.** Resumed from the 2026-11-24 RESUME POINT. The worktree
+`C:/gointerop/git/frevo-change` no longer existed (only `C:/gointerop/git/frevo`
+was present, and neither cargo target dir); it was recreated from
+`origin/change/add-config-application-yaml` at `f28934d`. Step 1 (record
+`config.read.007-e`/`-f` for DSTU2, DSTU3, R4B, R5) needs `run.py`, which runs
+the HAPI 8.12.0 image in containers. `docker` is not installed here (not on
+PATH, no `C:\Program Files\Docker`, no service), and no workflow in
+`.github/workflows/` runs `harness/config-roundtrip`. Nothing was recorded; the
+WIP in `make_cases.py`/`run.py` is unchanged and still unverified.
+
+**Decision needed (owner).** Either (a) install Docker Desktop on this machine
+and resume step 1 locally, or (b) approve a `chore/` PR adding a
+`workflow_dispatch` job that runs both runners on a Linux runner and uploads
+`hapi-8.12.0-results.json` as an artifact for the oracle-builder to check and
+commit. Steps 2-5 of the RESUME POINT are unchanged and wait on step 1.
+
+**Owner decision (2026-12-16).** Option (a): the owner is installing Docker
+Desktop on this machine. Once `docker ps` works, resume step 1 locally from
+`C:/gointerop/git/frevo-change`.
+
+## 2026-12-16 - `add-config-application-yaml` - RESUME POINT step 1 done: the eight read.007 version cases are recorded; names for the proposer
+
+Step 1 of the 2026-11-24 RESUME POINT ran on this machine's Docker Desktop
+(server 29.10.2, 24 CPUs, 31 GB). Nothing under `crates/` was touched. Tasks 2
+and 3 are not ticked.
+
+**The WIP of `a380d95`, checked.**
+- `make_cases.py`: the new loop writes `config.read.007-{e,f}-{dstu2,dstu3,r4b,r5}`,
+  each `./application.yaml` = `hapi.fhir.fhir_version: <V>` plus the `${nope}`
+  line, `covers: config.read.007`. Regenerating gives no diff (453 cases).
+- `run.py`'s retry: `run_container` raises `HostFailure` only when Docker
+  reports `OOMKilled` for a run that did not start the server, and
+  `run_container_retrying` reruns a case in a fresh container only for that or
+  for a failed `docker` command, at most 3 times. A run that completes is
+  never repeated. If the third try also fails, the exception aborts the whole
+  run and no record is written, so the failure cannot go unnoticed. No host
+  failure happened in any of the five corpus passes run here.
+
+**A harness bug, fixed.** The two-run comparison in `run.py record` and
+`run.py self-test` compared `config_lines` unmasked. config.oracle.002
+requires the `Bindable@<hex>` identity hash to be masked. The first record
+here was written with `self_test.differing: ["config.collection.002"]`
+because the hash differed between its two runs, and the committed record
+passed only because both of its runs happened to print the same hash.
+`compared_lines()` now masks the hash in both comparisons, including
+`application_outcome`. The record still keeps the hash unmasked. That record
+was discarded, and the whole corpus was recorded again.
+
+**Recorded.** `hapi-8.12.0-results.json`: 453 cases. 340 pass the probe: 274
+start on the real `Application` and 66 fail. The 66 are the same set as
+before (`application_failures` is unchanged). 113 are `runner: application`:
+the old 105 plus the 8 new cases. `runner_disagreements` is `[]`,
+`self_test` is `{runs: 2, cases: 453, differing: []}` and `diagnostic` is
+`false`. `run.py self-test` afterwards: 453/453 identical.
+
+**Replay stand-in check.** There is no Rust toolchain on this machine, so it
+ran in a `rust:1-bookworm` container (cargo 1.100.1, Linux) against the new
+record. That means Windows Application Control did not come into play. 15
+tests fail, all of them in the known list and with the same messages as
+against the committed record: args.007, args.009-e, error.008, gate.005,
+placeholder.011 (`a_key_read_by_name_resolves_strictly`), unknown.008,
+oracle.001, source.001, placeholder.012 (`USER or USERNAME: NotPresent` in the
+container), profile.014, relaxed.007, source.020 and the three
+`config.perf.*`. No other test fails. Against the committed record, the same
+run also failed config.oracle.002's count (445 vs 453 cases) and the corpus
+test (`no case config.read.007-e-dstu2`), and both pass now. The earlier
+entries say "16". The list they name has 15 entries, and 15 is what fails
+here.
+
+**Compared with the committed record (`git show HEAD:`).** No previously
+recorded case changed outcome. Every case has the same `runner`, `exit`,
+`document` (random paths stripped), `config_lines`, `stderr` and
+`application` outcome. The only differences:
+- `system_properties.os.version`: `6.6.114.1-…-WSL2` to `6.18.58.1-…-WSL2`.
+- `system_properties.java.vm.compressedOopsMode`: `32-bit` to `Zero based`.
+  This is host-dependent: the JVM's default heap follows the host's memory.
+  The README now says so.
+- `probe_image`: a new ID. Each `run.py build` here produced a different
+  image ID.
+- Raw `stdout`: only the durations in timing lines ("Started … in N
+  seconds", "initialization completed in N ms").
+- The `probe` member of `runner: application` cases, which is kept for
+  comparison and read by no test:
+  - config.collection.002's probe prints a different `Bindable@<hex>`.
+  - In the first, discarded record only, the probe's `WARN` line for
+    config.unknown.008 named bean `hapi.fhir.cr.cql-…CqlProperties` instead
+    of `hapi.fhir.cr.cql.data-…CqlData`, and for
+    config.error.008-compiler-b it named `…CqlCompilerProperties` instead of
+    `…CqlProperties`. The probe's order of properties-bean creation is
+    therefore not stable. The real `Application`'s recorded lines did not
+    change.
+
+**The eight new cases (for proposer step 2).** All eight are
+`runner: application`, exit 1, and the probe fails them too. Each one's
+config lines are exactly those of its R4 case, config.read.007-e (8 lines)
+or -f (16 lines), with one name replaced:
+- `-e`: `FhirServerConfig<V>` in the `WARN` line and in the first exception
+  line, `[ca.uhn.fhir.jpa.starter.common.FhirServerConfig<V>]`. `<V>` is
+  `Dstu2`, `Dstu3`, `R4`, `R4B` or `R5` for `fhir_version` `DSTU2`, `DSTU3`,
+  `R4`, `R4B` or `R5`.
+- `-f`: `'mySystemDao<V>'` with the same `<V>`, in three `Caused by:` lines of
+  the ten: the `hapiServletRegistration`, `restfulServer` and
+  `mySystemDao<V>` lines.
+
+**Other text fixed in the delta that depends on configuration: none found
+beyond those two names.**
+- In the record's failure blocks, a version-named token occurs only in:
+  - config.read.007-e/-f and the 8 new cases;
+  - `common/FhirServerConfigDstu2.class` in the gate.005 family and
+    read.007-b. That is the first class the scan meets when the version is
+    absent or unresolvable, so it is independent of any value;
+  - the enum list `DSTU2 … R5` of config.coerce.018 and config.gate.002-h/-i;
+  - `mySystemDaoR4` in the `application` outcome of 29 probe-passing cases
+    (below).
+- I also ran unrecorded probes. They are not in the record and change
+  nothing in it.
+  - The real `Application` ran 18 recorded failure cases at `DSTU2`,
+    `DSTU3`, `R4B` and `R5` (72 runs): coerce.008, gate.024-e,
+    placeholder.011/-b/-h, unknown.005, unknown.006, unknown.008,
+    object.003, error.008-cr/-cr-b/-cdshooks/-cdshooks-b/-caregaps/-compiler/-compiler-b,
+    read.007-c and read.007-d. That covers every row of config.error.008's
+    table except `custom-bean-packages` and `scheduling_disabled`. All 72
+    print the R4 record's lines unchanged.
+  - read.007-f also ran with one of `subscription.resthook_enabled`,
+    `subscription.websocket_enabled`, `bulk_export_enabled: false`,
+    `lastn_enabled`, `ips_enabled`, `openapi_enabled: false`,
+    `spring.ai.mcp.server.enabled: false`,
+    `partitioning.partitioning_include_in_search_hashes: false` or
+    `cdshooks.enabled` set. read.007-e also ran with one of `cr.enabled`,
+    `cdshooks.enabled`, `ips_enabled`, `spring.ai.mcp.server.enabled: false`
+    or `subscription.resthook_enabled` set. All 14 runs are unchanged. So
+    only `fhir_version` changes these two outputs.
+- The text the proposer has to change, then:
+  - spec.md config.read.007's table row `hapi.fhir.custom-bean-packages` and
+    its ten-line block (the three `mySystemDaoR4` lines);
+  - config.read.007's closing sentence "no other version is recorded";
+  - config.error.008's `custom-bean-packages` row;
+  - design.md's line 465 row.
+- Out of scope, for information: the real `Application`'s failure of 29
+  probe-passing cases names `mySystemDaoR4` in its bean chain, so it would
+  name `mySystemDao<V>` at another version. These are group F-20
+  (design.md section 7 quotes the name), F-11, F-13 and F-14. The cases are
+  env.013, gate.006-e, gate.007-f, gate.012, -b, gate.016, -b, gate.020,
+  -b, -c, -d, gate.022, gate.024, -b, -c, -d, key.001-v, key.002,
+  object.005, profile.002, source.007-v, source.009-v, source.010-p, -v,
+  source.011, source.013, source.017-b, source.018 and source.026-c. This
+  text is not compared with Frevo, and the owning changes inherit it.
+- Already parameterised in the delta, not findings: the `[<spring.application.name>]`
+  field, `Origin: … - <line>:<col>` positions and `Bindable@<hex>`.
+
+**Next.** RESUME POINT step 2, the proposer.
+
+## 2026-12-16 - `add-config-application-yaml` - the owner rule of 2026-11-23, recorded outside the change
+
+Recorded here because the sixth spec review (`review.md`, note 1) found that
+the rule existed only in this change's `design.md` and `proposal.md`, which
+leave `openspec/changes/` on archive. Status: **recorded, no decision
+needed.**
+
+**The rule (owner, 2026-11-23).** `frevo-config` is the configuration layer:
+locations, parsing, binding, placeholders, conversion, gates, reads, and the
+failure output for those. When HAPI 8.12.0's real `Application` fails to
+start for a case its configuration layer accepts (the probe exits 0), and
+the failure arises from wiring or from an external subsystem, the failure is
+out of scope for `add-config-application-yaml`: the scenario keeps the
+configuration layer's THEN clause, and the change that owns the subsystem
+reproduces HAPI's start-up failure or registers a deviation. A failure that
+arises in the configuration layer is in scope, and its scenario states
+HAPI's failure.
+
+**How it was applied** (design.md section 7 of the change, "Cases the probe
+passes and the real `Application` does not start"; 66 cases, all out of
+scope), owing change per group:
+- `add-server-skeleton`: F-1 (`custom_interceptor_classes` class not on the
+  class path), F-3 (`LoggingInterceptor` empty logger name), F-17
+  (`server.port` conversion; also the owner ruling of 2026-11-22 already in
+  that node's graph notes), F-18 (no `FhirContext` without a version gate),
+  F-20 (the bean cycle without `spring.main.allow-circular-references: true`).
+- `add-store-transactions`: F-2 (invalid auto-version reference path).
+- `add-subscriptions-resthook`: F-4 (e-mail sender without a host).
+- `add-store-binary-and-offload`: F-5 (filesystem binary store without a
+  base directory), F-16 (no `IBinaryStorageSvc` bean for `"file-system"`;
+  `DEBT-0022`).
+- `add-search-fulltext`: F-6, F-11, F-12, F-14 (Elasticsearch without hosts,
+  unreachable or unknown host).
+- `add-search-core`: F-7 (non-positive page size).
+- `add-tester-ui`: F-8 (blank tester base URL).
+- `add-package-install`: F-9, F-10 (blank package id or version).
+- `add-store-schema`: F-13 (unreachable database host).
+- `add-mdm`: F-15 (MDM provider without the MDM gate; `DEBT-0022`).
+- `add-mcp`, with `add-cds-hooks`: F-19 (`mcpCdsBridge` without a CDS Hooks
+  registry).
+
+**Still owed.** The `tasks/graph.yaml` notes of those twelve nodes do not yet
+name the failure each owes; the lead's chore PR (RESUME POINT of 2026-11-24,
+step 5) adds them, and tasks.md task 25 of the change does it at archive if
+that PR has not.
+
+## 2026-12-16 - `add-config-application-yaml` - RESUME POINT step 4 done: the owed test edits; tasks 2 and 3 ticked
+
+Status: **done, no decision needed.** Oracle-builder, after `review.md` read
+APPROVED (`c1e6480`). Only `crates/frevo-config/tests/`, `harness/config-roundtrip/README.md`,
+`tasks.md` and this file were edited; no product code.
+
+**The owed edits.**
+- 2026-11-22 item 1: `tests/common/mod.rs` `is_frame` is tab-led only, as
+  `run.py` `FRAME` (one or more tabs, then `at `, `... <N> more` or
+  `... <N> common frames omitted`); it is now `pub` so tests can assert it.
+- Item 2: `tests/error.rs` config.error.009 checks `starts_with("\tat ")` and
+  `is_frame`, not `trim_start().starts_with("at ")`.
+- Item 3: `tests/oracle.rs` config.oracle.003's `SAMPLE` has a space-led
+  Jackson line (kept), a `\t... 3 common frames omitted` line and a two-tab
+  frame (dropped), and a `Bindable@<hex>`; the test also asserts `is_frame`
+  on frames and non-frames, and the mask.
+- Item 4: config.oracle.001 checks that no Dockerfile line starts with
+  `ENTRYPOINT`; that every case with exit not 0 is `runner: application`
+  with `application_main`; `runner_disagreements` is `[]`; both `runners`
+  are described and the probe's says "not that HAPI starts"; each
+  probe-passing case's `application` member has its fields, `exit` null when
+  started and `start_signal` `start line` or `timeout`; `application_failures`
+  is exactly the probe-passing cases that did not start; 453 / 274 / 66.
+- Item 5, the THEN-clause tests against the rewritten delta:
+  config.error.002 (WARN only, no INFO), config.error.008 (rewritten, and
+  three new tests: the table row per failure kind for 24 cases, the four
+  other properties beans as recorded, `caregaps-b` starts, the first-failure
+  order for the 13 `order-*` cases), config.gate.005 (exact five lines),
+  config.gate.024 (-e..-j: the `ElasticsearchBootSvcImpl` WARN and INFO),
+  config.placeholder.011 (all eight cases, exact chain or analysis),
+  config.unknown.005 (the `cqlProperties` wrapper), config.unknown.008
+  (`$$SpringCGLIB$$0`, wrapper, INFO, exact tail), config.args.007 and
+  .009 (exactly three exception lines with Jackson's location line; -d's
+  WARN without INFO).
+- 2026-11-23 item 6: `config_lines` keeps the logger on every line; the
+  `<logger>` mask is gone.
+- config.oracle.003's `Bindable@<hex>` mask is now part of every parity
+  comparison (`mask_identity_hash`); `parity_masked` is removed and
+  config.collection.002 uses `parity`.
+- Task 3's config.read.007: one test asserts the thirteen reads each fail
+  (case per read, its file is `<read>: ${nope}`) and the exact two lines of
+  -b, -c, -d; two tests assert `FhirServerConfig<V>` (read.007-e and its
+  four version cases) and the ten `mySystemDao<V>` lines (read.007-f and its
+  four version cases) for `<V>` = `R4`, `Dstu2`, `Dstu3`, `R4B`, `R5`.
+- New helpers in `tests/common/mod.rs`: `scan_wrapper`, `bind_wrapper`,
+  `version_suffix`, `NOPE`, `Run::logged`, `Run::expect_refresh_failure`,
+  `Run::chain`, `Run::expect_chain`.
+
+**Checks** (in `rust:1-bookworm`, cargo 1.100.1, `rust-toolchain.toml`
+`stable`): `cargo fmt --all --check` passes; `cargo clippy --workspace
+--all-targets -- -D warnings` passes (the existing `frevo-server` manifest
+warning `unused dependency frevo-config` is a cargo lint, not a clippy
+error). `cargo test -p frevo-config` without a binary: 234 fail, 3 pass,
+the record checks config.oracle.002, config.oracle.005 and config.key.011,
+which test the oracle and the inventory, not Frevo. Under the replay stand-in
+against the committed record: 229 pass, 8 fail, all with no HAPI
+counterpart and with their known messages: config.source.001,
+config.placeholder.012 (`USER or USERNAME: NotPresent`), config.profile.014,
+config.relaxed.007, config.source.020 and the three `config.perf.*`. The
+seven earlier known failures (args.007, args.009, error.008, gate.005,
+placeholder.011, unknown.008, oracle.001) now pass under the replay.
+`harness/scripts/scenario-coverage.sh --change add-config-application-yaml`:
+232/232 covered, 0 unresolved.
+
+**Next.** RESUME POINT step 5 (lead).
+
+## 2026-12-16 - `add-config-application-yaml` - findings from task 7 (open, not yet decided)
+
+**A. HAPI behaviour the approved spec does not cover** (implemented as HAPI does in
+`9211047`; owed to the proposer, with scenarios and recorded cases):
+1. Keys of an inline `<<` merge source are origin-tracked, so never equal plain
+   keys; a merged value can override an own key written before `<<`.
+2. A non-String key in a map under a sequence throws ClassCastException; a null
+   key with a path throws NullPointerException.
+3. Empty or whitespace-only keys contribute no prefix (`hasText`).
+4. Explicit `!!binary`, `!!set`, `!!omap`, `!!pairs`, `!!timestamp` and local
+   tags fail with "could not determine a constructor", or yield Java types.
+5. A tab after `:` is a SnakeYAML scanner error.
+6. Nesting deeper than 50 fails with "Nesting Depth exceeded max 50".
+7. Custom global tags under `tag:yaml.org,2002:` are refused.
+8. The non-specific `!` tag resolves implicitly, even on quoted scalars.
+
+**B. Known differences from HAPI in the YAML layer** (yaml-rust2 is YAML 1.2;
+full list in the `events.rs` and `source.rs` module docs; none appears in the
+recorded corpus): tabs HAPI refuses are accepted; `'a'#c` is refused; `"\/"` is
+accepted; NEL/LS/PS follow YAML 1.2; unmapped parse errors and some JDK
+exception texts differ; long-line snippets are not cut as SnakeYAML cuts them.
+CLAUDE.md section 1 makes an undocumented difference a bug: before the change is
+done, each is fixed or takes an owner-approved entry in `docs/deviations.md`.
+
+## 2026-12-16 - `add-config-application-yaml` - findings from task 9 (open, owed to the proposer)
+
+HAPI behaviour in `OriginTrackedPropertiesLoader` that the spec does not cover,
+implemented as HAPI does in `cfcaf50`:
+1. `!---` separates documents as well as `#---`.
+2. A `#---` straight after a `#` comment line is a comment, not a separator (same
+   for `!---` after `!`); after a comment with the other prefix it separates.
+3. A comment line straight after a separator reopens the previous document.
+4. A key ending `[]` expands to indexed keys, split at unescaped commas.
+5. The file is read as ISO-8859-1.
+6. A malformed `\u` escape fails with `IllegalStateException: Malformed \uxxxx
+   encoding.`, even from the start of a comment line; task 19 needs its output.
+7. Origin columns follow Spring's count (an empty value can print `:0`).
+
+Unverified: the end-of-file line count assumes JDK 21 `LineNumberReader.read()`
+counts one more line after a non-terminator.
+**Verified 2026-12-16 (task 10 session), no change needed:** on JDK 21.0.13,
+`read()` gives `-1` at line 1 after `"a="`, and the line stays 1 on a second
+read at EOF. It gives line 0 for `""`, and line 1 for `"a\r"`, `"a\r\n"` and
+`"\n"`. That matches `src/properties.rs` (`Previous::Eof`).
+
+## 2026-12-16 - `add-config-application-yaml` - findings from task 10 (open, owed to the proposer)
+
+These are HAPI behaviours the approved spec or design does not cover, or covers
+inaccurately. Task 10 implements each one as HAPI does (`src/sources/`), and each
+was checked against Spring Boot 3.5.14 and Jackson 2.21.6 on JDK 21:
+
+1. **The JSON is placed below the arguments, not "just above the source that held
+   it" (design.md 3.1).** Spring adds the JSON before `servletConfigInitParams`,
+   which ranks it below `commandLineArgs` and above `systemProperties` wherever the
+   value came from. Only the first JSON found is read, so a lower one is ignored
+   even when it is malformed. The spec scenarios (args.008, .009, source.023) agree
+   with HAPI; only the design table is wrong.
+2. **Spring looks up `spring.application.json` relaxed first.** It asks
+   `configurationProperties` (the relaxed view) first:
+   - `--Spring.Application.Json`, `--spring.application.JSON` and
+     `Spring_Application_Json` are found, each with its own origin.
+   - `--spring.applicationJson`, `spring.application-json` and
+     `SPRING_APPLICATIONJSON` are not.
+   - An empty first value passes the search on to the literal lookup in each
+     source.
+   - Two relaxed spellings in one source fail under `DEV-0032` (HashSet order in
+     HAPI).
+3. **`_JAVA_OPTIONS` is not in the spec.** The JVM reads it after the image's own
+   `-D` options, so it beats `JAVA_TOOL_OPTIONS`, `JDK_JAVA_OPTIONS` and the
+   ENTRYPOINT's `-Dloader.path`. It prints `Picked up _JAVA_OPTIONS: ...` last. The
+   ENTRYPOINT's `-Dloader.path` and `java.class.path` also override those two
+   variables. An empty variable still prints its notice. An unmatched quote stops
+   the JVM with exit 1:
+   - JAVA_TOOL_OPTIONS or `_JAVA_OPTIONS`: `Unmatched quote in <NAME>`, then the
+     two `Error: ...` lines.
+   - JDK_JAVA_OPTIONS: `Error: Unmatched quote in environment variable
+     JDK_JAVA_OPTIONS`, with no later notices.
+
+   `-D=v` defines the empty name. Separators are C `isspace`, which includes
+   `\v` and `\f`.
+4. **Not modelled, because Frevo is not a JVM.** A main class in
+   `JDK_JAVA_OPTIONS` fails with "Error: Cannot specify main class in environment
+   variable JDK_JAVA_OPTIONS". An unknown option fails with "Unrecognized option".
+   `-Djava.home` and `-Djava.class.path` break HAPI's JVM. A spec decision is
+   needed for each.
+5. **`APPLICATION_NAME` and `LOGGED_APPLICATION_NAME` depend on the
+   configuration.** Spring's `LoggingSystemProperties` sets them only when
+   `spring.application.name` is set (the packaged file sets it). Design 3.6 fixes
+   them at the recorded values.
+6. **Name order is Java `HashMap` order.** The binder meets names in this order.
+   - The arguments (`CommandLineArgs.optionArgs`) and the environment
+     (`System.getenv()`) list their names in `HashMap` order, not in the order
+     given.
+   - The environment's hash is `Arrays.hashCode` of the name's bytes. The map is
+     filled from the last variable to the first, so the first of a duplicate
+     wins. This was recorded in the pinned image (`testdata/getenv-order.jsonl`)
+     and is reproduced in `src/sources/java_hash.rs`.
+   - Not modelled: a tree bin (nine names in one bucket of 64 or more), and the
+     `ConcurrentHashMap` order of `System.getProperties()`. The record does not
+     give that order; Frevo lists the recorded table, then the `-D` options.
+7. **`--spring.config.location` keeps a dash in its printed name.** The element
+   `--spring` prints as `-spring`, and only its uniform form is `spring`. The name
+   still equals `spring.config.location` (env.014 holds).
+8. **The empty name is never found.** `PropertySourceOrigin` refuses it. A variable
+   named `""`, `_` or `__` maps to nothing.
+9. **Jackson details the spec does not state.** Task 10 reproduces them all, from
+   about 240 recorded inputs (`testdata/jackson-2.21.6.json`):
+   - every parser message and location;
+   - "No content to map" for blank input;
+   - `null` at the root: a `NullPointerException`, not wrapped by Spring;
+   - empty `{}` and `[]` stay values (`LinkedHashMap` and `ArrayList`);
+   - `Integer`, `Long` or `BigInteger` by size;
+   - the stream constraints (nesting depth 1000, number length 1000, name length
+     50000);
+   - trailing content after the root object is ignored.
+
+   A lone surrogate escape prints `?`, as HAPI prints it.
+
+**Jackson provenance, owed to a chore branch.** `src/sources/json.rs` is derived
+from jackson-core and jackson-databind 2.21.6, the jars in the image's
+`WEB-INF/lib` (sources jars from Maven Central). Two things are missing:
+- `reference/PINS.md` has no Jackson pin.
+- `NOTICE` lacks Jackson's NOTICE text ("Jackson JSON processor ... Copyright
+  2007-, Tatu Saloranta (tatu.saloranta@iki.fi) ... licensed under Apache License
+  2.0").
+
+Neither file may be edited from a change branch.
+
+## 2026-12-16 - `add-config-application-yaml` - findings from task 11 (open, owed to the proposer and the owner)
+
+Task 11 ports Spring Boot 3.5.14's config data loading in
+`crates/frevo-config/src/config_data/`. Each finding below was read from the
+pinned Spring Boot (`7d7b3ac1`) and Spring Framework (`6214eae8`) sources. The
+unit tests check every `config.source.*` case of the record except the two
+`DEV-0031` cases, and those two are checked against `DEV-0031`.
+
+**A. HAPI behaviour the approved spec does not cover** (implemented as HAPI
+does; owed to the proposer, with scenarios and recorded cases):
+1. `env:NAME` locations (`SystemEnvironmentConfigDataLocationResolver`). The
+   variable's content is loaded as a `.properties` document, or by an extension
+   hint (`env:NAME[.yaml]`). An unset variable fails with `Config data location
+   'env:NAME' does not exist`. An unknown hint fails with `IllegalStateException:
+   File extension 'txt' is not known to any PropertySourceLoader`.
+2. `spring.config.on-not-found: ignore` (lenient enum) turns every missing
+   mandatory location or resource into a no-op. A value that is neither `fail`
+   nor `ignore` is a binding failure. Task 19 must render it
+   (`ConfigDataFailure::InvalidValue`).
+3. The extension is matched case-insensitively, with no check for the dot.
+   - `x.YAML` loads `x.yaml`.
+   - `conf/fooyaml` loads `conf/fo.yaml`.
+   - The bare location `yaml` fails with `StringIndexOutOfBoundsException:
+     begin 0, end -1, length 4`, wrapped in `Unable to load config data from
+     'yaml'`.
+4. A location with an unknown scheme (`foo:bar.yaml`) is a relative file name.
+   Only `classpath:` and the JVM's own URL protocols are URLs.
+5. An initial location list with an empty element
+   (`--spring.config.location=a.yaml,`) fails with `java.lang.NullPointerException`
+   (`List.of(null)`). In a document's `spring.config.import`, the empty element
+   is dropped instead. An empty `spring.config.location=` binds an empty list:
+   no location at all, not the defaults.
+6. A `spring.config.name` containing `*` fails as the factory loader reports it:
+   `IllegalArgumentException: Unable to instantiate factory class
+   [...StandardConfigDataLocationResolver] ...`, then `Caused by:
+   java.lang.reflect.InvocationTargetException`, then `Caused by:
+   IllegalStateException: Config name 'a*' cannot contain '*'`. An empty
+   `spring.config.name=` means directories match no file.
+7. Wildcard rules:
+   - Subdirectories whose names start with `..` are skipped; `.hidden` ones are
+     listed.
+   - A non-optional wildcard with no subdirectory fails as `Config data location
+     '<location>' does not exist`.
+   - `classpath*:` fails with `cannot use classpath wildcards`.
+   - A pattern not ending in `*/` fails with `must end with '*/'`.
+8. Inactive documents during profile binding. Spring binds `spring.profiles.active`
+   and `.default` with the `ProfilesValidator` as the handler, which replaces the
+   inactive-source checker. So a value in an `on-profile` document that is not
+   active still counts. Only `spring.main.cloud-platform` and
+   `spring.profiles.validate` fail with `InactiveConfigDataAccessException` when
+   set in such a document. Task 12 builds on this.
+9. The same resource named twice loads once. Equality is by underlying file, so
+   `classpath:/x.yaml` with `/app/extra-classes/x.yaml` present equals
+   `file:/app/extra-classes/x.yaml`.
+
+**B. Decisions needed (owner): Frevo does not match HAPI here, and no register
+entry covers it yet:**
+1. **URL locations other than `file:` and `classpath:`** (`http:`, `https:`,
+   `jar:`, `ftp:`, `nested:`, ...). HAPI resolves them as `UrlResource` and
+   fetches them, so a missing one is skipped when the location is optional or a
+   directory. Frevo has no HTTP client (constitution section 5). It fails to start
+   with `Config data resource 'URL [...]' is not supported: Frevo reads file: and
+   classpath: resources only`. This needs a `DEV-` entry, or an extension of
+   `DEV-0031`.
+2. **`.xml` under `optional:`, including the default locations.** `DEV-0031`
+   says "`optional:` makes it a no-op instead". Taken literally, Frevo does that,
+   and a `./application.xml` found through the default (optional) locations is
+   silently ignored. That is the "configuration silently missing" the entry
+   wants to avoid. Should an xml file that exists fail loudly whatever the
+   location's `optional:`?
+3. **`spring.config.activate.on-cloud-platform: none`.** HAPI activates it when no
+   platform is detected. `DEV-0031` says that such a document "never activates,
+   on any platform", and Frevo does so. Confirm, or narrow the entry to the real
+   platforms.
+
+**C. Owed by later tasks** (hook points are in the code):
+- Task 12: `profiles.rs` computes only `spring.profiles.active` and `.default`.
+  It owes `include` (`getIncludedProfiles`, in `Environment::process_and_apply`
+  before `Profiles::bind`), `group`, validation and `spring.profiles.validate`.
+  It also owes profile expressions (`Profiles::matches`). Validation must run
+  before the profile-specific references are built: HAPI reports `Profile 'a/b'
+  must contain ...` (config.profile.015-c), where Frevo now reports the
+  wildcard's `must end with '*/'`.
+  The `InvalidConfigDataPropertyException` checks (config.profile.012, .017,
+  .018) are already ported in `check_for_invalid_properties`, and they match the
+  record.
+- Task 13: placeholders in `spring.config.*` and `spring.profiles.*` values are
+  not resolved yet. `bind.rs` is the one place to resolve them
+  (`ConfigDataEnvironmentContributorPlaceholdersResolver`, which also fails on a
+  value from an inactive document).
+- Task 14/17: the check for unbound indexed children (index gaps) and the
+  conversion of non-`String` values are not done. A YAML integer under
+  `spring.config.import` is taken as one location, where HAPI's converter would
+  fail.
+
+## 2026-12-16 - `add-config-application-yaml` - findings from task 12 (open, owed to the proposer)
+
+Task 12 ports Spring Boot 3.5.14's profiles in
+`crates/frevo-config/src/config_data/profiles.rs` (`Profiles`, `ProfilesValidator`,
+`CloudPlatform`, `ConfigDataProperties.Activate`) and Spring Framework 6.2.19's
+`ProfilesParser` and `AbstractEnvironment` profile methods, read from the pinned sources
+(`7d7b3ac1`, `6214eae8`). The unit tests in `src/config_data/tests.rs` load every
+`config.profile.*` case of the record and compare the profiles and values with HAPI's
+document, or the failure with HAPI's lines (the failure-analysis lines of
+config.profile.015 included); config.profile.014 is checked against `DEV-0031`.
+Validation now runs before any profile-specific file is resolved, so
+config.profile.015-c reports `Profile 'a/b' must contain ...` as HAPI does.
+
+**A. `on-cloud-platform: none`, applied from the standing rule (owed to the proposer).**
+Finding B.3 of the task 11 entry asked the owner to confirm or narrow `DEV-0031`. It was
+settled without a new owner ruling, from the owner's standing rule that HAPI 8.12.0's
+behaviour prevails in any doubt: a document with `spring.config.activate.on-cloud-platform:
+none` activates when no platform is detected, as HAPI does (`ConfigDataProperties.Activate`:
+`onCloudPlatform == (cloudPlatform != null ? cloudPlatform : NONE)`). To decide "no platform"
+as HAPI does, `ConfigDataActivationContext.deduceCloudPlatform` is ported: a
+`spring.main.cloud-platform` that names a constant (`equalsIgnoreCase`) is enforced, and
+otherwise the six platforms are detected from the sources HAPI has before any file is read
+(`VCAP_APPLICATION`/`VCAP_SERVICES`, `DYNO`, `HC_LANDSCAPE`, `NOMAD_ALLOC_ID`,
+`KUBERNETES_SERVICE_HOST` with `_PORT` or any `X_SERVICE_HOST` with `X_SERVICE_PORT` in the
+environment, the four `WEBSITE_*` variables). So a `none` document does not apply on
+Kubernetes, as in HAPI. A document for any other platform still never activates
+(`DEV-0031`). The proposer owes:
+- `DEV-0031` (`register-entries.md` and `docs/deviations.md`): narrow "An `on-cloud-platform`
+  document never activates, on any platform" to the real platforms, and state that `none`
+  matches HAPI;
+- the delta: config.profile.014's title and THEN ("on-cloud-platform documents never
+  activate", "the document never applies, on any platform"), and a scenario with recorded
+  cases for `none` with and without a detected platform and with `spring.main.cloud-platform`.
+
+**B. HAPI behaviour the approved spec does not cover** (implemented as HAPI does; owed to
+the proposer, with scenarios and recorded cases):
+1. An `on-cloud-platform` value that is not a `CloudPlatform` constant (lenient: `kubernetes`,
+   `Cloud-Foundry`) is a binding failure, `InvalidValue` with target
+   `org.springframework.boot.cloud.CloudPlatform`; task 19 renders it.
+2. A malformed `on-profile` expression fails in the run-failed form with
+   `java.lang.IllegalArgumentException: Malformed profile expression [a & b | c]` (mixed
+   operators without parentheses, `()`) or `Invalid profile expression [ ]: must contain
+   text`. It fails only once the profiles are known, only for a document whose platform
+   condition passes, and every expression of a document is parsed before any is matched.
+   `(a)(b)` means `a | b`; a trailing `a &` means `a`.
+3. `spring.profiles.include` in a document that is not active when profiles are computed
+   (an `on-profile` document) fails with `InactiveConfigDataAccessException` for
+   `spring.profiles.include` or `spring.profiles.include[0]`.
+4. Includes are collected from every contributor in precedence order (all of them, not the
+   first that has it), each bound from its own document with a validator built from that
+   document's own `spring.profiles.validate`. So `--spring.profiles.validate=false` does not
+   exempt an include written in `application.yaml`: `include: -x` there fails with `Failed
+   to bind properties under 'spring.profiles.include' to java.util.List<java.lang.String>`.
+   An include its own document exempts but the combined validator rejects fails with
+   `Invalid profile property value found in additional profiles`.
+5. An indexed profile list fails under the element: `Failed to bind properties under
+   'spring.profiles.active[1]' to java.lang.String`, `Property: spring.profiles.active[1]`.
+6. With validation off, `AbstractEnvironment` still refuses, in the environment's value of
+   `spring.profiles.active` or `.default`, an empty name (`a,,b`: `IllegalArgumentException:
+   Invalid profile []: must contain text`) and one starting with `!` (`Invalid profile [!x]:
+   must not begin with ! operator`), in the run-failed form.
+7. `spring.profiles.validate` converts with Spring's `StringToBooleanConverter` (`true`,
+   `on`, `yes`, `1`, `false`, `off`, `no`, `0`, trimmed, any case; blank is unset). Another
+   value is a binding failure, `InvalidValue` with target `java.lang.Boolean` (task 14 owns
+   conversion, task 19 rendering).
+8. Groups: a key's members come from the highest-ranked source that names the key (bound
+   over every source); groups expand recursively, depth first, each name once (so cycles end),
+   and they expand the default profiles too. A value on `spring.profiles.group` itself, when
+   no source has anything beneath it, fails with `Failed to bind properties under
+   'spring.profiles.group' to org.springframework.util.MultiValueMap<java.lang.String,
+   java.lang.String>` and `Reason: org.springframework.core.convert.ConverterNotFoundException:
+   No converter found capable of converting from type [java.lang.String] to type [...]`. That
+   text is read from the sources, not recorded.
+9. Profile names are checked with `Character.isLetterOrDigit` over UTF-16 indexes, so
+   letters and decimal digits of any script are allowed and a supplementary character fails
+   on its low surrogate.
+
+**C. Owed by later tasks:**
+- Task 13: `Environment.getProperty("spring.profiles.active")` and the include binder resolve
+  placeholders; profile values are not resolved yet.
+- Task 19: render `ConfigDataFailure::BindFailed` (`BindFailure::analysis()` gives the
+  description and action of config.error.002's form) and the two new `InvalidValue` targets.
+
+## 2026-12-16 - `add-config-application-yaml` - findings from task 13 (open, owed to the proposer)
+
+Task 13 ports placeholder resolution in `crates/frevo-config/src/placeholder/` (Spring
+Framework 6.2.19's `PlaceholderParser`, `PlaceholderResolutionException`,
+`AbstractPropertyResolver`; Spring Boot 3.5.14's `PropertySourcesPlaceholdersResolver`,
+`ConfigurationPropertySourcesPropertyResolver`, `RandomValuePropertySource`) and wires it
+into config data loading (`ConfigDataEnvironmentContributorPlaceholdersResolver` in
+`src/config_data/mod.rs`), read from the pinned sources (`7d7b3ac1`, `6214eae8`). The two
+"Task 13" items owed by the task 11 and task 12 entries above are done. The unit tests in
+`src/placeholder/tests.rs` agree with every `config.placeholder.*` case of the record. None
+of the behaviour below has a recorded case; each is implemented as HAPI does (owner's
+standing rule) and is owed to the proposer, with scenarios and recorded cases.
+
+**A. HAPI behaviour the approved spec does not cover:**
+1. **Placeholders in `spring.config.*` and `spring.profiles.*`.** They are resolved leniently
+   before the value is converted or split. `spring.config.location`,
+   `.additional-location`, `.import` (initial), `.name` and `.on-not-found` resolve against
+   the sources HAPI has before any file is read. A document's `spring.config.import` and
+   `spring.config.activate.*`, the profile lists and groups, `spring.profiles.validate` and
+   `spring.main.cloud-platform` resolve against the contributors. The order is the relaxed
+   view of the initial sources, then each contributor's source looked up literally, in
+   precedence order. The first value wins, and `random` comes after `systemEnvironment`.
+   So `base: extra` with `spring.config.import: ${base}.yaml` in the same document imports
+   `extra.yaml`.
+2. **A placeholder value in a document that is not active fails.** If the name is set in
+   any document that is not active (wherever that document ranks), startup fails. An import
+   that is not yet bound is first bound with itself as the active contributor, to decide.
+   The failure is the `BindException` of the property being bound: `Failed to bind
+   properties under 'spring.config.import' to
+   java.util.List<org.springframework.boot.context.config.ConfigDataLocation>`, `Reason:
+   org.springframework.boot.context.config.InactiveConfigDataAccessException: Inactive
+   property source '…' imported from location '…' cannot contain property '<name>'
+   [origin: …]`. For `spring.main.cloud-platform` and the profile binders, Spring Boot
+   unwraps this and fails in the run-failed form with the
+   `InactiveConfigDataAccessException`.
+3. **Circular references and random ranges in config data fail as bind failures.** A
+   circular placeholder, or a malformed `random.*` range, fails with
+   `Failed to bind properties under '<name>' to <type>` (an indexed element is named as
+   `name[i]` with its element type), where the reason is the root cause. Two unbound
+   documents whose `spring.config.*` placeholders each need the other bound send HAPI into
+   unbounded recursion. Frevo fails with the run-failed line `java.lang.StackOverflowError`.
+   The exact HAPI output is not recorded.
+4. **The environment's own reads resolve strictly.** `Environment.getProperty` of
+   `spring.profiles.active`, `spring.profiles.default` and `spring.main.cloud-platform` is
+   strict. An unresolvable placeholder fails in the run-failed form with
+   `org.springframework.util.PlaceholderResolutionException: Could not resolve placeholder
+   '<name>' in value "<value>"`.
+5. **Named reads and the binder look names up differently.** `Environment.getProperty(key)`
+   finds a valid configuration property name by the relaxed rules only, and any other name
+   literally only. The binder's placeholder resolver tries the relaxed rules, then each
+   source literally. The difference reaches the named reads of task 18.
+6. **`-Dspring.placeholder.escapeCharacter.default`** (through `JAVA_TOOL_OPTIONS` or
+   `JDK_JAVA_OPTIONS`) sets the escape character of the environment's strict resolution:
+   the named reads, the conditions, and the profile and cloud-platform reads above. It does
+   not affect the binder, which always uses `\`. An empty value disables escaping. A value of
+   two or more UTF-16 units fails startup with `java.lang.IllegalArgumentException: Value
+   [<v>] for property [spring.placeholder.escapeCharacter.default] must be a single
+   character or an empty string`, and U+0000 fails with `… must not be Character.MIN_VALUE`.
+   Frevo reports this failure from config data loading in the run-failed form. HAPI
+   throws while constructing the environment, before logging is configured, so its output
+   form is not recorded.
+7. **`random.*` beyond config.placeholder.010.**
+   - A range is whatever lies between `random.int` (or `random.long`) plus one character
+     and the last character, so `random.int<1,5>` is `[1, 5)`.
+   - The bounds are parsed by `Integer.parseInt` or `Long.parseLong` with no trimming.
+     `random.int[5, 6]` fails with `NumberFormatException: For input string: " 6"`.
+   - A bound of 0 or less fails with `IllegalStateException: Bound must be positive.`, and
+     min >= max fails with `Lower bound must be less than upper bound.`.
+   - `random.int()` fails with `ArrayIndexOutOfBoundsException: Index 0 out of bounds for
+     length 0`, and `random.integer` fails with `For input string: "ge"`.
+   - Any other `random.<x>` is 32 lower-case hex digits.
+   - `random` ranks above every configuration file, so `random.x` set in
+     `application.yaml` is never seen by a placeholder.
+   - Each resolution draws a new value, so the bound value and the named read of one key
+     differ (recorded in config.placeholder.010-b).
+8. A value that is not a `String` (a YAML integer or boolean) is never resolved. A
+   placeholder that resolves to a non-`String` value is replaced by its `String.valueOf`.
+
+**B. Owed by later tasks:**
+- Task 17 (binder): resolve with `PropertySources::resolve_placeholders` over the final
+  sources. Task 18 (named reads, gates): use `PropertySources::environment(..)` and
+  `get_property` (strict).
+- Task 19: render the new `BindFailed` reasons above and use `InvalidValue::converted` (the
+  resolved value conversion was given) where a conversion message quotes the value, keeping
+  `InvalidValue::value` (the raw value) for the `Value:` line.
+
+**C. A question about task 12's code (not changed here).** HAPI's
+`ApplicationServletEnvironment.doGetActiveProfilesProperty()` and
+`doGetDefaultProfilesProperty()` return `null`. So `AbstractEnvironment.getActiveProfiles()`
+never splits or validates the property itself. `Invalid profile []: must contain text` comes
+from `setActiveProfiles(profiles.getActive())` in `applyToEnvironment`, over the final active
+profiles. `profiles.rs` (`environment_profiles`) models it on the environment's value instead.
+That gives the same result for the recorded cases (arguments). It would differ for
+`spring.profiles.active: a,,b` written in `application.yaml` with
+`spring.profiles.validate: false`: HAPI fails there, and as read Frevo does not. This is
+unrecorded, so a case is owed.
+
+## 2026-12-16 - `add-config-application-yaml` - findings from task 14 (open, owed to the proposer)
+
+Task 14 ports value conversion in `crates/frevo-config/src/convert/` (`mod.rs`: the converter
+Spring Boot 3.5.14's `BindConverter` resolves per source class and target type, and
+`BindFailureAnalyzer`'s reason and valid values; `number.rs`: `NumberUtils` with the JDK's
+`Integer`/`Long`/`Byte` parse and decode; `duration.rs`: `DurationStyle` and
+`java.time.Duration`), read from the pinned sources (`7d7b3ac1`, `6214eae8`). The behaviour was
+also recorded from Spring Boot's own `Binder` over the pinned image's `WEB-INF/lib` on JDK 21
+(`src/convert/testdata/spring-conversions-3.5.14.tsv`, 422 rows, recorded by
+`src/convert/testdata/ConvProbe.java`); every row agrees. Every `config.coerce.*` case of the
+record agrees too (`src/convert/tests.rs`). `src/descriptor.rs` holds the descriptor types for
+tasks 15 and 16 and states the binder's contract for task 17.
+
+**A. Task 13's question C is a real defect, now fixed.** HAPI's
+`ApplicationServletEnvironment` returns `null` from `doGetActiveProfilesProperty` and
+`doGetDefaultProfilesProperty`, so `Profiles.getProfiles` never sees programmatically set
+profiles. `AbstractEnvironment.validateProfile` runs only in
+`ConfigDataEnvironment.applyToEnvironment`: `setDefaultProfiles(getDefault())`, then
+`setActiveProfiles(getActive())`, after `checkForInvalidProperties`,
+`checkMandatoryLocations` and the contributors are applied. `profiles.rs` now does the
+same (`Profiles::apply_to_environment`, called from `config_data/mod.rs` `apply`). So
+`spring.profiles.active: a,,b` in `application.yaml` with `spring.profiles.validate: false`
+fails with `java.lang.IllegalArgumentException: Invalid profile []: must contain text` in the
+run-failed form, as HAPI does. The arguments case gives the same text as before, but later in
+the run: after a missing mandatory location, for example. The default profiles are checked
+before the active ones. The old in-crate unit test encoded the defect. It is replaced by
+`the_environment_refuses_empty_and_negated_names_when_they_are_applied`, which covers the
+value in the environment and the value only in a file. No case is recorded. Owed: a scenario
+and cases (`a,,b` and `!x` in `application.yaml` with validation off;
+`spring.profiles.default: ","`).
+
+**B. HAPI behaviour the approved spec does not cover** (implemented as HAPI does; owed to the
+proposer, with scenarios and recorded cases where one is missing):
+1. **An empty value for a primitive property fails.** This contradicts the requirement
+   sentence "SHALL keep a property's existing value when the configured value is empty and
+   the type is not text or a collection". For `boolean`, `int` and `long` (38, 6 and 1
+   properties in `schema.tsv`; `delete_enabled`, `cdshooks.enabled`, the CQL compiler
+   flags, `terminology_server_client_settings.*`), an empty value fails with `failed to convert
+   java.lang.String to boolean (caused by java.lang.IllegalArgumentException: A null value
+   cannot be assigned to a primitive type)`. The same failure comes from a JSON `[]` and
+   from an empty `byte[]` (`java.util.ArrayList<?>` or `byte[]` as the source). Spring Boot
+   recorded it. HAPI has no case.
+2. **Blank is not empty for numbers.** For `Integer`, `Long` and `int`, only the empty string
+   is `null`. `"  "` fails with `NumberFormatException: For input string: ""`. For `Boolean`,
+   enums and `Duration`, blank text is `null` too. config.coerce.011 states only `""` and
+   `~`.
+3. **Integer text.**
+   - Whitespace is `Character.isWhitespace`, so U+2003 is removed, and U+00A0 and U+2007 are
+     not (`For input string: " 5"`).
+   - Digits are `Character.digit`, so decimal digits of any script parse: `"٥٠"` is `50`.
+     Hexadecimal also accepts fullwidth letters.
+   - `"0x80000000"` fails with `For input string: "80000000" under radix 16`. `"0x-5"` fails
+     with `Sign character in wrong position`. `"+0x10"` fails, and `"- 5"` is `-5`.
+4. **Numbers to `Boolean`.** A `Long`, `Double` or `BigInteger` has no converter, the same as
+   the `Integer` of config.coerce.004. The message names the class:
+   `[java.lang.Long] to type [java.lang.Boolean]`, or `[boolean]` for a primitive.
+5. **Numbers to integers.**
+   - `Double` `NaN` is `0`. `-Infinity` and `1.0E10` overflow `Integer`.
+   - A `Double` bound to `Long` saturates silently: `1e30` is `9223372036854775807`. It is a
+     wrong answer rather than an error, but it is Spring's behaviour, not a deviation.
+   - A `BigInteger` outside the `long` range overflows both `Integer` and `Long`.
+   - The overflow message always names the boxed class
+     (`to target class [java.lang.Integer]`), also for `int`.
+6. **Enums.**
+   - The text `true` and `false` also match the constants `ON` and `OFF`, in any case (`"false"`,
+     `"FALSE"` and `off` are `OFF`). A Boolean `true` for an enum without `ON` fails with `No
+     enum constant <canonical name>.true`.
+   - Only an `Integer` is an ordinal. A YAML `Long` or `Double` has no converter. A negative
+     ordinal fails with `Index -1 out of bounds for length N`.
+   - The message quotes the trimmed value.
+7. **Collection elements.** An empty element of a `List<Integer>` or a `List` of an enum is
+   `null` (`"1,,2"` is `[1, null, 2]`). For `byte[]` it fails with the primitive `null`
+   failure, naming `byte`.
+8. **`byte[]` text** (config.key.012) uses `Byte.valueOf` and `Byte.decode`, so `0x7f` and
+   `#10` parse. `300` fails with `Value out of range. Value:"300" Radix:10`, and `0x80` with
+   `Value 128 out of range from input 0x80`.
+9. **`Duration`** (config.gate.024): the reason is the root cause.
+   - `5x` fails with `Unknown unit 'x'`. `PT` and `P1DT` fail with
+     `java.time.format.DateTimeParseException: Text cannot be parsed to a Duration`.
+   - `P9223372036854775807D` and `153722867280912931m` fail with
+     `java.lang.ArithmeticException: long overflow`. `-PT-9223372036854775808S` fails with
+     `Exceeds capacity of Duration: 9223372036854775808000000000`.
+   - `PT99999999999999999999S` fails with
+     `NumberFormatException: Error at index 18 in: "99999999999999999999"`.
+   - A YAML integer is milliseconds (`5` is `PT0.005S`). A YAML float fails as `'1.5' is not
+     a valid duration`.
+10. **Values that are not text or numbers.**
+    - A JSON `{}` has no converter to anything but a map (`[java.util.LinkedHashMap<?, ?>]`).
+    - A JSON `[]` is `""` as text, `[]` as a collection, and `null` otherwise.
+    - A YAML `!!binary` is its signed bytes joined with commas as text, and its first byte as
+      a number.
+    - A `!!timestamp` is its `Date.toString()` as text and its epoch milliseconds as a `Long`.
+
+## 2026-12-16 - `add-config-application-yaml` - findings from task 15 (open, owed to the proposer)
+
+Task 15 restates `AppProperties` and its ten nested classes as descriptor tables in
+`crates/frevo-config/src/descriptor/app_properties.rs`, read from the starter at `377e6eba`
+and ordered as Spring Boot 3.5.14's `JavaBeanBinder.BeanProperties` finds them (`7d7b3ac1`).
+Unit tests (`src/descriptor/tests.rs`) compare the tables with `harness/config-roundtrip/schema.tsv`
+(every path, setter or not, enum constants) and with the record's class-default documents
+(`config.key.001-v`, `config.key.002`); all agree. HAPI behaviour the delta does not state,
+implemented as HAPI behaves:
+
+**A. Two properties are typed by their setter, not their getter.**
+`getStore_resource_in_lucene_index_enabled()` and
+`getMark_resources_for_reindexing_upon_search_parameter_change()` return `boolean`, but their
+setters take `Boolean`. `JavaBeanBinder.BeanProperty.getType()` uses the setter's parameter, so
+the binder converts to `java.lang.Boolean`: an empty value leaves the property as it is
+(config.coerce.005), where the `boolean` setters (`delete-enabled`, `enable-index-of-type`, ...)
+fail with `A null value cannot be assigned to a primitive type` (task 14 findings), and a
+conversion failure names `java.lang.Boolean`. `schema.tsv` prints the getter's `boolean`; the
+test lists exactly these two differences. No case is recorded. Owed: a sentence in the delta
+and two cases (an empty value and `x` for one of them).
+
+**B. `Partitioning`'s first property is `request-tenant-partitioning-mode`.** The class has
+both `isRequest_tenant_partitioning_mode()` and `getRequest_tenant_partitioning_mode()`; the
+`is` pass runs before the `get` pass, so the property comes first, before
+`allow-references-across-partitions`, and the `get` getter replaces the `is` one. The order
+decides which property a bind failure names when two `partitioning` values are invalid (the
+binder stops at the first). No case is recorded. Owed: nothing unless the proposer wants the
+order stated; a two-failure case would settle it.
+
+**C. Setter behaviour the binder cannot observe, not carried as a quirk.** The `Cors` list
+getters return `defaultIfNull(field, DEFAULT_...)` and `Subscription.setCross_partition_enabled`
+stores `Boolean.TRUE.equals(value)`; Spring's binder never sets `null`, so both store and return
+the bound value. Recorded in the module documentation only.
+
+**D. For task 16.** `implementation-guides` refers to
+`src/descriptor/package_installation_spec.rs`, which names
+`ca.uhn.fhir.jpa.packages.PackageInstallationSpec` and has no properties yet; task 16 fills it
+(config.key.009, .012), and its schema rows (`hapi.fhir.implementation-guides.<key>.*`) are the
+only `hapi.fhir.*` rows the task 15 test leaves out.
+
+## 2026-12-16 - `add-config-application-yaml` - findings from task 16 (open, owed to the proposer)
+
+Task 16 restates the other eight properties classes, `PackageInstallationSpec`, the three
+clinical-reasoning classes they hold and Spring Boot's `ElasticsearchProperties` as descriptor
+tables in `crates/frevo-config/src/descriptor/{cds_hooks,cr,clinical_reasoning,cql_translator,package_installation_spec,elasticsearch}.rs`,
+with `PROPERTIES_BEANS` (the nine beans and their prefixes) and `ELASTICSEARCH_BEAN` in
+`src/descriptor.rs`. Every source is pinned in `reference/PINS.md` (starter `377e6eba`,
+hapi-fhir `7ab4c7c7`, clinical-reasoning `ccba474a`, clinical_quality_language `c41c21f5`,
+Spring Boot `7d7b3ac1`). Unit tests compare the tables with `harness/config-roundtrip/schema.tsv`
+(every `hapi.fhir.cdshooks.*`, `hapi.fhir.cr.*` and `hapi.fhir.implementation-guides.<key>.*`
+row: type, setter, enum constants; no type differs) and with the record's documents
+(`config.key.001-v` for all eight other beans, `config.key.009`, `config.key.012`); all agree.
+HAPI behaviour the delta does not state, implemented as HAPI behaves:
+
+**A. `CqlTerminologyProperties` binds `value-set-pre-expansion-mode` and reports
+`valueset-pre-expansion-mode`.** Its setter is `setValueSetPreExpansionMode`, so the bean
+property is `value-set-pre-expansion-mode`; `getTerminologySettings()` copies it into
+`TerminologySettings.valuesetPreExpansionMode`, which the document reports. Both spellings bind
+(dashes do not separate words in a property name), so nothing observable is lost; the table
+carries the mapping as the new `Quirk::Flattens`, which `BeanDescriptor::reported` uses to
+report the four modes in place of the bean's own (design.md section 8). Owed: nothing, unless
+the proposer wants keys.md section 2 to name the setter's spelling.
+
+**B. Only three beans carry the CGLIB suffix in the tables.** `CqlProperties`, `CqlData` and
+`CqlTerminologyProperties` are recorded with `$$SpringCGLIB$$0` (config.unknown.008);
+`AppProperties` is recorded without it (config.unknown.006). The other five
+(`CdsHooksProperties`, `CrProperties`, `CareGapsProperties`, `CqlCompilerProperties`,
+`CqlRuntimeProperties`) are `@Configuration` classes too, but no recorded failure names one of
+them as a bean (a bean-level description needs a setter-less or derived property of the bean's
+own, and the only one, `CqlRuntimeProperties.enable-validation`, fails first in
+`cqlProperties`, config.unknown.005). The tables carry `cglib: false` for them; whether HAPI
+proxies them is not observable while HAPI's bean order holds. Owed: nothing unless task 17's
+bean order lets `cqlRuntimeProperties` fail on its own.
+
+**C. `PackageInstallationSpec`'s collection getters create their collection.**
+`getDependencyExcludes`, `getInstallResourceTypes` and `getAdditionalResourceFolders` replace a
+`null` field with a new empty `ArrayList`/`HashSet`, so a new entry reports `[]` (as
+config.key.009 states and the record shows); the tables say `ClassDefault::Strings(&[])`.
+`setDependencyExcludes` and `setReloadExisting` return `void`, not `this` (design.md section 5.1
+says the class's setters are fluent); `JavaBeanBinder` accepts either, so this is not
+observable. Owed: nothing.
+
+**D. Primitive accessors over `Boolean` fields.** `CqlCompilerProperties`' and
+`CqlRuntimeProperties`' fields are `Boolean`, but every accessor is `boolean`, so the property
+type is primitive, and an empty value for any of them fails to start with `A null value cannot
+be assigned to a primitive type` (task 14 findings), where `cr.cql.use-embedded-libraries`
+(`Boolean` accessors) keeps its default. The same holds for every
+`TerminologyServerClientSettings` `int`/`long` and for `PackageInstallationSpec`'s four
+booleans. No case is recorded for an empty value of these. Owed: a case if the proposer wants
+the primitive set stated per class.
+
+**E. `ElasticsearchProperties.restclient`, `.sniffer` and `.ssl` are `final` fields with a
+getter only.** The binder binds into the instance the getter returns (the same object each
+call), so they need no setter; the tables carry them as `Access::GetterOnly` with
+`ClassDefault::NewBean`. config.gate.024 names only their leaf properties, which agree.
+`TerminologyServerClientSettings`' no-argument constructor is package-private; the binder never
+needs it, because `CrProperties` initialises the property with `getDefault()`. Owed: nothing.
+
+## 2026-12-16 - `add-config-application-yaml` - findings from task 17 (open, owed to the proposer)
+
+Task 17 ports the binder in `crates/frevo-config/src/binder/` (Spring Boot 3.5.14's `Binder`,
+`JavaBeanBinder`, `IndexedElementsBinder`, `CollectionBinder`, `ArrayBinder`, `MapBinder`,
+`IgnoreTopLevelConverterNotFoundBindHandler`, `ConfigurationPropertiesBinder.getBindHandler`,
+`BindFailureAnalyzer`, `UnboundConfigurationPropertyFailureAnalyzer`; `7d7b3ac1`), and the
+starter's condition binders (`OnPartitionModeEnabled`, `OnCorsPresent`, `ElasticConfigCondition`
+through `EnvironmentHelper.getConfiguration`; `377e6eba`). The unit tests in
+`src/binder/tests.rs` bind every case of the record: the 335 cases HAPI starts that no deviation
+decides agree with HAPI's `properties` member, and the 63 that fail binding a properties object
+agree with HAPI's failure analysis and failing bean. HAPI behaviour the delta does not state,
+implemented as HAPI behaves (owner's standing rule), owed to the proposer with scenarios and
+recorded cases where one is missing:
+
+**A. Two binders, two handlers.** `AppProperties` is first bound by the starter's conditions
+(`Binder.get(environment).bind("hapi.fhir", AppProperties.class)`, while the components are
+scanned) and `ElasticsearchProperties` by `ElasticConfigCondition`, with no bind handler and no
+instance; the other eight beans by `ConfigurationPropertiesBinder` into their instance, with
+`IgnoreTopLevelConverterNotFoundBindHandler` and `NO_DIRECT_PROPERTY` for
+`@ConfigurationProperties` classes. So a value at a bean's own prefix (`hapi.fhir.cr: x`,
+`hapi.fhir.cr.cql: x`) is ignored for the eight, while for the two condition-bound classes it is
+converted and fails with `ConverterNotFoundException` when nothing binds beneath the prefix (recorded
+for `spring.elasticsearch:` in config.gate.024-i; `hapi.fhir:` with nothing beneath, which needs
+`spring.config.location` to drop the packaged file, is not recorded). This is also why the
+`AppProperties` failure names the bare class while the CGLIB proxies are named for the beans.
+
+**B. The bean failure order.** `AppProperties` fails first, then `ElasticsearchProperties`, then
+the eight beans in the order `cdsHooksProperties`, `careGapsProperties`, `cqlCompilerProperties`,
+`cqlData`, `cqlTerminologyProperties`, `cqlProperties`, `cqlRuntimeProperties`, `crProperties`
+(`binder::BEAN_ORDER`). The record fixes careGaps, compiler and data before `cqlProperties`, and
+`cqlProperties` before `crProperties` and `cqlRuntimeProperties`. It does not fix
+`cqlTerminologyProperties` against `cqlProperties` and `crProperties`, which all bind an invalid
+`hapi.fhir.cr.cql.terminology.code_lookup_mode`: the description is the same either way, but the
+`WARN` line's bean name is not. Owed: a recorded case (`code_lookup_mode: Bogus`), and task 18/19
+must keep the ES binding between `AppProperties` and the eight (config.error.008's `order-*`
+cases).
+
+**C. Map entries bind from every source.** An entry's key is fixed by the first source that has a
+name beneath it, and the entry is then bound over all sources, so one entry's fields merge across
+sources (`tester.home.name` in `application.yaml`, `tester.home.server_address` from the packaged
+file). An entry whose fields bind nothing is not added, so `tester.x.no_such: 1` leaves `tester`
+`null`. A JSON `{}` at a map property (`SPRING_APPLICATION_JSON={"hapi":{"fhir":{"tester":{}}}}`)
+gives an empty map, not `null`. None of these is recorded.
+
+**D. Collections.**
+- An empty value at a list's own name in a higher source is an empty list and hides every lower
+  source (`hapi.fhir.logical_urls: ""` over the packaged file's list).
+- Indexed elements stop at the first element that converts to `null`. The elements after it fail
+  as unbound, as after a gap: `search_prefetch_thresholds` (a `List<Integer>`) with `[0]: 1`,
+  an empty `[1]` and `[2]: 3` fails with `The elements
+  [hapi.fhir.searchprefetchthresholds[1],hapi.fhir.searchprefetchthresholds[2]] were left
+  unbound.`
+- An unbound failure lists every unbound element of that source, sorted by name, each with its own
+  `Reason:` line.
+
+None of these is recorded beyond config.collection.002; `src/binder/tests.rs`
+(`unrecorded_rules_as_spring_boot_binds_them`) checks C and D.
+
+**E. Setter-less properties.** A getter-only collection, map or object is bound into the
+instance the getter returns, so it binds without a setter (config.collection.006,
+`ElasticsearchProperties.restclient`). A getter-only map whose getter returns `null` fails
+(config.unknown.006). A getter-only scalar fails unless the value equals the current one
+(config.unknown.005). If `remote_terminology_service` had bound before
+`remote_terminology_services_map`, the second would merge into the first's map without failing.
+`JavaBeanBinder`'s order puts the getter-only property first, so it always fails. Nothing is owed.
+
+**F. Not ported.** Spring Boot treats `java.lang.String` as a JavaBean when a name lies beneath
+a `String` property. `hapi.fhir.server_address.empty: true` would bind `String.isEmpty()` as a
+setter-less property, and `hapi.fhir.server_address.bytes: 1` would fail with `No setter found
+for property: bytes`. Frevo binds nothing beneath a `String` property. This is unrecorded and
+absurd, so a decision is owed: port it, or record it as a deviation.
+
+**G. The `Bindable@<hex>` hash** of config.collection.002 is an FNV-1a hash of the bound name in
+Frevo. The oracle masks it (config.oracle.003).
+
+## 2026-12-16 - `add-config-application-yaml` - findings from task 18 (open, owed to the proposer)
+
+Task 18 is in `crates/frevo-config/src/startup/` (`mod.rs`: `start`, `Reads`, `Gates`,
+`StartupFailure`; `conditions.rs`: `forVersionString`, `OnPropertyCondition`'s match,
+Java's `equalsIgnoreCase`, `EnvironmentHelper`'s prefix scan). It is ported from the
+starter's condition classes and the classes they guard (`377e6eba`), `FhirVersionEnum` and
+`BaseSchedulerServiceImpl` (`7ab4c7c7`), Spring Boot's `OnPropertyCondition`,
+`SpringBootCondition` and `ConfigurationPropertySourcesPropertyResolver.containsProperty`
+(`7d7b3ac1`), and Spring Framework's component scan and configuration-class parser
+(`6214eae8`). `start` follows HAPI's startup order:
+
+1. the component scan, by path through `WEB-INF/classes`;
+2. `StarterJpaConfig`'s `@ComponentScan`;
+3. the binary-storage bean conditions;
+4. the eight properties beans;
+5. `scheduling_disabled`.
+
+The unit tests in `src/startup/tests.rs` check `start` against the record. All 335 cases the
+probe starts that no deviation decides agree with HAPI's `reads` and `gates`. All 90 cases
+that HAPI's real `Application` fails during refresh agree on four things: the `WARN`
+exception, whether there is an `INFO` line, the form, and the exception lines or the
+failure analysis. None of the behaviour below has a recorded case. Each item is implemented
+as HAPI behaves (owner's standing rule):
+
+1. **`OnR4BCondition` is not `forVersionString`.** It is
+   `FhirVersionEnum.R4B.name().equals(version.toUpperCase())`. config.gate.002 says all the
+   version gates follow `forVersionString`. The difference cannot be seen through Frevo: a
+   text that `forVersionString` maps to `R4B` but that is not `R4B` itself (such as `4.3`)
+   does not bind to `hapi.fhir.fhir-version` (config.coerce.018). The delta should say so.
+2. **`@ConditionalOnProperty` asks `containsProperty` first.** For a name that is not
+   canonical (`hapi.fhir.mdm_enabled`), a source holds the name even with no value, which a
+   JSON `null` in `SPRING_APPLICATION_JSON` gives. The value is then read from the next
+   source that has one. With none, there is no value, so gates without `havingValue`
+   (`mdm`, `custom-content`, `app-content`) are on. `PropertySources::contains_property`
+   ports this.
+3. **The `INFO` line follows the condition-evaluation report.** `ConditionEvaluationReportLogger`
+   logs the line when some Spring Boot condition recorded an outcome before the failure. In
+   the scan, the first such condition is the `@ConditionalOnProperty` of
+   `common/validation/RepositoryValidationInterceptorFactoryDstu3`, which comes after
+   `common/PartitionModeConfigurer` and before `cr/`. That accounts for every row of
+   config.error.008's table. In particular it gives no line for the `cdshooks.enabled`,
+   `fhir_version` and `AppProperties` failures, and a line for `cr.enabled`.
+   `RefreshFailure::condition_report` carries the flag, not a per-kind table.
+4. **`hapi.fhir.custom-bean-packages` is resolved twice.** The first pass is
+   `Environment.resolvePlaceholders` (lenient) over `${hapi.fhir.custom-bean-packages:}`.
+   The result is split at `,; \t\n` and trimmed. The second pass resolves each base package
+   strictly (`ClassPathScanningCandidateComponentProvider.resolveBasePackage`), so an
+   escaped `\${x}` from the first pass is resolved in the second. With no version class on,
+   `StarterJpaConfig` is processed as a scanned class of `Application`, and the failure is
+   `BeanDefinitionStoreException: Failed to parse configuration class
+   [ca.uhn.fhir.jpa.starter.Application]` with the `PlaceholderResolutionException` as
+   cause. That message is derived from the source, not recorded.
+5. **Two reads HAPI's `Application` may not make.** With every version gate off
+   (config.gate.004), HAPI's real `Application` does not process
+   `hapi.fhir.custom-bean-packages` inside a version import, and it reads
+   `scheduling_disabled` only if the web server starts. Those cases fail for reasons
+   outside this change (design.md section 7). `start` then fails on its own read of the
+   thirteen, as the probe does: the `WARN` exception is the bare
+   `PlaceholderResolutionException`, followed by the `INFO` line and the run-failed form.
+   A decision or a recorded case is owed.
+6. **The binary-storage gates are bean-registration conditions.** They are
+   `FhirServerConfigCommon`'s `filesystemBinaryStorageSvc` and `databaseBinaryStorageSvc`.
+   A strict failure there would be the bare `IllegalStateException: Error processing
+   condition on ca.uhn.fhir.jpa.starter.common.FhirServerConfigCommon.filesystemBinaryStorageSvc`.
+   It cannot happen, because the lenient `AppProperties` binding of the enum fails first
+   for any value the strict read cannot resolve.
+7. **`equalsIgnoreCase` folds Unicode.** It compares each pair of UTF-16 units by
+   upper case, then by the lower case of the upper case. So `falſe` (U+017F) is `false` to
+   the `mdm`, `custom-content` and `app-content` gates, and to `Boolean.parseBoolean`.
+8. **`DEV-0032` in reads and conditions.** `ConfigurationPropertySourcesPropertyResolver`
+   ignores an exception from the relaxed lookup and falls back to the literal lookup.
+   Frevo fails with `DEV-0032` wherever a read, a condition or a binding meets two
+   spellings (`StartupFailure::Ambiguous`). The entry names only binding
+   (config.relaxed.007), so its scope should say this.
+9. Each read is evaluated once per startup and its answer is reused. HAPI reads a key
+   again in each condition, which matters only for `random.*` values.
+
+## 2026-12-16 - `add-config-application-yaml` - findings from task 19 (open, owed to the proposer)
+
+Task 19 is in `crates/frevo-config/src/failure/` (`launch`, `Launch`, `Effective`, `Failure`,
+`Stage`, `LogEvent`). `launch` runs a whole start from the process inputs in HAPI's order
+(the JVM's option variables, the arguments and `SPRING_APPLICATION_JSON`, the config data,
+the logging system's application name, then the context refresh of task 18), and a
+`Failure` renders the console lines HAPI writes for it (`Failure::stdout`, exit status
+`Failure::EXIT_STATUS` = 1). It is ported from Spring Boot 3.5.14 (`SpringApplication.reportFailure`,
+`LoggingFailureAnalysisReporter`, `LoggingSystemProperties`, `EnclosedInSquareBracketsConverter`,
+`ExtendedWhitespaceThrowableProxyConverter`, `defaults.xml`, `ConditionEvaluationReportLogger`;
+`7d7b3ac1`) and Spring Framework 6.2.19 (`AbstractApplicationContext.refresh`,
+`ConversionFailedException`, `ObjectUtils`/`StringUtils`; `6214eae8`). The unit test
+`failure::tests::every_failing_case_prints_hapis_config_lines` launches all 113 failing cases
+of the record and compares the rendered output, reduced as `tests/common/mod.rs`
+`assert_parity` reduces both sides (config.oracle.003), with HAPI's: all 113 agree, Frevo
+writes no line outside the compared set, and standard error holds only HAPI's JVM-option
+notices. Printing and the process exit are task 20's (the parts of config.error.001, .009 and
+config.dump.006 that need the binary).
+
+**A. HAPI behaviour the approved spec does not cover** (implemented as HAPI does, owner's
+standing rule; owed to the proposer, with scenarios and recorded cases):
+1. **`spring.application.group` is a log-line field too.** The console pattern is
+   `--- %esb(){APPLICATION_NAME}%esb{APPLICATION_GROUP}[%15.15t]`, so a set group prints
+   `[<group>] ` after `[<name>] `. config.error.008 names only the application name.
+2. **`logging.include-application-name` and `logging.include-application-group`.** Each is
+   read as a `Boolean` (Spring's `StringToBooleanConverter`, default `true`); `false` drops
+   its field. A value that does not convert fails before the context, in the run-failed form
+   with no process id: `org.springframework.core.convert.ConversionFailedException: Failed to
+   convert from type [java.lang.String] to type [java.lang.Boolean] for value [maybe]`,
+   `Caused by: java.lang.IllegalArgumentException: Invalid boolean value 'maybe'` (derived
+   from the sources, not recorded).
+3. **The application name is read leniently.** `LoggingSystemProperties` reads it through a
+   `PropertySourcesPropertyResolver` with `ignoreUnresolvableNestedPlaceholders`, after the
+   config data: `${nope}` prints `[${nope}] `, an empty value prints no field, a YAML number
+   prints its Java text, and a circular reference fails before the context in the run-failed
+   form (`PlaceholderResolutionException: Circular placeholder reference
+   'spring.application.name' …`), with no process id, because `PID` is set after the name.
+4. **Invalid configuration-data values** (`spring.config.on-not-found`, `spring.profiles.validate`,
+   `spring.config.activate.on-cloud-platform`; task 11 A.2, task 12 B.1 and B.7) are reported
+   in the failure-analysis form that `BindFailureAnalyzer` gives: `Failed to bind properties
+   under '<name>' to <type>:`, `Value:` the raw value, `Reason:` the conversion failure of the
+   resolved value, and for the two enums the action listing the valid values
+   (`FAIL`, `IGNORE`; `AZURE_APP_SERVICE` … `SAP`). `InvalidValue::analysis` in
+   `src/config_data/error.rs`. Unrecorded.
+
+**B. Choices made where the spec is silent** (to confirm or correct):
+1. **`DEV-0032`'s output form.** The entry says only "a report naming both spellings and
+   their origins". Frevo writes it in the run-failed form: the `ERROR … Application run
+   failed` line, a blank line, and the `AmbiguousPropertyError` message as the only exception
+   lines (no class name, as SnakeYAML's are written), with no `WARN` or `INFO` line; with the
+   process id and application name when it is met during the refresh, without them when it is
+   met while the environment is prepared. The entry's **Chosen behaviour** should say so.
+2. **Timestamps are written in UTC (`…Z`).** HAPI writes the JVM's default time zone (`TZ`).
+   The image runs in UTC and the oracle masks timestamps, so nothing compared differs; a
+   deployment that sets `TZ` would see `Z` where HAPI prints an offset. A `DEV` entry or a
+   `TZ` reading is owed if that matters.
+3. **`ConversionError::to_exception`** (`src/convert/mod.rs`, task 14) leaves out Spring
+   6.2's ` for value [<value>]` suffix of `ConversionFailedException`'s message. No output
+   prints that message today (the failure analysis uses the root cause), so it was not
+   changed; `src/failure/mod.rs` builds the full message where it prints one.
+
+**C. HAPI behaviour not implemented: a decision is needed.** These change HAPI's failure
+output through the logging system, which this change does not port:
+- `logging.pattern.console`, `logging.pattern.level`, `logging.pattern.dateformat`,
+  `logging.pattern.correlation`, `logging.threshold.console`, `logging.charset.console`, and
+  the same as `-D` system properties (`CONSOLE_LOG_PATTERN`, `LOG_LEVEL_PATTERN`, …) through
+  `JAVA_TOOL_OPTIONS`: HAPI's lines take that pattern; Frevo always writes the default one.
+- `logging.level.*`: `logging.level.root: off` (or `org.springframework.boot: off`) silences
+  HAPI's failure output, and an invalid level fails the start with its own binding failure.
+- `logging.config`: a different logback file, or a missing one (a startup failure).
+- `debug: true` or `--debug`: HAPI logs the full condition-evaluation report instead of the
+  `INFO` line.
+- `spring.main.*` binding failures (`spring.main.banner-mode: bogus`) fail HAPI's start
+  before the context; `spring.main.*` is owned by `add-server-skeleton`.
+Each needs a scenario with recorded cases, or a `DEV` entry naming Frevo's fixed console
+form; none is in the record, and no existing test or case sets these keys.
+
+## 2026-12-16 - `add-config-application-yaml` - task 22: config.perf.001 and .002 (decisions 1 and 2 done, box 22 ticked; decision 3, the ADR, open)
+
+**Raised by** the implementer of task 22, at `7f937a1` (bench, fixture and
+workloads) and the commit after it (records). Box 22 is **not** ticked.
+
+**Done.** `crates/frevo-config/benches/config_micro.rs` (`cargo bench -p
+frevo-config --bench config_micro`), the `config-load-packaged` and
+`config-get` workloads in `bench/micro/workloads.yaml`, the 120-line fixture
+`bench/micro/fixtures/config-all-keys.yaml` (the `config.key.005` corpus
+values, nested; it activates the packaged `cds` and `elastic` profiles so all
+three packaged files load), and both rows in `bench/micro/results.json` and
+`bench/micro/baseline.json`, written by the bench binary, not typed in.
+Recorded in the reference environment of `bench/targets.md` (Docker Desktop on
+Windows, `rust:1-bookworm`; the VM now reports 24 CPUs, not the 12 the
+targets name, and other containers were running), from a clean tree at
+`7f937a1`, five cold runs per recording. CI does not run `bench/`; following
+the repository's convention (`bench/micro/README.md`, "The baseline"), the
+first baseline is recorded on the change branch when the workloads land.
+`record.rs` now writes `environment` on every row, because these rows are
+Linux and the earlier `model-*`/`path-*` rows are Windows.
+
+**Measured** (median of five cold-run medians; `results.json` / `baseline.json`):
+
+| Workload | results | baseline | Budget | |
+|---|---:|---:|---|---|
+| `config-load-packaged` | 14.46 ms | 14.84 ms | <= 5 ms (config.perf.001) | **fails, ~2.9x** |
+| `config-get` | 10.8 ns, 0 allocations in 13,172,736 reads | 10.8 ns | <= 5 ns, zero allocations (config.perf.002) | **fails on time, ~2.2x**; allocations pass |
+| regression (config.perf.003) | | | <= baseline x 1.10 | passes |
+
+`cargo test -p frevo-config`: everything passes except
+`loading_the_packaged_configuration_is_within_5_ms` and
+`reading_a_bound_value_is_within_5_ns_and_allocates_nothing`, which fail on
+the measured medians above. The tests and the budgets are unchanged.
+
+**Where the load time goes** (`cargo bench -p frevo-config --bench
+config_micro -- --no-write --diagnose`, 21 samples): `sources::assemble`
+0.07 ms; `config_data::load` 12.2 ms; `PropertySources::environment` 0.7 ms;
+`startup::start` 1.5 ms (`binder::bind_all` 1.5 ms of it). Parsing the
+packaged `application.yaml` alone (`yaml::load`) is 0.32 ms, so YAML is not the
+cost. `perf` attributes most of the time to
+`sources::mapped::ConfigurationPropertySource::new` and `::get`, and under
+them `ConfigurationPropertyName`'s `Display`, `to_string_format`,
+`java_hash`, `element_units` and `ElementsParser::parse`: the mapped view of a
+source (every name parsed and mapped) is rebuilt for each bind during config
+data processing (`config_data/mod.rs:341`, `:680`, `config_data/bind.rs:266`,
+`:364`, `placeholder/mod.rs:145`), rather than built once per source and
+shared.
+
+**Where the read time goes.** `config-get` uses the only read path the crate
+has, `BoundProperties::bean("hapi.fhir")` then `BeanValue::get("default-page-size")`:
+a linear search over the nine beans and then over `AppProperties`'
+descriptor with string comparisons. design.md section 10 promises "a typed,
+immutable `Config` with one accessor per descriptor property"; no task in
+`tasks.md` builds it, and that accessor (or a property index resolved once)
+is what would make the read a field read.
+
+**Unsafe.** Counting allocations for config.perf.002 needs a global
+allocator, which in Rust is `unsafe impl GlobalAlloc`. The bench target
+(not the library, which keeps `#![forbid(unsafe_code)]`) has one, forwarding
+to `System` with a relaxed counter, with `// SAFETY:` comments and a
+self-check that the counter counts a known allocation before a zero is
+recorded. Constitution section 5 is met; the implementer rule also asks for an
+ADR, which cannot be written on a `change/*` branch.
+
+**Decisions needed.**
+
+1. A task (or tasks) to make the load meet 5 ms: build each source's mapped
+   view once and share it across config data processing, binding and the
+   reads. This is implementation work in `frevo-config` beyond task 22, and it
+   is the owner's or lead's to schedule; the oracle suite guards behaviour.
+2. A task to build design.md section 10's typed accessors (or a resolved
+   property index) so that `config-get` reads a field; until then the
+   workload measures the name lookup. Alternatively, confirm that the
+   workload should measure the name lookup and the proposer revisits the 5 ns
+   budget (the budget is not changed here).
+3. An ADR on a `chore/*` branch for the bench-only counting allocator, or a
+   ruling for a different way to count (a dev-dependency such as
+   `stats_alloc`, which would also need approval).
+
+Re-run `cargo bench -p frevo-config --bench config_micro` (and with
+`-- --out bench/micro/baseline.json`) after 1 and 2, then tick box 22.
+
+**Update, 2026-12-16, at `b3d8cb1` (implementer, task 22 closed).** Decisions 1
+and 2 were done as implementation work in `frevo-config`, behaviour unchanged
+(`cargo test -p frevo-config`, oracle tests included, passes):
+
+- Each property source's mapped view (`sources::mapped::Mappings`) is built
+  once per source and shared; the binder builds a name's canonical form once
+  per lookup instead of once per source; an empty source answers without
+  building candidates; `ConfigurationPropertyName`'s canonical form is built
+  in one buffer and its equality runs the element-wise test first.
+- `frevo_config::config` is design.md section 10's typed path: an immutable
+  `Config` and one compile-time-resolved `Key` per `AppProperties` property
+  (`config::app::*`); `BeanValue::read(key)` is a slot load. `config-get` now
+  measures it; the read by name is recorded beside it, ungraded, as
+  `by_name_median_us`. **Left:** keys for the nested classes
+  (`AppProperties$Cors`, ...) and the other eight beans (they read by name, or
+  through a `Key::new` the consumer declares); typed reads of the named reads
+  and gates beyond `Config::reads`/`Config::gates`; and the generic
+  `bind::<T>(prefix)` of section 10, which belongs to the consuming change.
+
+**The measurement environment was the larger cause.** Profiling with `perf`
+and `strace` showed that a start makes about 170 `statx` calls (Spring
+Boot's location search: `file:./`, `file:./config/`, `file:./config/*/` and
+`/app/extra-classes/` for every name, extension and profile, as HAPI does),
+and on Docker Desktop's 9p bind mount of the Windows checkout each costs
+about 57 us: some 10 ms of the 14.5 ms recorded. The unchanged code at
+`661c2a8`, run from a clean export into the container's own file system,
+already took 4.64 ms. The `config-*` rows are now recorded that way (clean
+`git archive` of the commit into the container, main `.git` mounted
+read-only, `GIT_DIR`/`GIT_WORK_TREE` set so `commit` and `worktree_dirty`
+are right), and `bench/micro/README.md` says so. Median of five cold runs:
+
+| Workload | `661c2a8`, bind mount | `661c2a8`, container fs | `b3d8cb1`, container fs (results / baseline) | `b3d8cb1`, bind mount | Budget |
+|---|---:|---:|---:|---:|---|
+| `config-load-packaged` | 14.46 ms | 4.64 ms | 2.68 ms / 2.73 ms | 12.6 ms | <= 5 ms: passes |
+| `config-get` | 10.8 ns (by name) | 10.6 ns (by name) | 0.85 ns / 0.91 ns typed, 0 allocations; by name 10.0 ns | 0.87 ns | <= 5 ns, zero allocations: passes |
+
+On the bind mount config.perf.001 still fails, and cannot pass without
+dropping file-system checks HAPI makes. If the owner holds that the bind
+mount is the reference environment for this workload, the budget or the
+fixture's location needs a ruling; the budget is not changed here.
+
+Decision 3 (an ADR for the bench-only counting allocator, on a `chore/*`
+branch) is still open.
+
+## 2026-12-16 - `add-config-application-yaml` - Jackson provenance, NOTICE part closed (pin still owed)
+
+`NOTICE` now reproduces Jackson's `META-INF/NOTICE` (from
+`jackson-core-2.21.6.jar` in the pinned image), so the `NOTICE` item of the
+task 10 entry "Jackson provenance" is done. Still owed to a chore branch: the
+Jackson 2.21.6 pin in `reference/PINS.md`.
+
+## 2026-12-16 - `add-config-application-yaml` - RESUME POINT 2
+
+**State.** Tasks 1-5, 7-24 ticked; CI of draft PR #46 green at `3597063`.
+`cargo test -p frevo-config` passes, oracle tests included. config.perf budgets
+pass measured in the container's own file system (not on a Windows bind mount,
+about 12.6 ms load there; see `bench/micro/README.md`).
+
+**Owed, in order.**
+1. Owner decisions (new deviations, CLAUDE.md section 1): URL config locations
+   (`http:`, `jar:`) that HAPI fetches and Frevo refuses; `.xml` silently ignored
+   under `optional:` locations (DEV-0031); `logging.*`/`debug` settings that
+   change HAPI's output and are not implemented; names beneath a `String`
+   property (task 17 F); JVM start refusals (task 10, item 4); YAML 1.1 parser
+   differences (task 7 B). Recommended: a `DEV-` entry for each, plus
+   `docs/tech-debt.md` triggers; fix the cheap YAML cases (tabs, `'a'#c`, `\/`).
+2. Proposer: add the behaviour implemented but not specified ("findings from
+   task 7, 9-19" above, and narrowing DEV-0031 for `on-cloud-platform: none`);
+   oracle-builder records the cases; spec-reviewer; tests.
+3. Gatekeeper: `gates/add-config-application-yaml/report.json`.
+4. Ask the owner before marking PR #46 ready.
+5. Before archive: task 6 (generator, chore branch), then 25 and 26 (26 should
+   also rewrite the link added to `docs/capabilities/config.md`). Other chores:
+   ADR for the bench-only counting allocator; Jackson pin in
+   `reference/PINS.md`.
+
+`NOTICE` was edited on this change branch (required by CLAUDE.md section 10,
+though not listed in the branch table).
+
+## 2026-12-16 - `add-config-application-yaml` - task 27 findings: records that contradict a THEN clause
+
+Task 27 (and the oracle part of task 32) recorded 346 new `config-roundtrip`
+cases (799 in all). The tests follow HAPI's record where it contradicts the
+delta; each such test carries a comment pointing here. **Decision needed
+(proposer, then spec-reviewer):** correct each clause below to the record.
+
+1. config.env.016: a dotted variable `--hapi.fhir.default_page_size` is printed
+   with both dashes (`Origin: System Environment Property
+   "--hapi.fhir.default_page_size"`), not one. For `--spring.config.location`
+   the location report does not print the variable's name at all, so the
+   clause's `-spring.config.location` example cannot be observed.
+2. config.error.012: `code_lookup_mode: Bogus` fails in `cqlProperties` (the
+   `WARN` line's bean name), not `cqlTerminologyProperties`.
+3. config.error.013: config.error.008-cdshooks has the `INFO` line (the record
+   committed before this change has it too); the clause says it has none.
+   Lines for `fhir_version` and `AppProperties`: none, as stated.
+4. config.gate.026: the no-version-gate text is now recorded (case -d,
+   `fhir_version: r-4` and an escaped `\${nope}`, from the real
+   `Application`): `Failed to parse configuration class
+   [ca.uhn.fhir.jpa.starter.Application]` with a `Caused by:
+   PlaceholderResolutionException`, as derived. With the packaged R4 (case -c)
+   the same package fails as `Failed to process import candidates for
+   configuration class [...]`, which the clause does not state. The probe
+   accepts both cases, so the tests grade them against the record's
+   `application` member.
+5. config.object.006: `hapi.fhir: x` with the packaged file dropped
+   (`--spring.config.location`) does not fail with `Failed to bind properties
+   under 'hapi.fhir' to ...AppProperties`: without a version it fails as
+   config.gate.005 does (`NullPointerException` in `FhirServerConfigDstu2`),
+   and with `fhir_version: R4` (case -e) the configuration layer accepts it.
+6. config.placeholder.017: `spring.profiles.active: ${nope}` and
+   `spring.profiles.default: ${nope}` do not fail with a
+   `PlaceholderResolutionException`. The profile lists keep the text
+   `${nope}`. With validation on, they fail profile validation (`Profile
+   '${nope}' must contain a letter, digit or allowed char`). With
+   `--spring.profiles.validate=false` (new cases -f to -i), `${nope}`,
+   `${my-profile}` and `${myProfile}` are themselves the profile names.
+   `spring.main.cloud-platform: ${nope}` starts. The relaxed and literal
+   lookup clause therefore cannot be observed through these reads.
+7. config.profile.022: blank `" "` is reported as `Invalid profile expression
+   []: must contain text` (trimmed), not `[ ]`.
+8. config.profile.023: an include that its own document exempts
+   (`spring.profiles.validate: false` beside `spring.profiles.include: -x`) is
+   not rejected by a combined validation: HAPI starts with `-x` active.
+9. config.source.034: the JVM's text is `Caused by:
+   java.lang.StringIndexOutOfBoundsException: Range [0, -1) out of bounds for
+   length 4`, not `begin 0, end -1, length 4`.
+10. config.source.038: the wildcard messages name the derived resource
+    location, not the location as written: `Location
+    'classpath*:/conf/application.yaml' cannot use classpath wildcards` and
+    `Location 'file:./conf/*x/application.yaml' must end with '*/'`.
+11. config.source.039: a resource named twice is loaded at its last position,
+    not only once at its first: `a,b,a` gives `default-page-size` = `1`, not
+    `2`. With `classpath:/x.yaml` and `file:/app/extra-classes/x.yaml` the
+    later one wins (`9`), not `2`.
+12. config.read.010 (task 32): with every version gate off, HAPI's real
+    `Application` still resolves `hapi.fhir.custom-bean-packages`:
+    `${nope}` fails as config.gate.026's no-version-gate text (cases plain and
+    -b). `scheduling_disabled: ${nope}` is not read: those cases (-c, -d) fail
+    as config.gate.004 does. The THEN clause ("does not fail on either read")
+    holds only for `scheduling_disabled`. The tests follow the AND clause (the
+    outcome the record holds).
+
+Clauses that cannot be recorded as written (no case):
+- config.placeholder.018: a value of U+0000 cannot be passed, because an
+  environment variable cannot hold NUL.
+- config.yaml.017: "an unmapped parser failure" names no input, and every
+  recorded YAML failure maps to a message.
+
+Cases redesigned while recording: config.dump.007-d and config.args.015-i
+(the probe's own failures on the bean properties `hapi.fhir.cr.enabled` and
+`server_address` became `default_page_size`). The probe's dump of system
+properties now uses `Properties.getProperty`, because `System.getProperty("")`
+threw for `-D=v` (config.source.040-e). This is harness code, not product code.
+
+**Open (owner or governance): config.placeholder.016-d is not reproducible.** HAPI's
+`StackOverflowError` (the circular `spring.config.import` clause) is recorded
+from the real `Application`. Its `config_lines` and exit are stable. Its
+standard error is the JVM's trace, which is cut at 1024 frames that start
+wherever the stack overflowed, so it differs between runs. The record's
+`self_test.differing` is therefore `["config.placeholder.016-d"]`, and
+`oracle.rs` `self_test_two_runs_are_identical` fails. `run.py self-test`
+(which does not compare standard error) reports 799/799 identical.
+`-XX:MaxJavaStackTraceDepth=0` was tried: it prints the whole stack, which
+varies too. The tests compare only the JVM's notices in standard error, not
+the trace. Decision needed: either the record's comparison masks the frames of
+a `StackOverflowError` trace (a change to the oracle's check, not made here,
+because CLAUDE.md section 3 forbids narrowing an oracle), or the case goes to
+`docs/known-gaps.md`. Task 27 stays unticked until this is decided.
+
+Record check: no case recorded before this change changed outcome. Runner,
+exit, document, config lines, standard error and the real `Application`'s
+outcome are all equal. The only exceptions are the `random:`-masked paths of
+config.placeholder.010 and -b. `runner_disagreements` is `[]` and
+`diagnostic` is false. The corpus has 799 cases, 514 that the probe passes,
+425 that the real `Application` starts, and 89 `application_failures`.
+
+## 2026-12-16 - `add-config-application-yaml` - owner decisions open after the owner's "Ok" (DEV-0034..0038 approved)
+
+1. **`DEV-0032` extension.** Frevo fails where HAPI starts (HashSet-order pick) not only when binding but in
+   named reads, gate conditions and the `spring.application.json` lookup (config.relaxed.007, config.args.014).
+   `docs/deviations.md` holds the approved 2026-11-22 scope only; the extended wording is in
+   `openspec/changes/add-config-application-yaml/register-entries.md`. Approve (then apply it), or have Frevo
+   match HAPI there.
+2. **`config.placeholder.016-d` records a different stderr on every run** (JVM StackOverflowError trace, cut at
+   1024 frames from wherever the stack overflowed), so `self_test_two_runs_are_identical` fails. Options: mask
+   those frames in the comparison (narrows an oracle: needs approval, CLAUDE.md section 3), or a
+   `docs/known-gaps.md` entry (needs approval).
+3. **F-23: `config.placeholder.017-c`.** Actuator reads `spring.main.cloud-platform` strictly and fails on
+   `${nope}`; proposed owner `add-observability`.
+4. **Timestamps are written in UTC; HAPI uses `TZ`** (task 19 B.2). Fix (may need time-zone data) or a DEV entry.
+5. **`spring.main.*` binding failures** are left to `add-server-skeleton` (task 19 C).
+
+## 2026-12-16 - `add-config-application-yaml` - task 31: tests that contradict the record and cannot pass without being edited
+
+Task 31 fixed `BEAN_ORDER` (config.error.012), the JVM's `ClassCastException` module
+clause and helpful `NullPointerException` text of config.yaml.022, and the strict
+`spring.application.name` read of `ContextIdApplicationContextInitializer`
+(config.error.011-b: `${nope}` fails in the run-failed form with the process id and the
+`[${nope}]` field, after logging and before the refresh; the delta's clause says only that
+the field prints `[${nope}] `, so the clause needs this failure added). `tests/error.rs` and
+`tests/yaml.rs` `a_mapping_inside_a_sequence_needs_text_keys` now pass. Task 31 stays
+unticked: the cases below need a test or oracle edit, which an implementer may not make.
+**Decision needed (oracle-builder, or owner where an oracle is involved).**
+
+1. config.yaml.024-e: the record's `Date.toString()` is `Sat Dec 15 02:59:43 GMT 2001`
+   (the image's JVM finds no zone data, so its default zone is `GMT`). Frevo writes `UTC`,
+   and three existing tests pin `UTC`: `src/java_text.rs` (`date_to_string(0)` and
+   `date_to_string(millis)`), `src/yaml/mod.rs` `values_keep_their_java_types_and_origins`,
+   and the oracle row `src/convert/testdata/spring-conversions-3.5.14.tsv:270`
+   (`Thu Jan 01 00:00:00 UTC 1970`, recorded on a JVM with zone data). Changing
+   `date_to_string` to `GMT` makes `tests/yaml.rs` `explicit_tags` and the binder record
+   test pass and those three fail. Proposed: correct the three to `GMT`, as the record shows.
+2. config.source.034-c: the JDK 21 text is `Range [0, -1) out of bounds for length 4`
+   (`tests/source.rs` follows the record); `src/config_data/resolver.rs`'s unit test
+   `references_for_file` asserts the old `begin 0, end -1, length 4`. Proposed: correct that
+   assertion; the product change is one `format!` in `resolver.rs`.
+3. `src/failure/tests.rs` `every_failing_case_prints_hapis_config_lines` asserts 113 failing
+   cases; the record now has 285. With the count set aside (diagnostic run, reverted), 25
+   differ, none a product defect: the deviation cases (config.args.013, -b, -c, DEV-0037;
+   config.dump.007 family, DEV-0035; config.source.031 family, DEV-0034;
+   config.unknown.009-b, DEV-0036; config.yaml.017 family, DEV-0038), which the test does
+   not exclude; config.error.011, whose `[g]` group field the test's line filter does not
+   recognise; config.source.040-g/-h/-i, JVM refusals whose whole standard error the test
+   compares with the notices only; config.read.010-c/-d (task 32); config.source.034-c
+   (item 2).
+4. `src/convert/tests.rs` `coerce_cases_agree_with_hapi`: `property_type` has no type for
+   the new coerce cases' keys (`hapi.fhir.delete_enabled` first) and panics. `tests/coerce.rs`
+   passes (37 of 37).
+5. `src/config_data/tests.rs`: `every_profile_case_loads_as_hapi_loads_it` excludes only
+   `config.profile.014`, not the DEV-0031 cases -b, -c, -d; `every_source_case_...` excludes
+   only config.source.020/-b, not the DEV-0034 (config.source.031 family) and DEV-0031
+   (config.source.041 family) cases. With those set aside, the rest are the test's model:
+   `fails_as_hapi` has no arm for `ConfigDataFailure::InvalidValue` (config.profile.020,
+   -c, -f, config.source.033-e); `raw()` compares the unresolved value with HAPI's bound
+   one (config.source.040-b, -c: `${loader.path}|${java.class.path}`); `load_case` panics
+   on a JVM refusal (config.source.040-g, -h, -i); config.source.034-c (item 2). The
+   integration tests of those scenarios pass.
+6. `src/startup/tests.rs` and `src/binder/tests.rs` (and the `copy_tree` of
+   `src/config_data/tests.rs` and `src/failure/tests.rs`) copy case files without
+   decoding `%3A` to `:` as `tests/common/mod.rs` does, so config.source.035's
+   `foo%3Abar.yaml` is not found. `src/startup/tests.rs` also grades config.gate.026-c and
+   -d by the probe's exit (0) and not by the record's `application` member, where the real
+   `Application` fails, as `tests/gate.rs` does.
+
+Not task 31's: config.read.009 / .010 (task 32), `self_test_two_runs_are_identical`
+(config.placeholder.016-d, owner decision above).
+Unrecorded, left unchanged: `src/yaml/construct.rs` `class_cast` writes SnakeYAML's node
+`ClassCastException` without the JVM's module clause; no recorded case reaches it.
+
+## 2026-12-16 - `add-config-application-yaml` - oracle-builder: task 31 test items resolved; product changes left for the implementer
+
+The test side of items 1-6 of the task 31 entry above is done. What still fails needs product code
+(an implementer) or is owned elsewhere; no new owner decision.
+
+1. **config.yaml.024-e, GMT.** Ran `TimeZone.getDefault().getID()` and `new Date(0).toString()` in
+   `hapiproject/hapi:v8.12.0-2`'s own JVM (21.0.12.1): with no `TZ` it prints `GMT` and
+   `Thu Jan 01 00:00:00 GMT 1970` (the image has no `/etc/localtime`); with `TZ=UTC`, `UTC`. The
+   `UTC` row of `spring-conversions-3.5.14.tsv` came from the probe's JVM (21.0.13.1, default
+   zone `Etc/UTC`). The record (no `TZ`) is right: the TSV row, `java_text.rs` and `yaml/mod.rs`
+   unit tests now expect `GMT`. **Product change:** `java_text::date_to_string` writes `GMT` for
+   the zone (one literal, `src/java_text.rs` line 154); honouring `TZ` stays item 4 of the owner
+   list above.
+2. **config.source.034-c.** `resolver.rs` `file_references` expects
+   `Range [0, -1) out of bounds for length 4`. **Product change:** the `format!` at
+   `src/config_data/resolver.rs:640`.
+3. `failure::tests::every_failing_case_prints_hapis_config_lines` asserts 285 failing cases and
+   excludes only named lists (21 deviation cases, config.read.010-c/-d for task 32,
+   config.placeholder.016-d for the owner); the line filter reads the `[g]` group field, and a JVM
+   refusal is compared on its whole standard error. Only config.source.034-c (item 2) differs.
+4-6. Coerce, config-data and startup unit tests updated; `%3A` is decoded in the unit copies;
+   config.gate.026-c/-d are graded by the real `Application`. Remaining failures there are
+   config.read.009 / .010-c / .010-d (task 32), config.source.034-c and config.yaml.024-e (items
+   1-2 above).
+
+## 2026-12-16 - `add-config-application-yaml` - implementer: task 31 done; task 32 product change made, three unit-test defects left
+
+Task 31 is ticked: `java_text::date_to_string` writes `GMT` (config.yaml.024-e) and
+`resolver.rs` writes JDK 21's `Range [0, -1) out of bounds for length 4` (config.source.034-c).
+
+Task 32's product change is in `src/startup/mod.rs`: `Run::get` and `Run::contains` no longer keep
+a key's first answer, so each condition reads its key again (config.read.009), and with no version
+configuration class `scheduling_disabled` is not read (config.read.010). `tests/read.rs` passes, 12
+of 12, including `each_condition_re_reads_its_key` and
+`with_every_version_gate_off_custom_bean_packages_and_scheduling_disabled_are_not_read`. Task 32
+stays unticked because three unit tests still fail, and each needs a test edit that an implementer
+may not make. **Decision needed (oracle-builder).**
+
+1. `src/startup/tests.rs` `every_recorded_case_reads_gates_and_fails_as_hapi_does`, config.read.009.
+   `masked` masks only the case's `reads:` paths. It compares `gates` unmasked, although the case
+   lists `gates:cdshooks, gates:mcp-cdshooks` as random. Now that the two gates are drawn
+   independently, the test passes in only 1 run in 4, when the draws happen to match the recorded
+   `cdshooks` false and `mcp-cdshooks` true. Proposed: mask the case's `gates:` paths as well.
+2. The same test, config.read.010-c and -d. Their record is the real `Application` (exit 1,
+   `ApplicationContextException: Unable to start web server`, config.gate.004's failure, which the
+   configuration layer does not own). The test sends any case whose exit is not 0 down its failure
+   branch, so it demands that `start()` fail. `tests/read.rs` and the delta demand the opposite: Frevo
+   starts, every version gate is off, and HAPI's lines are graded as config.oracle.001 grades
+   `application_failures`. Both cannot pass. Proposed: skip these two cases in the startup unit test,
+   as `failure::tests` does, or grade them as `tests/read.rs` does.
+3. `src/binder/tests.rs` `every_recorded_case_binds_as_hapi_binds_it`:
+   - (a) `mask_at` masks only string values, so the random boolean `hapi.fhir.cdshooks.enabled` of
+     config.read.009 is compared unmasked. It fails in half of the runs (HAPI `true`).
+   - (b) When it does match, the final count assertion fails: `(started, failed)` is `(496, 128)`
+     against the stale `(335, 63)` of the 453-case record. This was already false before task 32;
+     the earlier failure on config.read.009 hid it.
+
+   Proposed: mask non-string values at a `random` path, and update the count.
+
+Not covered by the delta (a proposal point to settle): with no version gate, the document's `reads`
+member reports `scheduling_disabled` as `null` and gate `scheduling-disabled` as `false`, because the
+key is not read. No recorded case has a probe document with every version gate off and
+`scheduling_disabled` set, so nothing decides between that and reporting the probe's value.
+
+## 2026-12-18 - `add-config-application-yaml` - owner decisions 1 and 2 of the 2026-12-16 list resolved
+
+The owner approved (2026-12-18, "Sim") (1) the `DEV-0032` extension, applied in `docs/deviations.md`, and (2) the
+known gap `config.placeholder.016-d`, recorded as `GAP-0001` in `docs/known-gaps.md`. Items 3 (F-23 to
+`add-observability`), 4 (timestamps / `TZ`) and 5 (`spring.main.*` to `add-server-skeleton`) remain open.

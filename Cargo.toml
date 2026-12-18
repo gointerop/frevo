@@ -56,6 +56,10 @@ serde_json = { version = "1" }
 
 # Text
 regex = { version = "1.13", default-features = false, features = ["std", "perf", "unicode"] }
+# YAML event parser for frevo-config (ADR 0007, option A): only its event
+# parser and scanner are used, never its YAML 1.2 `Yaml` value type. The
+# default `encoding` feature (encoding_rs) is off; frevo-config decodes bytes.
+yaml-rust2 = { version = "0.13.2", default-features = false }
 
 # Errors / logging
 thiserror = "2"

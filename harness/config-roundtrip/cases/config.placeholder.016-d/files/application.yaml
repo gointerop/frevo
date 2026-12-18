@@ -1,0 +1,5 @@
+spring.config.import: optional:${b}.yaml
+a: x
+---
+spring.config.import: optional:${a}.yaml
+b: y

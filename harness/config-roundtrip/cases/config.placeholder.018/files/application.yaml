@@ -1,0 +1,3 @@
+x: v
+hapi.fhir.custom_content_path: "%${x}"
+hapi.fhir.app_content_path: "\\${x}"

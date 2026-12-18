@@ -1,0 +1,2 @@
+hapi.fhir.customBeanPackages: a.b
+hapi.fhir.custom_bean_packages: c.d

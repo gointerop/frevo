@@ -1,0 +1,1 @@
+--spring.config.import=nested:/app/x.jar/!a.yaml

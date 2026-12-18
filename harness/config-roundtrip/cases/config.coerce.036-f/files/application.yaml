@@ -1,0 +1,1 @@
+spring.elasticsearch.connection-timeout: "-PT-9223372036854775808S"

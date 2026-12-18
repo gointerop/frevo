@@ -1,0 +1,1 @@
+spring.profiles.active: ${random.int(0)}

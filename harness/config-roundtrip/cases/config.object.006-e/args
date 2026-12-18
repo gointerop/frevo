@@ -1,0 +1,2 @@
+--spring.config.location=file:./x.yaml
+--hapi.fhir.fhir_version=R4

@@ -1,0 +1,2 @@
+p: q
+spring.profiles.active: ${p}

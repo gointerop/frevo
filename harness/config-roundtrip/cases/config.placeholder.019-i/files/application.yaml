@@ -1,0 +1,2 @@
+random.x: fixed
+hapi.fhir.server_address: ${random.x}

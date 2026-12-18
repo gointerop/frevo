@@ -1,0 +1,2 @@
+--spring.profiles.active[0]=a
+--spring.profiles.active[1]=-x

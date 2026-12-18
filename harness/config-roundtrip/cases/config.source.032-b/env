@@ -1,0 +1,2 @@
+SPRING_CONFIG_IMPORT=env:EXTRA[.yaml]
+EXTRA=hapi.fhir.default_page_size: 6

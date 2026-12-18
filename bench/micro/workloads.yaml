@@ -1,5 +1,6 @@
 # In-process micro-benchmark workloads (design.md section 8 of
-# openspec/changes/add-fhirpath-and-codegen-r4).
+# openspec/changes/add-fhirpath-and-codegen-r4, and design.md section 9 of
+# openspec/changes/archive/2026-12-18-add-config-application-yaml for the config-* rows).
 #
 # There is no server yet, so these are the leading indicators for the HTTP
 # targets in bench/targets.md: `model-passthrough` for read-by-id, the others
@@ -11,6 +12,7 @@
 #   cargo bench -p frevo-model --bench model_micro   # the model-* rows
 #   cargo bench -p frevo-model --bench path_bytes    # path-eval-compiled, path-extract-patient
 #   cargo bench -p frevo-path  --bench path_micro    # path-compile, path-suite-wallclock
+#   cargo bench -p frevo-config --bench config_micro # config-load-packaged, config-get
 #
 # Each measures its workloads in the release (bench) profile and merges its
 # rows into bench/micro/results.json through bench/micro/record.rs, keeping
@@ -134,6 +136,46 @@ workloads:
       cases that did not run is not the run the budget describes.
     budget: <= 10 s on the reference environment, recorded as median_s
 
+  # The configuration workloads of design.md section 9 in
+  # openspec/changes/archive/2026-12-18-add-config-application-yaml/. Configuration is not on a
+  # read, search or ingest path: it is a startup cost and, afterwards, field
+  # reads.
+  - name: config-load-packaged
+    crate: frevo-config
+    bench: config_micro
+    scenario: config.perf.001
+    fixture: fixtures/config-all-keys.yaml
+    stresses: >
+      One whole configuration start, as frevo-config effective performs it
+      (frevo_config::failure::launch), with the command line
+      --spring.config.additional-location=file:<fixture> and no environment:
+      the packaged application.yaml, the packaged application-cds.yaml and
+      application-elastic.yaml (the fixture activates both profiles), and the
+      120-line fixture read from disk; every properties bean bound, the named
+      reads and the gates evaluated. The fixture's values are the config.key.005
+      corpus case's.
+    budget: median <= 5 ms in the bench profile on the CI runner
+
+  - name: config-get
+    crate: frevo-config
+    bench: config_micro
+    scenario: config.perf.002
+    fixture: fixtures/config-all-keys.yaml, loaded once as config-load-packaged loads it
+    stresses: >
+      Read hapi.fhir.default-page-size from the loaded configuration, frozen
+      as a frevo_config::config::Config and held by an Arc as a consumer holds
+      it, through the typed read path of design.md section 10 (Config::app,
+      then BeanValue::read with the key config::app::DEFAULT_PAGE_SIZE, which
+      is resolved to its slot when the crate is compiled). The bench's global
+      allocator counts every allocation over the measured operations and
+      records the count as allocations. The same read by name
+      (BoundProperties::bean, then BeanValue::get) is recorded beside it as
+      by_name_median_us, not graded.
+    budget: median <= 5 ns, zero allocations
+
+# config.perf.003: neither config row in results.json more than 10% slower
+# than the same row in baseline.json.
+#
 # model.perf.006 and path.perf.006: no row in results.json more than 10%
 # slower than the same row in baseline.json (bench/targets.md, regression
 # policy).

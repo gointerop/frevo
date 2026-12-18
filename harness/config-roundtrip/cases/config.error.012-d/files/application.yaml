@@ -1,0 +1,2 @@
+hapi.fhir.cr.cql.data.profile_mode: Bogus
+hapi.fhir.cr.cql.compiler.verify_only: maybe

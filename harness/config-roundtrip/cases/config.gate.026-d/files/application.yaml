@@ -1,0 +1,2 @@
+hapi.fhir.fhir_version: r-4
+hapi.fhir.custom-bean-packages: "\\${nope}"

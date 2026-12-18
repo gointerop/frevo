@@ -1,0 +1,7 @@
+hapi.fhir.default_page_size: abc
+logging.threshold.console: "OFF"
+logging.charset.console: US-ASCII
+logging.pattern.level: "%p %p"
+logging.pattern.dateformat: "HH:mm"
+logging.pattern.correlation: "[c] "
+logging.level.ca.uhn: debug

@@ -1,0 +1,432 @@
+# Recorded with Spring Boot 3.5.14's Binder (spring-boot, spring-core 6.2.19 and the HAPI classes from
+# hapiproject/hapi:v8.12.0-2 main.war WEB-INF/lib and WEB-INF/classes) on OpenJDK 21.0.13.1, by
+# ConvProbe.java in this directory: new Binder(new MapConfigurationPropertySource({x: value})).bind("x",
+# Bindable.of(type)). Columns: type, the value's Java class (string, int, long, bigint, double, bool,
+# bytes, emptylist, emptymap, date), the value (\uXXXX, \n, \t and \\ escapes), and the outcome:
+# ok and the bound value, unbound, or fail with BindFailureAnalyzer's reason and the valid values.
+# The date row is the one exception: it was recorded on a JVM whose default zone was Etc/UTC, so it
+# printed UTC. hapiproject/hapi:v8.12.0-2's JVM has no TZ and no /etc/localtime, so its default zone is
+# GMT (TimeZone.getDefault().getID() run in the image prints GMT; config.yaml.024-e records GMT). The
+# row holds the image's text, GMT (tasks/blockers.md, task 31 item 1).
+java.lang.Boolean	string	true	ok\tBoolean:true
+java.lang.Boolean	string	false	ok\tBoolean:false
+java.lang.Boolean	string	yes	ok\tBoolean:true
+java.lang.Boolean	string	no	ok\tBoolean:false
+java.lang.Boolean	string	on	ok\tBoolean:true
+java.lang.Boolean	string	off	ok\tBoolean:false
+java.lang.Boolean	string	1	ok\tBoolean:true
+java.lang.Boolean	string	0	ok\tBoolean:false
+java.lang.Boolean	string	TRUE	ok\tBoolean:true
+java.lang.Boolean	string	Yes	ok\tBoolean:true
+java.lang.Boolean	string	 true 	ok\tBoolean:true
+java.lang.Boolean	string	true\t	ok\tBoolean:true
+java.lang.Boolean	string	\u00a0true	fail\tfailed to convert java.lang.String to java.lang.Boolean (caused by java.lang.IllegalArgumentException: Invalid boolean value '\u00a0true')\t
+java.lang.Boolean	string	Y	fail\tfailed to convert java.lang.String to java.lang.Boolean (caused by java.lang.IllegalArgumentException: Invalid boolean value 'Y')\t
+java.lang.Boolean	string	2	fail\tfailed to convert java.lang.String to java.lang.Boolean (caused by java.lang.IllegalArgumentException: Invalid boolean value '2')\t
+java.lang.Boolean	string		unbound
+java.lang.Boolean	string	  	unbound
+java.lang.Boolean	string	t	fail\tfailed to convert java.lang.String to java.lang.Boolean (caused by java.lang.IllegalArgumentException: Invalid boolean value 't')\t
+java.lang.Boolean	string	\u0130	fail\tfailed to convert java.lang.String to java.lang.Boolean (caused by java.lang.IllegalArgumentException: Invalid boolean value '\u0130')\t
+java.lang.Boolean	int	1	fail\torg.springframework.core.convert.ConverterNotFoundException: No converter found capable of converting from type [java.lang.Integer] to type [java.lang.Boolean]\t
+java.lang.Boolean	int	0	fail\torg.springframework.core.convert.ConverterNotFoundException: No converter found capable of converting from type [java.lang.Integer] to type [java.lang.Boolean]\t
+java.lang.Boolean	long	1	fail\torg.springframework.core.convert.ConverterNotFoundException: No converter found capable of converting from type [java.lang.Long] to type [java.lang.Boolean]\t
+java.lang.Boolean	double	1.0	fail\torg.springframework.core.convert.ConverterNotFoundException: No converter found capable of converting from type [java.lang.Double] to type [java.lang.Boolean]\t
+java.lang.Boolean	bool	true	ok\tBoolean:true
+java.lang.Boolean	bool	false	ok\tBoolean:false
+java.lang.Boolean	bigint	1	fail\torg.springframework.core.convert.ConverterNotFoundException: No converter found capable of converting from type [java.math.BigInteger] to type [java.lang.Boolean]\t
+java.lang.Boolean	bytes	1	fail\torg.springframework.core.convert.ConverterNotFoundException: No converter found capable of converting from type [byte[]] to type [java.lang.Boolean]\t
+java.lang.Boolean	emptylist		unbound
+java.lang.Boolean	emptymap		fail\torg.springframework.core.convert.ConverterNotFoundException: No converter found capable of converting from type [java.util.LinkedHashMap<?, ?>] to type [java.lang.Boolean]\t
+java.lang.Boolean	date	0	fail\torg.springframework.core.convert.ConverterNotFoundException: No converter found capable of converting from type [java.util.Date] to type [java.lang.Boolean]\t
+boolean	string	true	ok\tBoolean:true
+boolean	string	false	ok\tBoolean:false
+boolean	string	yes	ok\tBoolean:true
+boolean	string	no	ok\tBoolean:false
+boolean	string	on	ok\tBoolean:true
+boolean	string	off	ok\tBoolean:false
+boolean	string	1	ok\tBoolean:true
+boolean	string	0	ok\tBoolean:false
+boolean	string	TRUE	ok\tBoolean:true
+boolean	string	Yes	ok\tBoolean:true
+boolean	string	 true 	ok\tBoolean:true
+boolean	string	true\t	ok\tBoolean:true
+boolean	string	\u00a0true	fail\tfailed to convert java.lang.String to boolean (caused by java.lang.IllegalArgumentException: Invalid boolean value '\u00a0true')\t
+boolean	string	Y	fail\tfailed to convert java.lang.String to boolean (caused by java.lang.IllegalArgumentException: Invalid boolean value 'Y')\t
+boolean	string	2	fail\tfailed to convert java.lang.String to boolean (caused by java.lang.IllegalArgumentException: Invalid boolean value '2')\t
+boolean	string		fail\tfailed to convert java.lang.String to boolean (caused by java.lang.IllegalArgumentException: A null value cannot be assigned to a primitive type)\t
+boolean	string	  	fail\tfailed to convert java.lang.String to boolean (caused by java.lang.IllegalArgumentException: A null value cannot be assigned to a primitive type)\t
+boolean	string	t	fail\tfailed to convert java.lang.String to boolean (caused by java.lang.IllegalArgumentException: Invalid boolean value 't')\t
+boolean	string	\u0130	fail\tfailed to convert java.lang.String to boolean (caused by java.lang.IllegalArgumentException: Invalid boolean value '\u0130')\t
+boolean	int	1	fail\torg.springframework.core.convert.ConverterNotFoundException: No converter found capable of converting from type [java.lang.Integer] to type [boolean]\t
+boolean	int	0	fail\torg.springframework.core.convert.ConverterNotFoundException: No converter found capable of converting from type [java.lang.Integer] to type [boolean]\t
+boolean	long	1	fail\torg.springframework.core.convert.ConverterNotFoundException: No converter found capable of converting from type [java.lang.Long] to type [boolean]\t
+boolean	double	1.0	fail\torg.springframework.core.convert.ConverterNotFoundException: No converter found capable of converting from type [java.lang.Double] to type [boolean]\t
+boolean	bool	true	ok\tBoolean:true
+boolean	bool	false	ok\tBoolean:false
+boolean	bigint	1	fail\torg.springframework.core.convert.ConverterNotFoundException: No converter found capable of converting from type [java.math.BigInteger] to type [boolean]\t
+boolean	bytes	1	fail\torg.springframework.core.convert.ConverterNotFoundException: No converter found capable of converting from type [byte[]] to type [boolean]\t
+boolean	emptylist		fail\tfailed to convert java.util.ArrayList<?> to boolean (caused by java.lang.IllegalArgumentException: A null value cannot be assigned to a primitive type)\t
+boolean	emptymap		fail\torg.springframework.core.convert.ConverterNotFoundException: No converter found capable of converting from type [java.util.LinkedHashMap<?, ?>] to type [boolean]\t
+boolean	date	0	fail\torg.springframework.core.convert.ConverterNotFoundException: No converter found capable of converting from type [java.util.Date] to type [boolean]\t
+java.lang.Integer	string	5	ok\tInteger:5
+java.lang.Integer	string	+5	ok\tInteger:5
+java.lang.Integer	string	 5 	ok\tInteger:5
+java.lang.Integer	string	5 0	ok\tInteger:50
+java.lang.Integer	string	0x10	ok\tInteger:16
+java.lang.Integer	string	#10	ok\tInteger:16
+java.lang.Integer	string	-0x10	ok\tInteger:-16
+java.lang.Integer	string	010	ok\tInteger:10
+java.lang.Integer	string	-010	ok\tInteger:-10
+java.lang.Integer	string	1_000	fail\tfailed to convert java.lang.String to java.lang.Integer (caused by java.lang.NumberFormatException: For input string: "1_000")\t
+java.lang.Integer	string	5.0	fail\tfailed to convert java.lang.String to java.lang.Integer (caused by java.lang.NumberFormatException: For input string: "5.0")\t
+java.lang.Integer	string		unbound
+java.lang.Integer	string	  	fail\tfailed to convert java.lang.String to java.lang.Integer (caused by java.lang.NumberFormatException: For input string: "")\t
+java.lang.Integer	string	+	fail\tfailed to convert java.lang.String to java.lang.Integer (caused by java.lang.NumberFormatException: For input string: "+")\t
+java.lang.Integer	string	-	fail\tfailed to convert java.lang.String to java.lang.Integer (caused by java.lang.NumberFormatException: For input string: "-")\t
+java.lang.Integer	string	0x	fail\tfailed to convert java.lang.String to java.lang.Integer (caused by java.lang.NumberFormatException: For input string: "" under radix 16)\t
+java.lang.Integer	string	-0x	fail\tfailed to convert java.lang.String to java.lang.Integer (caused by java.lang.NumberFormatException: For input string: "-" under radix 16)\t
+java.lang.Integer	string	#	fail\tfailed to convert java.lang.String to java.lang.Integer (caused by java.lang.NumberFormatException: For input string: "" under radix 16)\t
+java.lang.Integer	string	0x-5	fail\tfailed to convert java.lang.String to java.lang.Integer (caused by java.lang.NumberFormatException: Sign character in wrong position)\t
+java.lang.Integer	string	0x+5	fail\tfailed to convert java.lang.String to java.lang.Integer (caused by java.lang.NumberFormatException: Sign character in wrong position)\t
+java.lang.Integer	string	+0x10	fail\tfailed to convert java.lang.String to java.lang.Integer (caused by java.lang.NumberFormatException: For input string: "+0x10")\t
+java.lang.Integer	string	-#10	ok\tInteger:-16
+java.lang.Integer	string	2147483647	ok\tInteger:2147483647
+java.lang.Integer	string	2147483648	fail\tfailed to convert java.lang.String to java.lang.Integer (caused by java.lang.NumberFormatException: For input string: "2147483648")\t
+java.lang.Integer	string	-2147483648	ok\tInteger:-2147483648
+java.lang.Integer	string	-2147483649	fail\tfailed to convert java.lang.String to java.lang.Integer (caused by java.lang.NumberFormatException: For input string: "-2147483649")\t
+java.lang.Integer	string	0x7fffffff	ok\tInteger:2147483647
+java.lang.Integer	string	0x80000000	fail\tfailed to convert java.lang.String to java.lang.Integer (caused by java.lang.NumberFormatException: For input string: "80000000" under radix 16)\t
+java.lang.Integer	string	-0x80000000	ok\tInteger:-2147483648
+java.lang.Integer	string	-0x80000001	fail\tfailed to convert java.lang.String to java.lang.Integer (caused by java.lang.NumberFormatException: For input string: "-80000001" under radix 16)\t
+java.lang.Integer	string	0X1f	ok\tInteger:31
+java.lang.Integer	string	0xZZ	fail\tfailed to convert java.lang.String to java.lang.Integer (caused by java.lang.NumberFormatException: For input string: "ZZ" under radix 16)\t
+java.lang.Integer	string	\u0665	ok\tInteger:5
+java.lang.Integer	string	\uff15	ok\tInteger:5
+java.lang.Integer	string	\u0665\u0660	ok\tInteger:50
+java.lang.Integer	string	0x\uff21	ok\tInteger:10
+java.lang.Integer	string	abc	fail\tfailed to convert java.lang.String to java.lang.Integer (caused by java.lang.NumberFormatException: For input string: "abc")\t
+java.lang.Integer	string	1e3	fail\tfailed to convert java.lang.String to java.lang.Integer (caused by java.lang.NumberFormatException: For input string: "1e3")\t
+java.lang.Integer	string	\u00a05	fail\tfailed to convert java.lang.String to java.lang.Integer (caused by java.lang.NumberFormatException: For input string: "\u00a05")\t
+java.lang.Integer	string	\u20035	ok\tInteger:5
+java.lang.Integer	string	5\u2007	fail\tfailed to convert java.lang.String to java.lang.Integer (caused by java.lang.NumberFormatException: For input string: "5\u2007")\t
+java.lang.Integer	string	--5	fail\tfailed to convert java.lang.String to java.lang.Integer (caused by java.lang.NumberFormatException: For input string: "--5")\t
+java.lang.Integer	string	++5	fail\tfailed to convert java.lang.String to java.lang.Integer (caused by java.lang.NumberFormatException: For input string: "++5")\t
+java.lang.Integer	string	- 5	ok\tInteger:-5
+java.lang.Integer	string	0-5	fail\tfailed to convert java.lang.String to java.lang.Integer (caused by java.lang.NumberFormatException: For input string: "0-5")\t
+java.lang.Integer	int	7	ok\tInteger:7
+java.lang.Integer	int	-7	ok\tInteger:-7
+java.lang.Integer	long	99999999999	fail\tfailed to convert java.lang.Long to java.lang.Integer (caused by java.lang.IllegalArgumentException: Could not convert number [99999999999] of type [java.lang.Long] to target class [java.lang.Integer]: overflow)\t
+java.lang.Integer	long	-5	ok\tInteger:-5
+java.lang.Integer	long	2147483648	fail\tfailed to convert java.lang.Long to java.lang.Integer (caused by java.lang.IllegalArgumentException: Could not convert number [2147483648] of type [java.lang.Long] to target class [java.lang.Integer]: overflow)\t
+java.lang.Integer	double	5.7	ok\tInteger:5
+java.lang.Integer	double	-5.7	ok\tInteger:-5
+java.lang.Integer	double	1000.0	ok\tInteger:1000
+java.lang.Integer	double	Infinity	fail\tfailed to convert java.lang.Double to java.lang.Integer (caused by java.lang.IllegalArgumentException: Could not convert number [Infinity] of type [java.lang.Double] to target class [java.lang.Integer]: overflow)\t
+java.lang.Integer	double	-Infinity	fail\tfailed to convert java.lang.Double to java.lang.Integer (caused by java.lang.IllegalArgumentException: Could not convert number [-Infinity] of type [java.lang.Double] to target class [java.lang.Integer]: overflow)\t
+java.lang.Integer	double	NaN	ok\tInteger:0
+java.lang.Integer	double	1.0E10	fail\tfailed to convert java.lang.Double to java.lang.Integer (caused by java.lang.IllegalArgumentException: Could not convert number [1.0E10] of type [java.lang.Double] to target class [java.lang.Integer]: overflow)\t
+java.lang.Integer	double	2.147483647E9	ok\tInteger:2147483647
+java.lang.Integer	double	2.147483648E9	fail\tfailed to convert java.lang.Double to java.lang.Integer (caused by java.lang.IllegalArgumentException: Could not convert number [2.147483648E9] of type [java.lang.Double] to target class [java.lang.Integer]: overflow)\t
+java.lang.Integer	bigint	12	ok\tInteger:12
+java.lang.Integer	bigint	9223372036854775808	fail\tfailed to convert java.math.BigInteger to java.lang.Integer (caused by java.lang.IllegalArgumentException: Could not convert number [9223372036854775808] of type [java.math.BigInteger] to target class [java.lang.Integer]: overflow)\t
+java.lang.Integer	bigint	99999999999999999999	fail\tfailed to convert java.math.BigInteger to java.lang.Integer (caused by java.lang.IllegalArgumentException: Could not convert number [99999999999999999999] of type [java.math.BigInteger] to target class [java.lang.Integer]: overflow)\t
+java.lang.Integer	bigint	2147483648	fail\tfailed to convert java.math.BigInteger to java.lang.Integer (caused by java.lang.IllegalArgumentException: Could not convert number [2147483648] of type [java.math.BigInteger] to target class [java.lang.Integer]: overflow)\t
+java.lang.Integer	bool	true	fail\torg.springframework.core.convert.ConverterNotFoundException: No converter found capable of converting from type [java.lang.Boolean] to type [java.lang.Integer]\t
+java.lang.Integer	bytes	7,8	ok\tInteger:7
+java.lang.Integer	bytes		unbound
+java.lang.Integer	emptylist		unbound
+java.lang.Integer	emptymap		fail\torg.springframework.core.convert.ConverterNotFoundException: No converter found capable of converting from type [java.util.LinkedHashMap<?, ?>] to type [java.lang.Integer]\t
+java.lang.Integer	date	5	fail\torg.springframework.core.convert.ConverterNotFoundException: No converter found capable of converting from type [java.util.Date] to type [java.lang.Integer]\t
+int	string	5	ok\tInteger:5
+int	string	+5	ok\tInteger:5
+int	string	 5 	ok\tInteger:5
+int	string	5 0	ok\tInteger:50
+int	string	0x10	ok\tInteger:16
+int	string	#10	ok\tInteger:16
+int	string	-0x10	ok\tInteger:-16
+int	string	010	ok\tInteger:10
+int	string	-010	ok\tInteger:-10
+int	string	1_000	fail\tfailed to convert java.lang.String to int (caused by java.lang.NumberFormatException: For input string: "1_000")\t
+int	string	5.0	fail\tfailed to convert java.lang.String to int (caused by java.lang.NumberFormatException: For input string: "5.0")\t
+int	string		fail\tfailed to convert java.lang.String to int (caused by java.lang.IllegalArgumentException: A null value cannot be assigned to a primitive type)\t
+int	string	  	fail\tfailed to convert java.lang.String to int (caused by java.lang.NumberFormatException: For input string: "")\t
+int	string	+	fail\tfailed to convert java.lang.String to int (caused by java.lang.NumberFormatException: For input string: "+")\t
+int	string	-	fail\tfailed to convert java.lang.String to int (caused by java.lang.NumberFormatException: For input string: "-")\t
+int	string	0x	fail\tfailed to convert java.lang.String to int (caused by java.lang.NumberFormatException: For input string: "" under radix 16)\t
+int	string	-0x	fail\tfailed to convert java.lang.String to int (caused by java.lang.NumberFormatException: For input string: "-" under radix 16)\t
+int	string	#	fail\tfailed to convert java.lang.String to int (caused by java.lang.NumberFormatException: For input string: "" under radix 16)\t
+int	string	0x-5	fail\tfailed to convert java.lang.String to int (caused by java.lang.NumberFormatException: Sign character in wrong position)\t
+int	string	0x+5	fail\tfailed to convert java.lang.String to int (caused by java.lang.NumberFormatException: Sign character in wrong position)\t
+int	string	+0x10	fail\tfailed to convert java.lang.String to int (caused by java.lang.NumberFormatException: For input string: "+0x10")\t
+int	string	-#10	ok\tInteger:-16
+int	string	2147483647	ok\tInteger:2147483647
+int	string	2147483648	fail\tfailed to convert java.lang.String to int (caused by java.lang.NumberFormatException: For input string: "2147483648")\t
+int	string	-2147483648	ok\tInteger:-2147483648
+int	string	-2147483649	fail\tfailed to convert java.lang.String to int (caused by java.lang.NumberFormatException: For input string: "-2147483649")\t
+int	string	0x7fffffff	ok\tInteger:2147483647
+int	string	0x80000000	fail\tfailed to convert java.lang.String to int (caused by java.lang.NumberFormatException: For input string: "80000000" under radix 16)\t
+int	string	-0x80000000	ok\tInteger:-2147483648
+int	string	-0x80000001	fail\tfailed to convert java.lang.String to int (caused by java.lang.NumberFormatException: For input string: "-80000001" under radix 16)\t
+int	string	0X1f	ok\tInteger:31
+int	string	0xZZ	fail\tfailed to convert java.lang.String to int (caused by java.lang.NumberFormatException: For input string: "ZZ" under radix 16)\t
+int	string	\u0665	ok\tInteger:5
+int	string	\uff15	ok\tInteger:5
+int	string	\u0665\u0660	ok\tInteger:50
+int	string	0x\uff21	ok\tInteger:10
+int	string	abc	fail\tfailed to convert java.lang.String to int (caused by java.lang.NumberFormatException: For input string: "abc")\t
+int	string	1e3	fail\tfailed to convert java.lang.String to int (caused by java.lang.NumberFormatException: For input string: "1e3")\t
+int	string	\u00a05	fail\tfailed to convert java.lang.String to int (caused by java.lang.NumberFormatException: For input string: "\u00a05")\t
+int	string	\u20035	ok\tInteger:5
+int	string	5\u2007	fail\tfailed to convert java.lang.String to int (caused by java.lang.NumberFormatException: For input string: "5\u2007")\t
+int	string	--5	fail\tfailed to convert java.lang.String to int (caused by java.lang.NumberFormatException: For input string: "--5")\t
+int	string	++5	fail\tfailed to convert java.lang.String to int (caused by java.lang.NumberFormatException: For input string: "++5")\t
+int	string	- 5	ok\tInteger:-5
+int	string	0-5	fail\tfailed to convert java.lang.String to int (caused by java.lang.NumberFormatException: For input string: "0-5")\t
+int	int	7	ok\tInteger:7
+int	int	-7	ok\tInteger:-7
+int	long	99999999999	fail\tfailed to convert java.lang.Long to int (caused by java.lang.IllegalArgumentException: Could not convert number [99999999999] of type [java.lang.Long] to target class [java.lang.Integer]: overflow)\t
+int	long	-5	ok\tInteger:-5
+int	long	2147483648	fail\tfailed to convert java.lang.Long to int (caused by java.lang.IllegalArgumentException: Could not convert number [2147483648] of type [java.lang.Long] to target class [java.lang.Integer]: overflow)\t
+int	double	5.7	ok\tInteger:5
+int	double	-5.7	ok\tInteger:-5
+int	double	1000.0	ok\tInteger:1000
+int	double	Infinity	fail\tfailed to convert java.lang.Double to int (caused by java.lang.IllegalArgumentException: Could not convert number [Infinity] of type [java.lang.Double] to target class [java.lang.Integer]: overflow)\t
+int	double	-Infinity	fail\tfailed to convert java.lang.Double to int (caused by java.lang.IllegalArgumentException: Could not convert number [-Infinity] of type [java.lang.Double] to target class [java.lang.Integer]: overflow)\t
+int	double	NaN	ok\tInteger:0
+int	double	1.0E10	fail\tfailed to convert java.lang.Double to int (caused by java.lang.IllegalArgumentException: Could not convert number [1.0E10] of type [java.lang.Double] to target class [java.lang.Integer]: overflow)\t
+int	double	2.147483647E9	ok\tInteger:2147483647
+int	double	2.147483648E9	fail\tfailed to convert java.lang.Double to int (caused by java.lang.IllegalArgumentException: Could not convert number [2.147483648E9] of type [java.lang.Double] to target class [java.lang.Integer]: overflow)\t
+int	bigint	12	ok\tInteger:12
+int	bigint	9223372036854775808	fail\tfailed to convert java.math.BigInteger to int (caused by java.lang.IllegalArgumentException: Could not convert number [9223372036854775808] of type [java.math.BigInteger] to target class [java.lang.Integer]: overflow)\t
+int	bigint	99999999999999999999	fail\tfailed to convert java.math.BigInteger to int (caused by java.lang.IllegalArgumentException: Could not convert number [99999999999999999999] of type [java.math.BigInteger] to target class [java.lang.Integer]: overflow)\t
+int	bigint	2147483648	fail\tfailed to convert java.math.BigInteger to int (caused by java.lang.IllegalArgumentException: Could not convert number [2147483648] of type [java.math.BigInteger] to target class [java.lang.Integer]: overflow)\t
+int	bool	true	fail\torg.springframework.core.convert.ConverterNotFoundException: No converter found capable of converting from type [java.lang.Boolean] to type [int]\t
+int	bytes	7,8	ok\tInteger:7
+int	bytes		fail\tfailed to convert byte[] to int (caused by java.lang.IllegalArgumentException: A null value cannot be assigned to a primitive type)\t
+int	emptylist		fail\tfailed to convert java.util.ArrayList<?> to int (caused by java.lang.IllegalArgumentException: A null value cannot be assigned to a primitive type)\t
+int	emptymap		fail\torg.springframework.core.convert.ConverterNotFoundException: No converter found capable of converting from type [java.util.LinkedHashMap<?, ?>] to type [int]\t
+int	date	5	fail\torg.springframework.core.convert.ConverterNotFoundException: No converter found capable of converting from type [java.util.Date] to type [int]\t
+java.lang.Long	string	9223372036854775807	ok\tLong:9223372036854775807
+java.lang.Long	string	9223372036854775808	fail\tfailed to convert java.lang.String to java.lang.Long (caused by java.lang.NumberFormatException: For input string: "9223372036854775808")\t
+java.lang.Long	string	-9223372036854775808	ok\tLong:-9223372036854775808
+java.lang.Long	string	0x7fffffffffffffff	ok\tLong:9223372036854775807
+java.lang.Long	string	0x8000000000000000	fail\tfailed to convert java.lang.String to java.lang.Long (caused by java.lang.NumberFormatException: For input string: "8000000000000000" under radix 16)\t
+java.lang.Long	string	-0x8000000000000000	ok\tLong:-9223372036854775808
+java.lang.Long	string	#ff	ok\tLong:255
+java.lang.Long	string	010	ok\tLong:10
+java.lang.Long	string	5_0	fail\tfailed to convert java.lang.String to java.lang.Long (caused by java.lang.NumberFormatException: For input string: "5_0")\t
+java.lang.Long	string		unbound
+java.lang.Long	string		unbound
+java.lang.Long	string	5	ok\tLong:5
+java.lang.Long	string	 5 	ok\tLong:5
+java.lang.Long	int	7	ok\tLong:7
+java.lang.Long	long	99999999999	ok\tLong:99999999999
+java.lang.Long	double	1.0E30	ok\tLong:9223372036854775807
+java.lang.Long	double	-1.0E30	ok\tLong:-9223372036854775808
+java.lang.Long	double	NaN	ok\tLong:0
+java.lang.Long	double	5.9	ok\tLong:5
+java.lang.Long	bigint	9223372036854775808	fail\tfailed to convert java.math.BigInteger to java.lang.Long (caused by java.lang.IllegalArgumentException: Could not convert number [9223372036854775808] of type [java.math.BigInteger] to target class [java.lang.Long]: overflow)\t
+java.lang.Long	bigint	-9223372036854775809	fail\tfailed to convert java.math.BigInteger to java.lang.Long (caused by java.lang.IllegalArgumentException: Could not convert number [-9223372036854775809] of type [java.math.BigInteger] to target class [java.lang.Long]: overflow)\t
+java.lang.Long	bigint	-9223372036854775808	ok\tLong:-9223372036854775808
+java.lang.Long	bool	false	fail\torg.springframework.core.convert.ConverterNotFoundException: No converter found capable of converting from type [java.lang.Boolean] to type [java.lang.Long]\t
+java.lang.Long	date	12345	ok\tLong:12345
+long	string	9223372036854775807	ok\tLong:9223372036854775807
+long	string	9223372036854775808	fail\tfailed to convert java.lang.String to long (caused by java.lang.NumberFormatException: For input string: "9223372036854775808")\t
+long	string	-9223372036854775808	ok\tLong:-9223372036854775808
+long	string	0x7fffffffffffffff	ok\tLong:9223372036854775807
+long	string	0x8000000000000000	fail\tfailed to convert java.lang.String to long (caused by java.lang.NumberFormatException: For input string: "8000000000000000" under radix 16)\t
+long	string	-0x8000000000000000	ok\tLong:-9223372036854775808
+long	string	#ff	ok\tLong:255
+long	string	010	ok\tLong:10
+long	string	5_0	fail\tfailed to convert java.lang.String to long (caused by java.lang.NumberFormatException: For input string: "5_0")\t
+long	string		fail\tfailed to convert java.lang.String to long (caused by java.lang.IllegalArgumentException: A null value cannot be assigned to a primitive type)\t
+long	string		fail\tfailed to convert java.lang.String to long (caused by java.lang.IllegalArgumentException: A null value cannot be assigned to a primitive type)\t
+long	string	5	ok\tLong:5
+long	string	 5 	ok\tLong:5
+long	int	7	ok\tLong:7
+long	long	99999999999	ok\tLong:99999999999
+long	double	1.0E30	ok\tLong:9223372036854775807
+long	double	-1.0E30	ok\tLong:-9223372036854775808
+long	double	NaN	ok\tLong:0
+long	double	5.9	ok\tLong:5
+long	bigint	9223372036854775808	fail\tfailed to convert java.math.BigInteger to long (caused by java.lang.IllegalArgumentException: Could not convert number [9223372036854775808] of type [java.math.BigInteger] to target class [java.lang.Long]: overflow)\t
+long	bigint	-9223372036854775809	fail\tfailed to convert java.math.BigInteger to long (caused by java.lang.IllegalArgumentException: Could not convert number [-9223372036854775809] of type [java.math.BigInteger] to target class [java.lang.Long]: overflow)\t
+long	bigint	-9223372036854775808	ok\tLong:-9223372036854775808
+long	bool	false	fail\torg.springframework.core.convert.ConverterNotFoundException: No converter found capable of converting from type [java.lang.Boolean] to type [long]\t
+long	date	12345	ok\tLong:12345
+java.lang.String	string	abc	ok\tString:abc
+java.lang.String	string	 x 	ok\tString: x 
+java.lang.String	string		ok\tString:
+java.lang.String	int	8	ok\tString:8
+java.lang.String	long	99999999999	ok\tString:99999999999
+java.lang.String	double	1.1	ok\tString:1.1
+java.lang.String	double	1000.0	ok\tString:1000.0
+java.lang.String	double	1.0E7	ok\tString:1.0E7
+java.lang.String	double	0.001	ok\tString:0.001
+java.lang.String	double	1.0E-4	ok\tString:1.0E-4
+java.lang.String	bool	true	ok\tString:true
+java.lang.String	bigint	123456789012345678901234	ok\tString:123456789012345678901234
+java.lang.String	bytes	65,66	ok\tString:65,66
+java.lang.String	bytes		ok\tString:
+java.lang.String	bytes	-1	ok\tString:-1
+java.lang.String	emptylist		ok\tString:
+java.lang.String	emptymap		fail\torg.springframework.core.convert.ConverterNotFoundException: No converter found capable of converting from type [java.util.LinkedHashMap<?, ?>] to type [java.lang.String]\t
+java.lang.String	date	0	ok\tString:Thu Jan 01 00:00:00 GMT 1970
+ca.uhn.fhir.context.FhirVersionEnum	string	R4	ok\tR4
+ca.uhn.fhir.context.FhirVersionEnum	string	r4	ok\tR4
+ca.uhn.fhir.context.FhirVersionEnum	string	r-4	ok\tR4
+ca.uhn.fhir.context.FhirVersionEnum	string	Dstu3	ok\tDSTU3
+ca.uhn.fhir.context.FhirVersionEnum	string	 R5 	ok\tR5
+ca.uhn.fhir.context.FhirVersionEnum	string	R4B	ok\tR4B
+ca.uhn.fhir.context.FhirVersionEnum	string	DSTU2_HL7ORG	ok\tDSTU2_HL7ORG
+ca.uhn.fhir.context.FhirVersionEnum	string	dstu2hl7org	ok\tDSTU2_HL7ORG
+ca.uhn.fhir.context.FhirVersionEnum	string	dstu2_1	ok\tDSTU2_1
+ca.uhn.fhir.context.FhirVersionEnum	string	DSTU2-1	ok\tDSTU2_1
+ca.uhn.fhir.context.FhirVersionEnum	string	4.0.1	fail\tfailed to convert java.lang.String to ca.uhn.fhir.context.FhirVersionEnum (caused by java.lang.IllegalArgumentException: No enum constant ca.uhn.fhir.context.FhirVersionEnum.4.0.1)\tDSTU2,DSTU2_1,DSTU2_HL7ORG,DSTU3,R4,R4B,R5
+ca.uhn.fhir.context.FhirVersionEnum	string	STU3	fail\tfailed to convert java.lang.String to ca.uhn.fhir.context.FhirVersionEnum (caused by java.lang.IllegalArgumentException: No enum constant ca.uhn.fhir.context.FhirVersionEnum.STU3)\tDSTU2,DSTU2_1,DSTU2_HL7ORG,DSTU3,R4,R4B,R5
+ca.uhn.fhir.context.FhirVersionEnum	string		unbound
+ca.uhn.fhir.context.FhirVersionEnum	string	  	unbound
+ca.uhn.fhir.context.FhirVersionEnum	string	true	fail\tfailed to convert java.lang.String to ca.uhn.fhir.context.FhirVersionEnum (caused by java.lang.IllegalArgumentException: No enum constant ca.uhn.fhir.context.FhirVersionEnum.true)\tDSTU2,DSTU2_1,DSTU2_HL7ORG,DSTU3,R4,R4B,R5
+ca.uhn.fhir.context.FhirVersionEnum	string	on	fail\tfailed to convert java.lang.String to ca.uhn.fhir.context.FhirVersionEnum (caused by java.lang.IllegalArgumentException: No enum constant ca.uhn.fhir.context.FhirVersionEnum.on)\tDSTU2,DSTU2_1,DSTU2_HL7ORG,DSTU3,R4,R4B,R5
+ca.uhn.fhir.context.FhirVersionEnum	string	off	fail\tfailed to convert java.lang.String to ca.uhn.fhir.context.FhirVersionEnum (caused by java.lang.IllegalArgumentException: No enum constant ca.uhn.fhir.context.FhirVersionEnum.off)\tDSTU2,DSTU2_1,DSTU2_HL7ORG,DSTU3,R4,R4B,R5
+ca.uhn.fhir.context.FhirVersionEnum	string	r\u0664	fail\tfailed to convert java.lang.String to ca.uhn.fhir.context.FhirVersionEnum (caused by java.lang.IllegalArgumentException: No enum constant ca.uhn.fhir.context.FhirVersionEnum.r\u0664)\tDSTU2,DSTU2_1,DSTU2_HL7ORG,DSTU3,R4,R4B,R5
+ca.uhn.fhir.context.FhirVersionEnum	string	R\uff14	fail\tfailed to convert java.lang.String to ca.uhn.fhir.context.FhirVersionEnum (caused by java.lang.IllegalArgumentException: No enum constant ca.uhn.fhir.context.FhirVersionEnum.R\uff14)\tDSTU2,DSTU2_1,DSTU2_HL7ORG,DSTU3,R4,R4B,R5
+ca.uhn.fhir.context.FhirVersionEnum	string	\u0130	fail\tfailed to convert java.lang.String to ca.uhn.fhir.context.FhirVersionEnum (caused by java.lang.IllegalArgumentException: No enum constant ca.uhn.fhir.context.FhirVersionEnum.\u0130)\tDSTU2,DSTU2_1,DSTU2_HL7ORG,DSTU3,R4,R4B,R5
+ca.uhn.fhir.context.FhirVersionEnum	int	6	ok\tR5
+ca.uhn.fhir.context.FhirVersionEnum	int	0	ok\tDSTU2
+ca.uhn.fhir.context.FhirVersionEnum	int	7	fail\tfailed to convert java.lang.Integer to ca.uhn.fhir.context.FhirVersionEnum (caused by java.lang.ArrayIndexOutOfBoundsException: Index 7 out of bounds for length 7)\tDSTU2,DSTU2_1,DSTU2_HL7ORG,DSTU3,R4,R4B,R5
+ca.uhn.fhir.context.FhirVersionEnum	int	-1	fail\tfailed to convert java.lang.Integer to ca.uhn.fhir.context.FhirVersionEnum (caused by java.lang.ArrayIndexOutOfBoundsException: Index -1 out of bounds for length 7)\tDSTU2,DSTU2_1,DSTU2_HL7ORG,DSTU3,R4,R4B,R5
+ca.uhn.fhir.context.FhirVersionEnum	long	1	fail\torg.springframework.core.convert.ConverterNotFoundException: No converter found capable of converting from type [java.lang.Long] to type [ca.uhn.fhir.context.FhirVersionEnum]\t
+ca.uhn.fhir.context.FhirVersionEnum	double	1.0	fail\torg.springframework.core.convert.ConverterNotFoundException: No converter found capable of converting from type [java.lang.Double] to type [ca.uhn.fhir.context.FhirVersionEnum]\t
+ca.uhn.fhir.context.FhirVersionEnum	bool	true	fail\tfailed to convert java.lang.Boolean to ca.uhn.fhir.context.FhirVersionEnum (caused by java.lang.IllegalArgumentException: No enum constant ca.uhn.fhir.context.FhirVersionEnum.true)\tDSTU2,DSTU2_1,DSTU2_HL7ORG,DSTU3,R4,R4B,R5
+ca.uhn.fhir.context.FhirVersionEnum	bool	false	fail\tfailed to convert java.lang.Boolean to ca.uhn.fhir.context.FhirVersionEnum (caused by java.lang.IllegalArgumentException: No enum constant ca.uhn.fhir.context.FhirVersionEnum.false)\tDSTU2,DSTU2_1,DSTU2_HL7ORG,DSTU3,R4,R4B,R5
+ca.uhn.fhir.context.FhirVersionEnum	bytes	1	fail\torg.springframework.core.convert.ConverterNotFoundException: No converter found capable of converting from type [byte[]] to type [ca.uhn.fhir.context.FhirVersionEnum]\t
+ca.uhn.fhir.context.FhirVersionEnum	emptylist		unbound
+ca.uhn.fhir.context.FhirVersionEnum	date	0	fail\torg.springframework.core.convert.ConverterNotFoundException: No converter found capable of converting from type [java.util.Date] to type [ca.uhn.fhir.context.FhirVersionEnum]\t
+org.opencds.cqf.fhir.cql.engine.retrieve.RetrieveSettings$PROFILE_MODE	string	OFF	ok\tOFF
+org.opencds.cqf.fhir.cql.engine.retrieve.RetrieveSettings$PROFILE_MODE	string	off	ok\tOFF
+org.opencds.cqf.fhir.cql.engine.retrieve.RetrieveSettings$PROFILE_MODE	string	false	ok\tOFF
+org.opencds.cqf.fhir.cql.engine.retrieve.RetrieveSettings$PROFILE_MODE	string	FALSE	ok\tOFF
+org.opencds.cqf.fhir.cql.engine.retrieve.RetrieveSettings$PROFILE_MODE	string	true	fail\tfailed to convert java.lang.String to org.opencds.cqf.fhir.cql.engine.retrieve.RetrieveSettings$PROFILE_MODE (caused by java.lang.IllegalArgumentException: No enum constant org.opencds.cqf.fhir.cql.engine.retrieve.RetrieveSettings.PROFILE_MODE.true)\tDECLARED,ENFORCED,OFF,OPTIONAL,TRUST
+org.opencds.cqf.fhir.cql.engine.retrieve.RetrieveSettings$PROFILE_MODE	string	on	fail\tfailed to convert java.lang.String to org.opencds.cqf.fhir.cql.engine.retrieve.RetrieveSettings$PROFILE_MODE (caused by java.lang.IllegalArgumentException: No enum constant org.opencds.cqf.fhir.cql.engine.retrieve.RetrieveSettings.PROFILE_MODE.on)\tDECLARED,ENFORCED,OFF,OPTIONAL,TRUST
+org.opencds.cqf.fhir.cql.engine.retrieve.RetrieveSettings$PROFILE_MODE	string	no	fail\tfailed to convert java.lang.String to org.opencds.cqf.fhir.cql.engine.retrieve.RetrieveSettings$PROFILE_MODE (caused by java.lang.IllegalArgumentException: No enum constant org.opencds.cqf.fhir.cql.engine.retrieve.RetrieveSettings.PROFILE_MODE.no)\tDECLARED,ENFORCED,OFF,OPTIONAL,TRUST
+org.opencds.cqf.fhir.cql.engine.retrieve.RetrieveSettings$PROFILE_MODE	string	en-forced	ok\tENFORCED
+org.opencds.cqf.fhir.cql.engine.retrieve.RetrieveSettings$PROFILE_MODE	string	Declared	ok\tDECLARED
+org.opencds.cqf.fhir.cql.engine.retrieve.RetrieveSettings$PROFILE_MODE	string	bogus	fail\tfailed to convert java.lang.String to org.opencds.cqf.fhir.cql.engine.retrieve.RetrieveSettings$PROFILE_MODE (caused by java.lang.IllegalArgumentException: No enum constant org.opencds.cqf.fhir.cql.engine.retrieve.RetrieveSettings.PROFILE_MODE.bogus)\tDECLARED,ENFORCED,OFF,OPTIONAL,TRUST
+org.opencds.cqf.fhir.cql.engine.retrieve.RetrieveSettings$PROFILE_MODE	bool	false	ok\tOFF
+org.opencds.cqf.fhir.cql.engine.retrieve.RetrieveSettings$PROFILE_MODE	bool	true	fail\tfailed to convert java.lang.Boolean to org.opencds.cqf.fhir.cql.engine.retrieve.RetrieveSettings$PROFILE_MODE (caused by java.lang.IllegalArgumentException: No enum constant org.opencds.cqf.fhir.cql.engine.retrieve.RetrieveSettings.PROFILE_MODE.true)\tDECLARED,ENFORCED,OFF,OPTIONAL,TRUST
+org.opencds.cqf.fhir.cql.engine.retrieve.RetrieveSettings$PROFILE_MODE	int	4	ok\tOFF
+org.opencds.cqf.fhir.cql.engine.retrieve.RetrieveSettings$PROFILE_MODE	int	5	fail\tfailed to convert java.lang.Integer to org.opencds.cqf.fhir.cql.engine.retrieve.RetrieveSettings$PROFILE_MODE (caused by java.lang.ArrayIndexOutOfBoundsException: Index 5 out of bounds for length 5)\tDECLARED,ENFORCED,OFF,OPTIONAL,TRUST
+org.hl7.fhir.r4.model.Bundle$BundleType	string	transaction-response	ok\tTRANSACTIONRESPONSE
+org.hl7.fhir.r4.model.Bundle$BundleType	string	null	ok\tNULL
+org.hl7.fhir.r4.model.Bundle$BundleType	string	Null	ok\tNULL
+org.hl7.fhir.r4.model.Bundle$BundleType	string	collection	ok\tCOLLECTION
+ca.uhn.fhir.jpa.starter.AppProperties$BinaryStorageMode	int	1	ok\tFILESYSTEM
+ca.uhn.fhir.jpa.starter.AppProperties$BinaryStorageMode	int	7	fail\tfailed to convert java.lang.Integer to ca.uhn.fhir.jpa.starter.AppProperties$BinaryStorageMode (caused by java.lang.ArrayIndexOutOfBoundsException: Index 7 out of bounds for length 2)\tDATABASE,FILESYSTEM
+ca.uhn.fhir.jpa.starter.AppProperties$BinaryStorageMode	string	1	fail\tfailed to convert java.lang.String to ca.uhn.fhir.jpa.starter.AppProperties$BinaryStorageMode (caused by java.lang.IllegalArgumentException: No enum constant ca.uhn.fhir.jpa.starter.AppProperties.BinaryStorageMode.1)\tDATABASE,FILESYSTEM
+ca.uhn.fhir.jpa.starter.AppProperties$BinaryStorageMode	string	filesystem	ok\tFILESYSTEM
+ca.uhn.fhir.jpa.starter.AppProperties$BinaryStorageMode	string	${nope}	fail\tfailed to convert java.lang.String to ca.uhn.fhir.jpa.starter.AppProperties$BinaryStorageMode (caused by java.lang.IllegalArgumentException: No enum constant ca.uhn.fhir.jpa.starter.AppProperties.BinaryStorageMode.${nope})\tDATABASE,FILESYSTEM
+org.cqframework.cql.cql2elm.CqlCompilerException$ErrorSeverity	string	error	ok\tError
+org.cqframework.cql.cql2elm.CqlCompilerException$ErrorSeverity	string	ERROR	ok\tError
+org.cqframework.cql.cql2elm.CqlCompilerException$ErrorSeverity	string	Bogus	fail\tfailed to convert java.lang.String to org.cqframework.cql.cql2elm.CqlCompilerException$ErrorSeverity (caused by java.lang.IllegalArgumentException: No enum constant org.cqframework.cql.cql2elm.CqlCompilerException.ErrorSeverity.Bogus)\tError,Info,Warning
+org.cqframework.cql.cql2elm.CqlCompilerException$ErrorSeverity	string	Warning	ok\tWarning
+java.time.Duration	string	5	ok\tDuration:PT0.005S
+java.time.Duration	string	5ms	ok\tDuration:PT0.005S
+java.time.Duration	string	5s	ok\tDuration:PT5S
+java.time.Duration	string	5S	ok\tDuration:PT5S
+java.time.Duration	string	5m	ok\tDuration:PT5M
+java.time.Duration	string	5h	ok\tDuration:PT5H
+java.time.Duration	string	5d	ok\tDuration:PT120H
+java.time.Duration	string	5ns	ok\tDuration:PT0.000000005S
+java.time.Duration	string	5us	ok\tDuration:PT0.000005S
+java.time.Duration	string	5MS	ok\tDuration:PT0.005S
+java.time.Duration	string	-5s	ok\tDuration:PT-5S
+java.time.Duration	string	+5s	ok\tDuration:PT5S
+java.time.Duration	string	1.5s	fail\tfailed to convert java.lang.String to java.time.Duration (caused by java.lang.IllegalArgumentException: '1.5s' is not a valid duration)\t
+java.time.Duration	string	5 s	fail\tfailed to convert java.lang.String to java.time.Duration (caused by java.lang.IllegalArgumentException: '5 s' is not a valid duration)\t
+java.time.Duration	string	5x	fail\tfailed to convert java.lang.String to java.time.Duration (caused by java.lang.IllegalArgumentException: Unknown unit 'x')\t
+java.time.Duration	string	5sec	fail\tfailed to convert java.lang.String to java.time.Duration (caused by java.lang.IllegalArgumentException: '5sec' is not a valid duration)\t
+java.time.Duration	string	abc	fail\tfailed to convert java.lang.String to java.time.Duration (caused by java.lang.IllegalArgumentException: 'abc' is not a valid duration)\t
+java.time.Duration	string		unbound
+java.time.Duration	string	PT5S	ok\tDuration:PT5S
+java.time.Duration	string	pt5s	ok\tDuration:PT5S
+java.time.Duration	string	P1D	ok\tDuration:PT24H
+java.time.Duration	string	PT1.5S	ok\tDuration:PT1.5S
+java.time.Duration	string	PT-1.5S	ok\tDuration:PT-1.5S
+java.time.Duration	string	-PT5S	ok\tDuration:PT-5S
+java.time.Duration	string	P1DT2H3M4.5S	ok\tDuration:PT26H3M4.5S
+java.time.Duration	string	PT	fail\tfailed to convert java.lang.String to java.time.Duration (caused by java.time.format.DateTimeParseException: Text cannot be parsed to a Duration)\t
+java.time.Duration	string	P	fail\tfailed to convert java.lang.String to java.time.Duration (caused by java.time.format.DateTimeParseException: Text cannot be parsed to a Duration)\t
+java.time.Duration	string	PT1,5S	ok\tDuration:PT1.5S
+java.time.Duration	string	PT0.123456789S	ok\tDuration:PT0.123456789S
+java.time.Duration	string	PT0.1234567891S	fail\tfailed to convert java.lang.String to java.time.Duration (caused by java.time.format.DateTimeParseException: Text cannot be parsed to a Duration)\t
+java.time.Duration	string	P9223372036854775807D	fail\tfailed to convert java.lang.String to java.time.Duration (caused by java.lang.ArithmeticException: long overflow)\t
+java.time.Duration	string	PT9223372036854775807S	ok\tDuration:PT2562047788015215H30M7S
+java.time.Duration	string	PT99999999999999999999S	fail\tfailed to convert java.lang.String to java.time.Duration (caused by java.lang.NumberFormatException: Error at index 18 in: "99999999999999999999")\t
+java.time.Duration	string	99999999999999999999	fail\tfailed to convert java.lang.String to java.time.Duration (caused by java.lang.NumberFormatException: For input string: "99999999999999999999")\t
+java.time.Duration	string	9223372036854775807m	fail\tfailed to convert java.lang.String to java.time.Duration (caused by java.lang.ArithmeticException: long overflow)\t
+java.time.Duration	string	153722867280912931m	fail\tfailed to convert java.lang.String to java.time.Duration (caused by java.lang.ArithmeticException: long overflow)\t
+java.time.Duration	string	-PT-9223372036854775808S	fail\tfailed to convert java.lang.String to java.time.Duration (caused by java.lang.ArithmeticException: Exceeds capacity of Duration: 9223372036854775808000000000)\t
+java.time.Duration	string	PT9223372036854775807S	ok\tDuration:PT2562047788015215H30M7S
+java.time.Duration	string	PT9223372036854775807.999999999S	ok\tDuration:PT2562047788015215H30M7.999999999S
+java.time.Duration	string	-P1D	ok\tDuration:PT-24H
+java.time.Duration	string	P-1D	ok\tDuration:PT-24H
+java.time.Duration	string	 PT5S	fail\tfailed to convert java.lang.String to java.time.Duration (caused by java.lang.IllegalArgumentException: ' PT5S' is not a valid duration)\t
+java.time.Duration	string	5s 	fail\tfailed to convert java.lang.String to java.time.Duration (caused by java.lang.IllegalArgumentException: '5s ' is not a valid duration)\t
+java.time.Duration	string	P1DT	fail\tfailed to convert java.lang.String to java.time.Duration (caused by java.time.format.DateTimeParseException: Text cannot be parsed to a Duration)\t
+java.time.Duration	string	pt1h	ok\tDuration:PT1H
+java.time.Duration	string	\u0665s	fail\tfailed to convert java.lang.String to java.time.Duration (caused by java.lang.IllegalArgumentException: '\u0665s' is not a valid duration)\t
+java.time.Duration	int	5	ok\tDuration:PT0.005S
+java.time.Duration	int	-5	ok\tDuration:PT-0.005S
+java.time.Duration	long	99999999999	ok\tDuration:PT27777H46M39.999S
+java.time.Duration	double	1.5	fail\tfailed to convert java.lang.Double to java.time.Duration (caused by java.lang.IllegalArgumentException: '1.5' is not a valid duration)\t
+java.time.Duration	double	5.0	fail\tfailed to convert java.lang.Double to java.time.Duration (caused by java.lang.IllegalArgumentException: '5.0' is not a valid duration)\t
+java.time.Duration	bool	true	fail\torg.springframework.core.convert.ConverterNotFoundException: No converter found capable of converting from type [java.lang.Boolean] to type [java.time.Duration]\t
+byte[]	string	65,66	ok\t[65, 66]
+byte[]	string	abc	fail\tfailed to convert java.lang.String to byte (caused by java.lang.NumberFormatException: For input string: "abc")\t
+byte[]	string	QUI=	fail\tfailed to convert java.lang.String to byte (caused by java.lang.NumberFormatException: For input string: "QUI=")\t
+byte[]	string	1,,2	fail\tfailed to convert java.lang.String to byte (caused by java.lang.IllegalArgumentException: A null value cannot be assigned to a primitive type)\t
+byte[]	string	300	fail\tfailed to convert java.lang.String to byte (caused by java.lang.NumberFormatException: Value out of range. Value:"300" Radix:10)\t
+byte[]	string	-129	fail\tfailed to convert java.lang.String to byte (caused by java.lang.NumberFormatException: Value out of range. Value:"-129" Radix:10)\t
+byte[]	string	0x7f	ok\t[127]
+byte[]	string	0x80	fail\tfailed to convert java.lang.String to byte (caused by java.lang.NumberFormatException: Value 128 out of range from input 0x80)\t
+byte[]	string	#10	ok\t[16]
+byte[]	string	010	ok\t[10]
+byte[]	string	 1 , 2 	ok\t[1, 2]
+byte[]	string	1,	fail\tfailed to convert java.lang.String to byte (caused by java.lang.IllegalArgumentException: A null value cannot be assigned to a primitive type)\t
+byte[]	string		ok\t[]
+byte[]	string	127,-128	ok\t[127, -128]
+byte[]	int	5	ok\t[5]
+byte[]	int	300	fail\tfailed to convert java.lang.Integer to byte (caused by java.lang.IllegalArgumentException: Could not convert number [300] of type [java.lang.Integer] to target class [java.lang.Byte]: overflow)\t
+byte[]	bool	true	fail\torg.springframework.core.convert.ConverterNotFoundException: No converter found capable of converting from type [java.lang.Boolean] to type [byte[]]\t
+byte[]	bytes	1,2	ok\t[1, 2]
+byte[]	long	5	ok\t[5]
+byte[]	double	5.5	ok\t[5]
+java.util.List<java.lang.String>	string	 Patient , Observation,,Encounter 	ok\t[String:Patient, String:Observation, String:, String:Encounter]
+java.util.List<java.lang.String>	string	a	ok\t[String:a]
+java.util.List<java.lang.String>	string	a,	ok\t[String:a, String:]
+java.util.List<java.lang.String>	string	,	ok\t[String:, String:]
+java.util.List<java.lang.String>	string	,	ok\t[String:, String:]
+java.util.List<java.lang.String>	int	5	ok\t[String:5]
+java.util.List<java.lang.String>	bool	true	ok\t[String:true]
+java.util.List<java.lang.String>	double	1.1	ok\t[String:1.1]
+java.util.List<java.lang.String>	emptylist		ok\t[]
+java.util.List<java.lang.String>	emptymap		fail\torg.springframework.core.convert.ConverterNotFoundException: No converter found capable of converting from type [java.util.LinkedHashMap<?, ?>] to type [java.util.List<java.lang.String>]\t
+java.util.List<java.lang.String>	bytes	1,2	ok\t[String:1, String:2]
+java.util.List<java.lang.Integer>	string	13, 503 ,-1	ok\t[Integer:13, Integer:503, Integer:-1]
+java.util.List<java.lang.Integer>	string	1,,2	ok\t[Integer:1, null, Integer:2]
+java.util.List<java.lang.Integer>	string	1,x	fail\tfailed to convert java.lang.String to java.lang.Integer (caused by java.lang.NumberFormatException: For input string: "x")\t
+java.util.List<java.lang.Integer>	string	0x10, 7	ok\t[Integer:16, Integer:7]
+java.util.List<java.lang.Integer>	int	5	ok\t[Integer:5]
+java.util.List<java.lang.Integer>	double	5.5	ok\t[Integer:5]
+java.util.List<java.lang.Integer>	bool	true	fail\torg.springframework.core.convert.ConverterNotFoundException: No converter found capable of converting from type [java.lang.Boolean] to type [java.util.List<java.lang.Integer>]\t
+java.util.List<org.hl7.fhir.r4.model.Bundle$BundleType>	string	collection, transaction-response	ok\t[COLLECTION, TRANSACTIONRESPONSE]
+java.util.List<org.hl7.fhir.r4.model.Bundle$BundleType>	string	a,,b	fail\tfailed to convert java.lang.String to org.hl7.fhir.r4.model.Bundle$BundleType (caused by java.lang.IllegalArgumentException: No enum constant org.hl7.fhir.r4.model.Bundle.BundleType.a)\tBATCH,BATCHRESPONSE,COLLECTION,DOCUMENT,HISTORY,MESSAGE,NULL,SEARCHSET,TRANSACTION,TRANSACTIONRESPONSE
+java.util.List<org.hl7.fhir.r4.model.Bundle$BundleType>	string	collection,,document	ok\t[COLLECTION, null, DOCUMENT]
+java.util.List<org.hl7.fhir.r4.model.Bundle$BundleType>	string	bogus	fail\tfailed to convert java.lang.String to org.hl7.fhir.r4.model.Bundle$BundleType (caused by java.lang.IllegalArgumentException: No enum constant org.hl7.fhir.r4.model.Bundle.BundleType.bogus)\tBATCH,BATCHRESPONSE,COLLECTION,DOCUMENT,HISTORY,MESSAGE,NULL,SEARCHSET,TRANSACTION,TRANSACTIONRESPONSE
+java.util.List<org.hl7.fhir.r4.model.Bundle$BundleType>	int	1	ok\t[MESSAGE]
+java.util.List<org.hl7.fhir.r4.model.Bundle$BundleType>	bool	true	fail\tfailed to convert java.lang.Boolean to org.hl7.fhir.r4.model.Bundle$BundleType (caused by java.lang.IllegalArgumentException: No enum constant org.hl7.fhir.r4.model.Bundle.BundleType.true)\tBATCH,BATCHRESPONSE,COLLECTION,DOCUMENT,HISTORY,MESSAGE,NULL,SEARCHSET,TRANSACTION,TRANSACTIONRESPONSE
+java.util.Set<java.lang.String>	string	ex1,ex1	ok\t[String:ex1]
+java.util.Set<java.lang.String>	string	b,a,b	ok\t[String:b, String:a]
+java.util.Set<java.lang.String>	string	 a , a	ok\t[String:a]
+java.util.Set<java.lang.String>	int	5	ok\t[String:5]

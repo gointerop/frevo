@@ -15,6 +15,13 @@ Licensed under the Apache License, Version 2.0.
 
   Copyright 2015, University Health Network
 
+Source files of HAPI FHIR that Frevo derives from -- among them
+PackageInstallationSpec.java, from which
+crates/frevo-config/src/descriptor/package_installation_spec.rs derives --
+carry this copyright line in their headers:
+
+  Copyright (C) 2014 - 2026 Smile CDR, Inc.
+
 HAPI FHIR is a project of University Health Network and Smile Digital Health.
 -------------------------------------------------------------------------------
 HL7 FHIR Core Java reference implementation (org.hl7.fhir.core)
@@ -109,6 +116,109 @@ https://github.com/cqframework/clinical-reasoning
 Licensed under the Apache License, Version 2.0.
 
   Copyright 2019+ Smile Digital Health and contributors
+-------------------------------------------------------------------------------
+SnakeYAML
+https://bitbucket.org/snakeyaml/snakeyaml
+Licensed under the Apache License, Version 2.0.
+crates/frevo-config/src/yaml/{source,error,events,resolve,compose,construct,number}.rs
+derive from its reader, scanner, parser, composer, resolver and constructor.
+
+  Copyright (c) 2008, SnakeYAML
+-------------------------------------------------------------------------------
+Spring Boot
+https://github.com/spring-projects/spring-boot
+Licensed under the Apache License, Version 2.0.
+crates/frevo-config/src/origin.rs and parts of
+crates/frevo-config/src/yaml/{resolve,construct,flatten}.rs derive from its
+TextResourceOrigin and OriginTrackedYamlLoader. Other files of
+crates/frevo-config derive from it too, as their headers and
+docs/provenance.md record. Its source file headers carry:
+
+  Copyright 2012-present the original author or authors.
+
+Its NOTICE reads:
+
+  Spring Boot
+  Copyright (c) 2012-2026 VMware, Inc.
+
+  This product is licensed to you under the Apache License, Version 2.0
+  (the "License"). You may not use this product except in compliance with
+  the License.
+-------------------------------------------------------------------------------
+Spring Framework
+https://github.com/spring-projects/spring-framework
+Licensed under the Apache License, Version 2.0.
+crates/frevo-config/src/yaml/flatten.rs derives from its YamlProcessor. Other
+files of crates/frevo-config derive from it too, as their headers and
+docs/provenance.md record. Its source file headers carry:
+
+  Copyright 2002-present the original author or authors.
+
+Its NOTICE reads (the version and the final year are filled in at release):
+
+  Spring Framework
+  Copyright (c) 2002-2026 Pivotal, Inc.
+
+  This product is licensed to you under the Apache License, Version 2.0
+  (the "License"). You may not use this product except in compliance with
+  the License.
+
+  This product may include a number of subcomponents with separate
+  copyright notices and license terms. Your use of the source code for
+  these subcomponents is subject to the terms and conditions of the
+  subcomponent's license, as noted in the license.txt file.
+-------------------------------------------------------------------------------
+Jackson (jackson-core and jackson-databind 2.21.6)
+https://github.com/FasterXML/jackson-core
+https://github.com/FasterXML/jackson-databind
+Licensed under the Apache License, Version 2.0.
+crates/frevo-config/src/sources/json.rs derives from their JSON parser and map
+deserializers. The META-INF/NOTICE of jackson-core is reproduced below; that of
+jackson-databind is the same text up to, and without, the FastDoubleParser
+section.
+
+  # Jackson JSON processor
+
+  Jackson is a high-performance, Free/Open Source JSON processing library.
+  It was originally written by Tatu Saloranta (tatu.saloranta@iki.fi), and has
+  been in development since 2007.
+  It is currently developed by a community of developers.
+
+  ## Copyright
+
+  Copyright 2007-, Tatu Saloranta (tatu.saloranta@iki.fi)
+
+  ## Licensing
+
+  Jackson 2.x core and extension components are licensed under Apache License 2.0
+  To find the details that apply to this artifact see the accompanying LICENSE file.
+
+  ## Credits
+
+  A list of contributors may be found from CREDITS(-2.x) file, which is included
+  in some artifacts (usually source distributions); but is always available
+  from the source code management (SCM) system project uses.
+
+  ## FastDoubleParser
+
+  jackson-core bundles a shaded copy of FastDoubleParser <https://github.com/wrandelshofer/FastDoubleParser>.
+  That code is available under an MIT license <https://github.com/wrandelshofer/FastDoubleParser/blob/main/LICENSE>
+  under the following copyright.
+
+  Copyright © 2023 Werner Randelshofer, Switzerland. MIT License.
+
+  See FastDoubleParser-LICENSE and also FastDoubleParser-ThirdParty-LICENSE for details of other source code
+  included in FastDoubleParser and the licenses and copyrights that apply to that code.
+
+  ## Schubfach
+
+  jackson-core bundles a copy of the Schubfach number writing code <https://github.com/c4f7fcce9cb06515/Schubfach>.
+  That code is available under an MIT license <https://github.com/c4f7fcce9cb06515/Schubfach/blob/master/todec/LICENSE>
+  under the following copyright.
+
+  Copyright 2018-2020 Raffaello Giulietti
+
+  See Schubfach-LICENSE.
 -------------------------------------------------------------------------------
 UCUM (Unified Code for Units of Measure), ucum-essence.xml
 https://ucum.org/license

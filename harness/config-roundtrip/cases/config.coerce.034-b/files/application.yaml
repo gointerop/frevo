@@ -1,0 +1,1 @@
+hapi.fhir.allowed_bundle_types: "DOCUMENT,,MESSAGE"

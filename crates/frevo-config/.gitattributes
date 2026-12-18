@@ -1,0 +1,3 @@
+# The three packaged files are embedded byte for byte and must stay identical to
+# harness/config-roundtrip/packaged/ (config.source.001): no end-of-line conversion.
+packaged/**   -text

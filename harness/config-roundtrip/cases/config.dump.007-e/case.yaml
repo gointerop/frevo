@@ -1,0 +1,4 @@
+# config-roundtrip case config.dump.007-e; written by make_cases.py, do not edit
+covers: config.dump.007
+deviation: DEV-0035
+note: base config.dump.006

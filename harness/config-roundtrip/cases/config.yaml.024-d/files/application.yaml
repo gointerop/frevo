@@ -1,0 +1,2 @@
+x: !!pairs [{a: 1}, {a: 2}]
+hapi.fhir.default_page_size: 3

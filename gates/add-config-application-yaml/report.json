@@ -1,0 +1,43 @@
+{
+  "change": "add-config-application-yaml",
+  "head_sha": "ce83c42de7c454ce66e1dca6a5a146fcb7978759",
+  "generated_at": "2026-12-18T14:51:19Z",
+  "evidence": {
+    "ci": "PR #46, head ce83c42 (gh pr view headRefOid matches git rev-parse HEAD). CI run 50318492894 on ce83c42, conclusion success: Format and lint pass, Build (release profile) pass, Container image builds pass, Hook self-tests pass, Licences and advisories pass, Repository consistency pass (includes parity-table --check), Tests pass (cargo nextest: 1304 tests run, 1304 passed, 0 skipped; Doc tests: frevo_config 1 passed). OpenSpec Guard run 50318492965: every step passes, including openspec validate --all --strict, Scenario coverage, The specification must be approved, and Nothing committed that must never be committed. Its step 'The gate report must refer to this pull request's head' passed with only a warning, because the committed report was for 0f31d24; this report is for ce83c42. CI runs no config-roundtrip differential and no bench/micro job.",
+    "local": "Docker Desktop (WSL 2 VM, 24 CPUs), container frevo-gate-ce83c42 (rust:1-bookworm, rustc 1.100.1, cargo-nextest from target/tools), worktree bind-mounted at /work, volume frevo-oracle-target at /work/target, the main .git mounted read-only (GIT_DIR/GIT_COMMON_DIR/GIT_WORK_TREE), USER=root and USERNAME=root set. Benches ran on a clean `git archive HEAD` export in the container's own file system (/bench, CARGO_TARGET_DIR=/bench-target). The VM was also running the integra-test-* containers. A local run is advisory (constitution rule 2). CI agrees with it on every gate CI runs.",
+    "integrity": "Since the previous green report (0f31d24) the diff is README.md, docs/inventory.md, harness/README.md, harness/scripts/gen-inventory.py, harness/scripts/inventory-config-map.json, harness/scripts/test_gen_inventory.py, tasks.md, tasks/blockers.md and the gate report. No file under crates/, no Cargo.toml, no bench/ and no harness/config-roundtrip/ file changed. Cargo.lock is byte-identical to 0f31d24's (blob 83d1238): the branch already carried serde 1.0.230, serde_json 1.0.157 and pin-project-lite 0.2.19, so the merge of main (a6848e1, 0626b26) changed no dependency version on this branch. Against the new base 0626b26 (merge-base with origin/main): only crates/frevo-config, Cargo.toml and Cargo.lock change under crates/ (93 files changed, no file deleted). No #[ignore], todo!() or unimplemented!() added. The one #[should_panic] added has expected = \"a key of another class\". No #[test] removed. docs/inventory.md is reproducible: running harness/scripts/gen-inventory.py at HEAD leaves docs/inventory.md and docs/inventory-totals.json unchanged. harness/scripts/test_gen_inventory.py: 8 tests OK.",
+    "approvals": "DEV-0032 extension and GAP-0001 unchanged since 0f31d24. tasks/blockers.md now records items 1 and 2 of the 2026-12-16 owner list as resolved (2026-12-18, \"Sim\"); items 3 to 5 remain open and do not gate this change. Note for archiving: tasks.md task 26 (rewrite keys.md/design.md links before openspec archive) is still unchecked; it is an archive-time step, not a gate."
+  },
+  "results": {
+    "hl7_suite": {
+      "green": true,
+      "detail": "Not applicable: no vendored HL7 suite covers configuration (proposal.md), so there is no pass rate to meet. The gate for this change is the differential one. Nothing under crates/frevo-path, frevo-model or oracles/ changed. The existing FHIRPath and round-trip oracles pass in nextest (local and CI)."
+    },
+    "fmt": {
+      "green": true,
+      "detail": "cargo fmt --all --check: exit 0 locally; CI 'Format and lint' pass on ce83c42."
+    },
+    "clippy": {
+      "green": true,
+      "detail": "cargo clippy --workspace --all-targets --locked -- -D warnings: exit 0, 0 rustc/clippy warnings; CI pass on ce83c42. Cargo 1.100 still prints the 29 pre-existing manifest-lint warnings that -D warnings does not cover (unused workspace dependencies/fields in Cargo.toml; frevo-server's unused frevo-config dependency)."
+    },
+    "tests": {
+      "green": true,
+      "detail": "Local (USER/USERNAME set): cargo nextest run --workspace --locked --no-fail-fast: 1304 run, 1304 passed, 0 skipped. cargo test --workspace --locked --doc: pass (frevo_config 1 passed; frevo_codegen 0 passed, 3 ignored, the existing ignore-fenced macro examples; all other crates 0 tests). CI run 50318492894 on ce83c42: nextest 1304/1304 passed, 0 skipped; Doc tests pass."
+    },
+    "coverage": {
+      "green": true,
+      "detail": "harness/scripts/scenario-coverage.sh --change add-config-application-yaml: 301 scenarios in scope, 301 covered, 0 uncovered, 0 unresolved tags (exit 0). openspec validate add-config-application-yaml --strict: valid; openspec validate --all --strict: 5 passed, 0 failed. harness/scripts/check-registries.sh: registers agree (35 deviations, 32 debt entries; exit 0). harness/scripts/parity-table.sh --check: README parity table is up to date (exit 0). review.md first line: APPROVED. CI Guard steps for coverage, validation and approval pass on ce83c42."
+    },
+    "differential": {
+      "green": true,
+      "detail": "Record harness/config-roundtrip/hapi-8.12.0-results.json unchanged since 3e2a688 (799 cases, hapiproject/hapi:v8.12.0-2, diagnostic false, runner_disagreements [], self_test {runs: 2, cases: 799, differing: [config.placeholder.016-d]}, the one differing case being GAP-0001, approved 2026-12-18). Frevo against the record: every frevo-config comparison passes in nextest (local and CI). Replay check re-run at ce83c42 (config-roundtrip-replay built from harness/config-roundtrip/replay, FREVO_CONFIG_TEST_RECORD = the committed record): 573 run, 556 passed, 17 failed, the same 17 tests as at 0f31d24. Failing cases: DEV-0031 (config.profile.014, config.profile.014-b, config.source.020, config.source.041), DEV-0032 (config.relaxed.007, config.relaxed.007-c/-d, config.args.014-l), DEV-0034 (config.source.031), DEV-0035 (config.dump.007), DEV-0036 (config.unknown.009), DEV-0037 (config.args.013), DEV-0038 (config.yaml.017); no HAPI counterpart: config.placeholder.012 (process-dependent values) and the synthetic config.unknown.007-baseline ('the packaged configuration starts'); limits of the replay stand-in: config.source.040-g (stderr stripped) and config.gate.026-c; config.read.010-c/-d are in the record's application_failures (F-18, assigned to add-server-skeleton) and graded per config.oracle.001. Unexplained diffs: 0. The HAPI self-test was not re-run live; the record and every frevo-config source and test are unchanged since 0f31d24, so the previous live comparison stands.",
+      "diffs": []
+    },
+    "performance": {
+      "green": true,
+      "detail": "cargo bench --locked -p frevo-config --bench config_micro -- --no-write at ce83c42 on a clean `git archive HEAD` export in the container file system, run twice, each the median of five cold runs. config-load-packaged (config.perf.001, budget median <= 5 ms): 2875.5 us, then 2856.2 us. config-get (config.perf.002, budget median <= 5 ns and 0 allocations): 0.899 ns, then 0.879 ns, allocations 0 over 210,763,776 operations. Against bench/micro/baseline.json (config.perf.003, <= +10%): load baseline 2731.0 us, +5.3% and +4.6% (0f31d24: +7.2%, +4.7%); get baseline 0.913 ns, -1.5% and -3.7%. cargo test --locked -p frevo-config --release --test perf: 3 passed. Cargo.lock is identical to 0f31d24's, so the dependency versions measured are the same as last time. No other crate's code or dependency version changed, so the model and path rows were not re-measured. Unchanged note: the committed bench/micro baseline config rows are from b3d8cb1; no CI or reference-environment baseline exists."
+    }
+  },
+  "green": true
+}

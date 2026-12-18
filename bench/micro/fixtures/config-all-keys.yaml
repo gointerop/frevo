@@ -1,0 +1,120 @@
+# config-load-packaged (config.perf.001): loaded after the packaged application.yaml,
+# application-cds.yaml and application-elastic.yaml. Values from the config.key.005 case
+# (harness/config-roundtrip/cases/all-keys.yaml): every nested object and map in full,
+# and the first top-level hapi.fhir.* scalars that fit in 120 lines.
+hapi:
+  fhir:
+    advanced_lucene_indexing: true
+    allow_cascading_deletes: true
+    allow_contains_searches: false
+    allow_database_validation_override: true
+    allow_external_references: true
+    allow_multiple_delete: true
+    allow_override_default_search_params: false
+    allowed_bundle_types: [DOCUMENT, MESSAGE]
+    app_content_path: v-app-content-path
+    auto_create_placeholder_reference_targets: true
+    auto_version_reference_at_paths: [auto-version-reference-at-paths-b, auto-version-reference-at-paths-a]
+    binary_storage_enabled: true
+    binary_storage_filesystem_base_directory: v-binary-storage-filesystem-base-directory
+    binary_storage_minimum_binary_size: 7
+    binary_storage_mode: FILESYSTEM
+    bulk_export_enabled: true
+    bulk_export_file_retention_period_hours: 3
+    bulk_import_enabled: true
+    bundle_batch_pool_max_size: 101
+    bundle_batch_pool_size: 21
+    cdshooks: { clientIdHeaderName: v-client-id-header-name, enabled: true }
+    client_id_strategy: ANY
+    client: { connect_timeout: 10001, connection_request_timeout: 10001, connection_ttl: 5001, pool_max_per_route: 21, pool_max_total: 21, socket_timeout: 10001 }
+    cors: { allow_Credentials: true, allowed_headers: [allowed-headers-b, allowed-headers-a], allowed_methods: [allowed-methods-b, allowed-methods-a], allowed_origin: [allowed-origin-b, allowed-origin-a], exposed_headers: [exposed-headers-b, exposed-headers-a] }
+    cr_enabled: true
+    cr:
+      care_gaps: { reporter: v-reporter, section_author: v-section-author }
+      cql:
+        compiler: { analyze_data_requirements: true, collapse_data_requirements: true, compatibility_level: v-compatibility-level, disable_default_model_info_load: true, disable_list_demotion: true, disable_list_promotion: true, disable_list_traversal: true, disable_method_invocation: true, enable_annotations: false, enable_date_range_optimization: false, enable_detailed_errors: false, enable_interval_demotion: true, enable_interval_promotion: true, enable_locators: false, enable_results_type: false, error_severity_level: Error, require_from_keyword: true, signature_level: Overloads, translator_format: COFFEE, validate_units: false, verify_only: true }
+        data: { profileMode: TRUST, searchParameterMode: FILTER_IN_MEMORY, terminology_parameter_mode: FILTER_IN_MEMORY }
+        runtime: { debug_logging_enabled: true, enable_expression_caching: false, enable_validation: false }
+        terminology: { codeLookupMode: USE_CODESYSTEM_URL, valueset_expansion_mode: PERFORM_NAIVE_EXPANSION, valueset_membership_mode: USE_EXPANSION, valueset_preexpansion_mode: IGNORE }
+        use_embedded_libraries: false
+        namespaces:
+          alpha: http://alpha
+      enabled: true
+      terminology_server_client_settings: { crmi_version: v-crmi-version, expansions_per_page: 1001, max_expansion_pages: 1001, max_retry_count: 4, max_tx_resource_code_system_concepts: 1001, retry_interval_millis: 1001, socket_timeout: 61, timeout_seconds: 31, tx_resource_mode: DISABLED }
+    custom_content_path: v-custom-content-path
+    custom_interceptor_classes: [custom-interceptor-classes-b, custom-interceptor-classes-a]
+    custom_provider_classes: [custom-provider-classes-b, custom-provider-classes-a]
+    dao_scheduling_enabled: false
+    default_encoding: NDJSON
+    default_page_size: 21
+    default_pretty_print: false
+    defer_indexing_for_codesystems_of_size: 101
+    delete_enabled: false
+    delete_expunge_enabled: true
+    elasticsearch:
+      index_prefix: v-index-prefix
+    enable_index_contained_resource: true
+    enable_index_missing_fields: true
+    enable_index_of_type: true
+    enable_repository_validating_interceptor: true
+    enable_task_pre_expand_value_sets: false
+    enforce_referential_integrity_on_delete: false
+    enforce_referential_integrity_on_write: false
+    etag_support_enabled: false
+    expunge_enabled: false
+    expunge_thread_count: 7
+    fhir_version: R5
+    fhirpath_interceptor_enabled: true
+    filter_search_enabled: false
+    graphql_enabled: true
+    ig_runtime_upload_enabled: true
+    implementationguides:
+      alpha: { additional_resource_folders: [additional-resource-folders-b, additional-resource-folders-a], dependency_excludes: [dependency-excludes-b, dependency-excludes-a], dry_run: true, fetch_dependencies: true, install_mode: INSTALL_ONLY, install_resource_types: [install-resource-types-b, install-resource-types-a], name: v-name, overwrite_content_not_present_code_systems: true, package_contents: "65,66", package_url: v-package-url, reload_existing: false, version: v-version, version_policy: SINGLE_VERSION }
+    index_storage_optimized: true
+    install_additional_resources_from_ig_folders: [install-additional-resources-from-ig-folders-b, install-additional-resources-from-ig-folders-a]
+    install_transitive_ig_dependencies: false
+    ips_enabled: true
+    language_search_parameter_enabled: true
+    lastn_enabled: true
+    local_base_urls: [local-base-urls-b, local-base-urls-a]
+    logger: { error_format: v-error-format, format: v-format, log_exceptions: false, name: v-name }
+    logical_urls: [logical-urls-b, logical-urls-a]
+    mark_resources_for_reindexing_upon_search_parameter_change: false
+    mass_ingestion_mode_enabled: true
+    match_url_cache_enabled: true
+    max_binary_size: 7
+    max_page_size: 2147483646
+    maximum_expansion_size: 1001
+    mdm_enabled: true
+    mdm_rules_json_location: v-mdm-rules-json-location
+    narrative_enabled: false
+    normalized_quantity_search_level: NORMALIZED_QUANTITY_SEARCH_SUPPORTED
+    openapi_enabled: true
+    partitioning: { allow_references_across_partitions: true, conditional_create_duplicate_identifiers_enabled: true, database_partition_mode_enabled: true, default_partition_id: 7, partitioning_include_in_search_hashes: true, patient_id_partitioning_mode: true, request_tenant_partitioning_mode: true }
+    subscription:
+      cross_partition_enabled: true
+      email: { auth: true, from: v-from, host: v-host, password: v-password, port: 7, quitWait: true, startTlsEnable: true, startTlsRequired: true, username: v-username }
+      immediately_queued: true
+      polling_interval_ms: 7
+      resthook_enabled: true
+      websocket_enabled: true
+    tester:
+      alpha: { fhir_version: R5, name: v-name, refuse_to_fetch_third_party_urls: false, server_address: v-server-address }
+    validation: { requests_enabled: true, responses_enabled: true }
+    remote_terminology_service:
+      alpha: { system: http://sys, url: http://url }
+spring:
+  profiles:
+    active: cds,elastic
+  elasticsearch:
+    uris: [http://es1, http://es2]
+    username: u
+    password: p
+    connection-timeout: 2s
+    socket-timeout: 31s
+    socket-keep-alive: true
+    path-prefix: /es
+    restclient:
+      sniffer: { interval: 6m, delay-after-failure: 2m }
+      ssl:
+        bundle: b
