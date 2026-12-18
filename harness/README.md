@@ -41,7 +41,8 @@ Reports land in `harness/out/` (git-ignored): `differential.md` for humans and
 | `scripts/synthea.sh` | generate and load Synthea datasets |
 | `scripts/load_bundles.py` | concurrent transaction-bundle loader, also the ingest benchmark workload |
 | `scripts/scenario-coverage.sh` | scenario coverage, both directions |
-| `scripts/gen-inventory.py` | regenerates `docs/inventory.md` from `reference/` |
+| `scripts/gen-inventory.py` | regenerates `docs/inventory.md` from `reference/` (needs `reference/clone.sh --sparse` of the starter, `hapi-fhir` and `clinical-reasoning`; scenario ids and status of the configuration rows come from `scripts/inventory-config-map.json`) |
+| `scripts/test_gen_inventory.py` | unit tests of the generator's Java and YAML readers (`python harness/scripts/test_gen_inventory.py`) |
 | `data/`, `out/` | generated datasets and reports; git-ignored |
 
 ## The corpus format
