@@ -136,9 +136,10 @@ RULES: dict[str, str] = {
     "content_location_capability": (
         "Content-Location of a CapabilityStatement answer: the trailing "
         "/CapabilityStatement/<uuid> must name the body's own id, which becomes <id> "
-        "(server.header.006). The side's own base is always replaced by <base> in "
-        "Content-Location and Location. STOPS CHECKING: the random id, but not that header "
-        "and body agree on it."
+        "(server.header.006); an answer with no body (HEAD, server.metadata.018) has no id to "
+        "agree with, so there a lower-case version-4 UUID becomes <id>. The side's own base is "
+        "always replaced by <base> in Content-Location and Location. STOPS CHECKING: the random "
+        "id, but not that header and body agree on it."
     ),
     "headers_only": (
         "The body is not compared; status and headers are. For a live-HAPI answer whose body "
@@ -163,6 +164,14 @@ RULES: dict[str, str] = {
         "(implementation.description), the software.version '8.12.0' and Frevo's version, each "
         "become <name>, <name> R4 Server, <version>. STOPS CHECKING: the product name and "
         "version; their positions and the rest of the body are compared."
+    ),
+    "highlighter_page": (
+        "The three per-request values of the HTML page HAPI's ResponseHighlighterInterceptor "
+        "writes: the two elapsed times ('Response generated in 2ms', 'in approximately 1ms') "
+        "become <n>, and the X-Request-ID value in its header table becomes <generated> when it "
+        "has the generated form (^[A-Za-z0-9]{16}$). Used only on DEV-0039 cases graded with "
+        "expect_as, whose own body Frevo is never compared with; it keeps the self-test "
+        "(server.oracle.001) stable. STOPS CHECKING: those three values."
     ),
     "format_dev0039": (
         "Applied to the HAPI side only: CapabilityStatement.format keeps only "
@@ -454,7 +463,12 @@ WIRE_RULES = {
     "request_id_generated", "date_header", "framing_headers", "powered_by_dev0040",
     "spring_error_timestamp", "header_name_case", "content_location_capability", "headers_only",
     "base_url", "capability_id", "capability_date", "identity_dev0040", "format_dev0039",
+    "highlighter_page",
 }
+HIGHLIGHTER_TIME_RE = re.compile(r"((?:Response generated in|in approximately) )\d+(ms[.<])")
+HIGHLIGHTER_RID_RE = re.compile(r'(X-Request-ID: </span><span class="headerValue">)[A-Za-z0-9]{16}(</span>)')
+CAPABILITY_PATH_UUID_RE = re.compile(
+    r"/CapabilityStatement/[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$")
 FRAMING = {"content-length", "transfer-encoding", "connection", "keep-alive"}
 REQUEST_ID_RE = re.compile(r"^[A-Za-z0-9]{16}$")
 HTTP_DATE_RE = re.compile(r"^(Mon|Tue|Wed|Thu|Fri|Sat|Sun), \d\d (Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec) \d{4} \d\d:\d\d:\d\d GMT$")
@@ -541,9 +555,11 @@ class WireNormalizer:
             elif lname in ("content-location", "location"):
                 if self.base and value.startswith(self.base):
                     value = "<base>" + value[len(self.base):]
-                if lname == "content-location" and "content_location_capability" in self.rules \
-                        and body_id and value.endswith("/CapabilityStatement/" + body_id):
-                    value = value[: -len(body_id)] + "<id>"
+                if lname == "content-location" and "content_location_capability" in self.rules:
+                    if body_id and value.endswith("/CapabilityStatement/" + body_id):
+                        value = value[: -len(body_id)] + "<id>"
+                    elif not text and CAPABILITY_PATH_UUID_RE.search(value):
+                        value = CAPABILITY_PATH_UUID_RE.sub("/CapabilityStatement/<id>", value)
                 if "capability_id" in self.rules:
                     value = UUID4_RE.sub(lambda m: self._uuid(m.group(0)), value)
             out_headers.append([lname if "header_name_case" in self.rules else name, value])
@@ -562,6 +578,9 @@ class WireNormalizer:
                 text = identity_dev0040(text)
             if "format_dev0039" in self.rules and self.side == "hapi":
                 text = format_dev0039(text)
+            if "highlighter_page" in self.rules:
+                text = HIGHLIGHTER_TIME_RE.sub(r"\1<n>\2", text)
+                text = HIGHLIGHTER_RID_RE.sub(r"\1<generated>\2", text)
         else:
             text = None
         out = {"status": status, "headers": out_headers, "body": text}

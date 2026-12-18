@@ -104,7 +104,10 @@ class Server:
                 docker("rm", "-f", c, check=False)
 
     def stdout_lines(self) -> list[str]:
-        return docker("logs", self.cid).stdout.decode("utf-8", "replace").split("\n")
+        # complete lines only: a trailing "" (or a line still being written) must not be counted,
+        # or the first line of the next request's output is taken for already seen
+        text = docker("logs", self.cid).stdout.decode("utf-8", "replace")
+        return text[: text.rfind("\n") + 1].split("\n")[:-1]
 
     def wait_ready(self, timeout: float = 300) -> None:
         deadline = time.monotonic() + timeout

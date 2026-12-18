@@ -2,15 +2,20 @@ package dev.frevo.harness.probe;
 
 import ca.uhn.fhir.rest.server.IResourceProvider;
 import ca.uhn.fhir.rest.server.RestfulServer;
+import ca.uhn.fhir.rest.server.method.IMethodBinding;
 import java.io.IOException;
 import java.io.InputStream;
+import java.lang.reflect.Method;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.Collection;
+import java.util.Collections;
+import java.util.IdentityHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.TreeSet;
 import org.springframework.context.ApplicationListener;
 import org.springframework.context.event.ContextRefreshedEvent;
@@ -95,6 +100,14 @@ public class ServerProbe implements ApplicationListener<ContextRefreshedEvent> {
 				}
 			}
 			myServer.unregisterProviders(drop);
+			// RestfulServer.removeResourceMethods drops only the bindings of named resource
+			// types: the server-level and global bindings of a plain provider (transaction,
+			// history-system, the system operations) stay registered and would still be routed
+			// and advertised. They are removed here, by provider identity.
+			Set<Object> dropped = Collections.newSetFromMap(new IdentityHashMap<>());
+			dropped.addAll(drop);
+			myServer.getServerBindings().removeIf(b -> dropped.contains(b.getProvider()));
+			globalBindings().removeIf(b -> dropped.contains(b.getProvider()));
 			for (Object i : new ArrayList<>(myServer.getInterceptorService().getAllRegisteredInterceptors())) {
 				if (!interceptors.contains(i.getClass().getName())) {
 					myServer.getInterceptorService().unregisterInterceptor(i);
@@ -110,6 +123,17 @@ public class ServerProbe implements ApplicationListener<ContextRefreshedEvent> {
 		System.out.flush();
 	}
 
+	@SuppressWarnings("unchecked")
+	private List<IMethodBinding> globalBindings() {
+		try {
+			Method m = RestfulServer.class.getDeclaredMethod("getGlobalBindings");
+			m.setAccessible(true);
+			return (List<IMethodBinding>) m.invoke(myServer);
+		} catch (ReflectiveOperationException e) {
+			throw new IllegalStateException("RestfulServer.getGlobalBindings", e);
+		}
+	}
+
 	private void report(String theWhen) {
 		Collection<String> rp = new TreeSet<>();
 		myServer.getResourceProviders().forEach(p -> rp.add(p.getClass().getName()));
@@ -121,6 +145,8 @@ public class ServerProbe implements ApplicationListener<ContextRefreshedEvent> {
 		System.out.println("FREVO-PROBE WIRING " + theWhen
 				+ " resource_providers=" + rp.size() + " " + rp
 				+ " plain_providers=" + pp
+				+ " server_bindings=" + myServer.getServerBindings().size()
+				+ " global_bindings=" + globalBindings().size()
 				+ " interceptors=" + ic
 				+ " conformance_provider=" + (conf == null ? "null" : conf.getClass().getName())
 				+ " paging_provider=" + (myServer.getPagingProvider() == null

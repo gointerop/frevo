@@ -379,6 +379,13 @@ def stdout_of(cid: str) -> list[str]:
     return docker("logs", cid).stdout.decode("utf-8", "replace").split("\n")
 
 
+def complete_lines_of(cid: str) -> list[str]:
+    """Complete lines only: with a trailing "" counted, the first line a request writes was
+    taken for already seen, and its access line was lost (see server-probe Server.stdout_lines)."""
+    text = docker("logs", cid).stdout.decode("utf-8", "replace")
+    return text[: text.rfind("\n") + 1].split("\n")[:-1]
+
+
 def run_with_requests(cid: str, helper: str, wire: dict, timeout: int):
     """The application runner for a case with requests (add-server-skeleton, server.oracle.005).
 
@@ -417,12 +424,12 @@ def run_with_requests(cid: str, helper: str, wire: dict, timeout: int):
     for req in wire.get("requests", []):
         if req.get("wait_s"):
             time.sleep(req["wait_s"])
-        before = len(stdout_of(cid))
+        before = len(complete_lines_of(cid))
         resp = wire_send(helper, [{k: v for k, v in req.items() if k != "wait_s"}])[0]
-        lines, quiet, until = stdout_of(cid), 0, time.monotonic() + 5
+        lines, quiet, until = complete_lines_of(cid), 0, time.monotonic() + 5
         while quiet < 2 and time.monotonic() < until:
             time.sleep(0.25)
-            now_lines = stdout_of(cid)
+            now_lines = complete_lines_of(cid)
             quiet = quiet + 1 if len(now_lines) == len(lines) else 0
             lines = now_lines
         new = [l for l in lines[before:] if l != ""]
@@ -526,10 +533,20 @@ def run_case(case: dict) -> dict:
         if not started:
             outcome["stdout"] = app["stdout"]
         return {"covers": covers, "runner": "probe", **probe, "application": outcome}
-    app.pop("start_signal")
     if started:
         # The real Application did not fail: the probe's failure is not HAPI's. Kept, flagged.
-        return {"covers": covers, "runner": "probe", "application_started": True, **probe}
+        # Its outcome is kept too, with the answers to the case's requests (server.oracle.005):
+        # a server case is graded on the real Application (server.start.008-c, whose
+        # web-application-type: servlet the non-web probe cannot run).
+        outcome = {"main": APPLICATION_MAIN, "started": True, "start_signal": app["start_signal"],
+                   "exit": app["exit"], "config_lines": app["config_lines"],
+                   "stack_frame_lines": app["stack_frame_lines"], "stderr": app["stderr"]}
+        for k in ("requests", "sigterm"):
+            if k in app:
+                outcome[k] = app[k]
+        return {"covers": covers, "runner": "probe", "application_started": True, **probe,
+                "application": outcome}
+    app.pop("start_signal")
     probe_part = {k: probe[k] for k in ("exit", "stdout", "stderr", "stack_frame_lines", "config_lines")}
     return {"covers": covers, "runner": "application", "application_main": APPLICATION_MAIN,
             **app, "probe": probe_part, "_system_properties": probe["_system_properties"]}
