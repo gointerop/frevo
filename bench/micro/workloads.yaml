@@ -1,6 +1,6 @@
 # In-process micro-benchmark workloads (design.md section 8 of
 # openspec/changes/add-fhirpath-and-codegen-r4, and design.md section 9 of
-# openspec/changes/add-config-application-yaml for the config-* rows).
+# openspec/changes/archive/2026-12-18-add-config-application-yaml for the config-* rows).
 #
 # There is no server yet, so these are the leading indicators for the HTTP
 # targets in bench/targets.md: `model-passthrough` for read-by-id, the others
@@ -137,7 +137,7 @@ workloads:
     budget: <= 10 s on the reference environment, recorded as median_s
 
   # The configuration workloads of design.md section 9 in
-  # openspec/changes/add-config-application-yaml/. Configuration is not on a
+  # openspec/changes/archive/2026-12-18-add-config-application-yaml/. Configuration is not on a
   # read, search or ingest path: it is a startup cost and, afterwards, field
   # reads.
   - name: config-load-packaged

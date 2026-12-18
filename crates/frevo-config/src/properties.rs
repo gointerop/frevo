@@ -555,7 +555,7 @@ mod tests {
     #[test]
     fn unicode_escapes_character_escapes_and_line_continuation() {
         let fixture = include_bytes!(
-            "../../../openspec/changes/add-config-application-yaml/probe/fixtures/config.properties.004.properties"
+            "../../../openspec/changes/archive/2026-12-18-add-config-application-yaml/probe/fixtures/config.properties.004.properties"
         );
         let map = one(fixture);
         assert_eq!(

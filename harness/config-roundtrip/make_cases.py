@@ -36,7 +36,7 @@ from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
 REPO = HERE.parent.parent
-CHANGE = REPO / "openspec" / "changes" / "add-config-application-yaml"
+CHANGE = REPO / "openspec" / "changes" / "archive" / "2026-12-18-add-config-application-yaml"
 FIXTURES = CHANGE / "probe" / "fixtures"
 CASES = HERE / "cases"
 

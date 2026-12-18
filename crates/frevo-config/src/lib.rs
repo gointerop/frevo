@@ -3,7 +3,7 @@
 //! Upstream reference: hapi-fhir-jpaserver-starter/.../AppProperties.java
 //!
 //! Capability spec: `openspec/specs/config/spec.md`; the change in flight is
-//! `openspec/changes/add-config-application-yaml/` (design.md describes the layers).
+//! `openspec/changes/archive/2026-12-18-add-config-application-yaml/` (design.md describes the layers).
 //!
 //! Layers, bottom up, each a module (design.md sections 3 to 6):
 //!

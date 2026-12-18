@@ -36,8 +36,8 @@ unless it is recorded in [`docs/deviations.md`](../deviations.md).
 ## Answered questions
 
 Both are answered by `add-config-application-yaml`, in its
-[spec delta](../../openspec/changes/add-config-application-yaml/specs/config/spec.md)
-(promoted to `openspec/specs/config/spec.md` when the change is archived).
+[spec](../../openspec/specs/config/spec.md)
+(promoted from the archived change `2026-12-18-add-config-application-yaml`).
 
 1. **Which spellings of a key must be supported?** (Spring relaxed binding:
    kebab-case, snake_case, camelCase, environment variables.) Every form Spring

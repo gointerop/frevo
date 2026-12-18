@@ -189,7 +189,8 @@ fn the_setter_less_derived_properties_fail_when_set() {
 
 /// The `bound` rows of keys.md section 5: (inventory key, canonical path).
 fn bound_keys() -> Vec<(String, String)> {
-    let keys_md = common::repo().join("openspec/changes/add-config-application-yaml/keys.md");
+    let keys_md = common::repo()
+        .join("openspec/changes/archive/2026-12-18-add-config-application-yaml/keys.md");
     let text = std::fs::read_to_string(&keys_md).expect("keys.md");
     text.lines()
         .filter_map(|line| {

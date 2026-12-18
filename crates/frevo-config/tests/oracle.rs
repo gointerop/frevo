@@ -308,9 +308,9 @@ const NO_CASE: [&str; 10] = [
 // covers: config.oracle.005
 #[test]
 fn the_case_corpus_covers_the_scenarios() {
-    let spec = std::fs::read_to_string(
-        common::repo().join("openspec/changes/add-config-application-yaml/specs/config/spec.md"),
-    )
+    let spec = std::fs::read_to_string(common::repo().join(
+        "openspec/changes/archive/2026-12-18-add-config-application-yaml/specs/config/spec.md",
+    ))
     .expect("spec delta");
     let scenarios: BTreeSet<String> = spec
         .lines()

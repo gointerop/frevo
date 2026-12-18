@@ -9,7 +9,8 @@ use std::collections::BTreeMap;
 
 fn keys_md() -> String {
     std::fs::read_to_string(
-        common::repo().join("openspec/changes/add-config-application-yaml/keys.md"),
+        common::repo()
+            .join("openspec/changes/archive/2026-12-18-add-config-application-yaml/keys.md"),
     )
     .expect("keys.md")
 }

@@ -1,5 +1,5 @@
 //! The `bench/micro/` configuration workloads of `design.md` section 9 in
-//! `openspec/changes/add-config-application-yaml/`: `config-load-packaged` and
+//! `openspec/changes/archive/2026-12-18-add-config-application-yaml/`: `config-load-packaged` and
 //! `config-get`.
 //!
 //! ```text
