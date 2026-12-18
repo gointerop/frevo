@@ -10,7 +10,7 @@ touch `docs/adr/**`, `bench/**`, `Dockerfile`, `docker-compose.yml`,
 `.github/workflows/**` or `tasks/graph.yaml`) and go on a `chore/*` branch.
 Tasks 4 onward are `implementer` work in `crates/frevo-server/**` (and, for
 task 6, `crates/frevo-codegen/**` with regenerated `crates/frevo-model`
-outputs; for task 8, `crates/frevo-config/**`). No task after 3 starts
+outputs; for tasks 8, 15 and 29, `crates/frevo-config/**`). No task after 3 starts
 before its scenarios have failing tests, and no file under `crates/` is
 edited before `review.md` reads `APPROVED`.
 
@@ -84,6 +84,23 @@ open questions. Tasks that depend on one say so; the rest can proceed.
   checks, the Spring 404, HTTP/1.0 and 1.1, graceful shutdown, removal of
   `FREVO_PORT` and `/healthz`.
   Covers: server.listen.001-.014.
+
+- [ ] **29. `frevo-config`: activate `on-cloud-platform` documents for a real
+  platform.** design.md section 5, "Cloud-platform documents"; owner
+  decision of 2026-12-18 retiring `DEV-0031` item (3). A real platform's
+  document applies when the platform decided by the existing
+  `CloudPlatform` port (config.profile.019) is that platform; the decision's
+  inputs and timing are unchanged. Before it: the oracle-builder regenerates
+  `harness/config-roundtrip/cases/config.profile.014*` without `deviation:
+  DEV-0031`, adds and records the cases the `config` delta owes (every
+  platform row and clause of config.profile.028 to .032 and the no-platform
+  case of .014; the runner already sets environment variables), and rewrites
+  `the_deviation_cases_follow_their_entries`
+  (`crates/frevo-config/src/binder/tests.rs`) and the `config.profile.014`
+  unit test in `config_data/profiles.rs` to assert HAPI's result. Lands
+  before or with task 15, which exposes the same port. Unit tests in
+  `crates/frevo-config`; `config.perf.001` and `.003` re-measured.
+  Covers: config.profile.014, .019, .028-.032, config.source.020.
 
 - [ ] **8. `frevo-config` failure stages, if needed.** Only if task 2's
   records show a stage or line shape `frevo-config`'s `failure` module does
@@ -160,7 +177,9 @@ open questions. Tasks that depend on one say so; the rest can proceed.
   and one row per file in `docs/provenance.md`.
 
 - [ ] **23. Inventory.** `docs/inventory.md`: the rows owned by this change
-  set to their scenario IDs and status; pointcut rows answered per design.md
+  set to their scenario IDs and status, including the
+  `spring.config.activate.on-cloud-platform` row (config.profile.014,
+  .028-.032; no longer a `DEV-0031` row); pointcut rows answered per design.md
   section 11; `supported_resource_types`, `etag_support_enabled`,
   `fhirpath_interceptor_enabled` moved per decision 8.
 
@@ -172,7 +191,9 @@ open questions. Tasks that depend on one say so; the rest can proceed.
 
 - [ ] **25. [chore] Registers.** Append the entries of `register-entries.md`
   to `docs/deviations.md` and `docs/tech-debt.md` as the owner decides them,
-  in the commit that incurs them.
+  in the commit that incurs them. Includes narrowing `DEV-0031` to items (1)
+  and (2) (replacement text in section 3 of `register-entries.md`), in the
+  commit that lands task 29.
 
 - [ ] **26. [chore] Bench workloads.** Add `metadata` and `unknown-type` to
   `bench/workloads.yaml`, `server-pipeline` and `server-negotiate` to

@@ -1790,9 +1790,13 @@ incoming request.
   `CloudPlatform` (config.profile.019), evaluated against the full
   environment; there is no second implementation
 - **AND** the platform's effect on configuration documents
-  (`spring.config.activate.on-cloud-platform`) is unchanged by this
-  scenario: `DEV-0031` still applies (a proposed amendment is in
-  `register-entries.md`)
+  (`spring.config.activate.on-cloud-platform`) is config.profile.014 and
+  .028 to .032 of this change's `config` delta (`DEV-0031` item (3) retired
+  by the owner on 2026-12-18). Those documents see the platform decided
+  before any activated document is read, from the sources present before any
+  file is read and the plain documents (config.profile.031), so it can differ
+  from the valve's: `DYNO: 1` written in `./application.yaml` selects Heroku
+  for the valve only
 - **AND** oracle: config-roundtrip plus requests (a request from a client
   in an internal-proxy range carrying `X-Forwarded-Proto: https` and
   `X-Forwarded-Host: ext.example`, whose answer's `implementation.url`

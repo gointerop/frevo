@@ -74,12 +74,32 @@ not HAPI behaviour and are replaced.
 7. **Performance budget** (server.perf.*) for the serve path every later read
    inherits, and **the oracles** (server.oracle.*).
 
+`crates/frevo-config` gains:
+
+8. **Cloud-platform documents** (config delta,
+   [`specs/config/spec.md`](specs/config/spec.md)). By the owner decision of
+   2026-12-18, item (3) of `DEV-0031` is retired:
+   `spring.config.activate.on-cloud-platform` documents for a real platform
+   (`cloud_foundry`, `heroku`, `sap`, `nomad`, `kubernetes`,
+   `azure_app_service`) activate as HAPI activates them, when Spring Boot
+   3.5.14's `CloudPlatform` detection finds the platform or
+   `spring.main.cloud-platform` enforces it. The detection is the one
+   `frevo-config` already runs for `on-cloud-platform: none`
+   (config.profile.019), the same port task 15 exposes to the
+   forwarded-header valve; nothing is detected twice. MODIFIED:
+   config.source.020, config.profile.014, config.profile.019; new:
+   config.profile.028 to .032 (detection per platform, declaration-order
+   precedence, enforcement, when the platform is decided relative to file
+   loading, and the interaction with the `none` document).
+
 Scenario count: **166** across 15 areas (including the two existing
 server.metadata scenarios, of which .002 is MODIFIED to state HAPI's behaviour) (see
 [`specs/server/spec.md`](specs/server/spec.md)); the two existing
 `server.metadata.001` keeps its text (it gains an oracle clause) and
 `server.metadata.002` is MODIFIED to state HAPI's behaviour (the one
-`OperationDefinition` entry); both keep their IDs.
+`OperationDefinition` entry); both keep their IDs. The `config` delta
+restates two requirements whole (sources and locations; profiles), changes
+three scenarios and adds five (item 8).
 
 ## Upstream module and pinned SHA for each piece
 
@@ -94,6 +114,7 @@ server.metadata scenarios, of which .002 is MODIFIED to state HAPI's behaviour) 
 | Server base strategies | same | `hapi-fhir-server/.../IncomingRequestAddressStrategy.java`, `ApacheProxyAddressStrategy.java`, `HardcodedServerAddressStrategy.java` | same | **derived** |
 | CORS processing and forwarded headers | `spring-projects/spring-framework` | `spring-web/src/main/java/org/springframework/web/cors/CorsConfiguration.java`, `DefaultCorsProcessor.java`, `CorsUtils.java`; `spring-web/.../web/util/ForwardedHeaderUtils.java` | `6214eae8bd02c2ed7ab382bb8d16a9cc6de49522` (`v6.2.19`, already pinned) | **derived** |
 | `server.*` and `spring.main.*` binding targets, context-path rule, shutdown | `spring-projects/spring-boot` | `spring-boot-autoconfigure/.../autoconfigure/web/ServerProperties.java`; `spring-boot/.../boot/ApplicationProperties.java`, `SpringApplication.java` (`bindToSpringApplication`), `web/servlet/server/AbstractServletWebServerFactory.java` (`checkContextPath`), `web/server/Shutdown.java` | `7d7b3ac12735161f9c096ce6cb415bdd9fc4a0f4` (`v3.5.14`, already pinned) | **derived** (descriptor tables) |
+| Cloud-platform detection and `on-cloud-platform` activation (item 8) | `spring-projects/spring-boot` | `spring-boot/src/main/java/org/springframework/boot/cloud/CloudPlatform.java`; `.../boot/context/config/ConfigDataActivationContext.java` (`deduceCloudPlatform`), `ConfigDataProperties.java` (`Activate.isActive`), `ConfigDataEnvironment.java` (`processAndApply`: `processInitial`, `createActivationContext`, `processWithoutProfiles`, `withProfiles`, `getIncludedProfiles`), `ConfigDataEnvironmentContributors.java` (`getBinder`, `InactiveSourceChecker`) | `7d7b3ac12735161f9c096ce6cb415bdd9fc4a0f4` (`v3.5.14`, already pinned) | **derived** — already ported in `crates/frevo-config/src/config_data/profiles.rs`, whose header names them |
 | Embedded Tomcat behaviour (invalid request-target characters, TRACE, unknown methods, paths outside the context) | Apache Tomcat as shipped in the pinned image | not under `reference/` | — | **measured only**: the `differential` record of the pinned image is the standard (proposal "Prerequisites", item 3) |
 
 `reference/clone.sh --sparse` was extended locally to materialise
@@ -114,6 +135,7 @@ the pinned commit (`clone.sh` verified each SHA). No pin changes.
 | server.metadata.* member values HAPI's JUnit pins | HAPI's own tests, mined: `ServerMimetypeR4Test` (`testConformanceMetadataUsesNewMimetypes`, `testResponseContentTypesJson`, `testResponseContentTypesXml`, `testSearchWithFormat*`), `CapabilityStatementCacheR4Test`, `RestfulServerUtilsTest`, `CorsInterceptorTest` (`hapi-fhir-server/src/test`) | named tests, as cross-checks; the probe and differential records win where they disagree |
 | server.perf.* | `bench/workloads.yaml` new workload `metadata`; `bench/micro/workloads.yaml` new workloads `server-pipeline`, `server-negotiate`, `server-pretty` | — |
 | server.oracle.* | the harness's own self-test | — |
+| config.source.020, config.profile.014, .019, .028-.032 (the `config` delta) | **`config-roundtrip`**, probe runner (config.oracle.001), effective configuration compared by equality | cases `covers: config.profile.<nnn>`; `config.profile.014`, `-b`, `-c`, `-d` and `config.profile.019` to `-u` are recorded (HAPI reports `default-page-size` = `7` for every 014 case); the cases task 29 owes are recordable |
 
 No vendored HL7 suite covers this surface (Inferno's kits need resources);
 the gates are the differential ones. There is no HL7 suite pass rate to meet.
@@ -175,10 +197,14 @@ the gates are the differential ones. There is no HL7 suite pass rate to meet.
 
 ## Target crate
 
-`frevo-server` only. It uses `frevo-config` (loading, binding, the failure
+`frevo-server`. It uses `frevo-config` (loading, binding, the failure
 renderer of config.error.*), `frevo-model` (the CapabilityStatement and
 OperationOutcome types and the R4 search-parameter tables) and nothing else
-of the workspace. No PostgreSQL schema change. `harness/server-probe/`, the
+of the workspace. `frevo-config` is changed too, for two related pieces of
+one behaviour: the public entry point that evaluates its `CloudPlatform`
+port against the full environment (task 15), and the activation of
+`on-cloud-platform` documents for a real platform by the same port (item 8,
+task 29). No PostgreSQL schema change. `harness/server-probe/`, the
 corpora and the access-log comparison are test infrastructure.
 
 ## Risks
@@ -224,7 +250,7 @@ the owner decides). Each has proposed text in
 | 7b | `Accept` media ranges with `q=0` are still selected, where HTTP says `q=0` means not acceptable | HAPI's behaviour | server.negotiate.006 | `DEV-0046` |
 | 7c | The access logger ignores `logging.level.*` and the other `logging.*` settings (`DEBT-0029`'s trigger names this change) | extend `DEV-0035` to the access line; move `DEBT-0029`'s trigger to `add-observability` | server.log.007 | `DEV-0035`, `DEBT-0029` amendments |
 | 6b | `server.*` keys that change HAPI's answers but have no Frevo effect yet (`server.error.*`, `server.servlet.encoding.*`, `server.tomcat.uri-encoding`, `max-http-form-post-size`, `max-parameter-count`) | bind and type-check, answer as with the default; alternative: refuse to start like `DEV-0044` | server.start.023 | `DEV-0047` |
-| 6c | Frevo now detects the active cloud platform, as HAPI does, to decide the forwarded-header valve (server.address.007-.009); `DEV-0031` says `on-cloud-platform` documents never activate in Frevo | for consistency, retire `DEV-0031` item (3) and activate those documents as HAPI does, in a follow-up config delta; until the owner decides, `DEV-0031` stands unchanged | server.address.007 | `DEV-0031` amendment, `DEV-0044` narrowed |
+| 6c | Frevo now detects the active cloud platform, as HAPI does, to decide the forwarded-header valve (server.address.007-.009); `DEV-0031` says `on-cloud-platform` documents never activate in Frevo | for consistency, retire `DEV-0031` item (3) and activate those documents as HAPI does. **Decided 2026-12-18 by the owner: retired**; the `config` delta of this change (item 8) carries it | server.address.007, config.profile.014, .019, .028-.032, config.source.020 | `DEV-0031` narrowed to items (1) and (2), `DEV-0044` narrowed |
 | 7 | Hazards matched with no flag | record as debt | server.metadata.016, server.cors.011, server.params.003, server.start.015, server.address.004, server.log.009 | `DEBT-0033` to `DEBT-0038` |
 | 8 | Graph edits: new nodes `add-xml-codec-r4`, `add-fhirpath-filter-interceptor`, `add-server-transport-options`; keys moved to `add-store-crud`; the highlighter to `add-tester-ui` | as proposed | — | register-entries.md section 4 |
 | 9 | `FREVO_PORT` and `/healthz` (bootstrap) are not HAPI's: remove both; the image, compose and CI probe `GET /fhir/metadata` | a `chore/*` follow-up for `Dockerfile`, `docker-compose.yml` and `.github/workflows/ci.yml` | server.listen.012 | none (HAPI-matching) |
@@ -241,7 +267,9 @@ Append-ready text in [`register-entries.md`](register-entries.md); the
 proposer writes nothing outside this directory.
 
 - `docs/deviations.md`: `DEV-0039` to `DEV-0047` (proposed); `DEV-0035`
-  extended to the access line (proposed amendment).
+  extended to the access line (proposed amendment); `DEV-0031` narrowed to
+  `configtree:` and `.xml` (item (3) retired by the owner on 2026-12-18;
+  replacement text in section 3 of `register-entries.md`).
 - `docs/tech-debt.md`: `DEBT-0033` to `DEBT-0038` (proposed); `DEBT-0029`
   and `DEBT-0024`, whose triggers name this change, answered (section 3 of
   `register-entries.md`).

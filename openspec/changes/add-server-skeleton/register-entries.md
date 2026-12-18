@@ -1,6 +1,6 @@
 # Register entries — `add-server-skeleton`
 
-> **Owner decision 2026-12-18: every entry below is approved and has been applied to `docs/deviations.md`, `docs/tech-debt.md`, `docs/adr/0008-http-support-crates.md` and `tasks/graph.yaml`. The files in `docs/` are authoritative; this text is kept as the record of the proposal. Outstanding: the `config` delta that retires `DEV-0031` item (3).**
+> **Owner decision 2026-12-18: every entry below is approved and has been applied to `docs/deviations.md`, `docs/tech-debt.md`, `docs/adr/0008-http-support-crates.md` and `tasks/graph.yaml`. The files in `docs/` are authoritative; this text is kept as the record of the proposal.**
 
 Text for the coordinator, following the entry formats of `docs/deviations.md`
 and `docs/tech-debt.md`. The proposer writes nothing outside this directory.
@@ -345,6 +345,21 @@ those documents as HAPI does, by reusing the detection frevo-config already
 runs for `on-cloud-platform: none` (config.profile.019); a `config` delta
 MODIFYING config.profile.014 and config.source.020 would then be added to
 this change. Until the owner decides, `DEV-0031` stands unchanged.
+
+*Decided 2026-12-18 by the owner: item (3) retired.* The `config` delta is
+[`specs/config/spec.md`](specs/config/spec.md) (config.source.020,
+config.profile.014 and .019 MODIFIED; config.profile.028 to .032 new; task
+29). Replacement text for `DEV-0031`, for the commit that lands task 29:
+title "`configtree:` and `.xml` configuration locations fail loudly";
+**Scenario IDs** `config.source.020`, `config.source.041`; **HAPI 8.12.0
+behaviour** keeps (1) and (2) and drops (3) and the `on-cloud-platform:
+none` sentence; **Chosen behaviour** drops "An `on-cloud-platform` document
+for a real platform never activates, whatever is detected or enforced.";
+**Rationale** drops its last two sentences (the silent `on-cloud-platform`
+case); **Normalizer impact** drops "(or, for `on-cloud-platform`, its
+non-activation)"; **Reviewed** gains "2026-12-18, owner: item (3) retired;
+`on-cloud-platform` documents activate as in HAPI (`add-server-skeleton`)".
+The banner above the entry is removed with it. `DEBT-0027` is unchanged.
 
 **`DEBT-0029`** (logging settings are not implemented). Its trigger names
 "the change that introduces Frevo's server logging (`add-server-skeleton`)".

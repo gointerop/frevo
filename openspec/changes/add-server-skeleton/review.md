@@ -1,5 +1,88 @@
 APPROVED
 
+## Round 6 (2026-12-18), against `8d7aa6c` plus the uncommitted working tree (the `config` delta retiring `DEV-0031` item (3)): APPROVED
+
+Scope: only the delta made after round 5: `specs/config/spec.md` (new),
+`proposal.md` item 8, `design.md` section 5 "Cloud-platform documents",
+`tasks.md` task 29 (and 23, 25), `specs/server/spec.md` server.address.007,
+and `register-entries.md`. Before reading the delta I derived the behaviour
+from `reference/spring-boot` at v3.5.14: `boot/cloud/CloudPlatform.java`,
+`context/config/ConfigDataActivationContext.java` (`deduceCloudPlatform`),
+`ConfigDataProperties.Activate.isActive`, `ConfigDataEnvironment.processAndApply`
+and `createActivationContext`, `ConfigDataEnvironmentContributors.getBinder`
+and `InactiveSourceChecker`, `ConfigDataEnvironmentContributorPlaceholdersResolver`,
+and `SystemEnvironmentPropertyMapper.map`.
+
+Checked and found correct:
+
+- **Detection variables per platform** (config.profile.028). They match
+  `CloudPlatform`: `VCAP_APPLICATION` or `VCAP_SERVICES`; `DYNO`;
+  `HC_LANDSCAPE`; `NOMAD_ALLOC_ID`; `KUBERNETES_SERVICE_HOST` plus `_PORT`,
+  or any `<X>_SERVICE_HOST` plus `<X>_SERVICE_PORT`, read from the
+  `systemEnvironment` source only; all four `WEBSITE_*` (`allMatch`). Presence
+  counts, not value: `containsProperty` and `getProperty != null` both accept
+  the empty string. The non-Kubernetes checks use `Environment.containsProperty`
+  over the sources present before config data is applied (`--DYNO`,
+  `-DDYNO`, `SPRING_APPLICATION_JSON`). Values written in a file are not
+  there, because config-data sources reach the environment only in
+  `applyToEnvironment`.
+- **Ordering** (.029). This is the declaration order of `getActive`
+  (NONE, CLOUD_FOUNDRY, HEROKU, SAP, NOMAD, KUBERNETES, AZURE_APP_SERVICE), and
+  NONE is never detected. The examples given (Cloud Foundry over Azure,
+  Kubernetes over Azure, Heroku over Kubernetes) follow from it.
+- **Enforcement** (.030, .019).
+  - `deduceCloudPlatform` first binds the value through the initial binder with
+    `isEnforced` (`equalsIgnoreCase` on `name()`, so it is not lenient). If
+    nothing is enforced it falls back to `getActive(environment)`, where a
+    non-null value that names no constant turns detection off. That value can
+    come only from an initial source, which gives the asymmetry stated for
+    `foo` and `cloud-foundry`.
+  - Both env spellings, `SPRING_MAIN_CLOUDPLATFORM` and the legacy
+    `SPRING_MAIN_CLOUD_PLATFORM`, are mapped.
+  - `on-cloud-platform` binds leniently, but `spring.main.cloud-platform` does
+    not. This is right.
+- **Timing and error paths** (.031).
+  - The platform is decided once, after `processInitial` with a null
+    activation context. At that point plain documents and their imports are
+    loaded and activated documents are inactive. It is never revised.
+  - The binder is built with `FAIL_ON_BIND_TO_INACTIVE_SOURCE`. Its sources
+    include the inactive contributors, so `spring.main.cloud-platform` in any
+    activated document throws `InactiveConfigDataAccessException`, whether or
+    not that document would apply. `createActivationContext` unwraps it.
+  - The placeholder resolver ignores unresolvable placeholders, so the binder
+    does not throw. The later `environment.getProperty` in `isActive` resolves
+    strictly, which gives the stated `PlaceholderResolutionException` for an
+    initial-source `${nope}`.
+- **Combination with `on-profile`** (.032). `Activate.isActive` short-circuits,
+  so the profile expression is parsed only when the platform passes. `null`
+  platform maps to `NONE`, so `none` and real-platform documents are mutually
+  exclusive.
+- **Server consistency.** server.address.007 now agrees with config.profile.028
+  and .031. The valve uses `getActive` over the full environment, so `DYNO: 1`
+  in a file, or the property in a profile-specific file, reaches the valve
+  only. This is the same port with two environments, as HAPI's two calls are.
+- **Restated requirements.** A diff against `openspec/specs/config/spec.md`
+  shows that only config.source.020, .014 and .019 and the requirement
+  sentence changed. The other scenarios are verbatim. .028 to .032 do not
+  collide (the archived maximum is .027), and no ID is renumbered.
+- **Register text.** The narrowed `DEV-0031` drops .014 and .019 from its IDs.
+  It keeps `DEBT-0027` correctly and is scheduled for the task-29 commit.
+  Every scenario names `config-roundtrip`, the recorded cases and those owed
+  to task 29. The performance budget reuses config.perf.001 and .003, which is
+  appropriate for one extra comparison.
+- **The stale title on config.profile.014 is acceptable.** The ID is what
+  tests and the guard key on. The note under the title says plainly that it
+  no longer describes the behaviour, and every bullet states HAPI's behaviour
+  without ambiguity. An implementer cannot be misled. Renaming would break
+  matching against the archived scenario, and requesting changes over wording
+  is out of scope for this review.
+
+Non-blocking:
+
+- config.profile.019's oracle line still says "cases owed (task 27)". It
+  refers to the earlier change's task numbering, but in this change task 27 is
+  the health probe. This is pre-existing text and has no behavioural effect.
+
 ## Round 5 (2026-12-18), against `0f61d10`: APPROVED
 
 I re-checked this round against `reference/` at the pinned SHAs. For Tomcat, I
