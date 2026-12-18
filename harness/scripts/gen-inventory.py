@@ -25,6 +25,7 @@ ROOT = pathlib.Path(sys.argv[1])
 REF = ROOT / "reference"
 STARTER = REF / "hapi-fhir-jpaserver-starter"
 HAPI = REF / "hapi-fhir"
+CLINICAL_REASONING = REF / "clinical-reasoning"
 
 APP_PROPS = STARTER / "src/main/java/ca/uhn/fhir/jpa/starter/AppProperties.java"
 APP_YAML = STARTER / "src/main/resources/application.yaml"
@@ -87,44 +88,266 @@ def oracle(key: str) -> str:
 
 
 # --------------------------------------------------------------------------
-# 1. Configuration keys from AppProperties.java
+# 1. Configuration keys, read the way Spring Boot's JavaBeanBinder reads them
 # --------------------------------------------------------------------------
-FIELD_RE = re.compile(
-    r"^\s*(?:private|public|protected)\s+(?:final\s+)?"
-    r"(?P<type>[A-Za-z_][\w.<>,\[\]\s]*?)\s+"
-    r"(?P<name>[A-Za-z_]\w*)\s*(?:=\s*(?P<default>[^;]+?))?\s*;",
-)
-CLASS_RE = re.compile(r"^\s*(?:public|private|protected)?\s*(?:static\s+)?class\s+(?P<name>\w+)")
-
-
+# A key exists because a class has a getter or a setter for it, NOT because it
+# has a field: the binder never looks at fields. Reading fields (the first
+# version of this generator) misses properties whose field is named otherwise
+# (`CqlCompilerProperties.getErrorSeverityLevel` over the field `error_level`,
+# every `PackageInstallationSpec` property over `my*` fields), misses classes
+# outside the starter (`TerminologyServerClientSettings`, `PackageInstallationSpec`)
+# and reports as bound a field nothing binds. Fields are still read, for two
+# things only: the spelling the starter documents a key with, and the default.
 PREFIX_RE = re.compile(r'@ConfigurationProperties\(\s*(?:prefix\s*=\s*)?"(?P<prefix>[^"]+)"')
+CLASS_RE = re.compile(r"\b(?P<kind>class|enum|interface|record)\s+(?P<name>\w+)")
+FIELD_RE = re.compile(
+    r"^(?:(?:private|public|protected|static|final|transient|volatile)\s+)+"
+    r"(?P<type>[A-Za-z_][\w.<>,\[\]\s?]*?)\s+"
+    r"(?P<name>[A-Za-z_]\w*)\s*(?:=\s*(?P<default>.+?))?\s*;$",
+    re.DOTALL,
+)
+METHOD_RE = re.compile(
+    r"^(?P<mods>(?:(?:public|protected|private|static|final|abstract|synchronized)\s+)*)"
+    r"(?:<[^>]+>\s+)?(?P<ret>[A-Za-z_][\w.<>,\[\]\s?]*?)\s+(?P<name>[a-z]\w*)\s*"
+    r"\((?P<params>[^)]*)\)\s*(?:throws\s+[\w.,\s]+)?\s*(?:\{|;)",
+    re.DOTALL,
+)
+RETURN_RE = re.compile(r"\breturn\s+(?:this\.)?(?P<field>[A-Za-z_]\w*)\s*;")
+_STRIP_RE = re.compile(r'"(?:\\.|[^"\\\n])*"|\'(?:\\.|[^\'\\\n])*\'|//[^\n]*|/\*.*?\*/', re.DOTALL)
+_LEAD_ANNOTATION_RE = re.compile(r"^@\w+(?:\.\w+)*\s*(?:\((?:[^()]|\([^()]*\))*\))?\s*")
+
+# Classes the starter binds from outside its own tree: (repo, path under it).
+EXTRA_SOURCES = [
+    (HAPI, "hapi-fhir-storage/src/main/java/ca/uhn/fhir/jpa/packages/PackageInstallationSpec.java"),
+    (CLINICAL_REASONING,
+     "cqf-fhir-utility/src/main/java/org/opencds/cqf/fhir/utility/client/TerminologyServerClientSettings.java"),
+]
 
 
-def _parse_java_classes(path: pathlib.Path) -> dict[str, list[dict]]:
-    """Return {class name: [field, ...]} for every class declared in a file."""
-    per_class: dict[str, list[dict]] = {}
-    class_stack: list[str] = []
-    depth = 0
-    for raw in path.read_text(encoding="utf-8", errors="replace").splitlines():
-        m = CLASS_RE.search(raw)
-        if m:
-            class_stack.append(m.group("name"))
-            per_class.setdefault(m.group("name"), [])
-            depth += raw.count("{") - raw.count("}")
+def norm(name: str) -> str:
+    """Spring's relaxed-binding identity: case, `_` and `-` do not count."""
+    return re.sub(r"[_\-]", "", name).lower()
+
+
+def decapitalize(s: str) -> str:
+    """java.beans.Introspector.decapitalize."""
+    if len(s) > 1 and s[0].isupper() and s[1].isupper():
+        return s
+    return s[:1].lower() + s[1:]
+
+
+def _blank_comments(text: str) -> str:
+    """Drop comments, keep string literals (and line structure)."""
+    def sub(m: re.Match) -> str:
+        s = m.group(0)
+        return s if s[0] in "\"'" else re.sub(r"[^\n]", " ", s)
+    return _STRIP_RE.sub(sub, text)
+
+
+def _strip_annotations(text: str) -> str:
+    """Blank out `@Name(...)`, which may span lines and carry braces of its own."""
+    out, i = [], 0
+    for m in re.finditer(r"@(?!interface)\w+(?:\.\w+)*[ \t\r\n]*(?=\()", text):
+        if m.start() < i:
             continue
-        fm = FIELD_RE.match(raw)
-        if fm and class_stack:
-            typ = " ".join(fm.group("type").split())
-            if not typ.startswith("return") and typ not in ("new",):
-                per_class[class_stack[-1]].append({
-                    "name": fm.group("name"),
-                    "type": typ,
-                    "default": (fm.group("default") or "").strip(),
-                })
-        depth += raw.count("{") - raw.count("}")
-        while class_stack and depth < len(class_stack):
-            class_stack.pop()
-    return per_class
+        depth, j, instr = 0, m.end(), False
+        while j < len(text):
+            c = text[j]
+            if instr:
+                if c == "\\":
+                    j += 1
+                elif c == '"':
+                    instr = False
+            elif c == '"':
+                instr = True
+            elif c == "(":
+                depth += 1
+            elif c == ")":
+                depth -= 1
+                if depth == 0:
+                    break
+            j += 1
+        out.append(text[i:m.start()])
+        out.append(re.sub(r"[^\n]", " ", text[m.start():j + 1]))
+        i = j + 1
+    out.append(text[i:])
+    return "".join(out)
+
+
+def _brace_delta(stmt: str) -> int:
+    bare = re.sub(r'"(?:\\.|[^"\\\n])*"|\'(?:\\.|[^\'\\\n])*\'', '""', stmt)
+    return bare.count("{") - bare.count("}")
+
+
+def _statements(text: str):
+    """Yield statements: runs of lines up to one ending in `;`, `{` or `}`."""
+    buf: list[str] = []
+    for raw in text.splitlines():
+        line = raw.strip()
+        if not line:
+            continue
+        buf.append(line)
+        if line.endswith((";", "{", "}")):
+            yield " ".join(buf)
+            buf = []
+    if buf:
+        yield " ".join(buf)
+
+
+def _parse_java_classes(path: pathlib.Path) -> dict[str, dict]:
+    """Return {class name: {"fields": {name: field}, "props": {name: prop}}}.
+
+    A prop is a bean property: {name, type, getter, setter, backing}. `backing`
+    is the field a one-statement getter returns, when there is one.
+    """
+    out: dict[str, dict] = {}
+    stack: list[tuple[str, int, str]] = []   # (class, depth inside its body, kind)
+    depth = 0
+    pending: dict | None = None              # getter waiting for its `return`
+    for stmt in _statements(_strip_annotations(
+            _blank_comments(path.read_text(encoding="utf-8", errors="replace")))):
+        while True:
+            m = _LEAD_ANNOTATION_RE.match(stmt)
+            if not m:
+                break
+            stmt = stmt[m.end():].lstrip()
+        if not stmt:
+            continue
+        in_class = bool(stack) and depth == stack[-1][1]
+        header = stmt.split("{")[0]
+        cm = CLASS_RE.search(header) if stmt.endswith("{") and "(" not in header else None
+        if cm and (not stack or in_class):
+            if cm.group("kind") == "class":
+                out.setdefault(cm.group("name"), {"fields": {}, "props": {}})
+            depth += _brace_delta(stmt)
+            stack.append((cm.group("name"), depth, cm.group("kind")))
+            pending = None
+            continue
+        if in_class and stack[-1][2] == "class":
+            cls = out[stack[-1][0]]
+            mm = METHOD_RE.match(stmt)
+            fm = FIELD_RE.match(stmt)
+            if mm:
+                pending = None
+                if "static" not in mm.group("mods").split():
+                    pending = _record_accessor(cls, mm)
+                    rm = RETURN_RE.search(stmt)
+                    if pending is not None and rm:
+                        pending["backing"] = rm.group("field")
+                        pending = None
+            elif fm:
+                pending = None
+                typ = " ".join(fm.group("type").split())
+                if "static" not in stmt.split(fm.group("name"))[0].split() and typ not in ("return", "new"):
+                    cls["fields"][fm.group("name")] = {
+                        "name": fm.group("name"), "type": typ,
+                        "default": (fm.group("default") or "").strip()}
+            else:
+                pending = None
+        elif pending is not None and stack and depth == stack[-1][1] + 1:
+            rm = RETURN_RE.search(stmt)
+            if rm:
+                pending["backing"] = rm.group("field")
+            pending = None
+        depth += _brace_delta(stmt)
+        while stack and depth < stack[-1][1]:
+            stack.pop()
+            pending = None
+    return out
+
+
+def _record_accessor(cls: dict, mm: re.Match) -> dict | None:
+    """Register a getter or setter as a bean property; return the prop for a getter."""
+    name, params = mm.group("name"), mm.group("params").strip()
+    ret = " ".join(mm.group("ret").split())
+    if not params and ret != "void":
+        suffix = None
+        if name.startswith("get") and len(name) > 3:
+            suffix = name[3:]
+        elif name.startswith("is") and len(name) > 2 and ret in ("boolean", "Boolean"):
+            suffix = name[2:]
+        if suffix:
+            prop = cls["props"].setdefault(decapitalize(suffix), {"name": decapitalize(suffix)})
+            prop["getter"] = True
+            prop["type"] = ret
+            return prop
+    elif name.startswith("set") and len(name) > 3 and params:
+        flat = params
+        while True:
+            nxt = re.sub(r"<[^<>]*>", "", flat)
+            if nxt == flat:
+                break
+            flat = nxt
+        if "," not in flat:
+            ptype = re.sub(r"\s+[A-Za-z_]\w*$", "", re.sub(r"@\w+\s*|\bfinal\s+", "", params).strip())
+            pname = decapitalize(name[3:])
+            prop = cls["props"].setdefault(pname, {"name": pname})
+            prop["setter"] = True
+            prop.setdefault("type", " ".join(ptype.split()))
+    return None
+
+
+def _load_classes() -> tuple[dict[str, dict], list[tuple[str, str]], dict[str, str]]:
+    """(all classes by simple name, [(root class, prefix)], {class: its own prefix})."""
+    all_classes: dict[str, dict] = {}
+    rooted: list[tuple[str, str]] = []
+    own_prefix: dict[str, str] = {}
+    for f in sorted((STARTER / "src/main/java").rglob("*.java")):
+        text = f.read_text(encoding="utf-8", errors="replace")
+        classes = _parse_java_classes(f)
+        for name, body in classes.items():
+            all_classes.setdefault(name, body)
+        pm = PREFIX_RE.search(text)
+        if "@ConfigurationProperties" in text and pm and pm.group("prefix").startswith("hapi.fhir"):
+            # The annotated class is the outermost one declared in the file.
+            root = next(iter(classes), None)
+            if root:
+                own_prefix[root] = pm.group("prefix")
+                rooted.append((root, pm.group("prefix")))
+    for repo, rel in EXTRA_SOURCES:
+        f = repo / rel
+        if not f.exists():
+            raise SystemExit(f"FATAL: {f} missing; fetch it with reference/clone.sh --sparse "
+                             f"{repo.name} {pathlib.PurePosixPath(rel).parent}")
+        for name, body in _parse_java_classes(f).items():
+            all_classes.setdefault(name, body)
+    return all_classes, rooted, own_prefix
+
+
+def _members(cls: dict) -> list[dict]:
+    """Rows a class contributes: bean properties, plus fields nothing exposes.
+
+    A property is a setter, or a getter that a field of the same (relaxed) name
+    backs: that is the setter-less `isEnableValidation`, which binds to its
+    current value. A getter alone (`getRetrieveSettings`, which builds a new
+    object per call) binds nothing and is not a row. The key is spelled as the
+    starter spells it (the field name) when a field carries the property's
+    relaxed name, otherwise as the bean property name; a field no property
+    carries is listed as not bound.
+    """
+    by_norm = {norm(f): f for f in cls["fields"]}
+    out, used = [], set()
+    for pname, p in cls["props"].items():
+        fname = by_norm.get(norm(pname))
+        fld = cls["fields"].get(fname) if fname else None
+        if not p.get("setter") and not fld:
+            continue
+        if fld:
+            used.add(fld["name"])
+        backing = cls["fields"].get(p.get("backing", ""))
+        src = fld or backing
+        out.append({
+            "name": fld["name"] if fld else pname,
+            "type": fld["type"] if fld else p.get("type", ""),
+            "default": src["default"] if src else "",
+            "bound": True,
+            "has_field": bool(fld),
+        })
+    for fname, f in cls["fields"].items():
+        if fname not in used:
+            out.append({"name": fname, "type": f["type"], "default": f["default"],
+                        "bound": False, "has_field": True})
+    return out
 
 
 def parse_config_properties() -> list[dict]:
@@ -135,94 +358,90 @@ def parse_config_properties() -> list[dict]:
     and the CQL compiler) lives in separate ones. Reading only AppProperties
     silently loses about a hundred keys, which would surface much later as
     missing configuration compatibility.
+
+    Each row: key, type, default, bound (a bean property exists), and, for a map
+    whose value is a bean, `entry_class`.
     """
-    files = sorted((STARTER / "src/main/java").rglob("*.java"))
-    # class name -> (its own prefix, fields)   for classes that declare a prefix
-    rooted: list[tuple[str, str, dict[str, list[dict]]]] = []
-    # class name -> prefix, for every prefix-declaring class anywhere
-    own_prefix: dict[str, str] = {}
-    all_classes: dict[str, list[dict]] = {}
-
-    parsed: dict[pathlib.Path, dict[str, list[dict]]] = {}
-    for f in files:
-        text = f.read_text(encoding="utf-8", errors="replace")
-        if "@ConfigurationProperties" not in text:
-            continue
-        pm = PREFIX_RE.search(text)
-        if not pm or not pm.group("prefix").startswith("hapi.fhir"):
-            continue
-        classes = _parse_java_classes(f)
-        parsed[f] = classes
-        all_classes.update(classes)
-        # The annotated class is the outermost one declared in the file.
-        root = next(iter(classes), None)
-        if root:
-            own_prefix[root] = pm.group("prefix")
-            rooted.append((root, pm.group("prefix"), classes))
-
+    all_classes, rooted, own_prefix = _load_classes()
     out: list[dict] = []
     seen: set[str] = set()
 
-    for root, prefix, classes in rooted:
-        def expand(cls: str, pfx: str, trail: tuple[str, ...]) -> None:
-            if cls in trail:
-                return
-            for fl in classes.get(cls, all_classes.get(cls, [])):
-                base = fl["type"].split("<")[0].strip()
-                key = f"{pfx}.{fl['name']}" if pfx else fl["name"]
-                # A field whose type carries its own @ConfigurationProperties
-                # prefix is bound by that class, so it is counted there.
-                if base in own_prefix and base != cls:
-                    continue
-                if base in classes and base != cls:
-                    expand(base, key, trail + (cls,))
-                    continue
-                if base in all_classes and base != cls:
-                    expand(base, key, trail + (cls,))
-                    continue
-                if key in seen:
-                    continue
-                seen.add(key)
-                out.append({
-                    "key": key,
-                    "type": fl["type"],
-                    "default": fl["default"],
-                    "source": "properties class",
-                })
+    def expand(cls: str, pfx: str, trail: tuple[str, ...]) -> None:
+        if cls in trail:
+            return
+        for m in _members(all_classes.get(cls, {"fields": {}, "props": {}})):
+            base = m["type"].split("<")[0].strip()
+            key = f"{pfx}.{m['name']}"
+            # A property whose type carries its own @ConfigurationProperties
+            # prefix is bound by that class, so it is counted there.
+            if base in own_prefix and base != cls:
+                continue
+            if m["bound"] and base in all_classes and base != cls:
+                expand(base, key, trail + (cls,))
+                continue
+            if key in seen:
+                continue
+            seen.add(key)
+            row = {"key": key, "type": m["type"], "default": m["default"],
+                   "bound": m["bound"], "has_field": m["has_field"]}
+            mm = re.match(r"Map<\s*String\s*,\s*(\w+)\s*>", m["type"])
+            if mm and mm.group(1) in all_classes:
+                row["entry_class"] = mm.group(1)
+            out.append(row)
 
+    for root, prefix in rooted:
         expand(root, prefix, ())
-
+    # Entry classes' members, for the `<id>` rows.
+    for r in out:
+        if "entry_class" in r:
+            r["entry_members"] = _members(all_classes[r["entry_class"]])
     return out
 
 
-def yaml_keys() -> tuple[set[str], set[str]]:
+YAML_KEY_RE = re.compile(r"^(?P<indent>\s*)(?P<name>[A-Za-z_][\w\-.]*)\s*:(?P<rest>(?:\s.*)?)$")
+
+
+def yaml_keys() -> tuple[dict[str, bool], set[str]]:
     """Keys the starter's own YAML files mention, active or commented out.
 
-    Returns (leaf_keys, all_paths). A leaf has a value on its own line; an
-    interior path is only a prefix and is not a configuration key.
+    Returns ({leaf path: live?}, all_paths). A leaf has a value on its own line;
+    an interior path is only a prefix and is not a configuration key.
 
     Commented-out keys are included deliberately: the starter documents most of
     its surface as commented examples, and those are exactly the keys operators
-    copy into their own configuration.
+    copy into their own configuration. What is NOT read as a key:
+
+      * prose comments (`# NOTE: Extended Lucene ... is experimental.`): after
+        the colon, several unquoted words is a sentence, not a value (a
+        comma-separated list is a value);
+      * list items (`- http://terminology.hl7.org/*`): a list value is a value of
+        the key above it, and its `:` is part of a URL (a key's colon is
+        followed by whitespace).
     """
-    leaves: set[str] = set()
+    leaves: dict[str, bool] = {}
     paths: set[str] = set()
     for yf in sorted((STARTER / "src/main/resources").glob("application*.yaml")):
         stack: list[tuple[int, str]] = []
         for raw in yf.read_text(encoding="utf-8", errors="replace").splitlines():
             if not raw.strip():
                 continue
-            stripped = re.sub(r"^(\s*)#\s?", r"\1", raw.rstrip())
-            m = re.match(r"^(\s*)(?:-\s+)?([A-Za-z_][\w\-.]*)\s*:(.*)$", stripped)
+            live = not raw.lstrip().startswith("#")
+            stripped = re.sub(r"^(\s*)#\s?", r"\1", raw.rstrip()) if not live else raw.rstrip()
+            if re.match(r"^\s*-(\s|$)", stripped):
+                continue
+            m = YAML_KEY_RE.match(stripped)
             if not m:
                 continue
-            indent, name, rest = len(m.group(1)), m.group(2), m.group(3)
+            indent, name, rest = len(m.group("indent")), m.group("name"), m.group("rest").strip()
+            rest_nc = re.sub(r"(^|\s+)#.*$", "", rest)
+            if not live and re.search(r"\s", re.sub(r",\s+", ",", rest_nc)) and not rest_nc.startswith(("\"", "'", "[", "{")):
+                continue
             while stack and stack[-1][0] >= indent:
                 stack.pop()
             path = ".".join([p for _, p in stack] + [name])
             paths.add(path)
-            if rest.strip() and not rest.strip().startswith("#"):
-                leaves.add(path)
+            if rest_nc and not rest_nc.startswith("#"):
+                leaves[path] = leaves.get(path, False) or live
             else:
                 stack.append((indent, name))
     return leaves, paths
@@ -329,6 +548,125 @@ SEARCH_FEATURES = [
 
 
 # --------------------------------------------------------------------------
+# Reconciling the bean tree with the starter's YAML
+# --------------------------------------------------------------------------
+def add_yaml_rows(cfg: list[dict], yaml_leaves: dict[str, bool], yaml_paths: set[str]) -> list[dict]:
+    """Add the rows only the YAML knows about, and the `<id>` rows of bean maps.
+
+    A leaf of the starter's YAML under `hapi.fhir.` is
+      * a relaxed spelling of a bean property already listed (`profile_mode` for
+        `profileMode`): listed, as bound -- Spring binds it;
+      * a field of one entry of a bound map (`tester.home.name`): `map entry`;
+      * otherwise something nothing binds: `not bound`, which config.unknown.*
+        turns into a start-up failure.
+    For a map whose entries are beans, every bean property that no YAML entry
+    sets is listed once, generically, as `<map>.<id>.<property>`.
+    """
+    yaml_norm = {norm(p) for p in yaml_leaves}
+    # A bean property with no field of its own is listed under the starter's own
+    # spelling when the YAML has one (`terminology_parameter_mode` for
+    # `terminologyParameterMode`), not twice.
+    out = [r for r in cfg if r["has_field"] or norm(r["key"]) not in yaml_norm]
+    by_key = {r["key"] for r in out}
+    by_norm = {norm(r["key"]): r for r in out}
+    maps = [r for r in out if re.match(r"Map<", r["type"]) and r["bound"]]
+
+    def spelled(container: str) -> str:
+        """The container's path as the YAML spells it, when it does."""
+        n = norm(container)
+        depth = container.count(".") + 1
+        for p in sorted(yaml_paths):
+            if norm(p).startswith(n + ".") or norm(p) == n:
+                return ".".join(p.split(".")[:depth])
+        return container
+
+    for p in sorted(yaml_leaves):
+        if not p.startswith("hapi.fhir.") or p in by_key:
+            continue
+        if any(q.startswith(p + ".") for q in yaml_paths):
+            continue  # an interior path that happens to carry an inline comment
+        n = norm(p)
+        if n in by_norm and by_norm[n]["bound"]:
+            row = {"key": p, "type": by_norm[n]["type"], "default": "", "disposition": "bound"}
+        elif any(n.startswith(norm(m["key"]) + ".") for m in maps):
+            row = {"key": p, "type": "(from yaml)", "default": "", "disposition": "map entry"}
+        else:
+            row = {"key": p, "type": "(from yaml)", "default": "", "disposition": "not bound"}
+        out.append(row)
+        by_key.add(p)
+
+    for m in maps:
+        members = m.get("entry_members")
+        if not members:
+            continue
+        base = spelled(m["key"])
+        prefix = norm(m["key"]) + "."
+        for mem in members:
+            if not mem["bound"]:
+                continue
+            if any(norm(p).startswith(prefix) and norm(p).endswith("." + norm(mem["name"]))
+                   for p in yaml_leaves):
+                continue
+            key = f"{base}.<id>.{mem['name']}"
+            if key not in by_key:
+                out.append({"key": key, "type": mem["type"], "default": mem["default"],
+                            "disposition": "bound"})
+                by_key.add(key)
+    return out
+
+
+# --------------------------------------------------------------------------
+# Scenario ids and status of the configuration rows: data, not code
+# --------------------------------------------------------------------------
+CONFIG_MAP = pathlib.Path(__file__).with_name("inventory-config-map.json")
+
+
+def load_config_map() -> dict:
+    """harness/scripts/inventory-config-map.json, checked in beside this script.
+
+    It is data only. Keeping scenario ids and status in the generated file by
+    hand would lose them at the next regeneration, so they live here and the
+    generator emits them:
+
+      key_spelling  bean-derived key -> the spelling the starter documents
+      omit          key -> reason: rows the generator finds and the key register
+                    (keys.md of add-config-application-yaml) deliberately does not list
+      sets          name -> list of scenario ids, shared by many rows
+      rows          config key -> {"scenarios": <set name | list>, "status": ...}
+      default_status  status of a row with no entry
+    """
+    data = json.loads(CONFIG_MAP.read_text(encoding="utf-8")) if CONFIG_MAP.exists() else {}
+    data.setdefault("key_spelling", {})
+    data.setdefault("omit", {})
+    data.setdefault("sets", {})
+    data.setdefault("rows", {})
+    data.setdefault("default_status", "not started")
+    return data
+
+
+def apply_config_map(cfg: list[dict], cfg_map: dict) -> None:
+    keys = {r["key"] for r in cfg}
+    stale = sorted(set(cfg_map["rows"]) - keys)
+    if stale:
+        raise SystemExit("FATAL: inventory-config-map.json names rows the inventory no longer has:\n  "
+                         + "\n  ".join(stale))
+    for r in cfg:
+        e = cfg_map["rows"].get(r["key"])
+        if e is None:
+            r["scenarios"], r["status"] = [], cfg_map["default_status"]
+            continue
+        sc = e.get("scenarios", [])
+        r["scenarios"] = cfg_map["sets"][sc] if isinstance(sc, str) else list(sc)
+        r["status"] = e.get("status", cfg_map["default_status"])
+    unmapped = [r["key"] for r in cfg if r["key"] not in cfg_map["rows"]]
+    if cfg_map["rows"] and unmapped:
+        print(f"note: {len(unmapped)} configuration rows have no entry in {CONFIG_MAP.name}:",
+              file=sys.stderr)
+        for k in unmapped:
+            print(f"  {k}", file=sys.stderr)
+
+
+# --------------------------------------------------------------------------
 # Render
 # --------------------------------------------------------------------------
 def main() -> None:
@@ -336,29 +674,20 @@ def main() -> None:
     yaml_leaves, yaml_paths = yaml_keys()
     ops = parse_operations()
     pointcuts = parse_pointcuts()
+    cfg_map = load_config_map()
 
-    known = {r["key"] for r in cfg}
-
-    # Keys the starter's YAML sets that no @ConfigurationProperties class in the
-    # starter binds. These are real -- they are bound by HAPI itself, by Spring
-    # Boot, or by a library -- and they are part of the compatibility surface,
-    # so they are listed rather than quietly dropped.
-    for p in sorted(yaml_leaves):
-        if not p.startswith("hapi.fhir."):
-            continue
-        if p in known:
-            continue
-        # Skip interior prefixes that merely happen to carry an inline comment.
-        if any(q.startswith(p + ".") for q in yaml_paths):
-            continue
-        cfg.append({
-            "key": p,
-            "type": "(from yaml)",
-            "default": "",
-            "source": "yaml only",
-        })
-
+    for r in cfg:
+        r["disposition"] = "bound" if r["bound"] else "not bound"
+    cfg = add_yaml_rows(cfg, yaml_leaves, yaml_paths)
+    absent = sorted(set(cfg_map["omit"]) - {r["key"] for r in cfg})
+    if absent:
+        raise SystemExit("FATAL: inventory-config-map.json omits rows that do not exist:\n  "
+                         + "\n  ".join(absent))
+    cfg = [r for r in cfg if r["key"] not in cfg_map["omit"]]
+    for r in cfg:
+        r["key"] = cfg_map["key_spelling"].get(r["key"], r["key"])
     cfg.sort(key=lambda r: r["key"])
+    apply_config_map(cfg, cfg_map)
 
     for r in cfg:
         r["crate"], r["phase"] = route(r["key"])
@@ -383,7 +712,10 @@ def main() -> None:
     A("")
     A("| Source | Pinned at | Used for |")
     A("|---|---|---|")
-    A("| starter: all 9 `@ConfigurationProperties(\"hapi.fhir*\")` classes | `377e6eba` | configuration keys |")
+    A("| starter: all 9 `@ConfigurationProperties(\"hapi.fhir*\")` classes | `377e6eba` | configuration keys (bean properties: getters and setters) |")
+    A("| `hapi-fhir` `PackageInstallationSpec.java` (`hapi-fhir-storage`) | `7ab4c7c7` | the entries of `hapi.fhir.implementationguides.<id>` |")
+    A("| `clinical-reasoning` `TerminologyServerClientSettings.java` (`cqf-fhir-utility`) | `ccba474a` | `hapi.fhir.cr.terminologyServerClientSettings.*` |")
+    A("| `harness/scripts/inventory-config-map.json` | this repository | scenario ids and status of the configuration rows |")
     A("| starter: `application.yaml`, `application-cds.yaml`, `application-elastic.yaml` | `377e6eba` | keys bound elsewhere, and which keys are documented |")
     A("| `hapi-fhir` `JpaConstants.java`, `ProviderConstants.java` | `7ab4c7c7` | operations |")
     A("| `hapi-fhir` `Pointcut.java` | `7ab4c7c7` | interceptor hooks |")
@@ -392,7 +724,7 @@ def main() -> None:
     A("> `AppProperties.java` alone is **not** the configuration surface. The starter")
     A("> binds nine properties classes, and the whole `hapi.fhir.cr.*` tree (clinical")
     A("> reasoning, and the CQL compiler's own flags) lives in separate ones. Reading")
-    A("> only `AppProperties` yields 124 keys instead of 209 -- the first version of")
+    A(f"> only `AppProperties` yields 124 keys instead of {len(cfg)} -- the first version of")
     A("> this inventory made exactly that mistake, and the YAML cross-check below is")
     A("> what caught it. The generator now asserts that every `hapi.fhir.*` leaf key")
     A("> in the starter's own YAML appears here.")
@@ -408,8 +740,9 @@ def main() -> None:
     A("| Category | Count |")
     A("|---|---|")
     A(f"| Configuration keys (`hapi.fhir.*`) | **{len(cfg)}** |")
-    A(f"| &nbsp;&nbsp;bound by a `@ConfigurationProperties` class | {sum(1 for r in cfg if r['source'] == 'properties class')} |")
-    A(f"| &nbsp;&nbsp;set in the starter's YAML but bound elsewhere | {sum(1 for r in cfg if r['source'] == 'yaml only')} |")
+    A(f"| &nbsp;&nbsp;bound by a `@ConfigurationProperties` class | {sum(1 for r in cfg if r['disposition'] == 'bound')} |")
+    A(f"| &nbsp;&nbsp;set in the starter's YAML but bound elsewhere (map entries) | {sum(1 for r in cfg if r['disposition'] == 'map entry')} |")
+    A(f"| &nbsp;&nbsp;in the starter's YAML but bound by nothing (`config.unknown.*`) | {sum(1 for r in cfg if r['disposition'] == 'not bound')} |")
     A(f"| &nbsp;&nbsp;mentioned in the starter's YAML at all | {sum(1 for r in cfg if r['in_yaml'])} |")
     A(f"| Operations | **{len(ops)}** |")
     A(f"| REST interactions | **{len(INTERACTIONS)}** |")
@@ -448,16 +781,18 @@ def main() -> None:
     A("mentions, including commented-out examples -- those are the keys operators")
     A("are most likely to be using.")
     A("")
-    A("| Key | Type | Default | Bound by | in yaml | Crate | Phase | Status |")
-    A("|---|---|---|---|---|---|---|---|")
+    A("| Key | Type | Default | Bound by | in yaml | Crate | Phase | Scenarios | Status |")
+    A("|---|---|---|---|---|---|---|---|---|")
     for r in cfg:
         d = r["default"].replace("|", "\\|")
         if len(d) > 34:
             d = d[:31] + "..."
         t = r["type"].replace("|", "\\|")
-        bound = "properties class" if r["source"] == "properties class" else "**elsewhere**"
+        bound = {"bound": "properties class", "map entry": "**elsewhere**",
+                 "not bound": "**not bound**"}[r["disposition"]]
+        sc = ", ".join(r["scenarios"]) if r["scenarios"] else "-"
         A(f"| `{r['key']}` | `{t}` | {('`' + d + '`') if d else '-'} | {bound} | "
-          f"{'yes' if r['in_yaml'] else '-'} | `{r['crate']}` | {r['phase']} | not started |")
+          f"{'yes' if r['in_yaml'] else '-'} | `{r['crate']}` | {r['phase']} | {sc} | {r['status']} |")
     A("")
 
     # ---- operations
