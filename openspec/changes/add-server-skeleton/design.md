@@ -74,11 +74,16 @@ reproduced from the differential record:
 - **The forwarded-header valve** (server.address.007-.009): Tomcat's
   `RemoteIpValve` as Spring Boot installs it, with its activation rule
   (`remoteip.*` keys, `forward-headers-strategy: native`, or an active cloud
-  platform per `CloudPlatform.getActive`) and its rewriting of scheme,
-  port, server name and remote address for internal-proxy clients. It runs
-  in `listen.rs` before stage 1 of section 4, so every later stage sees the
-  rewritten request. Its exact header handling is taken from the record
-  (Tomcat's source is not in `reference/`). `use-relative-redirects`
+  platform) and its rewriting of remote address, scheme, port, server name
+  and the `X-Forwarded-For`/`X-Forwarded-By` headers for internal- or
+  trusted-proxy clients. The cloud platform comes from `frevo-config`'s
+  existing `CloudPlatform` port, called with the full environment after
+  config data (a new entry point there, not a second detection). The
+  rewrite runs in `listen.rs` before stage 1 of section 4, so every later
+  stage sees the rewritten request. Its rules follow Tomcat 10.1.54's
+  `RemoteIpValve.invoke`, read from the upstream tag (Tomcat is not in
+  `reference/`; pinning it is not proposed), and the record confirms
+  them. `use-relative-redirects`
   decides the context-root redirect's `Location` (server.listen.014).
 - **The Spring Boot error document** for paths outside the FHIR base
   (server.listen.003): `{"timestamp":…,"status":404,"error":"Not Found","path":…}`

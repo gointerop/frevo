@@ -331,18 +331,18 @@ to **Chosen behaviour**: "Frevo's access lines (server.log.*) are written
 whatever these settings say." Proposed, awaiting the owner.
 
 **`DEV-0031`** (`configtree:`, `.xml` and `on-cloud-platform`). This change
-implements cloud-platform detection exactly as `CloudPlatform.getActive`
-does, because HAPI uses it to install Tomcat's `RemoteIpValve`
-(server.address.007-.009); without it HAPI on Kubernetes behind an
-in-cluster ingress would report its external base and Frevo its internal
-one. Item (3) of `DEV-0031` ("an `on-cloud-platform` document for a real
-platform never activates") was chosen because Frevo had no detection; it
-now has. Proposed, for the owner to decide: retire item (3) and activate
-those documents as HAPI does (a `config` delta MODIFYING config.profile.014
-and config.source.020 would then be added to this change, with the
-detection moved into `frevo-config` so both uses share it). Until the owner
-decides, `DEV-0031` stands unchanged and the detection serves the valve
-only.
+uses `frevo-config`'s existing cloud-platform detection (its port of
+`CloudPlatform`, config.profile.019) to decide Tomcat's `RemoteIpValve` as
+HAPI does (server.address.007-.009), evaluated against the full environment
+after configuration files load, as Spring's customizer evaluates it. Item
+(3) of `DEV-0031` ("an `on-cloud-platform` document for a real platform
+never activates") is therefore no longer the only place where Frevo acts on
+a detected platform: the same detection now changes the server base on
+Kubernetes. Proposed, for the owner to decide: retire item (3) and activate
+those documents as HAPI does, by reusing the detection frevo-config already
+runs for `on-cloud-platform: none` (config.profile.019); a `config` delta
+MODIFYING config.profile.014 and config.source.020 would then be added to
+this change. Until the owner decides, `DEV-0031` stands unchanged.
 
 **`DEBT-0029`** (logging settings are not implemented). Its trigger names
 "the change that introduces Frevo's server logging (`add-server-skeleton`)".

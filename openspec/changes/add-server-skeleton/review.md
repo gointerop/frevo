@@ -1,5 +1,133 @@
 CHANGES_REQUESTED
 
+## Round 4 (2026-12-18), against `b056fc4`: CHANGES_REQUESTED
+
+I re-checked this round against `reference/` at the pinned SHAs. Spring Boot
+paths are relative to `reference/spring-boot/spring-boot-project/`.
+
+**Round-3 findings verified as fixed against the source:**
+
+- 1: server.listen.014 now states the default absolute `Location`. Spring Boot
+  3.5.14 leaves `use-relative-redirects` at `false`, and case -d covers it. Case -e
+  checks that the default port is omitted. Case -c, `/ctx` and `/ctx/` go to
+  `DEV-0045`, with the ID added to the entry and to row 7a. The whitespace-only
+  `server-header` follows `StringUtils.hasText`, and case server.listen.013-d
+  covers it.
+- 2: the activation rule in server.address.007 matches
+  `TomcatWebServerFactoryCustomizer.java:230-265`:
+  - the valve is active when the protocol header or the remote-IP header has
+    text, when the strategy is `native`, or when the strategy is unset and the
+    platform is not `NONE`;
+  - `none` keeps the valve off.
+
+  The detection order matches the enum order in `CloudPlatform.java`. The
+  `internal-proxies` default matches `ServerProperties.java:1069-1083`. `DEV-0044`
+  is narrowed to `framework`. server.address.001 and the F-23 row are corrected.
+- The round-3 note is addressed: server.oracle.005 and task 1 now say the runner
+  does not follow redirects.
+
+All 166 scenario IDs are unique and correctly formatted. Every `server.*.nnn`
+reference in the artifacts resolves. server.metadata.001 and .002 are not
+renumbered.
+
+1. **server.address.007's cloud-platform rule differs from `CloudPlatform` and
+   from the archived config.profile.019.**
+   - **The Kubernetes test is broader than stated.** `KUBERNETES.isAutoDetected`
+     (`spring-boot/src/main/java/org/springframework/boot/cloud/CloudPlatform.java:120-152`)
+     also detects Kubernetes when *any* system-environment pair
+     `<X>_SERVICE_HOST` / `<X>_SERVICE_PORT` exists, for example `DB_SERVICE_HOST`
+     with `DB_SERVICE_PORT`.
+     - config.profile.019 (`openspec/specs/config/spec.md:1229`) already states
+       this.
+     - `frevo-config` implements it (`crates/frevo-config/src/config_data/profiles.rs:657-667`).
+     - server.address.007 says only "both `KUBERNETES_SERVICE_HOST` and
+       `KUBERNETES_SERVICE_PORT`". An implementer following it would leave the
+       valve off where HAPI turns it on.
+
+     Fix: state the pair rule and add a case such as `DB_SERVICE_HOST` with
+     `DB_SERVICE_PORT`.
+   - **A set value that names no constant turns detection off.**
+     - `isActive` (`:178-181`) detects only when `spring.main.cloud-platform` is
+       `null`.
+     - `isEnforced` (`:205-207`) compares with `name().equalsIgnoreCase`, so no
+       relaxed form is accepted.
+     - So `foo`, an empty value, and the hyphenated `cloud-foundry` or
+       `azure-app-service` all give no platform, and the valve stays off even
+       with the Kubernetes variables set.
+     - The scenario says "names (case-insensitive)" and "when that is unset".
+       That leaves the empty value undetermined, and suggests that a hyphenated
+       value matches.
+
+     Fix: state the rule and add cases for `foo`, `""` and `cloud-foundry`, each
+     with the Kubernetes variables set.
+   - **Which environment is read.** The customizer reads the application's full
+     `Environment` (`TomcatWebServerFactoryCustomizer.java:76-79,259-265`), after
+     config data has loaded. This differs from config.profile.019, which reads
+     only the sources present before any file is read, and the two give different
+     answers:
+     - `DYNO: 1`, or `VCAP_APPLICATION: x`, written in `./application.yaml` is
+       found by `environment.containsProperty` (`:62-80`) and turns the valve on.
+     - `spring.main.cloud-platform: foo` in `./application.yaml` turns detection
+       off for the valve, although config.profile.019 says it does not do so for
+       documents.
+
+     Fix: state that the valve's check reads the full environment. Kubernetes
+     still reads only the system environment. Add one case of each kind.
+   - **The `DEV-0031` amendment rests on a false premise.** The proposed amendment
+     (`register-entries.md`) says item (3) was chosen "because Frevo had no
+     detection; it now has", but `frevo-config` already has the detection. Also,
+     design.md places a second detection in `listen.rs`.
+
+     Fix: correct the premise, and say that the valve reuses `frevo-config`'s
+     detection against the full environment. Then the two rules cannot drift
+     apart. The amendment stays a proposal for the owner, as it is now.
+
+2. **The port rule in server.address.008 is stated unconditionally.** Spring Boot
+   3.5.14 ships Tomcat 10.1.54 (`reference/spring-boot/gradle.properties:24`). In
+   its `RemoteIpValve.invoke`, `setPorts` (which reads `port-header`, or falls back
+   to 443 or 80) runs only inside the branch where the protocol header is
+   *present*. Two cases follow:
+   - with no `X-Forwarded-Proto`, an `X-Forwarded-Port` alone changes nothing;
+   - with `X-Forwarded-Proto` but no `X-Forwarded-Port`, the port becomes the
+     scheme's default.
+
+   Also, in that version a port inside `X-Forwarded-Host` is dropped, and the
+   server port is not taken from it. Tomcat's source is not in `reference/`, so
+   the record must decide, but the scenario's THEN currently states
+   "the server port from `port-header` … or else the scheme's default port" as an
+   unconditional rule. A test written from it would encode the wrong behaviour.
+   Case -b (`X-Forwarded-Port: 8443`) does not say whether a protocol header is
+   sent.
+
+   Fix:
+   - make the port rule conditional on the protocol header;
+   - split -b into "port header with `X-Forwarded-Proto`" and "port header
+     alone";
+   - add a case with `X-Forwarded-Host: ext.example:9000`.
+
+Non-blocking:
+
+- **Clients that match only `trusted-proxies`.** Tomcat also processes headers
+  for a client that matches `trusted-proxies` but not `internal-proxies`.
+  server.address.008's WHEN names only `internal-proxies`, while .009 names
+  both. A case with `trusted-proxies` set to the harness's client address and a
+  narrowed `internal-proxies` would close the gap.
+- **The valve also rewrites request headers.** It removes or shortens
+  `X-Forwarded-For`, and it sets `X-Forwarded-By` when trusted proxies are
+  passed. Both are visible through the access line's `${requestHeader.*}`
+  (server.log.002). This could be one more case under server.address.008-c.
+- **A stale row in the proposal.** Its out-of-scope row at `proposal.md:167`
+  still lists `forward-headers-strategy` among the transport keys that fail
+  loudly, and `tomcat.*` tuning among the keys with no effect. Since this round,
+  only `framework` fails, and the `remoteip.*` and redirect keys are honoured.
+- **server.address.007's `none` clause.** "`forward-headers-strategy: none` keeps
+  the valve off whatever the platform" could be read as absolute. A
+  `remoteip.*` header with text still turns the valve on under `none` (`:235`).
+  Saying "whatever the platform, unless a `remoteip` header key has text" would
+  remove the ambiguity.
+
+---
+
 ## Round 3 (2026-12-18), against `e16d751`: CHANGES_REQUESTED
 
 Re-checked against `reference/` at the pinned SHAs. Paths are relative to

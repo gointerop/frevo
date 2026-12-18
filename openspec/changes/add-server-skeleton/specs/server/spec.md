@@ -1757,30 +1757,55 @@ incoming request.
   `server.tomcat.remoteip.remote-ip-header` has text, or
   `server.forward-headers-strategy` is `native`, or that strategy is unset
   and a cloud platform other than none is active
-- **AND** the active cloud platform is the one `spring.main.cloud-platform`
-  names (case-insensitive; `none` means none), or when that is unset the
-  first detected in this order: Cloud Foundry (`VCAP_APPLICATION` or
-  `VCAP_SERVICES` present), Heroku (`DYNO`), SAP (`HC_LANDSCAPE`), Nomad
-  (`NOMAD_ALLOC_ID`), Kubernetes (both `KUBERNETES_SERVICE_HOST` and
-  `KUBERNETES_SERVICE_PORT` in the system environment), Azure App Service
-  (`WEBSITE_SITE_NAME`, `WEBSITE_INSTANCE_ID`, `WEBSITE_RESOURCE_GROUP` and
-  `WEBSITE_SKU` all present), as `CloudPlatform.getActive` decides; every
-  platform uses forward headers
-- **AND** `forward-headers-strategy: none` keeps the valve off whatever the
-  platform
+- **AND** `forward-headers-strategy: none` keeps the valve off unless a
+  `remoteip.*` header key with text (`protocol-header`, `remote-ip-header`)
+  turns it on
+- **AND** the active cloud platform is decided as `CloudPlatform.getActive`
+  decides it, against the application's full environment after every
+  configuration file has loaded (not only the sources config.profile.019
+  reads before any file):
+  - when `spring.main.cloud-platform` has any value, set in any source, the
+    platform is the constant whose name equals it ignoring case
+    (`kubernetes`, `CLOUD_FOUNDRY`, `azure_app_service`, `none`) and there
+    is no detection; a value that names no constant (`foo`, the empty
+    string, the hyphenated `cloud-foundry` or `azure-app-service`) gives no
+    platform, so the valve stays off even with the Kubernetes variables set
+  - when it has no value, the first platform detected in this order:
+    Cloud Foundry (`VCAP_APPLICATION` or `VCAP_SERVICES` present in the
+    environment), Heroku (`DYNO`), SAP (`HC_LANDSCAPE`), Nomad
+    (`NOMAD_ALLOC_ID`), Kubernetes, Azure App Service (`WEBSITE_SITE_NAME`,
+    `WEBSITE_INSTANCE_ID`, `WEBSITE_RESOURCE_GROUP` and `WEBSITE_SKU` all
+    present); the full environment includes configuration files, so
+    `DYNO: 1` written in `./application.yaml` selects Heroku
+  - Kubernetes alone reads only the system environment: it is detected
+    when both `KUBERNETES_SERVICE_HOST` and `KUBERNETES_SERVICE_PORT` are
+    there, or any pair `<X>_SERVICE_HOST` and `<X>_SERVICE_PORT`
+    (`DB_SERVICE_HOST` with `DB_SERVICE_PORT`)
+  - every platform but none uses forward headers
+- **AND** the detection is `frevo-config`'s existing implementation of
+  `CloudPlatform` (config.profile.019), evaluated against the full
+  environment; there is no second implementation
 - **AND** the platform's effect on configuration documents
   (`spring.config.activate.on-cloud-platform`) is unchanged by this
   scenario: `DEV-0031` still applies (a proposed amendment is in
   `register-entries.md`)
 - **AND** oracle: config-roundtrip plus requests (a request from a client
-  in an internal-proxy range carrying `X-Forwarded-Host: ext.example`,
-  whose answer's `implementation.url` shows whether the valve is active),
-  cases `server.address.007-a` (`KUBERNETES_SERVICE_HOST` and `_PORT` set),
-  `-b` (only `KUBERNETES_SERVICE_HOST`), `-c` (`spring.main.cloud-platform:
+  in an internal-proxy range carrying `X-Forwarded-Proto: https` and
+  `X-Forwarded-Host: ext.example`, whose answer's `implementation.url`
+  shows whether the valve is active), cases `server.address.007-a`
+  (`KUBERNETES_SERVICE_HOST` and `_PORT` set), `-b` (only
+  `KUBERNETES_SERVICE_HOST`), `-c` (`spring.main.cloud-platform:
   kubernetes`), `-d` (`cloud-platform: none` with the Kubernetes
   variables), `-e` (`remoteip.remote-ip-header: x-real-ip`), `-f`
   (`forward-headers-strategy: native`), `-g` (`forward-headers-strategy:
-  none` with the Kubernetes variables), `-h` (`DYNO` set), recordable
+  none` with the Kubernetes variables), `-h` (`DYNO` in the environment),
+  `-i` (`DB_SERVICE_HOST` with `DB_SERVICE_PORT`), `-j`
+  (`cloud-platform: foo` with the Kubernetes variables), `-k`
+  (`cloud-platform: ""` with them), `-l` (`cloud-platform: cloud-foundry`
+  with them), `-m` (`DYNO: 1` in `./application.yaml`), `-n`
+  (`cloud-platform: foo` in `./application.yaml` with the Kubernetes
+  variables), `-o` (`forward-headers-strategy: none` with
+  `remoteip.protocol-header: X-Forwarded-Proto`), recordable
 
 #### Scenario: [server.address.008] what the valve rewrites
 
@@ -1788,30 +1813,60 @@ incoming request.
   `server.tomcat.remoteip.internal-proxies` (default: the regular
   expression of `ServerProperties.Tomcat.Remoteip`, covering `10/8`,
   `192.168/16`, `169.254/16`, `127/8`, `100.64/10`, `172.16/12`, `::1`
-  and the IPv6 link-local and unique-local ranges)
-- **THEN** before any FHIR processing the request is rewritten as Tomcat's
-  `RemoteIpValve` rewrites it: the scheme and secure flag from the protocol
-  header (`server.tomcat.remoteip.protocol-header`, default
-  `X-Forwarded-Proto`; `https` when it equals
-  `protocol-header-https-value`, default `https`, ignoring case), the
-  server port from `port-header` (default `X-Forwarded-Port`) or else the
-  scheme's default port, the server name from `host-header` (default
-  `X-Forwarded-Host`), and the remote address from the remote-IP header
-  (default `X-Forwarded-For`, walked right to left past internal and
-  `trusted-proxies` addresses), as the record holds
+  and the IPv6 link-local and unique-local ranges) or
+  `server.tomcat.remoteip.trusted-proxies` (default none)
+- **THEN** before any FHIR processing the request is rewritten as Tomcat
+  10.1.54's `RemoteIpValve.invoke` rewrites it (the Tomcat version Spring
+  Boot 3.5.14 pins, `reference/spring-boot/gradle.properties:24`; source
+  read from the upstream tag, not vendored):
+  - **remote address:** the values of every remote-IP header
+    (`remote-ip-header`, default `X-Forwarded-For`) are joined and split on
+    commas, then walked right to left: internal-proxy addresses are skipped,
+    trusted-proxy addresses are collected, and the first other address is
+    the remote address (or the leftmost value when all match); the
+    remote-IP header is then rewritten to the addresses left of it, or
+    removed when none is left, and `X-Forwarded-By` is set to the
+    collected trusted proxies (with the client's own address first when the
+    client matched `trusted-proxies` but not `internal-proxies`) or removed
+    when there are none; all of this only when a remote-IP header is
+    present
+  - **scheme and port, only when the protocol header is present**
+    (`protocol-header`, default `X-Forwarded-Proto`): `https` and secure
+    when its value equals `protocol-header-https-value` (default `https`)
+    ignoring case (for a comma-separated value, when every part does),
+    else `http`; the server port is then the `port-header` value
+    (default `X-Forwarded-Port`) when present and an integer, else `443`
+    or `80` for that scheme
+  - **without the protocol header** scheme, secure flag and port are left
+    as they were, and `X-Forwarded-Port` alone changes nothing
+  - **server name:** from `host-header` (default `X-Forwarded-Host`) when
+    present and parsable, with any `:port` dropped; the port does not come
+    from it
 - **AND** the rewritten values are what the server base
   (server.address.001, and under server.address.003 the request URL
   `ForwardedHeaderUtils` then adapts), `implementation.url`,
   `Content-Location` (server.header.006), the CORS same-origin test
   (server.cors.002), the context-root redirect (server.listen.014) and the
-  access log's `${remoteAddr}` and `${requestUrl}` (server.log.002) see
+  access log's `${remoteAddr}`, `${requestUrl}` and
+  `${requestHeader.x-forwarded-for}` / `${requestHeader.x-forwarded-by}`
+  (server.log.002) see
 - **AND** every `server.tomcat.remoteip.*` key binds as
   `ServerProperties` declares it and is honoured
 - **AND** oracle: config-roundtrip plus requests with
-  `remoteip.remote-ip-header` set, cases `server.address.008-a`
-  (`X-Forwarded-Proto: https`, `X-Forwarded-Host: ext.example`), `-b`
-  (`X-Forwarded-Port: 8443`), `-c` (`X-Forwarded-For` chain, checked in the
-  access line), `-d` (`internal-proxies` narrowed), recordable
+  `remoteip.remote-ip-header: X-Forwarded-For` set, cases
+  `server.address.008-a` (`X-Forwarded-Proto: https`,
+  `X-Forwarded-Host: ext.example`: `https://ext.example/fhir`), `-b`
+  (`X-Forwarded-Proto: https` with `X-Forwarded-Port: 8443`:
+  `https://ext.example:8443/fhir`), `-c` (`X-Forwarded-For` chain, the
+  access line's `${remoteAddr}` and `${requestHeader.x-forwarded-for}`
+  checked), `-d` (`internal-proxies` narrowed), `-e`
+  (`X-Forwarded-Port: 8443` alone: base unchanged), `-f`
+  (`X-Forwarded-Host: ext.example:9000` alone: `http://ext.example:8080/fhir`,
+  the listener's port kept), `-g` (`internal-proxies` narrowed to exclude
+  the harness client and `trusted-proxies` matching it:
+  `${requestHeader.x-forwarded-by}` holds the client's address),
+  recordable; the expected values are derived from the Tomcat source and
+  are corrected by the record if it differs (task 2)
 
 #### Scenario: [server.address.009] a client outside the internal proxies
 
