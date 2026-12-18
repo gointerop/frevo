@@ -8,15 +8,15 @@ needed from the owner" maps each to its question.
 
 | Entry | Action |
 |---|---|
-| `DEV-0039` to `DEV-0046` | append to `docs/deviations.md` when decided |
+| `DEV-0039` to `DEV-0047` | append to `docs/deviations.md` when decided |
 | `DEV-0035` | amend: scope extended to the access line (section 3) |
-| `DEBT-0033` to `DEBT-0037` | append to `docs/tech-debt.md` when decided |
+| `DEBT-0033` to `DEBT-0038` | append to `docs/tech-debt.md` when decided |
 | `DEBT-0029`, `DEBT-0024` | amend: their triggers name this change (section 3) |
 | graph and inventory | section 4 |
 
 `DEV-0046` is the only entry of the first kind (HAPI and the specification
 disagree, HAPI chosen). The others are places where Frevo does not match
-HAPI, each for a stated reason. The five `DEBT` entries carry no `DEV` entry
+HAPI, each for a stated reason. The six `DEBT` entries carry no `DEV` entry
 because each is HAPI's behaviour, matched (standing ruling).
 
 ---
@@ -96,21 +96,26 @@ because each is HAPI's behaviour, matched (standing ruling).
   assert Frevo's failure.
 - **Reviewed:** proposed 2026-12-18, awaiting the owner.
 
-### DEV-0042 — Frevo has no Java class path: custom classes fail, custom packages are not scanned, Java-only pointcuts have no counterpart
+### DEV-0042 — Frevo has no Java class path: custom classes and Spring sources fail, custom packages are not scanned, Java-only pointcuts have no counterpart
 
 - **Area:** server
 - **Scenario IDs:** server.start.012, server.start.013, server.start.014,
-  server.ext.001
+  server.start.024, server.ext.001
 - **HAPI 8.12.0 behaviour:** `custom_interceptor_classes` and
   `custom_provider_classes` name classes HAPI loads and registers (a class
   absent from the class path fails to start, F-1);
   `custom-bean-packages` names packages Spring scans; custom Java code can
   hook every interceptor pointcut, among them `INTERCEPTOR_REGISTERED` and
-  `SERVER_PROVIDER_METHOD_BOUND`.
+  `SERVER_PROVIDER_METHOD_BOUND`. `spring.main.sources` entries are loaded
+  as a class, a resource or a package; a name that is none of these fails
+  to start with `IllegalArgumentException: Invalid source '<name>'`
+  (`BeanDefinitionLoader.load`).
 - **Specification requirement:** none.
 - **Chosen behaviour:** Frevo fails to start with HAPI's F-1 output (or its
   provider form) for every entry, including a class HAPI's image contains;
-  scans no package; and offers no run-time hook registration.
+  fails with HAPI's `Invalid source` output for every `spring.main.sources`
+  entry, including one HAPI can load; scans no package; and offers no
+  run-time hook registration.
 - **Configuration flag:** none.
 - **Debt:** none.
 - **Rationale:** Frevo cannot load Java classes; failing as HAPI does for a
@@ -125,8 +130,11 @@ because each is HAPI's behaviour, matched (standing ruling).
 - **Scenario IDs:** server.start.010
 - **HAPI 8.12.0 behaviour:** `banner-mode: console` or `log` prints the
   Spring Boot banner; `lazy-initialization`, `log-startup-info`,
-  `register-shutdown-hook`, `keep-alive`, `allow-bean-definition-overriding`
-  and `sources` change how Spring builds and runs the context.
+  `register-shutdown-hook`, `keep-alive` and
+  `allow-bean-definition-overriding` change how Spring builds and runs the
+  context. (`sources` is not here: Frevo fails on it as HAPI fails on an
+  unloadable source, `DEV-0042`; `web-application-type` is honoured,
+  server.start.008 and .025.)
 - **Specification requirement:** none.
 - **Chosen behaviour:** Frevo binds and type-checks them as HAPI does
   (server.start.007) and ignores their values.
@@ -165,12 +173,15 @@ because each is HAPI's behaviour, matched (standing ruling).
   highlighter, `OpenApiInterceptor` (packaged `openapi_enabled: true`) and
   narrative generation (when enabled), and serves the tester's paths.
   `GET /fhir/Patient` returns a search Bundle; `/metadata?_summary=true`
-  is summarised.
+  is summarised; `GET /fhir?_getpages=<id>` is answered by the database
+  paging provider from stored searches.
 - **Specification requirement:** none.
 - **Chosen behaviour:** Frevo, interim: until each owning change lands, a
   request is answered as HAPI answers it with that piece unwired, which is
   exactly what `server-probe` records (`GET /fhir/Patient` is `HAPI-0302`
-  with `[]`).
+  with `[]`; `GET /fhir?_getpages=abc` is `HAPI-0416: This server does not
+  support paging`, because HAPI always registers the paging binding and the
+  probe, like Frevo, has no paging provider; server.route.016).
 - **Configuration flag:** none.
 - **Debt:** none beyond the owning nodes.
 - **Rationale:** a phased port; the differential cases of this change avoid
@@ -194,6 +205,30 @@ because each is HAPI's behaviour, matched (standing ruling).
 - **Debt:** none.
 - **Rationale:** constitution section 1.
 - **Normalizer impact:** none.
+- **Reviewed:** proposed 2026-12-18, awaiting the owner.
+
+### DEV-0047 — `server.*` keys that change HAPI's answers bind and do nothing
+
+- **Area:** server
+- **Scenario IDs:** server.start.023
+- **HAPI 8.12.0 behaviour:** `server.error.*` (`include-message`,
+  `include-path`, `include-exception`, `include-stacktrace`,
+  `include-binding-errors`, `whitelabel.enabled`, `path`) changes the error
+  document of a path outside the FHIR base; `server.servlet.encoding.*`
+  (`charset`, `enabled`, `force`, `force-request`, `force-response`) changes
+  the response charset and bytes; `server.tomcat.uri-encoding` changes how
+  the container decodes query parameters; `server.tomcat.max-http-form-post-size`
+  and `max-parameter-count` cap the form-parameter maps.
+- **Specification requirement:** none.
+- **Chosen behaviour:** Frevo, interim: binds and type-checks each key as
+  HAPI does and answers as with its default, until
+  `add-server-transport-options`. Alternative for the owner: refuse to start
+  when one is set to a non-default value, as `DEV-0044` does.
+- **Configuration flag:** none.
+- **Debt:** none beyond the owning node.
+- **Rationale:** none of these is a security setting; failing to start on a
+  cosmetic error-page setting would block deployments that set it.
+- **Normalizer impact:** cases record HAPI's answer and assert Frevo's.
 - **Reviewed:** proposed 2026-12-18, awaiting the owner.
 
 ## 2. `docs/tech-debt.md`
@@ -260,6 +295,21 @@ because each is HAPI's behaviour, matched (standing ruling).
 - **Cost if unpaid:** an operator who replaces the packaged
   `application.yaml` gets a failure naming Java beans.
 - **Trigger:** an operator report.
+- **Size:** small.
+- **Status:** proposed
+
+### DEBT-0038 — request headers are expanded inside the access-log line
+
+- **Area:** server
+- **Origin:** `add-server-skeleton` (server.log.002, .009), matching HAPI 8.12.0
+- **Owed:** substitute template keys without recursive expansion.
+- **Why deferred:** constitution section 1; HAPI's `LoggingInterceptor`
+  uses commons-text `StringSubstitutor` with its defaults.
+- **Cost if unpaid:** a client controls part of the log line's content
+  through `${…}` in a header (`UA[GET]` for `User-Agent: ${requestVerb}`),
+  and a self-referencing value makes its request fail in the access-log
+  hook.
+- **Trigger:** an operator report, or `add-observability`.
 - **Size:** small.
 - **Status:** proposed
 

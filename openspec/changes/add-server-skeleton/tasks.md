@@ -30,8 +30,13 @@ open questions. Tasks that depend on one say so; the rest can proceed.
   access-log capture (server.oracle.004); the config-roundtrip runner's
   `requests:` list (server.oracle.005); the `harness/README.md` paragraph
   on CapabilityStatement cases (proposal "Prerequisites", item 2). Assert
-  the image's `spring-web` jar is 6.2.19. Self-tests: server.oracle.001,
-  .003, .004.
+  the image's `spring-web` jar is 6.2.19. The config-roundtrip runner also
+  gains: `hold_port` (server.listen.005), `sigterm_during_request` with the
+  exit status and the in-flight answer (server.listen.009), and the
+  `running` outcome with no readiness URL (server.start.003-c, .008-a).
+  The probe unsets the paging provider (server.route.016). The rules
+  `headers_only` and `content_location_capability` are added.
+  Self-tests: server.oracle.001, .003, .004.
 
 - [ ] **2. Record every case.** `harness/corpus/server-skeleton.yaml` and
   `harness/corpus/server-probe.yaml` with every case the spec names, and the
@@ -49,8 +54,8 @@ open questions. Tasks that depend on one say so; the rest can proceed.
   `// covers: <id>`; the corpus runner wired into `cargo nextest` as the
   existing differential suites are. Every test fails against the bootstrap
   binary. The two existing tests of `server.metadata.001` and `.002` are
-  kept; `.002`'s test moves to a build with no binding wired
-  (server.metadata.003).
+  kept; `.002`'s test is rewritten for the MODIFIED scenario (the one
+  `OperationDefinition` entry), against the `frevo` binary.
 
 ## Phase B — start-up
 
@@ -63,7 +68,7 @@ open questions. Tasks that depend on one say so; the rest can proceed.
   and F-1 templates, logger format checks, provider classes, the
   unsupported-version and transport refusals, the order of server.start.020.
   Depends on decisions 3, 4, 6.
-  Covers: server.start.001, .005, .008-.021, server.ext.001-.003.
+  Covers: server.start.001, .005, .008-.021, .023-.025, server.ext.001-.003.
 
 - [ ] **6. Generator: search-parameter descriptions and core profiles.**
   `frevo-codegen` emits the `description` column and the core-profile table
@@ -89,16 +94,16 @@ open questions. Tasks that depend on one say so; the rest can proceed.
 
 - [ ] **10. Parameters.** `GET`/`POST` parsing and decoding, form bodies,
   `Content-Encoding`, the other methods, Java `HashMap` order, `_elements`.
-  Covers: server.params.001-.008.
+  Covers: server.params.001-.009.
 
 - [ ] **11. Routing.** Tokenizer, sanitisation, path errors, root,
   `/metadata` verbs, unknown types, unknown methods, `OPTIONS`, `HEAD`,
   `TRACE`/unknown methods, the order of checks.
-  Covers: server.route.001-.015.
+  Covers: server.route.001-.018.
 
 - [ ] **12. Errors.** OperationOutcome construction, statuses, internal
   errors, error headers, `_summary`/`_elements` removal, no narrative.
-  Covers: server.error.001-.006.
+  Covers: server.error.001-.007.
 
 - [ ] **13. Negotiation.** `_format`, `Accept`, `Content-Type`, default,
   legacy types, `_pretty`, `Accept` `pretty=true`, `q=0`, the JSON-only
@@ -115,11 +120,11 @@ open questions. Tasks that depend on one say so; the rest can proceed.
 - [ ] **16. CapabilityStatement generation.** Wiring registry, the
   generator, `OperationDefinition` entry, `format`, `patchFormat`, identity
   strings, the `OperationDefinition` read binding. Depends on decisions 1, 2.
-  Covers: server.metadata.003-.014, .019, server.route.010.
+  Covers: server.metadata.002-.014, .019, server.route.010.
 
 - [ ] **17. CapabilityStatement cache.** 60-second slot with encoded forms,
   stale-while-regenerate, `no-cache`, `HEAD`, `OPTIONS`.
-  Covers: server.metadata.015-.018, server.route.006.
+  Covers: server.metadata.015-.018, server.route.006, server.header.006.
 
 - [ ] **18. CORS.** Gate, origin patterns, methods, headers, preflight,
   rejection, credentials, configuration defaults.
@@ -127,7 +132,7 @@ open questions. Tasks that depend on one say so; the rest can proceed.
 
 - [ ] **19. Access log.** Template compilation, keys, escaping, the console
   line, the writer thread, `log_exceptions`, custom names.
-  Covers: server.log.001-.008, server.pipeline.003.
+  Covers: server.log.001-.009, server.pipeline.003.
 
 - [ ] **20. Wiring list and pipeline order.** The interceptors in effect,
   matching `harness/server-probe/wiring.yaml`.

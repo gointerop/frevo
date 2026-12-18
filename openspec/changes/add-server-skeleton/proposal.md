@@ -74,7 +74,8 @@ not HAPI behaviour and are replaced.
 7. **Performance budget** (server.perf.*) for the serve path every later read
    inherits, and **the oracles** (server.oracle.*).
 
-Scenario count: **149** across 15 areas (see
+Scenario count: **161** across 15 areas (including the two existing
+server.metadata scenarios, of which .002 is MODIFIED to state HAPI's behaviour) (see
 [`specs/server/spec.md`](specs/server/spec.md)); the two existing
 `server.metadata.001` and `.002` are unchanged.
 
@@ -106,7 +107,7 @@ the pinned commit (`clone.sh` verified each SHA). No pin changes.
 |---|---|---|
 | server.start.* | **`config-roundtrip`**, `application` runner (the pinned image's own `Application`, config.oracle.001): the config-related lines of standard output, compared as config.oracle.003 compares them | cases `covers: server.start.<nnn>`; the existing cases of F-1, F-3, F-17, F-18, F-20 plus the cases this change owes (tasks.md task 2) |
 | server.listen.*, server.route.*, server.params.*, server.negotiate.*, server.error.*, server.header.*, server.cors.* — where the outcome does not depend on which providers are registered | **`differential`** against live HAPI 8.12.0 (`harness/docker-compose.yml`), new corpus `harness/corpus/server-skeleton.yaml` | every case tagged `scenarios: [server.…]` |
-| the same groups where the outcome depends on the registered providers (unknown resource types, unknown methods, the `OperationDefinition` binding), server.metadata.003 onward and server.address.* (observable only through the CapabilityStatement) | **`server-probe`** — new, `harness/server-probe/` (design.md section 9): the pinned image's own `Application`, with one extra bean, loaded through `hapi.fhir.custom-bean-packages` from `/app/extra-classes/`, that removes from `RestfulServer` every provider and interceptor Frevo has not wired; requests compared as the `differential` compares them | corpus `harness/corpus/server-probe.yaml`, cases tagged `scenarios: [server.…]`; the probe's wiring list is `harness/server-probe/wiring.yaml` |
+| the same groups where the outcome depends on the registered providers, and the bodies of live cases marked `headers_only` (CapabilityStatement and HAPI-0302 answers) (unknown resource types, unknown methods, the `OperationDefinition` binding), server.metadata.003 onward and server.address.* (observable only through the CapabilityStatement) | **`server-probe`** — new, `harness/server-probe/` (design.md section 9): the pinned image's own `Application`, with one extra bean, loaded through `hapi.fhir.custom-bean-packages` from `/app/extra-classes/`, that removes from `RestfulServer` every provider and interceptor Frevo has not wired; requests compared as the `differential` compares them | corpus `harness/corpus/server-probe.yaml`, cases tagged `scenarios: [server.…]`; the probe's wiring list is `harness/server-probe/wiring.yaml` |
 | server.log.* | **`access-log`** — new, part of the differential runner: the access-log line each server writes to standard output for a request, timestamps, process ids and thread names masked | cases of either corpus with `compare_access_log: true` |
 | server.metadata.* member values HAPI's JUnit pins | HAPI's own tests, mined: `ServerMimetypeR4Test` (`testConformanceMetadataUsesNewMimetypes`, `testResponseContentTypesJson`, `testResponseContentTypesXml`, `testSearchWithFormat*`), `CapabilityStatementCacheR4Test`, `RestfulServerUtilsTest`, `CorsInterceptorTest` (`hapi-fhir-server/src/test`) | named tests, as cross-checks; the probe and differential records win where they disagree |
 | server.perf.* | `bench/workloads.yaml` new workload `metadata`; `bench/micro/workloads.yaml` new workloads `server-pipeline`, `server-negotiate`, `server-pretty` | — |
@@ -135,7 +136,14 @@ the gates are the differential ones. There is no HL7 suite pass rate to meet.
 4. **The image's `spring-web` version** is assumed to be 6.2.19 like the
    other Spring Framework jars (add-config-application-yaml, Risk 1); task 1
    asserts it.
-5. **ADR 0008** (two crates: `flate2` with its pure-Rust backend for gzip, and
+5. **Runner capabilities** that task 1 adds to `config-roundtrip`: a
+   `requests:` list issued after start; holding a port before start
+   (server.listen.005); sending `SIGTERM` with a request in flight and
+   recording the exit status and that request's answer (server.listen.009);
+   and a `running` outcome for a process that logs its start line and is
+   still alive after 15 s with no readiness URL (server.start.003-c,
+   .008-a). Without them those cases are not recordable.
+6. **ADR 0008** (two crates: `flate2` with its pure-Rust backend for gzip, and
    `getrandom` for request ids and CapabilityStatement ids) is proposed in
    [`adr-0008-http-support-crates.md`](adr-0008-http-support-crates.md) for
    the owner.
@@ -155,8 +163,8 @@ the gates are the differential ones. There is no HL7 suite pass rate to meet.
 | `/actuator/**`, `management.*`, `logging.*`, start-up and runtime log lines other than the access log, Prometheus | observability | `add-observability` |
 | MCP at `/mcp/messages`, CDS Hooks at `/cds-services` | own nodes | `add-mcp`, `add-cds-hooks` |
 | `server.*` settings other than the six in item 2 of "What changes" (`ssl.*`, `http2.*`, `compression.*`, `forward-headers-strategy`, `max-http-request-header-size`, `error.*`, `servlet.session.*`, `tomcat.*` tuning, `jetty.*`, `netty.*`, `undertow.*`, `reactive.*`) | bound and type-checked here (server.start.006); the transport ones fail loudly until implemented (`DEV-0044`, proposed), the others have no effect | proposed new node **`add-server-transport-options`** (phase 9) |
-| `_getpages` paging requests | they page stored search results; HAPI's starter registers a database paging provider whose binding Frevo does not have until search exists, so Frevo answers them as server.route.011 (`DEV-0045`) and no corpus case uses them | `add-search-core` |
-| `FhirPathFilterInterceptor`'s `HAPI-0327`, `FhirPathR4`'s `HAPI-2409`/`HAPI-0255` wrapping, and the HTTP answer for an escaped engine `Error` (forward references in `tasks/blockers.md` of 2026-11-20 and 2026-11-21 naming this change) | they arise only inside the filter interceptor, which moves with `fhirpath_interceptor_enabled`; server.error.003 already fixes the answer for any escaped exception (`500`, the Java `toString()`) | `add-fhirpath-filter-interceptor` |
+| Answering `_getpages` from stored searches | HAPI's starter sets a database paging provider; until search exists Frevo has none and answers as HAPI does with none, `HAPI-0416: This server does not support paging` (server.route.016, graded by the probe with its paging provider unset; the live difference is `DEV-0045`) | `add-search-core` |
+| `FhirPathFilterInterceptor`'s `HAPI-0327`, `FhirPathR4`'s `HAPI-2409`/`HAPI-0255` wrapping, and the HTTP answer for an escaped engine `Error` (forward references in `tasks/blockers.md` of 2026-11-20 and 2026-11-21 naming this change) | they arise only inside the filter interceptor, which moves with `fhirpath_interceptor_enabled`; server.error.003 and .007 already fix the answer for any escaped exception (`500`, diagnostics the exception's message, none when it has no message) | `add-fhirpath-filter-interceptor` |
 | `spring.main.cloud-platform` (F-23) | Actuator's read | `add-observability` (owner item 3 of 2026-12-16, still open) |
 | Partitioning's tenant path segment (`request_tenant_partitioning_mode`) | changes the path tokenizer per tenant | `add-partitioning` |
 | Request bodies: `Content-Encoding` decompression, the `Prefer` header, `Content-Location` on `PUT` | only matter to interactions with a body | `add-store-crud` |
@@ -207,13 +215,14 @@ the owner decides). Each has proposed text in
 | 1 | What Frevo answers when the negotiated encoding is XML, Turtle or NDJSON, or HAPI would serve the highlighter's HTML page, before an XML writer exists | JSON, labelled `application/fhir+json`, and a CapabilityStatement `format` listing only JSON forms; alternative: move an XML writer into this change | server.negotiate.015, .016, server.metadata.012 | `DEV-0039` |
 | 2 | Identity strings: HAPI writes `HAPI FHIR` in `X-Powered-By`, `software.name`, `text.div` and `implementation.description` | write `Frevo` and Frevo's version in the same positions and forms (constitution section 10) | server.header.001, server.metadata.006, .009, .010 | `DEV-0040` |
 | 3 | `hapi.fhir.fhir_version` DSTU2, DSTU3, R4B or R5 (and the empty value's DSTU2 gate), which HAPI serves | refuse to start with a stated message until `add-r4b-r5` and `add-dstu3-dstu2` | server.start.017 | `DEV-0041` |
-| 4 | Java extension points (`custom_interceptor_classes`, `custom_provider_classes`, `custom-bean-packages`) naming classes or packages HAPI's image contains | fail to start for every class name; scan nothing | server.start.012-.014, server.ext.001-.003 | `DEV-0042` |
-| 5 | `spring.main.*` settings with no Frevo counterpart (`banner-mode` printing, `lazy-initialization`, `log-startup-info`, `keep-alive`, `register-shutdown-hook`, `allow-bean-definition-overriding`, `sources`) | bind and type-check them as HAPI does; no other effect | server.start.007-.010 | `DEV-0043` |
+| 4 | Java extension points (`custom_interceptor_classes`, `custom_provider_classes`, `custom-bean-packages`, `spring.main.sources`) naming classes or packages HAPI's image contains | fail to start for every class or source name; scan nothing | server.start.012-.014, .024, server.ext.001-.003 | `DEV-0042` |
+| 5 | `spring.main.*` settings with no Frevo counterpart (`banner-mode` printing, `lazy-initialization`, `log-startup-info`, `keep-alive`, `register-shutdown-hook`, `allow-bean-definition-overriding`) | bind and type-check them as HAPI does; no other effect | server.start.007-.010 | `DEV-0043` |
 | 6 | `server.*` transport settings Frevo does not yet implement (`ssl`, `http2`, `compression`, `forward-headers-strategy`, `max-http-request-header-size`) | refuse to start when one is set to a value other than its default, rather than serve plain HTTP silently | server.start.011 | `DEV-0044` |
 | 7a | Until each owning change lands, a request HAPI's starter answers with a provider, interceptor or response feature Frevo has not wired (resource providers, `_summary`/`_elements` on `/metadata`, error narratives, OpenAPI, the tester's paths) | answer as HAPI answers with that piece unwired (the `server-probe` answer) | server.route.008, server.listen.003, server.error.006, server.metadata.019, server.pipeline.001 | `DEV-0045` |
 | 7b | `Accept` media ranges with `q=0` are still selected, where HTTP says `q=0` means not acceptable | HAPI's behaviour | server.negotiate.006 | `DEV-0046` |
 | 7c | The access logger ignores `logging.level.*` and the other `logging.*` settings (`DEBT-0029`'s trigger names this change) | extend `DEV-0035` to the access line; move `DEBT-0029`'s trigger to `add-observability` | server.log.007 | `DEV-0035`, `DEBT-0029` amendments |
-| 7 | Hazards matched with no flag | record as debt | server.metadata.016, server.cors.011, server.params.003, server.start.015, server.address.004 | `DEBT-0033` to `DEBT-0037` |
+| 6b | `server.*` keys that change HAPI's answers but have no Frevo effect yet (`server.error.*`, `server.servlet.encoding.*`, `server.tomcat.uri-encoding`, `max-http-form-post-size`, `max-parameter-count`) | bind and type-check, answer as with the default; alternative: refuse to start like `DEV-0044` | server.start.023 | `DEV-0047` |
+| 7 | Hazards matched with no flag | record as debt | server.metadata.016, server.cors.011, server.params.003, server.start.015, server.address.004, server.log.009 | `DEBT-0033` to `DEBT-0038` |
 | 8 | Graph edits: new nodes `add-xml-codec-r4`, `add-fhirpath-filter-interceptor`, `add-server-transport-options`; keys moved to `add-store-crud`; the highlighter to `add-tester-ui` | as proposed | — | register-entries.md section 4 |
 | 9 | `FREVO_PORT` and `/healthz` (bootstrap) are not HAPI's: remove both; the image, compose and CI probe `GET /fhir/metadata` | a `chore/*` follow-up for `Dockerfile`, `docker-compose.yml` and `.github/workflows/ci.yml` | server.listen.012 | none (HAPI-matching) |
 | 10 | ADR 0008, two crates | accept | — | ADR 0008 |
@@ -228,9 +237,9 @@ the access-log timestamp (server.log.001).
 Append-ready text in [`register-entries.md`](register-entries.md); the
 proposer writes nothing outside this directory.
 
-- `docs/deviations.md`: `DEV-0039` to `DEV-0046` (proposed); `DEV-0035`
+- `docs/deviations.md`: `DEV-0039` to `DEV-0047` (proposed); `DEV-0035`
   extended to the access line (proposed amendment).
-- `docs/tech-debt.md`: `DEBT-0033` to `DEBT-0037` (proposed); `DEBT-0029`
+- `docs/tech-debt.md`: `DEBT-0033` to `DEBT-0038` (proposed); `DEBT-0029`
   and `DEBT-0024`, whose triggers name this change, answered (section 3 of
   `register-entries.md`).
 - `docs/provenance.md`: one row per ported file (tasks.md task 22).

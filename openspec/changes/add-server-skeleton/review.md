@@ -1,0 +1,268 @@
+CHANGES_REQUESTED
+
+Reviewed against `reference/` at the pinned SHAs (`hapi-fhir` `7ab4c7c7`, starter
+`377e6eba`, Spring Boot `7d7b3ac1`, Spring Framework `6214eae8`). Paths below are
+relative to `reference/hapi-fhir/` unless they name another tree. Most of the
+proposal checks out line by line: the tokenizer errors HAPI-0298/0299/0300, HAPI-0287,
+0295/0296, 0302, 0303 (its own `not-supported` issue, `[[…]]`), 0388 (405, no `Allow`),
+the `ConformanceMethodBinding` cache and `no-cache`, the `Accept`/`_format`/`_pretty`
+algorithm, `EncodingEnum` legacy rules, the Jackson pretty layout, gzip only on
+success, X-Request-ID validation and buffering (none on CORS answers), the CORS
+processor, the `LoggingInterceptor` keys and the default format (duplication
+included), the F-1/F-3/F-18/F-20 chains and their order, and the patchFormat,
+format and versioning/conditionalDelete members. The findings are what is missing or
+wrong.
+
+1. **Every `/metadata` response carries a `Content-Location` header; server.header.005
+   says it never does.** `ConformanceMethodBinding` does not override
+   `isAddContentLocationHeader()` (default `true`,
+   `hapi-fhir-server/.../method/BaseResourceReturningMethodBinding.java:275,333-335`).
+   `RestfulServerUtils.streamResponseAsResource` then fully qualifies the resource id
+   (`RestfulServerUtils.java:976`) and adds `Content-Location` (`:980-984`). The
+   CapabilityStatement has a random UUID id, so `GET`/`HEAD /fhir/metadata` and
+   `OPTIONS /fhir` answer with
+   `Content-Location: <fhirServerBase>/CapabilityStatement/<id>`. The base is the
+   current request's base (`getServerBaseForRequest`, trailing `/` trimmed,
+   `RestfulServer.java:918-926`), not the cached `implementation.url`. With the cache
+   (server.metadata.016), two hosts therefore see the same `id` and
+   `implementation.url` but different `Content-Location` bases. Error responses pass
+   `false` and get none. Needed:
+   - a scenario for the header;
+   - removal of `Content-Location` from server.header.005's forbidden list;
+   - a mask in server.oracle.001/.002 that ties the header's UUID to the body's `id`.
+
+2. **Internal-error diagnostics are the exception's message, not its `toString()`.**
+   This affects server.error.003, server.params.003, server.address.006 and the
+   proposal's out-of-scope row for escaped `Error`s.
+   - `ExceptionHandlingInterceptor.preProcessOutgoingException` wraps a
+     non-HAPI exception in `new InternalErrorException(theException)` (`:158`), whose
+     message is `theCause.getMessage()` (`BaseServerResponseException.java:159-160`).
+   - The OperationOutcome is built from the **original** throwable via
+     `populateDetails` → `theException.getMessage()` (`:208`, `:233`).
+
+   So `?a=%zz` gives diagnostics
+   `URLDecoder: Illegal hex characters in escape (%) pattern - Error at index 0 in: "zz"`,
+   with no `java.lang.IllegalArgumentException: ` prefix. The forwarded-port case is
+   `Failed to parse a port from "forwarded"-type headers.`, also with no prefix. An
+   escaped throwable whose message is `null` (a `StackOverflowError`, say) produces an
+   issue with **no** `diagnostics`. The access-log `${exceptionMessage}` is the same
+   message, again with no prefix. Correct the three scenarios and the out-of-scope
+   row, and add the null-message case.
+
+3. **The live `differential` corpus cannot grade most of the cases assigned to it.**
+   server.oracle.001 says "no case of this corpus depends on which providers are
+   wired" and compares bodies with only narrow masks. Two groups of cases break that:
+   - **CapabilityStatement bodies.** The cases are server.listen.001, .006-a,
+     server.route.006, .007-a..g, server.negotiate.001-.012 and .014,
+     server.metadata.018-a, .019-a..c and server.cors.003-a. The body of a live HAPI
+     CapabilityStatement lists every resource and operation the starter wires. It also
+     has a random `id`, a `date` and (finding 1) a random `Content-Location`. None of
+     these is masked, and the body can never match Frevo's.
+   - **The `/Foo` error bodies.** The cases are server.negotiate.017-a,
+     server.error.005-a and server.cors.012-a. They carry HAPI-0302 with all 146 R4
+     types listed, where Frevo lists `[]`.
+
+   As written, an implementer must either fail the gate or narrow the oracle, and the
+   constitution's section 3 forbids narrowing. Move each wiring-dependent case to
+   `server-probe`, or state per case that only status and headers are compared. Then
+   choose a wiring-independent body, such as the HAPI-0298/0299/0300 errors, for the
+   layout cases (server.negotiate.012, .013, .017).
+
+4. **`server.servlet.context-path` values `/` and `/x/` start in HAPI.**
+   `ServerProperties.Servlet.setContextPath` runs `cleanContextPath`. It strips
+   surrounding whitespace and removes one trailing `/`
+   (`spring-boot/.../autoconfigure/web/ServerProperties.java:282-295`) before
+   `AbstractServletWebServerFactory.checkContextPath` (`:133-143`) sees the value:
+   - `/` becomes `""`: the root context, which starts.
+   - `/x/` becomes `/x`, which starts.
+   - ` /x ` becomes `/x`.
+   - Only values such as `x`, `//` (which becomes `/`, giving the Root ContextPath
+     error) or `/x//` fail.
+
+   server.start.005's cases -a and -c state failures that the pinned source shows do
+   not happen. Rewrite the scenario with the cleaning step and cover `//`, `/x//` and
+   a whitespace value.
+
+5. **The server base from the incoming request is not "`<context-path>/fhir`".**
+   `IncomingRequestAddressStrategy.determineServerBase` cuts the request URL at the
+   **first** `servletPath + "/"` after the authority
+   (`hapi-fhir-server/.../IncomingRequestAddressStrategy.java:74-76`). It uses
+   `getRequestURL()`, which Tomcat builds from the `Host` name and omits port 80 for
+   `http`. This leads to three cases the scenarios miss:
+   - With `context-path: /fhir`, or any context path with a `/fhir` segment
+     (`/a/fhir`), `implementation.url` and `Content-Location` are
+     `http://host/fhir`, not `…/fhir/fhir`.
+   - `Host: example.org:80` gives `http://example.org/fhir`. server.address.001 says
+     "port as sent".
+   - The base comes from the raw URI, so path parameters (finding 7) are part of it.
+
+   Add scenarios to server.address.001 and server.listen.001, with config-roundtrip
+   plus request cases.
+
+6. **Parameter-map behaviour that is missing or misstated (server.params.\*).**
+   - *Names are sanitised.* `RequestDetails.setParameters`
+     (`hapi-fhir-server/.../api/server/RequestDetails.java:342-359`) HTML-escapes every
+     key, rebuilding the map with `Collectors.toMap`, when any key holds any of:
+     - `'`, `"`, `<`, `>`;
+     - CR or LF;
+     - any other character below U+0020.
+
+     Two consequences: a new `HashMap` order computed on the escaped names, and a
+     **500** (`IllegalStateException: Duplicate key …`) when two keys escape to the
+     same name (`?a<=1&a%26lt;=2`). This shows in HAPI-0303's `[[…]]` and in
+     `${requestParameters}`. No scenario covers it.
+   - *GET and POST with a blank query string do not use HAPI's parser.* Only a
+     non-blank query takes the `UrlUtil` path (`RestfulServer.java:1078-1090`).
+     Otherwise the map is `new HashMap<>(theRequest.getParameterMap())` (`:1106`), the
+     container's. So a form `POST` **without** a query string is parsed by Tomcat, not
+     as server.params.001 parses a query. server.params.006 states the opposite for
+     every form POST.
+   - *server.params.007 is wrong.* `Content-Encoding` matters only when `params` is
+     still null (`:1093-1103`): a method other than GET or POST, or a blank query.
+     A form `POST` with a query string and `Content-Encoding` still reads and parses
+     the body. A blank query with `Content-Encoding` gives an empty map.
+   - *The table-size rule of server.params.004 does not hold for container-parsed
+     maps.* `new HashMap<>(Map)` sizes the table as `tableSizeFor(n/0.75+1)`. For 12
+     names that is 32, where incremental insertion gives 16, so the iteration order
+     differs. State the rule per construction path and add a 12-name `DELETE` case.
+
+7. **Routing behaviour that is missing or misstated (server.route.\*).**
+   - *`TRACK` and `CONNECT` are FHIR requests.* `RestfulServer.service`
+     (`:1925-1960`) sends every `RequestTypeEnum` method (`CONNECT`, `PATCH`, `TRACE`,
+     `TRACK`, `HEAD`) to `handleRequest`. Only names outside the enum reach
+     `HttpServlet.service` (`:1933`, giving 501). `TRACE` is stopped earlier by
+     Tomcat, but `TRACK /fhir/metadata` is HAPI-0388/405, `TRACK /fhir` is HAPI-0287,
+     and `TRACK /fhir/Foo` is HAPI-0302, all with an access-log error line.
+     server.route.013 and design.md section 3 treat these as fixed container answers.
+     The `TRACK`/`CONNECT` cases also depend on wiring, so they need `server-probe`.
+   - *`_getpages`.* `determineResourceMethod` (`:403-408`) answers HAPI-0303 before
+     HAPI-0287 whenever a `_getpages` key is present, even blank (`GET /fhir?_getpages=`).
+     server.route.001 and .012 omit this. Separately, `RestfulServer.init` always
+     binds `PageProvider` (`:1450`). With no paging provider, HAPI answers
+     `GET /fhir?_getpages=x` with **HAPI-0416** `This server does not support paging`
+     (400, `PageMethodBinding.java:86-90`), not HAPI-0303. So the out-of-scope row's
+     claim that answering 303 matches HAPI without the piece (`DEV-0045`) is wrong.
+     Either specify HAPI-0416 or record a deviation for 303. The probe cannot remove
+     `PageProvider`, so say how this is graded.
+   - *Ids and versions are decoded a second time.* `UrlUtil.unescape` is applied again
+     to the already decoded token (`:1654`, `:1667`). `GET /fhir/Foo/a%25zz` is
+     therefore a **500** during path parsing, before the resource-type check, and is
+     wiring-independent. `%2525` yields the id `a%b`. No scenario covers either.
+   - *server.route.010-b is wrong.* `GET /fhir/OperationDefinition/$x` makes `$x` an
+     operation token, so the answer is HAPI-0303, not HAPI-2249.
+     `ReadMethodBinding.incomingServerRequestMatchesMethod`
+     (`hapi-fhir-server/.../method/ReadMethodBinding.java:124-161`) also matches only
+     when every parameter name starts with `_`. It accepts `HEAD` and rejects a
+     compartment. So `?foo=1` gives HAPI-0303, and `HEAD` gives HAPI-2249 with no
+     body. Add these cases.
+   - *Path parameters.* Tomcat strips `;…` from the servlet mapping, but HAPI cuts the
+     raw URI (`getRequestPath`, `:850-852`). So `GET /fhir/metadata;x=1` is HAPI-0302
+     for type `metadata;x=1`, and `GET /fhir;x=1/metadata` makes `;x=1` the resource
+     type. server.listen.008 should include `;`.
+   - server.route.006 sends "`OPTIONS` with an operation" to .011. That contradicts
+     server.route.007 for `OPTIONS /fhir/metadata` (HAPI-0388); fix the cross-reference.
+
+8. **`${…}` expansion in the access line is under-specified (server.log.002).**
+   `LoggingInterceptor` uses commons-text `StringSubstitutor` with its defaults
+   (`hapi-fhir-server/.../interceptor/LoggingInterceptor.java:165,179`):
+   - Values are substituted recursively, so a `User-Agent` of `${requestVerb}` logs
+     `UA[GET]`.
+   - A self-referencing value fails (`IllegalStateException: Infinite loop in property
+     interpolation`) inside the hook.
+   - `${key:-default}` defaults apply, so `${exceptionMessage:-none}` writes `none` on
+     a normal line.
+
+   The scenario states only `!VAL!` and `\${x}`. Add the recursion and default-value
+   rules, and state what happens when the hook throws after the response is written.
+   Cases can use only the request headers, because parameters are escaped.
+
+9. **`server.*` keys that change HAPI's answers are declared to "have no effect" with no
+   deviation.** server.start.011 and the out-of-scope row bind every remaining
+   `server.*` key and ignore it. `DEV-0044` covers only the five transport keys. These
+   keys change answers this change specifies:
+   - `server.error.*` (`include-message`, `include-path`, `whitelabel.enabled`,
+     `path`) changes server.listen.003's 404 document.
+   - `server.servlet.encoding.charset` and `force`/`force-response` change the
+     `Content-Type` charset and the body bytes.
+   - `server.tomcat.uri-encoding` changes server.params.005's decoding.
+   - `server.tomcat.max-http-form-post-size` and `max-parameter-count` change the
+     form-parameter maps.
+
+   Under constitution section 1 an undocumented difference is a bug. Either implement
+   these keys, extend `DEV-0044` to fail on them, or add a deviation that lists them.
+
+10. **`spring.main.*` statements that contradict the pinned sources.**
+    - `spring.main.sources: a.B` (server.start.010-b) **fails** HAPI's start:
+      `BeanDefinitionLoader.load(CharSequence)` throws
+      `IllegalArgumentException: Invalid source 'a.B'`
+      (`spring-boot/.../boot/BeanDefinitionLoader.java:181-202`). `DEV-0043`'s "binds
+      and does nothing" is therefore a second deviation, with Frevo starting where HAPI
+      fails. Specify HAPI's failure (consistent with `DEV-0042`) or name it in the
+      entry.
+    - `bindToSpringApplication` (`SpringApplication.java:544-551`) runs **after**
+      `listeners.environmentPrepared`, which initialises logging. So server.start.007's
+      derived "no process id" (by analogy with config.error.008's config-data
+      failures) is unlikely. Mark it as unknown until recorded rather than derived.
+    - With `web-application-type: none`, the owned failures (F-1, F-3, F-18, F-20)
+      still occur when `hapiServletRegistration` is instantiated as an ordinary
+      singleton, but without the `Unable to start web server` /
+      `WebServerException` wrapper lines. server.start.008 and .020 do not cover the
+      combination. Add cases such as `none` with F-1.
+
+11. **server.metadata.014 misstates the search-parameter source.**
+    - The `_`-prefixed gap-fill gated by `searchParamEnabled` (`_filter`, `_content`,
+      `_text`, `_language`) comes only from **search method bindings**
+      (`RestfulServerConfiguration.getActiveSearchParams`, `:429-443`;
+      `ServerCapabilityStatementProvider.java:415-431`). In this change there are none,
+      so `filter_search_enabled` cannot change the statement, and case -c tests
+      nothing. The list is exactly the JPA registry's active parameters.
+    - Their order is not "the record's order" but `HashMap` iteration order:
+      `makeCopy()` is `new HashMap<>(myMap)` (`ResourceSearchParams.java:132-134`,
+      used at `ServerCapabilityStatementProvider.java:423`). State the rule, as
+      server.params.004 does, so later changes can derive it.
+    - `supportedProfile` comes from the validation-support chain's
+      `fetchAllNonBaseStructureDefinitions()` (`:640`), not from "the core package"
+      alone. Say so, or scope the statement to this change.
+
+12. **The existing scenario server.metadata.002 is left true only by an artificial
+    build.** HAPI always binds the conformance provider's `OperationDefinition` read,
+    so `rest[0].resource` is never empty. tasks.md task 3 keeps .002's test alive with
+    "a build with no binding wired", which matches no HAPI configuration. Add a
+    `## MODIFIED Requirements` entry for server.metadata.002 that keeps the ID and
+    states HAPI's behaviour, rather than grading it against a build that never ships.
+
+13. **Some "recordable" cases need runner capabilities that no task provides.** Task 1
+    extends `config-roundtrip` with a `requests:` list only. Several cases need more:
+    - server.listen.005-a needs the harness to hold the port.
+    - server.listen.009-a/-b need `SIGTERM` with a request in flight, plus the exit
+      status.
+    - server.start.003-c and .008-a need a "keeps running with no listener" outcome,
+      with no readiness URL.
+
+    Without these capabilities the cases are not recordable. Add them to task 1, or
+    reclassify the outcomes.
+
+14. **Smaller negotiation details missing from server.negotiate.\*.**
+    - `Accept-Encoding` uses only the **first** header (`theRequest.getHeader`,
+      `RestfulServer.java:1147`).
+    - A `q` that `Float.parseFloat` reads as `NaN` (`q=NaN`) is never selected,
+      because both comparisons are false (`RestfulServerUtils.java:582-586`).
+    - The `Content-Type` fallback splits every `Content-Type` value on `,` and skips a
+      piece starting with `;` (`:457-492`).
+
+    Each is a one-line THEN clause with a differential case.
+
+Non-blocking:
+
+- **Scope.** The change has 149 scenarios, two new oracles, a codegen change and a
+  `frevo-config` stage change. The start-up group (server.start.\*, server.ext.\*) is
+  graded only by `config-roundtrip` and shares no code path with the request
+  pipeline. Splitting it into its own change would let it close the owed F-1, F-3,
+  F-17, F-18 and F-20 failures, and owner item 5, independently. This is a
+  recommendation, not a defect.
+- **Checked and found correct.**
+  - The register numbering continues from `DEV-0038` and `DEBT-0032`, with nothing
+    applied to `docs/` yet.
+  - The scenario IDs are unique, correctly formatted, and do not reuse .001 or .002.
+  - The F-1, F-3, F-17, F-18 and F-20 groups and owner item 5 all have scenarios.
+  - The performance budgets are consistent with `bench/targets.md` and achievable.

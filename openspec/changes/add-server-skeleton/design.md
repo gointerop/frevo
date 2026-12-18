@@ -59,8 +59,10 @@ reproduced from the differential record:
   `server.tomcat.relaxed-query-chars` and `relaxed-path-chars` exempted
   (server.listen.006, .007). The rejection body is the recorded one, stored
   as a constant.
-- **`TRACE`, `CONNECT`, `TRACK`, unknown methods** (server.route.013): fixed
-  answers taken from the record.
+- **`TRACE` and unknown methods** (server.route.013): fixed answers taken
+  from the record. `TRACK` and `CONNECT` are not container answers: HAPI's
+  `RestfulServer.service` sends every `RequestTypeEnum` method to
+  `handleRequest`, so they run the FHIR pipeline like `GET`.
 - **Encoded slashes, `%00`, `..`** (server.listen.008): Tomcat's decisions,
   from the record.
 - **`Content-Type` spelling.** Tomcat writes `type;charset=UTF-8`; Frevo
@@ -160,10 +162,18 @@ name's Java `String.hashCode`; iteration in Java `HashMap` order is a sort
 by `(bucket index for the final table size, insertion order)`, where the
 final table size follows `HashMap`'s resize rule. Treeified buckets (eight
 or more colliding names) are out of reach of any realistic request and are
-unit-tested against the probe's JVM-generated table up to 64 names. The
-`GET`/`POST` parser is HAPI's (`UrlUtil`); the other methods use a port of
-the observable behaviour of Tomcat's parameter parsing as recorded
-(server.params.005).
+unit-tested against the probe's JVM-generated table up to 64 names. Which
+parser builds the map follows `handleRequest` exactly: HAPI's (`UrlUtil`)
+only for a `GET` or `POST` with a non-blank query (plus the form body of
+such a `POST`); else the query alone when `Content-Encoding` is set; else a
+copy of the container's map, whose observable behaviour (Tomcat's decoding,
+Spring's `FormContentFilter` for `PUT`/`PATCH`/`DELETE`) is ported from the
+record (server.params.001, .005-.007). The bucket order needs the table
+size of the construction path: one-by-one insertion for HAPI's parser and
+for the sanitised rebuild (`Collectors.toMap`, server.params.009), the
+copy constructor's `tableSizeFor(n / 0.75 + 1)` for the container's map
+(server.params.004). The id and version tokens are decoded a second time,
+as HAPI does (server.route.017).
 
 ## 7. Negotiation and response writing
 
@@ -174,6 +184,13 @@ from the request context with no allocation (server.perf.004): the
 Under `DEV-0039` (proposed) an encoding other than JSON is answered as JSON
 with the non-legacy JSON content type; the negotiated encoding is still
 computed, because `${responseEncodingNoDefault}` prints it (server.log.002).
+
+A CapabilityStatement response also carries
+`Content-Location: <this request's base>/CapabilityStatement/<id>`
+(`isAddContentLocationHeader()` defaults to `true` for the conformance
+binding); the base is computed per request, not cached (server.header.006).
+Internal errors write the exception's message as diagnostics, or none when
+it has none (server.error.003, .007).
 
 Bodies are produced by `frevo-model`'s JSON encoder in compact form. The
 pretty form is a byte-level re-indentation of compact JSON into HAPI's
@@ -203,12 +220,19 @@ and `JpaCapabilityStatementProvider.postProcess`/`postProcessRestResource`
   `Resource`, keyed by type (same generator, same rule as HAPI's
   `getSupportedProfileMultimap`).
 
-Which search parameters HAPI's registry reports as active for
-`OperationDefinition` (the HAPI-specific `_` parameters, `_filter`,
-`_content`, `_text`, `_language`) is taken from the probe's record in task
-2 and encoded as rules over the generated table; a row HAPI reports that the
-package does not define, or a description HAPI writes differently, becomes
-either a generator rule or a proposed deviation in the task that finds it.
+The `searchParam` list is exactly the JPA registry's active parameters for
+the type; with no search binding wired, HAPI's gap-fill of `_` parameters
+from search bindings (where `_filter` and `filter_search_enabled` act) adds
+nothing (server.metadata.014). Which parameters the registry holds is taken
+from the probe's record in task 2 and encoded as rules over the generated
+table; a row HAPI reports that the package does not define, or a
+description HAPI writes differently, becomes either a generator rule or a
+proposed deviation in the task that finds it. Their order is the iteration
+order of `new HashMap<>(registryMap)` (`ResourceSearchParams.makeCopy`),
+computed with the copy rule of section 6. `supportedProfile` comes from the
+validation-support chain, which with the packaged configuration holds only
+the core package; later changes that load packages extend the table's
+input.
 
 **Cache** (server.metadata.015-.017). One slot holding the statement's
 compact bytes, pretty bytes and lazily their gzip forms, plus its expiry.
@@ -227,18 +251,29 @@ only shared mutable state of the pipeline (server.pipeline.004).
   request-target cases), `compare_access_log`, and per-case `normalize`
   rules from this new narrow set: `request_id_generated`, `date_header`,
   `framing_headers`, `powered_by_dev0040`, `spring_error_timestamp`,
-  `header_name_case`. `volatile_headers` is not used (server.oracle.001).
+  `header_name_case`, `content_location_capability`, `headers_only`.
+  `volatile_headers` is not used (server.oracle.001). A live case whose
+  answer is a CapabilityStatement or HAPI-0302 compares status and headers
+  only and has a twin in the probe corpus, which grades the body; layout
+  cases use the wiring-independent path errors.
 - **`harness/server-probe/`**: a Java class compiled against the pinned
   image's jars and mounted into `/app/extra-classes/`, a Spring
   `@Component` in a package named by `hapi.fhir.custom-bean-packages`,
   which on `ContextRefreshedEvent` unregisters from `RestfulServer` every
-  provider and interceptor not in `wiring.yaml` (server.oracle.002). Its
+  provider and interceptor not in `wiring.yaml` and unsets the paging
+  provider (`paging_provider: none`), so the always-registered `_getpages`
+  binding answers HAPI-0416 as Frevo does (server.oracle.002,
+  server.route.016). Its
   self-test (server.oracle.003) runs in CI. The probe also prints, once, the
   JVM's `HashMap` order for the name sets of the params unit tests
   (server.params.004).
 - **config-roundtrip**: new cases of tasks.md task 2; the runner gains an
   optional `requests:` list issued after a case starts, whose answers are
-  recorded beside the start-up lines, so configuration-dependent behaviour
+  recorded beside the start-up lines; a `hold_port` setting
+  (server.listen.005); a `sigterm_during_request` step recording the exit
+  status and the in-flight request's answer (server.listen.009); and a
+  `running` outcome, the start line seen and the process alive after 15 s
+  with no readiness URL (server.start.003-c, .008-a), so configuration-dependent behaviour
   (CORS settings, logger formats, context path) is graded on HAPI's real
   `Application`.
 - **access-log**: the runner captures each side's standard output around
@@ -308,13 +343,27 @@ patterns at start-up.
 
 Proposed in [`register-entries.md`](register-entries.md): `DEV-0039` (JSON
 only), `DEV-0040` (identity strings), `DEV-0041` (non-R4 versions),
-`DEV-0042` (no Java class path), `DEV-0043` (`spring.main` settings without
-effect), `DEV-0044` (unimplemented transport settings), `DEV-0045`
-(unwired pieces answer as HAPI does without them), `DEV-0046` (`q=0`);
-`DEV-0035` extended; `DEBT-0033` to `DEBT-0037`; `DEBT-0029` and `DEBT-0024`
+`DEV-0042` (no Java class path, `spring.main.sources` included),
+`DEV-0043` (`spring.main` settings without effect), `DEV-0044`
+(unimplemented transport settings), `DEV-0045` (unwired pieces answer as
+HAPI does without them), `DEV-0046` (`q=0`), `DEV-0047` (`server.*` keys
+that change HAPI's answers but have no Frevo effect yet); `DEV-0035`
+extended; `DEBT-0033` to `DEBT-0038`; `DEBT-0029` and `DEBT-0024`
 triggers answered.
 
-## 15. What would make us revisit this
+## 15. Why one change
+
+The reviewer suggested splitting the start-up group (server.start.*,
+server.ext.*) into its own change. It stays here: the start-up checks and the
+listener share `main` and one ordering (server.start.020 ends with the port
+in use, which needs the listener's binding; server.start.005's context path
+decides the FHIR base and the server base of server.address.001); the
+`config-roundtrip` runner capabilities serve both groups; and the graph node
+already carries both. The split is preserved inside the change instead:
+tasks.md phase B (start-up) depends on nothing in phase C and can be
+implemented, gated and reviewed first.
+
+## 16. What would make us revisit this
 
 - The probe's self-test failing in a way that cannot be fixed by the probe:
   provider-dependent behaviour would then need the live image with a
