@@ -136,7 +136,7 @@ reads `APPROVED`.
   reference is 6.2.19, the version the pinned image ships, and #40 moved the
   Spring Framework pin to `v6.2.19` (`6214eae8…`). Done; a prerequisite
   recorded here, not work of this change.
-- [ ] **6. [chore] Correct the inventory.** Fix
+- [x] **6. [chore] Correct the inventory.** Fix
   `harness/scripts/gen-inventory.py` to read bean properties (getters and
   setters) instead of fields, to see `TerminologyServerClientSettings` and
   `PackageInstallationSpec`, and to stop reading YAML comments and splitting
@@ -420,7 +420,7 @@ reads `APPROVED`.
   Done: per-file rows in `docs/provenance.md`, "Derived `frevo-config` files", next
   to the crate row; `NOTICE` carries the starter's Apache-2.0 notice. The packaged
   files match the starter sources at the pin, except the one value Maven filters.
-- [ ] **25. Inventory and capability docs.** After task 6: point every
+- [x] **25. Inventory and capability docs.** After task 6: point every
   configuration row of `docs/inventory.md` at its scenario IDs and set the
   status of the rows this change completes; answer the two open questions in
   `docs/capabilities/config.md` with links to this change. Unless the lead's
@@ -434,10 +434,17 @@ reads `APPROVED`.
   `add-cds-hooks`), citing the owner rule of 2026-11-23 as recorded in
   `tasks/blockers.md` (entry of 2026-12-16, "the owner rule of 2026-11-23,
   recorded").
-  Partly done: the two questions of `docs/capabilities/config.md` are answered and
-  the `tasks/graph.yaml` notes of the twelve owning changes are added. Still owed,
-  after task 6: the scenario IDs and status of the configuration rows of
-  `docs/inventory.md` (the generator would overwrite them; it must emit them).
+  Done: the two questions of `docs/capabilities/config.md` are answered and
+  the `tasks/graph.yaml` notes of the twelve owning changes are added. After the
+  generator fix (#47), `harness/scripts/inventory-config-map.json` carries the
+  scenario IDs of all 220 configuration rows, and the 14 rows this change
+  completes (keys.md section 5, "Wired to behaviour by" `none`: the seven
+  `bound, never read` rows, the `bound, setter-less`
+  `cr.cql.runtime.enable_validation`, and the six `not bound` rows of
+  config.unknown.002 and .003) read `done (<scenario ids>)`; the other 206
+  stay `in progress (add-config-application-yaml)` because a later change wires
+  them to behaviour. `docs/inventory.md` and the README parity table are
+  regenerated from it.
 - [ ] **26. Keep `keys.md` reachable after archiving.** `config.key.001`
   links `../../keys.md`, which stops resolving when the delta is promoted to
   `openspec/specs/config/spec.md`. Before `openspec archive`, rewrite that
