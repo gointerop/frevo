@@ -155,6 +155,16 @@ fn the_hapi_side_is_the_starters_own_classes_in_the_images_launcher() {
     parity("config.oracle.001");
 }
 
+/// The only case allowed to differ between two runs of the corpus: GAP-0001 in
+/// `docs/known-gaps.md` (owner-approved 2026-12-18). Its circular
+/// `spring.config.import` makes HAPI's `Application` die with a JVM
+/// `StackOverflowError`, whose standard-error trace starts wherever the stack
+/// overflowed and so differs on every run; masking the frames would narrow the
+/// oracle. The self-test requires exactly this list, so it fails if any other
+/// case differs, and also if this case becomes stable, which means the gap
+/// should be removed.
+const KNOWN_NONDETERMINISTIC: &[&str] = &["config.placeholder.016-d"];
+
 // covers: config.oracle.002
 #[test]
 fn self_test_two_runs_are_identical() {
@@ -163,8 +173,10 @@ fn self_test_two_runs_are_identical() {
     assert_eq!(st["runs"], json!(2));
     assert_eq!(
         st["differing"],
-        json!([]),
-        "cases that differed between two runs of the corpus"
+        json!(KNOWN_NONDETERMINISTIC),
+        "cases that differed between two runs of the corpus must be exactly the \
+         GAP-0001 case; another case differing is a regression, and that case \
+         no longer differing means GAP-0001 should be removed"
     );
     assert_eq!(
         st["cases"].as_u64().unwrap() as usize,

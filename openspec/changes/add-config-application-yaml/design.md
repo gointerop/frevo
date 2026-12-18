@@ -315,7 +315,10 @@ letters-and-digits are equal (`ConfigurationPropertyName` "uniform" form).
 
 Within one source, the canonical kebab-case name is looked up first, so it
 wins over other spellings (config.relaxed.006); two other spellings of one
-property in one source fail to start, naming both (`DEV-0032`).
+property in one source fail to start, naming both (`DEV-0032`). The same
+failure is raised by a named read, a gate's condition and the
+`spring.application.json` lookup (config.args.014): `DEV-0032`'s extension,
+approved by the owner on 2026-12-18.
 
 ### 3.5 Placeholders
 

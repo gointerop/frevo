@@ -404,7 +404,8 @@ reads `APPROVED`.
 ## Phase D — records
 
 - [x] **23. Registers.** The coordinator appends
-  [`register-entries.md`](register-entries.md) — `DEV-0031`, `DEV-0032` to
+  [`register-entries.md`](register-entries.md) — `DEV-0031`, `DEV-0032` (its
+  extension to config.args.014 approved by the owner on 2026-12-18) to
   `docs/deviations.md` and `DEBT-0022` to `DEBT-0026` to `docs/tech-debt.md`;
   every test of a scenario that cites one also carries the entry's ID in a
   comment; `harness/scripts/check-registries.sh` passes.
@@ -463,7 +464,7 @@ without a scenario (`tasks/blockers.md`, entries "findings from task 7" to
 registered. Task 27 is `oracle-builder` work and comes first; tasks 28 to 31
 are `implementer` work.
 
-- [ ] **27. Record the new cases and write their tests.** One
+- [x] **27. Record the new cases and write their tests.** One
   `harness/config-roundtrip/cases/` case per new scenario with a
   configuration (several where a scenario groups variants, suffixed `-b`,
   `-c`, …), recorded on both runners as task 2's are: config.dump.007;
@@ -503,7 +504,9 @@ are `implementer` work.
   writes `class <K> cannot be cast to class java.lang.String` with no module
   clause, and an empty NPE message); the output form of the escape-character
   failures of config.placeholder.018, which HAPI throws before logging is
-  configured; the `StackOverflowError` of config.placeholder.016; the
+  configured; the `StackOverflowError` of config.placeholder.016 (its case
+  `016-d` is `GAP-0001`, approved by the owner on 2026-12-18: the
+  config.oracle.002 self-test names it as the one accepted differing case); the
   failure texts of config.error.011, config.gate.026 and config.profile.026,
   which were read from the sources and not recorded. Also fix `BEAN_ORDER` in `crates/frevo-config/src/binder/mod.rs`: `cqlProperties`
   binds before `cqlTerminologyProperties`, as the record of config.error.012

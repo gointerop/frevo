@@ -1747,8 +1747,8 @@ semantics.
   properties wherever it came from; an empty object adds no source
 - **AND** two relaxed spellings in one source fail as config.relaxed.007 does,
   where HAPI starts with the spelling `HashSet` order puts first; this
-  extension of `DEV-0032` awaits the owner's confirmation
-  (`register-entries.md`) and until then is not an approved deviation
+  extension of `DEV-0032` was approved by the owner on 2026-12-18 and is in
+  `docs/deviations.md`
 - **AND** oracle: `config-roundtrip`, recordable; cases owed (task 27)
 
 #### Scenario: [config.args.015] SPRING_APPLICATION_JSON is parsed as Jackson 2.21.6 parses it
@@ -1974,7 +1974,11 @@ when the starter reads a key by name.
   the other bound fail with the run-failed output whose exception line is
   `java.lang.StackOverflowError` (HAPI recurses without bound)
 - **AND** oracle: `config-roundtrip`, recordable; cases owed (task 27); the
-  `StackOverflowError` case is to be confirmed by its record
+  `StackOverflowError` case is `config.placeholder.016-d`: its config-related
+  lines and exit status are compared, its standard error (the JVM's stack
+  trace, which differs between runs) is not, and its record is the one
+  accepted exception to config.oracle.002 (`GAP-0001` in
+  `docs/known-gaps.md`, approved by the owner on 2026-12-18)
 
 #### Scenario: [config.placeholder.017] unresolvable placeholders in the profile and cloud-platform values stay text
 
@@ -2107,9 +2111,8 @@ property names (not its field names).
   starts: its relaxed lookup throws nothing, and
   `SpringIterableConfigurationPropertySource` returns the value of the
   spelling that `HashSet` iteration order puts first, as in binding; the
-  oracle cases record HAPI's pick. This extension of `DEV-0032` awaits the
-  owner's confirmation (`register-entries.md`); until it is confirmed it is
-  not an approved deviation
+  oracle cases record HAPI's pick. This extension of `DEV-0032` was
+  approved by the owner on 2026-12-18 and is in `docs/deviations.md`
 
 #### Scenario: [config.relaxed.008] map keys are matched case-insensitively but kept verbatim
 
@@ -3761,6 +3764,11 @@ fixture is judged against HAPI rather than against this text.
 - **AND** for a failing case both runs produce identical compared lines after
   the masks of config.oracle.003, the `Bindable@<hex>` identity hash among
   them, which differs between HAPI runs when unmasked (config.collection.002)
+- **AND** the one accepted exception is `config.placeholder.016-d`
+  (`GAP-0001` in `docs/known-gaps.md`, approved by the owner on 2026-12-18):
+  its standard error is the JVM's `StackOverflowError` trace, which differs
+  between runs, so the self-test names that case, cites `GAP-0001`, and
+  requires that it and only it differs
 
 #### Scenario: [config.oracle.003] failures are compared on the config-related lines
 

@@ -138,7 +138,7 @@ Pins are from [`reference/PINS.md`](../../../reference/PINS.md).
 | `config.error.*` | `config-roundtrip` failure comparison (`config.oracle.003`); the config-related lines compared verbatim, the rest stripped (owner rulings of 2026-11-22, `DEV-0033`) | cases whose HAPI run fails |
 | `config.source.001` | **self-checking** against the pinned image: the three packaged files extracted from `/app/main.war!/WEB-INF/classes/` | byte comparison |
 | `config.dump.*`, `config.unknown.007` | **Frevo-only surface**, tested directly; the document's shape is what the oracle's HAPI side emits | — |
-| `config.oracle.*` | the harness's own self-test | — |
+| `config.oracle.*` | the harness's own self-test | `GAP-0001` (`config.placeholder.016-d`, the one case whose record differs between runs; approved by the owner on 2026-12-18) |
 | `config.perf.*` | `bench/micro/` workloads `config-load-packaged`, `config-get` (new) | — |
 
 No vendored HL7 suite covers configuration; the gate is the differential one.
@@ -244,7 +244,7 @@ readable.
 | 7 | `configtree:`, `.xml`, `on-cloud-platform` | fail loudly on `configtree:` and `.xml`; `on-cloud-platform` documents for a real platform never activate (`none` matches HAPI since 2026-12-16) | owner | config.source.020, config.profile.014 | `DEV-0031` (the same entry as 2) |
 | 8 | Environment-variable case | Linux semantics as the oracle records them: all-lower-case names bind, mixed case does not (finding O-2) | standing ruling; owner ruling 2026-11-22 on O-2 | config.env.004 | none |
 | 9 | Failure report text | HAPI's failure output verbatim for the analysis block or exception chain (Java type names included) and the config-related `WARN`/`INFO` lines, on standard output; no Java stack frames, no logback status line and no other log line (startup info, Tomcat, servlet context, components) | standing ruling; owner ruling 2026-11-22 (`DEV-0033` approved, scope extended the same day, and to logback's status lines on O-1) | config.error.002, .007-.010, config.dump.006, config.oracle.003 | `DEV-0033` |
-| 10 | Two non-kebab spellings in one source | fail to start, naming both spellings and their origins | owner | config.relaxed.007 | `DEV-0032` |
+| 10 | Two non-kebab spellings in one source | fail to start, naming both spellings and their origins | owner (2026-11-22; extended to named reads, gate conditions and the `spring.application.json` lookup, approved 2026-12-18) | config.relaxed.007, config.args.014 | `DEV-0032` |
 | 11 | Inventory denominator | corrected on a `chore/*` branch before archiving, as a prerequisite task | standing ruling | config.key.011 | none |
 | 12 | Non-`hapi.fhir` keys | loaded through the same pipeline and exposed to reads; typed binding left to the consuming changes | standing ruling | config.unknown.004 | none |
 | 13 | YAML parser | ADR 0007 option A: `yaml-rust2` event parser plus Frevo's own SnakeYAML 1.1 resolver; the unused `serde_yaml_ng` workspace entry is dropped | owner (ADR accepted 2026-11-22) | config.yaml.* | ADR 0007 |
@@ -377,7 +377,9 @@ directory.
 - `docs/deviations.md`: `DEV-0031` (unsupported configuration location kinds
   and `on-cloud-platform`; **replacement text** in `register-entries.md`,
   narrowed after finding 8), `DEV-0032` (two non-kebab spellings of one
-  property in one source; unchanged), and `DEV-0033` (failure output keeps
+  property in one source; extended to named reads, gate conditions and the
+  `spring.application.json` lookup, approved by the owner on 2026-12-18 and
+  applied), and `DEV-0033` (failure output keeps
   only the config-related lines; approved by the owner on 2026-11-22 and
   registered; **replacement text** in `register-entries.md` for the scope
   extended the same day, now also covering logback's status lines, O-1).

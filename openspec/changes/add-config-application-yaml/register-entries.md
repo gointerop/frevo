@@ -9,7 +9,7 @@ every entry below) and the review of 2026-11-22:
 | Entry | Action |
 |---|---|
 | `DEV-0031` | **replace** the entry in `docs/deviations.md` with the text below (narrowed: `classpath:` now matches HAPI, finding 8) |
-| `DEV-0032` | unchanged; nothing to do |
+| `DEV-0032` | extended to named reads, gate conditions and the `spring.application.json` lookup (config.args.014); approved by the owner on 2026-12-18 and applied in `docs/deviations.md` (section below) |
 | `DEV-0033` | registered by the coordinator in `f81cfd5`, owner approved 2026-11-22, and already carrying the scope extended the same day to every non-config log line (second review, finding 1); **replace** it again with the text below, which extends it to logback's own status lines (owner ruling of 2026-11-22 on oracle finding O-1) and restates it against the record of HAPI's real `Application` (fourth review, findings 1 to 3). The changed fields are the title, **Scenario IDs**, **HAPI 8.12.0 behaviour** (tab-led frames, library and shutdown lines, item 3 added with the measured counts), **Chosen behaviour** (Jackson's line, the `WARN` exception text, the kinds with `INFO`, last sentence), **Normalizer impact** (tab-led frames, logger field compared, `Bindable` mask, status lines) and **Reviewed**. Still owed in `docs/deviations.md` (review finding 3): `docs/deviations.md:1385` has the pre-extension title and scope |
 | `DEBT-0022` | **replace** the entry in `docs/tech-debt.md` with the text below (the `cr.enabled: yes` example corrected, finding 11) |
 | `DEBT-0023` to `DEBT-0026` | unchanged; nothing to do |
@@ -22,14 +22,14 @@ ruling: no `DEV` entry for matching HAPI).
 
 ---
 
-## Proposed changes of 2026-12-16 (for the owner; not yet confirmed)
+## Proposed changes of 2026-12-16 (all applied; the `DEV-0032` extension approved by the owner on 2026-12-18)
 
 `docs/deviations.md` already carries the `DEV-0031` narrowing and the
 `DEV-0037` correction below, and `DEV-0032` is back at its approved
-2026-11-22 scope. The only open item is the `DEV-0032` extension, which
-awaits the owner's confirmation; the proposer does not edit
-`docs/deviations.md`. The `DEV-0031` and `DEV-0037` texts are kept below as
-the record of what was applied.
+2026-11-22 scope. The `DEV-0032` extension, the last open item, was
+approved by the owner on 2026-12-18 ("Sim") and is applied in
+`docs/deviations.md`. The `DEV-0031`, `DEV-0032` and `DEV-0037` texts are
+kept below as the record of what was applied.
 
 **`DEV-0031`, narrowed to the real platforms** (config.source.020, .041,
 config.profile.014, .019). Add config.source.041 to **Scenario IDs**. Replace
@@ -49,7 +49,7 @@ and **Normalizer impact**:
 - `Reviewed:` add "2026-12-16: narrowed to real platforms (`none` matches
   HAPI), by the owner's standing rule that HAPI's behaviour prevails".
 
-**`DEV-0032`, extension awaiting the owner's confirmation**
+**`DEV-0032`, extension approved by the owner on 2026-12-18 and applied**
 (config.relaxed.007, config.args.014). It widens the deviation: Frevo fails
 to start where HAPI starts. **Scenario IDs:** config.relaxed.007,
 config.args.014. Append to **HAPI 8.12.0 behaviour**: "The same holds for a
@@ -64,8 +64,9 @@ run-failed form (`ERROR … Application run failed`, a blank line, the report
 as the only exception lines, no class name, no `WARN` or `INFO` line), with
 the process id and application name only when met during context refresh."
 **Normalizer impact:** "The `config-roundtrip` cases record HAPI's pick and
-assert Frevo's failure instead of equality." **Reviewed:** the owner's
-confirmation, with its date.
+assert Frevo's failure instead of equality." **Reviewed:** "Extended to
+named reads, gate conditions and the `spring.application.json` lookup
+(`config.args.014`) on 2026-12-18, owner: approved ("Sim")."
 
 **`DEV-0037`, HAPI paragraph corrected** (config.args.013; spec-review
 finding 3, measured on the pinned image). Replace "`-Djava.home` or

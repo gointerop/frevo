@@ -1370,7 +1370,7 @@ Deviations are expected to concentrate in:
 ### DEV-0032 — two non-kebab spellings of one property in one source fail to start
 
 - **Area:** config
-- **Scenario IDs:** config.relaxed.007
+- **Scenario IDs:** config.relaxed.007, config.args.014
 - **HAPI 8.12.0 behaviour:** when one configuration source spells the same
   property two ways, neither of them the canonical kebab-case form — for
   example one YAML mapping holding both `defaultPageSize: 4` and
@@ -1381,10 +1381,21 @@ Deviations are expected to concentrate in:
   (4), and `max_page_size` (5) over `maxPageSize` (6), whatever their order in
   the file. When one of the two spellings is the kebab-case form, that one
   wins deterministically (`config.relaxed.006`), and Frevo matches that.
+  The same holds for a named read (`Environment.getProperty`), a gate's
+  condition and the `spring.application.json` lookup: HAPI's relaxed lookup
+  throws nothing for two spellings; `SpringIterableConfigurationPropertySource`
+  returns the value of the spelling that `HashSet` iteration order puts first,
+  and HAPI starts with it.
 - **Specification requirement:** none; configuration binding is outside the
   FHIR specification.
 - **Chosen behaviour:** Frevo. Frevo fails to start with a report naming both
   spellings and their origins (file and `line:column`).
+  The failure is also raised wherever a named read, a gate's condition or the
+  `spring.application.json` lookup meets two such spellings in one source. The
+  report is written in the run-failed form (`ERROR … Application run failed`, a
+  blank line, the report as the only exception lines, no class name, no `WARN`
+  or `INFO` line), with the process id and application name only when met
+  during context refresh.
 - **Configuration flag:** none.
 - **Debt:** none.
 - **Rationale:** the configuration is ambiguous, and HAPI's answer is an
@@ -1393,10 +1404,12 @@ Deviations are expected to concentrate in:
   `HashSet` iteration order into the binder. Refusing to start costs a
   deployment one edit, made once, with the report saying exactly which two
   lines collide.
-- **Normalizer impact:** none. The `config-roundtrip` case records HAPI's
-  pick and asserts Frevo's failure instead of equality.
+- **Normalizer impact:** none. The `config-roundtrip` cases record HAPI's
+  pick and assert Frevo's failure instead of equality.
 - **Reviewed:** 2026-11-22, owner: chosen as written (relayed by the
   coordinator).
+  Extended to named reads, gate conditions and the `spring.application.json`
+  lookup (`config.args.014`) on 2026-12-18, owner: approved ("Sim").
 
 ### DEV-0033 — startup-failure output keeps only the config-related lines: no Java stack frames, no other log lines, no logback status lines
 

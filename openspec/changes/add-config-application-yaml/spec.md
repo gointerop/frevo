@@ -242,7 +242,7 @@ the delta). Their cases are owed by task 27.
 | Entry | Scenarios |
 |---|---|
 | `DEV-0031` — `configtree:`, `.xml`, `on-cloud-platform` for a real platform (narrowed again 2026-12-16: `none` matches HAPI) | `config.source.020`, `config.source.041`, `config.profile.014` |
-| `DEV-0032` — two non-kebab spellings in one source | `config.relaxed.007` (approved); `config.args.014` and the reads/conditions clause of `config.relaxed.007` (extension awaiting the owner's confirmation) |
+| `DEV-0032` — two non-kebab spellings in one source | `config.relaxed.007` (approved 2026-11-22); `config.args.014` and the reads/conditions clause of `config.relaxed.007` (extension approved by the owner on 2026-12-18) |
 | `DEV-0034` — URL locations other than `file:` and `classpath:` refused | `config.source.031` |
 | `DEV-0035` — logging settings do not change the console output | `config.dump.007` |
 | `DEV-0036` — names beneath a `String` property bind nothing | `config.unknown.009` |
