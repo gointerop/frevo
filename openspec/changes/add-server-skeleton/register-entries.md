@@ -150,8 +150,11 @@ because each is HAPI's behaviour, matched (standing ruling).
 - **Area:** server
 - **Scenario IDs:** server.start.011
 - **HAPI 8.12.0 behaviour:** `server.ssl.*`, `server.http2.enabled`,
-  `server.compression.enabled`, `server.forward-headers-strategy` and
+  `server.compression.enabled`, `server.forward-headers-strategy: framework`
+  (Spring's `ForwardedHeaderFilter`) and
   `server.max-http-request-header-size` configure the embedded server.
+  (`forward-headers-strategy` `native` and `none` are not in this entry:
+  Frevo honours them with the forwarded-header valve, server.address.007.)
 - **Specification requirement:** none.
 - **Chosen behaviour:** Frevo, interim: fails to start when one is set
   to a non-default value, until `add-server-transport-options`.
@@ -166,7 +169,8 @@ because each is HAPI's behaviour, matched (standing ruling).
 ### DEV-0045 — pieces later changes own answer as HAPI does without them
 
 - **Area:** server
-- **Scenario IDs:** server.listen.003, server.route.008, server.route.016,
+- **Scenario IDs:** server.listen.003, server.listen.014, server.route.008,
+  server.route.016,
   server.error.006, server.metadata.019, server.pipeline.001
 - **HAPI 8.12.0 behaviour:** HAPI's starter registers every resource
   provider, the system providers, a database paging provider, the
@@ -174,7 +178,8 @@ because each is HAPI's behaviour, matched (standing ruling).
   narrative generation (when enabled), and serves the tester's paths.
   `GET /fhir/Patient` returns a search Bundle; `/metadata?_summary=true`
   is summarised; `GET /fhir?_getpages=<id>` is answered by the database
-  paging provider from stored searches.
+  paging provider from stored searches; with a context path, `/ctx/` (and
+  `/ctx` with `redirect-context-root: false`) is the web tester's page.
 - **Specification requirement:** none.
 - **Chosen behaviour:** Frevo, interim: until each owning change lands, a
   request is answered as HAPI answers it with that piece unwired, which is
@@ -324,6 +329,20 @@ configured `hapi.fhir.logger.name`) silences the access lines of
 `LoggingInterceptor`; `logging.pattern.console` reformats them."; append
 to **Chosen behaviour**: "Frevo's access lines (server.log.*) are written
 whatever these settings say." Proposed, awaiting the owner.
+
+**`DEV-0031`** (`configtree:`, `.xml` and `on-cloud-platform`). This change
+implements cloud-platform detection exactly as `CloudPlatform.getActive`
+does, because HAPI uses it to install Tomcat's `RemoteIpValve`
+(server.address.007-.009); without it HAPI on Kubernetes behind an
+in-cluster ingress would report its external base and Frevo its internal
+one. Item (3) of `DEV-0031` ("an `on-cloud-platform` document for a real
+platform never activates") was chosen because Frevo had no detection; it
+now has. Proposed, for the owner to decide: retire item (3) and activate
+those documents as HAPI does (a `config` delta MODIFYING config.profile.014
+and config.source.020 would then be added to this change, with the
+detection moved into `frevo-config` so both uses share it). Until the owner
+decides, `DEV-0031` stands unchanged and the detection serves the valve
+only.
 
 **`DEBT-0029`** (logging settings are not implemented). Its trigger names
 "the change that introduces Frevo's server logging (`add-server-skeleton`)".

@@ -71,6 +71,15 @@ reproduced from the differential record:
   listener writes (server.listen.013), and **`redirect-context-root`**
   decides the answer to `GET <context-path>` without its slash
   (server.listen.014); both are honoured, from the record.
+- **The forwarded-header valve** (server.address.007-.009): Tomcat's
+  `RemoteIpValve` as Spring Boot installs it, with its activation rule
+  (`remoteip.*` keys, `forward-headers-strategy: native`, or an active cloud
+  platform per `CloudPlatform.getActive`) and its rewriting of scheme,
+  port, server name and remote address for internal-proxy clients. It runs
+  in `listen.rs` before stage 1 of section 4, so every later stage sees the
+  rewritten request. Its exact header handling is taken from the record
+  (Tomcat's source is not in `reference/`). `use-relative-redirects`
+  decides the context-root redirect's `Location` (server.listen.014).
 - **The Spring Boot error document** for paths outside the FHIR base
   (server.listen.003): `{"timestamp":…,"status":404,"error":"Not Found","path":…}`
   with the record's timestamp format, or the Whitelabel HTML.

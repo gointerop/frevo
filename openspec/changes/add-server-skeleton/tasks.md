@@ -34,7 +34,12 @@ open questions. Tasks that depend on one say so; the rest can proceed.
   gains: `hold_port` (server.listen.005), `sigterm_during_request` with the
   exit status and the in-flight answer (server.listen.009), and the
   `running` outcome with no readiness URL (server.start.003-c, .008-a).
-  The probe unsets the paging provider (server.route.016). The rules
+  The probe unsets the paging provider (server.route.016). The runner's
+  requests never follow redirects (server.oracle.005, server.listen.014),
+  and the runner can set environment variables for a case (cloud-platform
+  detection, server.address.007) and send requests from the harness's
+  client address, which must be inside Spring's default internal-proxy
+  ranges (server.address.008). The rules
   `headers_only` and `content_location_capability` are added.
   Self-tests: server.oracle.001, .003, .004.
 
@@ -115,7 +120,7 @@ open questions. Tasks that depend on one say so; the rest can proceed.
   Covers: server.negotiate.009, .012-.014.
 
 - [ ] **15. Server base.** The three strategies and forwarded headers.
-  Covers: server.address.001-.006.
+  Covers: server.address.001-.009.
 
 - [ ] **16. CapabilityStatement generation.** Wiring registry, the
   generator, `OperationDefinition` entry, `format`, `patchFormat`, identity

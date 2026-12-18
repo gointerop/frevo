@@ -1,6 +1,126 @@
 CHANGES_REQUESTED
 
-## Round 2 (2026-12-18), against `6ee99dd`
+## Round 3 (2026-12-18), against `e16d751`: CHANGES_REQUESTED
+
+Re-checked against `reference/` at the pinned SHAs. Paths are relative to
+`reference/hapi-fhir/hapi-fhir-server/src/main/java/ca/uhn/fhir/rest/server/`
+unless they name another tree.
+
+**Round-2 findings verified fixed against the source:**
+
+- 1: server.params.006 -c..-e match `servlet/ServletRequestDetails.java:98-118`
+  (case-sensitive `"gzip".equals`, empty body not gunzipped, `IOException` to
+  `HAPI-0308` `InvalidRequestException`), read from `RestfulServer.java:1083`
+  before handler selection. The out-of-scope row is corrected.
+- 2: the order in server.start.020 now follows `SpringApplication.run`.
+  Cases -f and -g exercise it, and server.listen.005 is correctly named as the
+  last check.
+- 3: server.route.016 excludes `metadata`. Cases -d and -e match
+  `RestfulServer.java:384-385` and `method/ConformanceMethodBinding.java:211-231`.
+  `PageMethodBinding.java:198-209` confirms that GET or POST with a non-blank
+  value is required. `DEV-0045` and row 7a list the scenario.
+- 4: `server.server-header` (server.listen.013) and `redirect-context-root`
+  (server.listen.014) are specified and excluded from `DEV-0047`. Findings 1
+  and 2 below concern the new scenario and what it exposes.
+- 5: server.oracle.002 gives the per-case base rule: a fixed `Host`, or
+  `base_url`, which exists in `harness/normalize.py:69-72,156,174-177,266`.
+  server.oracle.001 and server.header.006 describe the suffix-only comparison.
+
+**Round-2 notes:** all three are addressed (the proposal wording, the
+server.metadata.014 tie-break, and server.route.017-a headers-only with -c
+grading the id).
+
+All 163 scenario IDs are unique. Every `server.*.nnn` reference in the proposal,
+design, tasks and register entries resolves. Task 7 covers server.listen.013
+and .014.
+
+1. **server.listen.014-c is an unexplained diff, and the redirect's `Location`
+   depends on a key nobody handles.**
+   - **The starter's tester serves the context root.** The packaged
+     `hapi.fhir.tester.home` makes `FhirTesterConfigCondition` true
+     (`hapi-fhir-jpaserver-starter/.../common/FhirTesterConfigCondition.java`).
+     `FhirTesterMvcConfig` is then imported (`FhirTesterConfig.java`), and the
+     spec itself says `/` is owned by `add-tester-ui`.
+   - **So the live answer to case -c is the tester's.** With
+     `redirect-context-root: false`, HAPI answers `GET /ctx` through the
+     DispatcherServlet, not with server.listen.003's 404 that Frevo gives until
+     `add-tester-ui`. The same holds for `/ctx/`.
+   - The scenario says "answered as `/ctx/` is, as the record holds", but it
+     cites no deviation, and `DEV-0045`'s **Scenario IDs** omit
+     server.listen.014. Either cite `DEV-0045` and add the ID to the entry and
+     to row 7a, stating Frevo's interim answer (server.listen.003's 404, with
+     `path` `/ctx`), or grade -c some other way.
+   - **`server.tomcat.use-relative-redirects` decides the `Location`.** Spring
+     Boot's default is `false` (`spring-boot/.../autoconfigure/web/ServerProperties.java:445`),
+     applied to every context
+     (`TomcatServletWebServerFactoryCustomizer.java:61,70-73`). So the
+     redirect's `Location` is absolute by default, built from the request's
+     scheme, `Host` and port, and becomes `/ctx/` when the key is `true`. This
+     key now changes an answer this change specifies, but it is neither
+     honoured nor in `DEV-0047`. Honour it or list it, and state the default
+     `Location` rule rather than only "as the record holds". The query string is
+     appended after `?`, as the scenario says.
+   - **A whitespace-only value.** server.listen.013's "absent or empty"
+     should read "absent, empty or whitespace-only": Spring sets the connector
+     property only when `StringUtils.hasText`
+     (`TomcatServletWebServerFactory.java:346-347`). Add a case with `" "`.
+
+2. **HAPI does not always ignore forwarded headers. Tomcat's `RemoteIpValve`
+   is installed in default deployments that server.address.001 does not cover.**
+   - **When the valve is installed.**
+     `TomcatWebServerFactoryCustomizer.customizeRemoteIpValve`
+     (`spring-boot/.../autoconfigure/web/embedded/TomcatWebServerFactoryCustomizer.java:230-257`)
+     installs the valve whenever:
+     - `server.tomcat.remoteip.protocol-header` or `remote-ip-header` has text;
+       or
+     - `getOrDeduceUseForwardHeaders()` (`:259-265`) is true. That is the case
+       when `forward-headers-strategy` is unset and a cloud platform is active.
+   - **When a cloud platform is active.** `CloudPlatform.getActive`
+     (`spring-boot/.../cloud/CloudPlatform.java:110-151,180,223-224`) detects
+     Kubernetes from the `KUBERNETES_SERVICE_HOST` and
+     `KUBERNETES_SERVICE_PORT` environment variables, which every pod has.
+     Cloud Foundry, Heroku, SAP and Azure App Service are detected likewise, and
+     `spring.main.cloud-platform` forces a platform. Every platform but `NONE`
+     uses forward headers.
+   - **What the valve does.** For a client whose address matches
+     `server.tomcat.remoteip.internal-proxies`, by default the private ranges
+     including `10/8`, `172.16/12` and `192.168/16` (`ServerProperties.java:1069ff`),
+     the valve rewrites:
+     - the scheme, secure flag and port, from `X-Forwarded-Proto` and
+       `X-Forwarded-Port`;
+     - the server name, from `X-Forwarded-Host`;
+     - the remote address, from `X-Forwarded-For`.
+   - **The effect on this change.** These rewritten values feed
+     `IncomingRequestAddressStrategy` (the server base, `implementation.url` and
+     `Content-Location`) and the access log's `${remoteAddr}`
+     (`interceptor/LoggingInterceptor.java:309-310`).
+   - **What the spec says.** server.address.001 says "`Forwarded` and
+     `X-Forwarded-*` headers are ignored". `DEV-0044` covers only
+     `forward-headers-strategy`, and `DEV-0047` covers neither the `remoteip.*`
+     keys nor platform detection. The proposal defers
+     `spring.main.cloud-platform` as "Actuator's read" (F-23), but it also
+     drives this valve.
+   - **Why it matters.** HAPI on Kubernetes behind an in-cluster ingress
+     reports the external base, and Frevo would report the internal one. That
+     is a parity bug that surfaces only in deployment.
+   - **What is needed.** Specify the valve's behaviour, with scenarios for the
+     `remoteip.*` keys, an explicit `spring.main.cloud-platform: kubernetes`,
+     the environment-variable detection and an external (non-internal) client.
+     Otherwise record it: extend `DEV-0044`/`DEV-0047`, or add a deviation
+     (with a `DEBT` entry if the owner accepts the hazard). In either case,
+     correct server.address.001's "ignored" clause and the F-23 out-of-scope
+     row.
+
+Non-blocking:
+
+- The server.listen.014 cases -a and -b need the config-roundtrip runner not to
+  follow redirects. server.oracle.005 and task 1 do not say so. One clause in
+  task 1 would prevent a runner that silently records the `/ctx/` answer
+  instead.
+
+---
+
+## Round 2 (2026-12-18), against `6ee99dd`: CHANGES_REQUESTED
 
 Re-checked against `reference/` at the pinned SHAs. As before, paths are
 relative to `reference/hapi-fhir/hapi-fhir-server/src/main/java/ca/uhn/fhir/rest/server/`

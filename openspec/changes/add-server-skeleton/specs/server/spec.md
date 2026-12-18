@@ -230,8 +230,9 @@ HAPI's order, before any socket is bound.
 - **AND** the packaged `banner-mode: off`, which YAML 1.1 reads as the
   boolean `false`, binds `OFF` (config.coerce.* lenient enum conversion)
 - **AND** a key under `spring.main.` that `ApplicationProperties` does not
-  define is ignored, except `spring.main.cloud-platform`, which Actuator
-  reads (group F-23, owned by `add-observability`)
+  define is ignored, except `spring.main.cloud-platform`, which selects the
+  active cloud platform (server.address.007) and which Actuator also reads
+  (group F-23, owned by `add-observability`)
 - **AND** oracle: config-roundtrip, cases `server.start.007-a`
   (`banner-mode: bogus`), `-b` (`web-application-type: bogus`), `-c`
   (`allow-circular-references: maybe`), `-d` (`lazy-initialization: 2`),
@@ -276,8 +277,10 @@ HAPI's order, before any socket is bound.
 
 - **WHEN** any of `server.ssl.enabled`, `server.ssl.*` with a key store or
   certificate, `server.http2.enabled`, `server.compression.enabled`,
-  `server.forward-headers-strategy` or `server.max-http-request-header-size`
-  is bound to a value other than its Spring Boot default
+  `server.forward-headers-strategy: framework` or
+  `server.max-http-request-header-size` is bound to a value other than its
+  Spring Boot default (`forward-headers-strategy` `native` and `none` are
+  honoured, server.address.007)
 - **THEN** Frevo fails to start in the failure-analysis form with
   `Description:` `The configuration property '<canonical name>' is set to '<value>', which this build of Frevo does not implement.`
   and `Action:` `Remove the property, or use a build of Frevo that implements it.`
@@ -682,10 +685,11 @@ path no component serves, except the paths later changes own.
 - **THEN** every response the listener writes, FHIR or not, success or
   error, CORS answers and embedded-server rejections included, carries
   `Server: <value>`, as the embedded server in HAPI's image sends it
-- **AND** when it is absent or empty no `Server` header is sent
+- **AND** when it is absent, empty or only whitespace no `Server` header
+  is sent (Spring sets the connector property only for a value with text)
 - **AND** oracle: config-roundtrip plus requests, cases
   `server.listen.013-a` (`GET /fhir/metadata`), `-b` (`GET /nope`), `-c`
-  (a CORS rejection), recordable
+  (a CORS rejection), `-d` (`server-header: " "`: no header), recordable
 
 #### Scenario: [server.listen.014] the context root without a trailing slash
 
@@ -693,15 +697,23 @@ path no component serves, except the paths later changes own.
   request path is exactly the context path (`GET /ctx`)
 - **THEN** with `server.tomcat.redirect-context-root` at its default
   `true`, the answer is the embedded server's redirect to `/ctx/` (status
-  `302`, `Location` as the record holds, query string kept), with no FHIR
-  processing and no access line
-- **AND** with `redirect-context-root: false` the request is answered as
-  `/ctx/` is, without a redirect, as the record holds
-- **AND** `/ctx/` itself is a path outside the FHIR base
-  (server.listen.003; `/` is owned by `add-tester-ui`)
-- **AND** oracle: config-roundtrip plus requests, cases
-  `server.listen.014-a` (`GET /ctx`), `-b` (`GET /ctx?a=1`), `-c`
-  (`redirect-context-root: false`), recordable
+  `302`), with no FHIR processing and no access line; the query string is
+  appended after `?`
+- **AND** its `Location` is absolute by default, built from the request's
+  scheme, the `Host` header's host and port (the port omitted when it is
+  the scheme's default; after server.address.008's rewriting when the
+  forwarded-header valve applies) and `/ctx/`
+  (`http://localhost:8080/ctx/`); with
+  `server.tomcat.use-relative-redirects: true` it is the relative `/ctx/`
+- **AND** with `redirect-context-root: false`, and for `/ctx/` itself, HAPI
+  answers with the web tester its packaged `hapi.fhir.tester` configuration
+  enables at the context root; Frevo answers with server.listen.003's `404`
+  (`path` `/ctx` or `/ctx/`) until `add-tester-ui` (`DEV-0045`, proposed)
+- **AND** oracle: config-roundtrip plus requests, with the runner not
+  following redirects (server.oracle.005), cases `server.listen.014-a`
+  (`GET /ctx`), `-b` (`GET /ctx?a=1`), `-c` (`redirect-context-root:
+  false`, recorded against `DEV-0045`), `-d` (`use-relative-redirects:
+  true`), `-e` (`Host: example.org:80`), recordable
 
 ### Requirement: Routing
 
@@ -1677,7 +1689,9 @@ incoming request.
   `http://host/fhir` (not `…/fhir/fhir`) with `context-path: /fhir`,
   `http://host/a/fhir` with `context-path: /a/fhir`, and it includes any
   path parameter of the raw path (`/ctx;x=1/fhir` keeps `;x=1`)
-- **AND** `Forwarded` and `X-Forwarded-*` headers are ignored
+- **AND** `Forwarded` and `X-Forwarded-*` headers are ignored unless the
+  forwarded-header valve is active (server.address.007), in which case the
+  request URL above is the one the valve has rewritten (server.address.008)
 - **AND** oracle: server-probe, cases `server.address.001-a` to `-c`, `-d`
   (`Host: example.org:80`), `-e` (`Host: example.org:8080`);
   config-roundtrip plus requests, cases `-f` (`context-path: /fhir`), `-g`
@@ -1733,6 +1747,81 @@ incoming request.
   as the record holds
 - **AND** oracle: server-probe, cases `server.address.006-a` (`/metadata`),
   `-b` (`/Foo`)
+
+#### Scenario: [server.address.007] when the forwarded-header valve is active
+
+- **WHEN** Frevo starts
+- **THEN** the forwarded-header valve (HAPI's Tomcat `RemoteIpValve`, as
+  `TomcatWebServerFactoryCustomizer.customizeRemoteIpValve` installs it) is
+  active exactly when `server.tomcat.remoteip.protocol-header` or
+  `server.tomcat.remoteip.remote-ip-header` has text, or
+  `server.forward-headers-strategy` is `native`, or that strategy is unset
+  and a cloud platform other than none is active
+- **AND** the active cloud platform is the one `spring.main.cloud-platform`
+  names (case-insensitive; `none` means none), or when that is unset the
+  first detected in this order: Cloud Foundry (`VCAP_APPLICATION` or
+  `VCAP_SERVICES` present), Heroku (`DYNO`), SAP (`HC_LANDSCAPE`), Nomad
+  (`NOMAD_ALLOC_ID`), Kubernetes (both `KUBERNETES_SERVICE_HOST` and
+  `KUBERNETES_SERVICE_PORT` in the system environment), Azure App Service
+  (`WEBSITE_SITE_NAME`, `WEBSITE_INSTANCE_ID`, `WEBSITE_RESOURCE_GROUP` and
+  `WEBSITE_SKU` all present), as `CloudPlatform.getActive` decides; every
+  platform uses forward headers
+- **AND** `forward-headers-strategy: none` keeps the valve off whatever the
+  platform
+- **AND** the platform's effect on configuration documents
+  (`spring.config.activate.on-cloud-platform`) is unchanged by this
+  scenario: `DEV-0031` still applies (a proposed amendment is in
+  `register-entries.md`)
+- **AND** oracle: config-roundtrip plus requests (a request from a client
+  in an internal-proxy range carrying `X-Forwarded-Host: ext.example`,
+  whose answer's `implementation.url` shows whether the valve is active),
+  cases `server.address.007-a` (`KUBERNETES_SERVICE_HOST` and `_PORT` set),
+  `-b` (only `KUBERNETES_SERVICE_HOST`), `-c` (`spring.main.cloud-platform:
+  kubernetes`), `-d` (`cloud-platform: none` with the Kubernetes
+  variables), `-e` (`remoteip.remote-ip-header: x-real-ip`), `-f`
+  (`forward-headers-strategy: native`), `-g` (`forward-headers-strategy:
+  none` with the Kubernetes variables), `-h` (`DYNO` set), recordable
+
+#### Scenario: [server.address.008] what the valve rewrites
+
+- **WHEN** the valve is active and the client's address matches
+  `server.tomcat.remoteip.internal-proxies` (default: the regular
+  expression of `ServerProperties.Tomcat.Remoteip`, covering `10/8`,
+  `192.168/16`, `169.254/16`, `127/8`, `100.64/10`, `172.16/12`, `::1`
+  and the IPv6 link-local and unique-local ranges)
+- **THEN** before any FHIR processing the request is rewritten as Tomcat's
+  `RemoteIpValve` rewrites it: the scheme and secure flag from the protocol
+  header (`server.tomcat.remoteip.protocol-header`, default
+  `X-Forwarded-Proto`; `https` when it equals
+  `protocol-header-https-value`, default `https`, ignoring case), the
+  server port from `port-header` (default `X-Forwarded-Port`) or else the
+  scheme's default port, the server name from `host-header` (default
+  `X-Forwarded-Host`), and the remote address from the remote-IP header
+  (default `X-Forwarded-For`, walked right to left past internal and
+  `trusted-proxies` addresses), as the record holds
+- **AND** the rewritten values are what the server base
+  (server.address.001, and under server.address.003 the request URL
+  `ForwardedHeaderUtils` then adapts), `implementation.url`,
+  `Content-Location` (server.header.006), the CORS same-origin test
+  (server.cors.002), the context-root redirect (server.listen.014) and the
+  access log's `${remoteAddr}` and `${requestUrl}` (server.log.002) see
+- **AND** every `server.tomcat.remoteip.*` key binds as
+  `ServerProperties` declares it and is honoured
+- **AND** oracle: config-roundtrip plus requests with
+  `remoteip.remote-ip-header` set, cases `server.address.008-a`
+  (`X-Forwarded-Proto: https`, `X-Forwarded-Host: ext.example`), `-b`
+  (`X-Forwarded-Port: 8443`), `-c` (`X-Forwarded-For` chain, checked in the
+  access line), `-d` (`internal-proxies` narrowed), recordable
+
+#### Scenario: [server.address.009] a client outside the internal proxies
+
+- **WHEN** the valve is active and the client's address matches neither
+  `internal-proxies` nor `trusted-proxies`
+- **THEN** no forwarded header is applied and the request is processed as
+  server.address.001 states with the valve inactive
+- **AND** oracle: config-roundtrip plus requests, case
+  `server.address.009-a` (`internal-proxies: "10\\.9\\.9\\.9"`, so the
+  harness's client is external), recordable
 
 ### Requirement: CORS
 
@@ -1922,7 +2011,8 @@ configuration.
   `operationName` the operation name for an extended operation, else empty;
   `id` the request's id or empty; `idOrResourceName` the id, else the
   resource type, else empty; `servletPath` `<context path>`-less `/fhir`;
-  `requestParameters` per server.log.006; `remoteAddr` the peer address;
+  `requestParameters` per server.log.006; `remoteAddr` the peer address (as rewritten by server.address.008 when
+  the valve applies);
   `responseEncodingNoDefault` `JSON`, `XML`, `RDF` or `NDJSON` when
   `_format`, `Accept` or `Content-Type` decided it, else empty;
   `requestUrl` the request URL without the query; `requestVerb` the method;
@@ -2190,6 +2280,8 @@ access log.
   `covers: <scenario id>`, is recorded on the HAPI side by the
   `application` runner, and a case whose scenario needs a request after
   start-up records that request's answer too
+- **AND** the runner's requests never follow redirects: a `3xx` answer is
+  recorded as it is, `Location` included
 - **AND** oracle: `openspec-guard` and the config-roundtrip runner
 
 #### Scenario: [server.oracle.006] every scenario has a case or a test
