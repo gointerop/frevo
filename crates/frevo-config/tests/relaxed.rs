@@ -118,7 +118,7 @@ fn map_keys_are_matched_case_insensitively_but_kept_verbatim() {
 }
 
 // covers: config.relaxed.007
-// DEV-0032, extension awaiting the owner's confirmation (register-entries.md): a named read or a
+// DEV-0032, extension approved by the owner on 2026-12-18: a named read or a
 // gate's condition that meets two non-kebab spellings in one source fails as binding does;
 // HAPI starts (its record holds the spelling HashSet order put first).
 #[test]

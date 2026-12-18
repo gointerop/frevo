@@ -201,7 +201,7 @@ fn spring_application_json_is_found_by_relaxed_name_first_and_only_the_first_is_
 }
 
 // covers: config.args.014
-// DEV-0032 (extension awaiting the owner's confirmation, register-entries.md): two relaxed
+// DEV-0032 (extension approved by the owner on 2026-12-18): two relaxed
 // spellings of spring.application.json in one source fail as config.relaxed.007 does, where
 // HAPI starts with the spelling HashSet order puts first.
 #[test]

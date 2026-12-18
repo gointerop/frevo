@@ -1,5 +1,35 @@
 APPROVED
 
+Fourteenth review, at `7f6e490` over `3e2a688` (2026-12-18). Only approval
+status changed, and the delta's behaviour did not.
+
+- **The `DEV-0032` extension.** The scenario text of config.relaxed.007 and
+  config.args.014 is the same apart from approval status: two relaxed
+  spellings in one source still fail, and HAPI still starts with its
+  `HashSet` pick. `docs/deviations.md` now lists `config.args.014` under
+  Scenario IDs. Its added HAPI, Chosen behaviour and Reviewed text matches
+  `register-entries.md` word for word. proposal.md row 10, design.md section
+  3.4, spec.md and tasks.md task 23 all say the same thing.
+  `harness/scripts/check-registries.sh` reports "registers agree".
+- **GAP-0001, config.oracle.002 and config.placeholder.016.**
+  - The new AND clause names exactly one case, `config.placeholder.016-d`, and
+    so does `docs/known-gaps.md`. `KNOWN_NONDETERMINISTIC` in
+    `tests/oracle.rs`, which `self_test_two_runs_are_identical` asserts
+    `differing` equals, holds the same single case. The test is not weakened:
+    a different case differing fails it, and so does 016-d becoming stable.
+  - The added clause in config.placeholder.016 adds no expectation: 016-d
+    stays graded by `placeholder.rs:331`.
+  - "Standard error is not compared" in that clause means the trace. The
+    harness still compares the JVM notices (`jvm_notices`, as for every case),
+    which is what GAP-0001 says. The two texts agree.
+- **Tasks.** Task 27 is now ticked.
+- **Note, not a finding:** `tests/args.rs:204` and `tests/relaxed.rs:121`
+  still say the extension is "awaiting the owner's confirmation". These are
+  stale comments in tests, outside this file's scope, and they change no
+  behaviour. Correct them on the next pass over those files.
+
+---
+
 Thirteenth review: the two delta edits made since `94f1cb5`, both checked against
 the record.
 
