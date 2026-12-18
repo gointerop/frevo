@@ -7261,3 +7261,9 @@ Not covered by the delta (a proposal point to settle): with no version gate, the
 member reports `scheduling_disabled` as `null` and gate `scheduling-disabled` as `false`, because the
 key is not read. No recorded case has a probe document with every version gate off and
 `scheduling_disabled` set, so nothing decides between that and reporting the probe's value.
+
+## 2026-12-18 - `add-config-application-yaml` - owner decisions 1 and 2 of the 2026-12-16 list resolved
+
+The owner approved (2026-12-18, "Sim") (1) the `DEV-0032` extension, applied in `docs/deviations.md`, and (2) the
+known gap `config.placeholder.016-d`, recorded as `GAP-0001` in `docs/known-gaps.md`. Items 3 (F-23 to
+`add-observability`), 4 (timestamps / `TZ`) and 5 (`spring.main.*` to `add-server-skeleton`) remain open.
