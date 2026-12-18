@@ -78,7 +78,7 @@ open questions. Tasks that depend on one say so; the rest can proceed.
 - [ ] **7. The listener.** Port, address, context path, request-target
   checks, the Spring 404, HTTP/1.0 and 1.1, graceful shutdown, removal of
   `FREVO_PORT` and `/healthz`.
-  Covers: server.listen.001-.012.
+  Covers: server.listen.001-.014.
 
 - [ ] **8. `frevo-config` failure stages, if needed.** Only if task 2's
   records show a stage or line shape `frevo-config`'s `failure` module does

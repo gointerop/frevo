@@ -1,5 +1,135 @@
 CHANGES_REQUESTED
 
+## Round 2 (2026-12-18), against `6ee99dd`
+
+Re-checked against `reference/` at the pinned SHAs. As before, paths are
+relative to `reference/hapi-fhir/hapi-fhir-server/src/main/java/ca/uhn/fhir/rest/server/`
+unless they name another tree.
+
+**Round-1 findings verified fixed:** 1 (Content-Location, server.header.006;
+`RestfulServerUtils.java:969-984`), 2 (message, not `toString()`, plus the
+null-message case server.error.007; `ExceptionHandlingInterceptor.java:158,233`
+and `OperationOutcomeUtil.populateDetails`), 3 (`headers_only` plus probe twins),
+4 (`cleanContextPath`, `ServerProperties.java:286-295`), 5 (first `/fhir/` cut,
+default port omitted), 8 (StringSubstitutor recursion, defaults and
+self-reference, server.log.009, DEBT-0038), 11 (`makeCopy`, no gap-fill), 12
+(MODIFIED server.metadata.002), 13 (task 1 runner capabilities) and 14. Also
+fixed: 6 (construction paths, sanitisation, `Collectors.toMap` duplicate) and 7
+(TRACK/CONNECT, `_getpages`/HAPI-0416 with the probe's paging provider unset,
+double decoding, the read's `_` rule, `$x`, path parameters, the OPTIONS
+cross-reference). Each of these needs one more correction, given below
+(findings 1 and 3). Findings 9 and 10 are only partly fixed (findings 4 and 2
+below).
+
+Register numbering is correct: `DEV-0039`..`DEV-0047` and `DEBT-0033`..`DEBT-0038`
+continue from `DEV-0038`/`DEBT-0032` on `main`. All 161 scenario IDs are unique.
+Every ID referenced from the proposal, design, tasks and register entries
+resolves.
+
+1. **A form `POST` with a query string and `Content-Encoding: gzip` has its body
+   gunzipped, or fails with HAPI-0308.** server.params.006 says "whether or not
+   `Content-Encoding` is present", and that is wrong for `gzip`.
+   - The form body is read through `requestDetails.loadRequestContents()`
+     (`RestfulServer.java:1083`).
+     `ServletRequestDetails.getByteStreamRequestContents` (`servlet/ServletRequestDetails.java:98-118`)
+     then gunzips the body when `isUncompressIncomingContents()` is true
+     (default `true`, `RestfulServer.java:171`; the starter does not change it)
+     and the header is exactly `gzip`.
+   - So `POST /fhir/_history?a=1` with `Content-Encoding: gzip` and a plain body
+     `b=2&a=3` is **400** with
+     `HAPI-0308: Could not load request resource: Not in GZIP format`. The same
+     request with a gzipped body parses the decompressed form.
+   - `GZIP` (case differs) and `br` read the raw bytes.
+   - The proposal's out-of-scope row ("`Content-Encoding` decompression ... only
+     matter to interactions with a body", `add-store-crud`) is therefore wrong
+     for this path.
+
+   Add these cases to server.params.006 (probe or differential). They do not
+   depend on wiring if the path is `_history`.
+
+2. **server.start.020 puts `spring.main.sources` in the wrong place.** The order
+   in `SpringApplication.run` (`spring-boot/.../boot/SpringApplication.java:313-318`)
+   is:
+   - `prepareEnvironment`, which binds `spring.main.*`;
+   - then `prepareContext`, which loads the sources (`:414`, so
+     `BeanDefinitionLoader.load` throws `Invalid source` here);
+   - only then `refreshContext`. That is where `ServerProperties` is bound
+     (server.start.002, .004, .006) and `checkContextPath` runs (server.start.005).
+
+   So `spring.main.sources: a.B` with `server.port: abc`, or with
+   `context-path: x`, reports `Invalid source 'a.B'`, not the `server.*`
+   failure. Move server.start.024 to directly after server.start.007. Add a
+   recorded pair case (e.g. `server.start.020-f`: `sources: a.B` with
+   `server.port: abc`); without one, the clause "the record wins" never fires.
+
+3. **server.route.016's WHEN covers requests HAPI answers with the
+   CapabilityStatement.**
+   - `determineResourceMethod` asks `myServerConformanceMethod` first
+     (`RestfulServer.java:384-385`), and `ConformanceMethodBinding` ignores
+     parameters (`method/ConformanceMethodBinding.java:211-231`). So
+     `GET /fhir/metadata?_getpages=abc` is `200` with the statement, and
+     `POST /fhir/metadata?_getpages=abc` is HAPI-0388, not HAPI-0416.
+   - "A `GET` or `POST` with no resource type in its path" includes both.
+     Exclude the `metadata` operation and add a case. The paging binding sits
+     in `myServerBinding`, because it is not global (`:527-533`), so
+     `GET /fhir/$foo?_getpages=abc` and `GET /fhir/_history?_getpages=abc` are
+     HAPI-0416. Those are correct as written.
+   - `DEV-0045`'s **Scenario IDs** and proposal decision row 7a do not list
+     server.route.016, although that scenario cites `DEV-0045` for the live
+     difference. Add it.
+
+4. **Finding 9 is only partly fixed: more `server.*` keys change answers this
+   change specifies, and neither `DEV-0044` nor `DEV-0047` covers them.**
+   - `server.server-header` sets the connector's `server` property
+     (`spring-boot/.../autoconfigure/web/servlet/ServletWebServerFactoryCustomizer.java:91`,
+     `spring-boot/.../web/embedded/tomcat/TomcatServletWebServerFactory.java:346-347`).
+     HAPI then sends `Server: <value>` on every response, which contradicts
+     server.header.005's "no ... `Server`".
+   - `server.tomcat.redirect-context-root` (default `true`;
+     `TomcatServletWebServerFactoryCustomizer.java:58-67`) decides whether
+     `GET /ctx` under `context-path: /ctx` is answered with a redirect to
+     `/ctx/`. No scenario states the answer to `GET <context-path>` without the
+     trailing slash, so this is also a gap in server.listen.001/.003. Add a
+     config-roundtrip case with a request, recordable.
+
+   Add both keys to `DEV-0047`, or implement them, and specify the context-root
+   answer.
+
+5. **The probe's comparison does not say how the server base is normalised, so
+   every CapabilityStatement probe case fails on `implementation.url`.**
+   - The probe and Frevo listen on different ports, so with
+     `use_apache_address_strategy: false` the body's `implementation.url`
+     (`http://localhost:<port>/fhir`) differs on every
+     `server.metadata.*`/`server.address.*` probe case.
+   - server.oracle.002's masks are server.oracle.001's ("only these
+     normalisations") plus `id` and `date`; none of them is `base_url`.
+   - In the other direction, `harness/normalize.py:367-370` **always**
+     replaces each side's own base in `Content-Location`. So server.header.006's
+     "base compared" in the differential compares only the suffix, against
+     each side's own base.
+
+   State the rule: either every such case sends a fixed `Host` (and so also
+   tests the port rule of server.address.001), or `base_url` applies to
+   `implementation.url` and `Content-Location` with the base given per side.
+   Reword server.header.006's differential clause to match.
+
+Non-blocking:
+
+- The proposal still says "the two existing `server.metadata.001` and `.002`
+  are unchanged". That contradicts the MODIFIED section. It is wording, but
+  the archive step reads it.
+- server.metadata.014's `HashMap`-copy order leaves the order within a bucket
+  to the source map. In practice that is the registry's insertion order:
+  `toFilteredForContext` builds `new HashMap<>(n)` and the copy's table is never
+  smaller (`util/ResourceSearchParams.java:59-79,132-134`). The probe grades it,
+  but naming the tie-break would save the implementer a search.
+- server.route.017-a (`/fhir/Foo/a%2525b`, live) answers HAPI-0302, which is
+  `headers_only`. The double-decoded id is therefore visible only in case -c.
+
+---
+
+## Round 1 (2026-12-18), against `0aa4bfa`: CHANGES_REQUESTED
+
 Reviewed against `reference/` at the pinned SHAs (`hapi-fhir` `7ab4c7c7`, starter
 `377e6eba`, Spring Boot `7d7b3ac1`, Spring Framework `6214eae8`). Paths below are
 relative to `reference/hapi-fhir/` unless they name another tree. Most of the

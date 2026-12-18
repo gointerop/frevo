@@ -67,6 +67,10 @@ reproduced from the differential record:
   from the record.
 - **`Content-Type` spelling.** Tomcat writes `type;charset=UTF-8`; Frevo
   writes the same bytes (server.negotiate.009).
+- **`server.server-header`** adds `Server: <value>` to every response the
+  listener writes (server.listen.013), and **`redirect-context-root`**
+  decides the answer to `GET <context-path>` without its slash
+  (server.listen.014); both are honoured, from the record.
 - **The Spring Boot error document** for paths outside the FHIR base
   (server.listen.003): `{"timestamp":…,"status":404,"error":"Not Found","path":…}`
   with the record's timestamp format, or the Whitelabel HTML.
@@ -251,7 +255,12 @@ only shared mutable state of the pipeline (server.pipeline.004).
   request-target cases), `compare_access_log`, and per-case `normalize`
   rules from this new narrow set: `request_id_generated`, `date_header`,
   `framing_headers`, `powered_by_dev0040`, `spring_error_timestamp`,
-  `header_name_case`, `content_location_capability`, `headers_only`.
+  `header_name_case`, `content_location_capability`, `headers_only`,
+  and the existing `base_url` (each side's own base replaced in
+  `implementation.url` and `Content-Location`; `Content-Location` and
+  `Location` are always base-stripped by `normalize.py`). A case that
+  grades the base sends a fixed `Host` instead and compares it exactly
+  (server.oracle.002).
   `volatile_headers` is not used (server.oracle.001). A live case whose
   answer is a CapabilityStatement or HAPI-0302 compares status and headers
   only and has a twin in the probe corpus, which grades the body; layout

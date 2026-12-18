@@ -74,10 +74,12 @@ not HAPI behaviour and are replaced.
 7. **Performance budget** (server.perf.*) for the serve path every later read
    inherits, and **the oracles** (server.oracle.*).
 
-Scenario count: **161** across 15 areas (including the two existing
+Scenario count: **163** across 15 areas (including the two existing
 server.metadata scenarios, of which .002 is MODIFIED to state HAPI's behaviour) (see
 [`specs/server/spec.md`](specs/server/spec.md)); the two existing
-`server.metadata.001` and `.002` are unchanged.
+`server.metadata.001` keeps its text (it gains an oracle clause) and
+`server.metadata.002` is MODIFIED to state HAPI's behaviour (the one
+`OperationDefinition` entry); both keep their IDs.
 
 ## Upstream module and pinned SHA for each piece
 
@@ -167,7 +169,7 @@ the gates are the differential ones. There is no HL7 suite pass rate to meet.
 | `FhirPathFilterInterceptor`'s `HAPI-0327`, `FhirPathR4`'s `HAPI-2409`/`HAPI-0255` wrapping, and the HTTP answer for an escaped engine `Error` (forward references in `tasks/blockers.md` of 2026-11-20 and 2026-11-21 naming this change) | they arise only inside the filter interceptor, which moves with `fhirpath_interceptor_enabled`; server.error.003 and .007 already fix the answer for any escaped exception (`500`, diagnostics the exception's message, none when it has no message) | `add-fhirpath-filter-interceptor` |
 | `spring.main.cloud-platform` (F-23) | Actuator's read | `add-observability` (owner item 3 of 2026-12-16, still open) |
 | Partitioning's tenant path segment (`request_tenant_partitioning_mode`) | changes the path tokenizer per tenant | `add-partitioning` |
-| Request bodies: `Content-Encoding` decompression, the `Prefer` header, `Content-Location` on `PUT` | only matter to interactions with a body | `add-store-crud` |
+| Request bodies of resource interactions: their `Content-Encoding` decompression, the `Prefer` header, `Content-Location` on `PUT` | only matter to interactions with a body; the one body this change reads, a form `POST` with a query string, is gunzipped (or fails with HAPI-0308) as HAPI does (server.params.006) | `add-store-crud` |
 | The database: Frevo still starts without PostgreSQL in this change | the schema and its connection are the store's (F-13) | `add-store-schema` |
 | Interceptor pointcuts reachable only from custom Java interceptors (`INTERCEPTOR_REGISTERED`, `SERVER_PROVIDER_METHOD_BOUND`, `SERVER_OUTGOING_WRITER_CREATED`, `SERVER_INCOMING_REQUEST_PRE_HANDLED` and the hook-level contract of the others) | Frevo has no Java class path (`DEV-0042`, proposed); the stages exist inside the pipeline (design.md section 4) for Frevo's own interceptors | `add-security-hooks` for the authorization and consent interceptors |
 
@@ -218,7 +220,7 @@ the owner decides). Each has proposed text in
 | 4 | Java extension points (`custom_interceptor_classes`, `custom_provider_classes`, `custom-bean-packages`, `spring.main.sources`) naming classes or packages HAPI's image contains | fail to start for every class or source name; scan nothing | server.start.012-.014, .024, server.ext.001-.003 | `DEV-0042` |
 | 5 | `spring.main.*` settings with no Frevo counterpart (`banner-mode` printing, `lazy-initialization`, `log-startup-info`, `keep-alive`, `register-shutdown-hook`, `allow-bean-definition-overriding`) | bind and type-check them as HAPI does; no other effect | server.start.007-.010 | `DEV-0043` |
 | 6 | `server.*` transport settings Frevo does not yet implement (`ssl`, `http2`, `compression`, `forward-headers-strategy`, `max-http-request-header-size`) | refuse to start when one is set to a value other than its default, rather than serve plain HTTP silently | server.start.011 | `DEV-0044` |
-| 7a | Until each owning change lands, a request HAPI's starter answers with a provider, interceptor or response feature Frevo has not wired (resource providers, `_summary`/`_elements` on `/metadata`, error narratives, OpenAPI, the tester's paths) | answer as HAPI answers with that piece unwired (the `server-probe` answer) | server.route.008, server.listen.003, server.error.006, server.metadata.019, server.pipeline.001 | `DEV-0045` |
+| 7a | Until each owning change lands, a request HAPI's starter answers with a provider, interceptor or response feature Frevo has not wired (resource providers, `_summary`/`_elements` on `/metadata`, error narratives, OpenAPI, the tester's paths) | answer as HAPI answers with that piece unwired (the `server-probe` answer) | server.route.008, server.route.016, server.listen.003, server.error.006, server.metadata.019, server.pipeline.001 | `DEV-0045` |
 | 7b | `Accept` media ranges with `q=0` are still selected, where HTTP says `q=0` means not acceptable | HAPI's behaviour | server.negotiate.006 | `DEV-0046` |
 | 7c | The access logger ignores `logging.level.*` and the other `logging.*` settings (`DEBT-0029`'s trigger names this change) | extend `DEV-0035` to the access line; move `DEBT-0029`'s trigger to `add-observability` | server.log.007 | `DEV-0035`, `DEBT-0029` amendments |
 | 6b | `server.*` keys that change HAPI's answers but have no Frevo effect yet (`server.error.*`, `server.servlet.encoding.*`, `server.tomcat.uri-encoding`, `max-http-form-post-size`, `max-parameter-count`) | bind and type-check, answer as with the default; alternative: refuse to start like `DEV-0044` | server.start.023 | `DEV-0047` |

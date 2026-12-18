@@ -166,8 +166,8 @@ because each is HAPI's behaviour, matched (standing ruling).
 ### DEV-0045 — pieces later changes own answer as HAPI does without them
 
 - **Area:** server
-- **Scenario IDs:** server.listen.003, server.route.008, server.error.006,
-  server.metadata.019, server.pipeline.001
+- **Scenario IDs:** server.listen.003, server.route.008, server.route.016,
+  server.error.006, server.metadata.019, server.pipeline.001
 - **HAPI 8.12.0 behaviour:** HAPI's starter registers every resource
   provider, the system providers, a database paging provider, the
   highlighter, `OpenApiInterceptor` (packaged `openapi_enabled: true`) and
@@ -221,7 +221,9 @@ because each is HAPI's behaviour, matched (standing ruling).
   and `max-parameter-count` cap the form-parameter maps.
 - **Specification requirement:** none.
 - **Chosen behaviour:** Frevo, interim: binds and type-checks each key as
-  HAPI does and answers as with its default, until
+  HAPI does and answers as with its default (`server.server-header` and
+  `server.tomcat.redirect-context-root` are not in this entry: Frevo
+  honours them, server.listen.013, .014), until
   `add-server-transport-options`. Alternative for the owner: refuse to start
   when one is set to a non-default value, as `DEV-0044` does.
 - **Configuration flag:** none.
