@@ -166,7 +166,7 @@ open questions. Tasks that depend on one say so; the rest can proceed.
 
 ## Chores (other branches, owner checkpoints)
 
-- [ ] **24. [chore] ADR 0008.** Move `adr-0008-http-support-crates.md` to
+- [x] **24. [chore] ADR 0008.** Move `adr-0008-http-support-crates.md` to
   `docs/adr/0008-http-support-crates.md` once the owner approves
   (decision 10). Blocks task 9 (`getrandom`) and task 14 (`flate2`).
 
