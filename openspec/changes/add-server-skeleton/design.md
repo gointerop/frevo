@@ -1,0 +1,325 @@
+# Design: add-server-skeleton
+
+## 1. Context
+
+`crates/frevo-server` is today a bootstrap binary: `/fhir/metadata` with a
+hand-written CapabilityStatement, `/healthz`, port `FREVO_PORT`. This change
+replaces it with the request path every later change plugs into. Two
+constraints shape the design:
+
+- **HAPI is the reference at the byte level.** HAPI's answers are the product
+  of a servlet container (Tomcat), Spring Boot, `RestfulServer` and a set of
+  interceptors. Frevo has one process and one HTTP stack (`axum` on `hyper`),
+  so every observable effect of the Java stack is reproduced explicitly, as
+  data and small functions, never by emulating the Java object model.
+- **The read path must stay cheap** (constitution section 6). A request that
+  returns something already encoded must not parse or re-serialise it, and
+  everything that can be decided at start-up (templates, patterns, the
+  CapabilityStatement's bytes) is decided then.
+
+## 2. Crate layout
+
+All in `crates/frevo-server/src/`, each module with the provenance header of
+`docs/provenance.md` naming the upstream file it derives from:
+
+| Module | Responsibility | Upstream |
+|---|---|---|
+| `main.rs` | process entry: `frevo-config` pipeline, start-up checks, listener, signals | `Application.java`, Spring Boot `SpringApplication` |
+| `start/` | typed binding of `server.*` and `spring.main.*`; the owned start-up failures and their order (server.start.*) | `ServerProperties.java`, `ApplicationProperties.java`, `StarterJpaConfig.java` |
+| `listen.rs` | socket binding, request-target checks (relaxed chars), context path, the non-FHIR 404, graceful shutdown | Spring Boot `TomcatWebServer`, recorded Tomcat behaviour |
+| `pipeline.rs` | the stage sequence of section 4, the request context | `RestfulServer.handleRequest` |
+| `route.rs` | path tokenizer, handler selection, routing errors | `RestfulServer`, `UrlPathTokenizer`, `ConformanceMethodBinding` |
+| `params.rs` | query and form parsing, Java `HashMap` order | `UrlUtil.parseQueryString`, Tomcat `Parameters` (recorded) |
+| `negotiate.rs` | encoding, legacy content type, pretty mode, gzip decision | `RestfulServerUtils`, `EncodingEnum`, `ResponseEncoding` |
+| `respond.rs` | writing a resource or OperationOutcome: headers, pretty layout, gzip | `RestfulServerUtils.streamResponseAsResource`, `ServletRestfulResponse`, `JacksonWriter` |
+| `error.rs` | error kinds, statuses, OperationOutcome construction | `ExceptionHandlingInterceptor`, `BaseServerResponseException` subclasses |
+| `capability/` | wiring registry, CapabilityStatement generation, cache | `ServerCapabilityStatementProvider`, `JpaCapabilityStatementProvider`, `ConformanceMethodBinding` |
+| `address.rs` | the three server-base strategies, forwarded headers | `*AddressStrategy.java`, Spring `ForwardedHeaderUtils` |
+| `cors.rs` | origin patterns, preflight, rejection | `CorsInterceptor`, Spring `DefaultCorsProcessor`, `CorsConfiguration`, `CorsUtils` |
+| `accesslog.rs` | template compilation and expansion, the console line, the writer thread | `LoggingInterceptor` |
+
+`frevo-server` depends on `frevo-config` and `frevo-model` only (plus the
+crates of section 12).
+
+## 3. The HTTP stack
+
+`axum` is used for the listener and the service plumbing only. No `axum`
+`Router` path matching is used for FHIR paths: a single fallback service
+receives every request with its **raw** request target, because HAPI's
+messages quote the undecoded path (server.route.002), and axum's matcher
+decodes and normalises. The context path and `/fhir` prefix are matched on
+the raw path by `listen.rs`.
+
+Tomcat behaviours with no HAPI or Spring source in `reference/` are
+reproduced from the differential record:
+
+- **Request-target characters.** `hyper` (through `httparse`) accepts
+  bytes Tomcat rejects in the path and query (`"<>[\]^`{|}`). `listen.rs`
+  applies Tomcat's rejection itself, with the characters of
+  `server.tomcat.relaxed-query-chars` and `relaxed-path-chars` exempted
+  (server.listen.006, .007). The rejection body is the recorded one, stored
+  as a constant.
+- **`TRACE`, `CONNECT`, `TRACK`, unknown methods** (server.route.013): fixed
+  answers taken from the record.
+- **Encoded slashes, `%00`, `..`** (server.listen.008): Tomcat's decisions,
+  from the record.
+- **`Content-Type` spelling.** Tomcat writes `type;charset=UTF-8`; Frevo
+  writes the same bytes (server.negotiate.009).
+- **The Spring Boot error document** for paths outside the FHIR base
+  (server.listen.003): `{"timestamp":…,"status":404,"error":"Not Found","path":…}`
+  with the record's timestamp format, or the Whitelabel HTML.
+
+Where `hyper` itself rejects a request before Frevo sees it (a malformed
+request line, header bytes `httparse` refuses), the answer is `hyper`'s
+`400`; any such case the corpus finds becomes a scenario or a
+`docs/known-gaps.md` entry, as constitution section 3 requires.
+
+## 4. The pipeline
+
+Each FHIR request runs these stages, in this order, on one task. The
+right-hand column is the HAPI pointcut at that point, which is how
+`docs/inventory.md`'s pointcut rows are answered (section 11).
+
+| # | Stage | HAPI pointcut | In this change |
+|---|---|---|---|
+| 1 | start time; request id (server.header.002-.003) | — | yes |
+| 2 | parameter map (server.params.*) | — | yes |
+| 3 | incoming-request pre-processing | `SERVER_INCOMING_REQUEST_PRE_PROCESSED` | CORS (server.cors.*) |
+| 4 | path parsing (server.route.002-.005); server base (server.address.*) | — | yes |
+| 5 | `Accept-Encoding` (server.negotiate.014) | — | yes |
+| 6 | pre-handler selection | `SERVER_INCOMING_REQUEST_PRE_HANDLER_SELECTED` | nothing registered (`OpenApiInterceptor`, highlighter later) |
+| 7 | request validation: `_elements` (server.params.008) | — | yes |
+| 8 | handler selection (server.route.006-.011, .001) | `SERVER_PROVIDER_METHOD_BOUND` is a start-up pointcut | yes |
+| 9 | post-processing | `SERVER_INCOMING_REQUEST_POST_PROCESSED` | nothing registered (authorization later) |
+| 10 | pre-handled | `SERVER_INCOMING_REQUEST_PRE_HANDLED` | nothing registered |
+| 11 | handler; for `/metadata`, the cache (server.metadata.015) and `SERVER_CAPABILITY_STATEMENT_GENERATED` | `SERVER_CAPABILITY_STATEMENT_GENERATED`, `SERVER_OUTGOING_RESPONSE`, `SERVER_OUTGOING_WRITER_CREATED` | nothing registered at the hooks |
+| 12 | normal completion: access line (server.log.001) | `SERVER_PROCESSING_COMPLETED_NORMALLY` | yes |
+| E1 | outgoing-exception pre-processing; then the default conversion (server.error.003) | `SERVER_PRE_PROCESS_OUTGOING_EXCEPTION` | default only |
+| E2 | exception handling: access error line (server.log.004) | `SERVER_HANDLE_EXCEPTION` | yes |
+| E3 | `_summary`/`_elements` dropped; OperationOutcome written, never gzip | `SERVER_OUTGOING_FAILURE_OPERATIONOUTCOME` | yes |
+| 13 | completion | `SERVER_PROCESSING_COMPLETED` | nothing registered |
+
+The stages are a fixed sequence of function calls over a request context,
+not a dynamic hook registry: a stage with nothing registered costs a
+branch. Later changes add their interceptor at the stage HAPI runs it, in
+`InterceptorOrders` order within a stage. `INTERCEPTOR_REGISTERED` has no
+counterpart (`DEV-0042`): there is no run-time registration.
+
+A stage stops processing by returning a written response (CORS preflight
+and rejection), exactly where HAPI's hook returning `false` stops it, so
+nothing after it runs (server.pipeline.002).
+
+## 5. Start-up
+
+`main` runs, in order (server.start.020):
+
+1. `frevo-config`'s load and bind, unchanged; any failure exits through its
+   renderer (server.start.001).
+2. `spring.main.*` bound to an `ApplicationProperties` descriptor through
+   `frevo-config`'s `bind::<T>` (design.md section 10 of
+   `add-config-application-yaml`), in the environment-preparation stage, so
+   a failure carries no process id and no `WARN`/`INFO` line
+   (server.start.007).
+3. `server.*` bound to a `ServerProperties` descriptor tree in the
+   context-refresh stage (server.start.002, .004, .006); the descriptor
+   tables are written by hand from `ServerProperties.java` at `7d7b3ac1`
+   (types, defaults, enum constants) and unit-tested against the
+   config-roundtrip probe's `properties` dump of the same classes.
+4. The context path rule (server.start.005).
+5. The wiring checks HAPI's bean creation would hit, each a function of the
+   effective configuration and gates that renders a recorded failure
+   (server.start.016, .015, .018, .019, .012, .013); the cycle text's
+   `<V>` table comes from the record.
+6. Frevo's own refusals: unsupported version (`DEV-0041`), unimplemented
+   transport settings (`DEV-0044`).
+7. Bind the listener; a bind error renders server.listen.005.
+
+The failure texts are data: one template per failure group with the slots
+the record shows varying (the class name, the version suffix, the port).
+They are rendered by `frevo-config`'s `failure` module (`launch`,
+`Failure`, `Stage`, `LogEvent`), so the line layout, application-name field
+and masking are those of config.error.*. A new `Stage` value is added if
+the record shows a stage that module does not model; that is a
+`frevo-config` change made under this change id with its own unit tests.
+
+Graceful shutdown (server.listen.009) uses `hyper`'s graceful shutdown with
+`spring.lifecycle.timeout-per-shutdown-phase`; the exit status `143` is
+returned explicitly after `SIGTERM`.
+
+## 6. Routing and parameters
+
+The tokenizer and the selection order are ported line by line from
+`populateRequestDetailsFromRequestPath` and `determineResourceMethod`
+(server.route.*). Handler selection consults the wiring registry
+(section 8): a resource type is "known" when a binding exists for it; the
+type list in HAPI-0302 lists resource *providers* only, which is why it is
+`[]` while `OperationDefinition` has a binding (server.route.008, .010).
+
+Parameters (server.params.*) are held in insertion order together with each
+name's Java `String.hashCode`; iteration in Java `HashMap` order is a sort
+by `(bucket index for the final table size, insertion order)`, where the
+final table size follows `HashMap`'s resize rule. Treeified buckets (eight
+or more colliding names) are out of reach of any realistic request and are
+unit-tested against the probe's JVM-generated table up to 64 names. The
+`GET`/`POST` parser is HAPI's (`UrlUtil`); the other methods use a port of
+the observable behaviour of Tomcat's parameter parsing as recorded
+(server.params.005).
+
+## 7. Negotiation and response writing
+
+`negotiate.rs` returns `(encoding, legacy: bool, pretty: bool, gzip: bool)`
+from the request context with no allocation (server.perf.004): the
+`EncodingEnum` table is a `match` on the trimmed media type.
+
+Under `DEV-0039` (proposed) an encoding other than JSON is answered as JSON
+with the non-legacy JSON content type; the negotiated encoding is still
+computed, because `${responseEncodingNoDefault}` prints it (server.log.002).
+
+Bodies are produced by `frevo-model`'s JSON encoder in compact form. The
+pretty form is a byte-level re-indentation of compact JSON into HAPI's
+Jackson layout (server.negotiate.012), string-aware and allocation-light; it
+is unit-tested against HAPI-encoded fixtures from the probe. gzip uses
+`flate2` (section 12) at its default level; byte equality of the compressed
+stream with Java's `GZIPOutputStream` is not required (the oracle compares
+after decompression, server.negotiate.014).
+
+## 8. The CapabilityStatement
+
+**Wiring registry.** A start-up list of bindings (resource type, interaction
+kind, operation name, conditional flags) that each change appends to; this
+change registers only the conformance provider's `OperationDefinition`
+read. The registry is the single source for routing (section 6) and for
+the CapabilityStatement, so the statement cannot claim what is not served.
+
+**Generation** ports `ServerCapabilityStatementProvider.getServerConformance`
+and `JpaCapabilityStatementProvider.postProcess`/`postProcessRestResource`
+(server.metadata.003-.014). The R4 inputs come from generated tables:
+
+- search parameters: `frevo-model`'s generated search-parameter table, which
+  gains a `description` column (generator change in `frevo-codegen`,
+  regenerated, constitution section 4);
+- supported profiles: a new generated table of the R4 core package's
+  resource-kind StructureDefinitions whose base is not `DomainResource` or
+  `Resource`, keyed by type (same generator, same rule as HAPI's
+  `getSupportedProfileMultimap`).
+
+Which search parameters HAPI's registry reports as active for
+`OperationDefinition` (the HAPI-specific `_` parameters, `_filter`,
+`_content`, `_text`, `_language`) is taken from the probe's record in task
+2 and encoded as rules over the generated table; a row HAPI reports that the
+package does not define, or a description HAPI writes differently, becomes
+either a generator rule or a proposed deviation in the task that finds it.
+
+**Cache** (server.metadata.015-.017). One slot holding the statement's
+compact bytes, pretty bytes and lazily their gzip forms, plus its expiry.
+A request reads the slot under a read lock; an expired slot is served and a
+single regeneration is spawned on the runtime (`tokio::spawn`), guarded so
+that at most one runs, as HAPI's single-thread executor does. `no-cache`
+generates on the request's task and replaces the slot. The cache is the
+only shared mutable state of the pipeline (server.pipeline.004).
+
+## 9. Oracles
+
+- **`harness/corpus/server-skeleton.yaml`** (live HAPI, packaged
+  configuration). Cases that do not depend on wiring. The corpus format
+  gains `root_path: true` (the path is relative to the listener root, for
+  server.listen.*), `raw_target` (sent byte-for-byte, for the
+  request-target cases), `compare_access_log`, and per-case `normalize`
+  rules from this new narrow set: `request_id_generated`, `date_header`,
+  `framing_headers`, `powered_by_dev0040`, `spring_error_timestamp`,
+  `header_name_case`. `volatile_headers` is not used (server.oracle.001).
+- **`harness/server-probe/`**: a Java class compiled against the pinned
+  image's jars and mounted into `/app/extra-classes/`, a Spring
+  `@Component` in a package named by `hapi.fhir.custom-bean-packages`,
+  which on `ContextRefreshedEvent` unregisters from `RestfulServer` every
+  provider and interceptor not in `wiring.yaml` (server.oracle.002). Its
+  self-test (server.oracle.003) runs in CI. The probe also prints, once, the
+  JVM's `HashMap` order for the name sets of the params unit tests
+  (server.params.004).
+- **config-roundtrip**: new cases of tasks.md task 2; the runner gains an
+  optional `requests:` list issued after a case starts, whose answers are
+  recorded beside the start-up lines, so configuration-dependent behaviour
+  (CORS settings, logger formats, context path) is graded on HAPI's real
+  `Application`.
+- **access-log**: the runner captures each side's standard output around
+  each request and extracts the access logger's lines (server.oracle.004).
+
+## 10. Performance budget
+
+Measured on the CI runner, access logging enabled, packaged configuration.
+
+| Workload | Where | Budget | Scenario |
+|---|---|---|---|
+| `metadata`: `GET /metadata`, c=16, 5000 iterations | `bench/workloads.yaml` (new) | p99 ≤ 2 ms, ≥ 10,000 rps | server.perf.001 |
+| `unknown-type`: `GET /Foo`, c=16, 5000 iterations | `bench/workloads.yaml` (new) | p99 ≤ 2 ms | server.perf.002 |
+| `server-pipeline`: in-process, cached `/metadata` | `bench/micro/workloads.yaml` (new) | median ≤ 5 µs, zero JSON encode/parse | server.perf.003 |
+| `server-negotiate`: `_format` + 3 `Accept` values + `_pretty` | `bench/micro/workloads.yaml` (new) | median ≤ 1 µs, no allocation | server.perf.004 |
+| cold start to first `/metadata` | `bench/targets.md` | ≤ 1 s | server.perf.005 |
+| RSS idle / under `metadata` | `bench/targets.md` | ≤ 64 MiB / ≤ 256 MiB | server.perf.005 |
+| regression | all of the above | ≤ 10% against baseline | server.perf.006 |
+
+The budget for `read-by-id` in `bench/targets.md` (p99 ≤ 5 ms) is
+`add-store-crud`'s; this change's per-request overhead (server.perf.003) is
+its leading indicator. The access line is formatted on the request task and
+handed to a dedicated writer thread over a bounded channel, so a slow
+standard output does not stall request tasks until the channel is full;
+lines keep request-completion order.
+
+## 11. Pointcut triage (`docs/inventory.md`, known limit 5)
+
+| Pointcut | Answer |
+|---|---|
+| `SERVER_INCOMING_REQUEST_PRE_PROCESSED` | stage 3; CORS here |
+| `SERVER_INCOMING_REQUEST_PRE_HANDLER_SELECTED` | stage 6; OpenAPI and the highlighter later |
+| `SERVER_INCOMING_REQUEST_POST_PROCESSED` | stage 9; authorization later (`add-security-hooks`) |
+| `SERVER_INCOMING_REQUEST_PRE_HANDLED` | stage 10; consent/authorization later |
+| `SERVER_CAPABILITY_STATEMENT_GENERATED` | stage 11; highlighter formats, OpenAPI later |
+| `SERVER_OUTGOING_RESPONSE`, `SERVER_OUTGOING_WRITER_CREATED` | stage 11; response-shaping interceptors later |
+| `SERVER_OUTGOING_FAILURE_OPERATIONOUTCOME` | stage E3 |
+| `SERVER_PRE_PROCESS_OUTGOING_EXCEPTION`, `SERVER_HANDLE_EXCEPTION` | stages E1, E2 |
+| `SERVER_PROCESSING_COMPLETED_NORMALLY`, `SERVER_PROCESSING_COMPLETED` | stages 12, 13 |
+| `SERVER_PROVIDER_METHOD_BOUND`, `INTERCEPTOR_REGISTERED` | start-up only; reachable from custom Java only (`DEV-0042`); no counterpart |
+| `SERVER_OUTGOING_GRAPHQL_RESPONSE` | `add-graphql` |
+
+## 12. Dependencies
+
+Two crates, proposed in [`adr-0008-http-support-crates.md`](adr-0008-http-support-crates.md):
+
+- `flate2` with the pure-Rust `miniz_oxide` backend (`default-features =
+  false, features = ["rust_backend"]`): gzip responses
+  (server.negotiate.014). Writing a deflate encoder is not justified.
+- `getrandom`: the 16-character request id (server.header.003) and the
+  version-4 UUID (server.metadata.005) from the operating system's source.
+  A UUID is 16 random bytes with two fields fixed; no `uuid` or `rand`
+  crate is needed.
+
+Neither is a runtime service; PostgreSQL remains the only runtime
+dependency. `regex` (already in the workspace) compiles the CORS origin
+patterns at start-up.
+
+## 13. Generated parts and schema
+
+- `frevo-codegen` gains the `description` column of the search-parameter
+  table and the core-profile table (section 8); outputs regenerated, never
+  edited.
+- No PostgreSQL schema change; Frevo still starts without a database.
+
+## 14. Deviations and debt
+
+Proposed in [`register-entries.md`](register-entries.md): `DEV-0039` (JSON
+only), `DEV-0040` (identity strings), `DEV-0041` (non-R4 versions),
+`DEV-0042` (no Java class path), `DEV-0043` (`spring.main` settings without
+effect), `DEV-0044` (unimplemented transport settings), `DEV-0045`
+(unwired pieces answer as HAPI does without them), `DEV-0046` (`q=0`);
+`DEV-0035` extended; `DEBT-0033` to `DEBT-0037`; `DEBT-0029` and `DEBT-0024`
+triggers answered.
+
+## 15. What would make us revisit this
+
+- The probe's self-test failing in a way that cannot be fixed by the probe:
+  provider-dependent behaviour would then need the live image with a
+  tailored `supported_resource_types`, or a known gap.
+- `hyper` rejecting request targets Tomcat accepts in a way the corpus
+  shows clients use.
+- The cached-CapabilityStatement base-URL hazard (`DEBT-0033`) being hit
+  behind a real proxy: the trigger in its entry.
