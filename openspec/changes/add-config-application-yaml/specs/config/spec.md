@@ -34,7 +34,7 @@ starts. For 89 cases the configuration layer accepts, HAPI's real
 `Application` then fails while wiring beans or connecting to a subsystem
 (the record's `application_failures`). Each of those failures is out of
 scope of this change and owed by the change that owns the subsystem; the
-classification, group by group with the owning change, is in design.md
+classification, group by group with the owning change, is in [design.md](../../changes/archive/2026-12-18-add-config-application-yaml/design.md)
 section 7, "Cases the probe passes and the real `Application` does not
 start". In particular, a configuration whose sources replace the packaged
 `application.yaml` and do not set `spring.main.allow-circular-references:
@@ -61,11 +61,11 @@ config.source.001 are present.
 
 Every value quoted in a THEN clause was measured on Spring Boot 3.5.14 with the
 starter's nine properties classes compiled from
-`hapi-fhir-jpaserver-starter@377e6eba`; see design.md section 2. The
+`hapi-fhir-jpaserver-starter@377e6eba`; see [design.md](../../changes/archive/2026-12-18-add-config-application-yaml/design.md) section 2. The
 `config-roundtrip` oracle re-ran every case inside the pinned image (Spring
 Boot 3.5.14, Spring Framework 6.2.19, SnakeYAML 2.4; owner ruling of
 2026-11-22), and where its record and the first probe differed, the THEN
-clause quotes the record (design.md section 2, "Oracle findings"). Every
+clause quotes the record ([design.md](../../changes/archive/2026-12-18-add-config-application-yaml/design.md) section 2, "Oracle findings"). Every
 failure quoted below is the output of the image's own
 `ca.uhn.fhir.jpa.starter.Application` (config.oracle.001, runner
 `application`), not of the oracle's probe.
@@ -1489,7 +1489,7 @@ with Spring Boot 3.5.14's `SystemEnvironmentPropertyMapper` and
 - **AND** the all-lower-case `hapi_fhir_default_page_size=15` does bind, on
   Linux too (`15`), as the oracle's Linux run records: Spring Boot 3.5.14's
   `SystemEnvironmentPropertyMapper` looks a property up under its upper-case
-  and its lower-case environment forms (design.md section 3.4); likewise the
+  and its lower-case environment forms ([design.md](../../changes/archive/2026-12-18-add-config-application-yaml/design.md) section 3.4); likewise the
   exact read `hapi.fhir.ips_enabled` sees `hapi_fhir_ips_enabled=true`
   (config.read.004)
 
@@ -1560,7 +1560,7 @@ with Spring Boot 3.5.14's `SystemEnvironmentPropertyMapper` and
 - **THEN** the variable is applied as `spring.config.location`, as the
   oracle's recorded HAPI run shows: under the dotted-name mapper the element
   `--spring` has the uniform form `spring` (dashes are not significant,
-  design.md section 3.4), so the name equals `spring.config.location`
+  [design.md](../../changes/archive/2026-12-18-add-config-application-yaml/design.md) section 3.4), so the name equals `spring.config.location`
 - **AND** so the default locations and the packaged files are not loaded and
   `/configs/x.yaml` is (a missing mandatory location would fail with
   config.source.008's report instead), and because nothing then sets
@@ -1914,7 +1914,7 @@ when the starter reads a key by name.
   `user.name` the process user
 - **AND** the set of names Frevo provides, and the value rule for each, is
   the set the oracle records from `System.getProperties()` in the pinned image
-  (design.md section 3.6); `user.dir`, `user.home`, `user.name` and `PID` take
+  ([design.md](../../changes/archive/2026-12-18-add-config-application-yaml/design.md) section 3.6); `user.dir`, `user.home`, `user.name` and `PID` take
   the running process's values, every other name the value recorded from the
   image
 
@@ -3222,7 +3222,7 @@ form, exact (plus the environment-variable variants) for a name that contains
   `Application` (the `WARN` exception `ApplicationContextException: Unable to
   start web server`, the `INFO` line and the failure-analysis output), not on
   the placeholder
-- **AND** that failure is group F-18 (design.md section 7), outside this
+- **AND** that failure is group F-18 ([design.md](../../changes/archive/2026-12-18-add-config-application-yaml/design.md) section 7), outside this
   change, so Frevo's configuration layer accepts the case and prints its
   document; in it the read `scheduling_disabled` is `null` and gate
   `scheduling-disabled` is `false`, because the read is not made. That
@@ -3238,7 +3238,7 @@ form, exact (plus the environment-variable variants) for a name that contains
   by:` `PlaceholderResolutionException`)
 - **AND** the outcome is the one the record of HAPI's real `Application`
   holds for the case (config.oracle.001); where that is a failure the
-  configuration layer does not own (design.md section 7), it is graded as
+  configuration layer does not own ([design.md](../../changes/archive/2026-12-18-add-config-application-yaml/design.md) section 7), it is graded as
   config.oracle.001 grades `application_failures`
 - **AND** oracle: `config-roundtrip`, recorded from the real `Application`
   (cases `config.read.010`, `-b`: `custom-bean-packages`; `-c`, `-d`:
@@ -3555,7 +3555,7 @@ effective configuration.
   sets `hapi.fhir.fhir_version`
 - **AND** with `--hapi.fhir.fhir_version=R4` added it starts and every
   `hapi.fhir.*` property reports the class default listed in
-  [`keys.md`](../../keys.md) section 1, including `openapi-enabled` = `false`,
+  [`keys.md`](../../changes/archive/2026-12-18-add-config-application-yaml/keys.md) section 1, including `openapi-enabled` = `false`,
   `narrative-enabled` = `true`, `default-page-size` = `20`, `max-page-size` =
   `2147483647`, `client-id-strategy` = `"ALPHANUMERIC"`,
   `server-id-strategy` = `null`, `default-encoding` = `"JSON"`,
@@ -3595,7 +3595,7 @@ effective configuration.
   `--hapi.fhir.fhir_version=R4`
 - **THEN** `hapi.fhir.cr.enabled` = `null`, `hapi.fhir.cdshooks.enabled` =
   `false`, `hapi.fhir.cdshooks.client-id-header-name` = `null`, and every
-  `hapi.fhir.cr.*` property reports the default listed in `keys.md` section 2,
+  `hapi.fhir.cr.*` property reports the default listed in [`keys.md`](../../changes/archive/2026-12-18-add-config-application-yaml/keys.md) section 2,
   including `cr.terminology-server-client-settings` = `{"max-retry-count": 3,
   "retry-interval-millis": 1000, "timeout-seconds": 30, "socket-timeout": 60,
   "crmi-version": "1.0.0", "expansions-per-page": 1000,
@@ -3608,14 +3608,14 @@ effective configuration.
 
 - **WHEN** Frevo starts with only the packaged files
 - **THEN** the properties that differ from config.key.001 and .003 are exactly
-  those listed in `keys.md` section 3 (for example `openapi-enabled` `true`,
+  those listed in [`keys.md`](../../changes/archive/2026-12-18-add-config-application-yaml/keys.md) section 3 (for example `openapi-enabled` `true`,
   `narrative-enabled` `false`, `cr.cql.data.profile-mode` `"DECLARED"`,
   `cr.cql.terminology.code-lookup-mode` `"USE_VALIDATE_CODE_OPERATION"`)
 
 #### Scenario: [config.key.005] every bound key round-trips from YAML
 
 - **WHEN** Frevo starts with `harness/config-roundtrip/cases/all-keys.yaml`,
-  which sets every bound key of `keys.md` to a non-default value in the
+  which sets every bound key of [`keys.md`](../../changes/archive/2026-12-18-add-config-application-yaml/keys.md) to a non-default value in the
   spelling the packaged file or the starter documentation uses
 - **THEN** the effective configuration equals the HAPI side's for the same
   case, member for member
@@ -3662,21 +3662,21 @@ effective configuration.
   `subscription.email.auth`, `subscription.email.quitWait`,
   `subscription.email.startTlsRequired`, `cr.cql.compiler.translator_format`
   and `cr.cql.use_embedded_libraries` are set
-- **THEN** they are bound and reported, and `keys.md` records that HAPI 8.12.0
+- **THEN** they are bound and reported, and [`keys.md`](../../changes/archive/2026-12-18-add-config-application-yaml/keys.md) records that HAPI 8.12.0
   reads none of them, so no later change wires them to behaviour
 
 #### Scenario: [config.key.011] every inventory row is accounted for
 
-- **WHEN** `keys.md` is compared with the 220 configuration rows of
+- **WHEN** [`keys.md`](../../changes/archive/2026-12-18-add-config-application-yaml/keys.md) is compared with the 220 configuration rows of
   `docs/inventory.md` (as corrected in #39, task 6: the 209 rows of
-  `keys.md` section 5 less the three `not a key` rows, plus the 14 bound keys
+  [`keys.md`](../../changes/archive/2026-12-18-add-config-application-yaml/keys.md) section 5 less the three `not a key` rows, plus the 14 bound keys
   of section 6)
-- **THEN** every row appears in `keys.md` section 5 or section 6 with one of
+- **THEN** every row appears in [`keys.md`](../../changes/archive/2026-12-18-add-config-application-yaml/keys.md) section 5 or section 6 with one of
   the dispositions
   `bound`, `bound, never read`, `bound, setter-less`, `map entry`, `read only`,
   `not bound` or `not a key`, the scenarios that cover it, and the change that
   wires it to behaviour (or `none`)
-- **AND** `keys.md` also lists the bound keys the inventory misses
+- **AND** [`keys.md`](../../changes/archive/2026-12-18-add-config-application-yaml/keys.md) also lists the bound keys the inventory misses
 
 #### Scenario: [config.key.012] packageContents binds bytes
 
@@ -3734,7 +3734,7 @@ fixture is judged against HAPI rather than against this text.
   conversion, reads and gates), not that HAPI starts: the record's
   `application_failures` member lists every case the probe passes and the
   real `Application` does not start (89 cases in the record of 799, against
-  425 that start), and design.md section 7 classifies each of its groups,
+  425 that start), and [design.md](../../changes/archive/2026-12-18-add-config-application-yaml/design.md) section 7 classifies each of its groups,
   with the change that owes it. For a case of a group that is a wiring or
   subsystem failure this change does not own, Frevo is graded on the probe's
   document, and the `"application"` member is not compared with Frevo; the

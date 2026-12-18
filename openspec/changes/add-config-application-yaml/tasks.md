@@ -445,7 +445,7 @@ reads `APPROVED`.
   stay `in progress (add-config-application-yaml)` because a later change wires
   them to behaviour. `docs/inventory.md` and the README parity table are
   regenerated from it.
-- [ ] **26. Keep `keys.md` reachable after archiving.** `config.key.001`
+- [x] **26. Keep `keys.md` reachable after archiving.** `config.key.001`
   links `../../keys.md`, which stops resolving when the delta is promoted to
   `openspec/specs/config/spec.md`. Before `openspec archive`, rewrite that
   link to the archived path
@@ -461,6 +461,7 @@ reads `APPROVED`.
   `openspec/specs/config/spec.md`. `grep -n 'design\.md\|keys\.md'
   openspec/specs/config/spec.md` after the archive lists no bare relative
   reference.
+  Done: all 18 references in `specs/config/spec.md` now link to the archive path of 2026-12-18, `../../changes/archive/2026-12-18-add-config-application-yaml/{design,keys}.md`, relative to `openspec/specs/config/spec.md`.
 
 ## Phase E — behaviour specified after implementation (revision of 2026-12-16)
 
