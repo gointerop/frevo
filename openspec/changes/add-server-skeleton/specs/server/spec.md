@@ -1782,6 +1782,10 @@ incoming request.
     there, or any pair `<X>_SERVICE_HOST` and `<X>_SERVICE_PORT`
     (`DB_SERVICE_HOST` with `DB_SERVICE_PORT`)
   - every platform but none uses forward headers
+- **AND** reading `spring.main.cloud-platform` resolves its placeholders
+  strictly, so an unresolvable value (`${nope}`) fails HAPI's start in this
+  check, not only in Actuator's read (F-23), with the output HAPI's record holds;
+  Frevo fails the same way
 - **AND** the detection is `frevo-config`'s existing implementation of
   `CloudPlatform` (config.profile.019), evaluated against the full
   environment; there is no second implementation
@@ -1805,7 +1809,8 @@ incoming request.
   with them), `-m` (`DYNO: 1` in `./application.yaml`), `-n`
   (`cloud-platform: foo` in `./application.yaml` with the Kubernetes
   variables), `-o` (`forward-headers-strategy: none` with
-  `remoteip.protocol-header: X-Forwarded-Proto`), recordable
+  `remoteip.protocol-header: X-Forwarded-Proto`), `-p`
+  (`spring.main.cloud-platform: ${nope}`), recordable
 
 #### Scenario: [server.address.008] what the valve rewrites
 
@@ -1826,10 +1831,13 @@ incoming request.
     the remote address (or the leftmost value when all match); the
     remote-IP header is then rewritten to the addresses left of it, or
     removed when none is left, and `X-Forwarded-By` is set to the
-    collected trusted proxies (with the client's own address first when the
-    client matched `trusted-proxies` but not `internal-proxies`) or removed
-    when there are none; all of this only when a remote-IP header is
-    present
+    collected trusted proxies in their header order, followed last by the
+    client's own address when the client matched `trusted-proxies` but not
+    `internal-proxies` (`T,C` for one trusted hop `T` and client `C`), or
+    removed when there are none; all of this only when a remote-IP header
+    is present
+  - both rewritten headers are joined with `,` and no space
+    (`10.0.0.1,10.0.0.2`), whatever spacing the request used
   - **scheme and port, only when the protocol header is present**
     (`protocol-header`, default `X-Forwarded-Proto`): `https` and secure
     when its value equals `protocol-header-https-value` (default `https`)
@@ -1859,12 +1867,18 @@ incoming request.
   (`X-Forwarded-Proto: https` with `X-Forwarded-Port: 8443`:
   `https://ext.example:8443/fhir`), `-c` (`X-Forwarded-For` chain, the
   access line's `${remoteAddr}` and `${requestHeader.x-forwarded-for}`
-  checked), `-d` (`internal-proxies` narrowed), `-e`
+  checked, the request sending `X-Forwarded-For: 203.0.113.9, 198.51.100.7, 10.0.0.1`
+  with spaces and the rewritten header expected without them), `-d` (`internal-proxies` narrowed), `-e`
   (`X-Forwarded-Port: 8443` alone: base unchanged), `-f`
   (`X-Forwarded-Host: ext.example:9000` alone: `http://ext.example:8080/fhir`,
   the listener's port kept), `-g` (`internal-proxies` narrowed to exclude
-  the harness client and `trusted-proxies` matching it:
-  `${requestHeader.x-forwarded-by}` holds the client's address),
+  the harness client, `trusted-proxies` matching it, and
+  `X-Forwarded-For: 203.0.113.9`: `${remoteAddr}` is `203.0.113.9`,
+  `${requestHeader.x-forwarded-for}` is empty and
+  `${requestHeader.x-forwarded-by}` is the client's address), `-h` (as -g
+  with `trusted-proxies` also matching `198.51.100.7` and
+  `X-Forwarded-For: 203.0.113.9, 198.51.100.7`:
+  `${requestHeader.x-forwarded-by}` is `198.51.100.7,<client>`),
   recordable; the expected values are derived from the Tomcat source and
   are corrected by the record if it differs (task 2)
 

@@ -1,4 +1,88 @@
-CHANGES_REQUESTED
+APPROVED
+
+## Round 5 (2026-12-18), against `0f61d10`: APPROVED
+
+I re-checked this round against `reference/` at the pinned SHAs. For Tomcat, I
+fetched `java/org/apache/catalina/valves/RemoteIpValve.java` and
+`java/org/apache/tomcat/util/buf/StringUtils.java` myself from the `apache/tomcat`
+tag `10.1.54`, into a scratch directory outside the repository. Spring Boot paths
+are relative to `reference/spring-boot/spring-boot-project/`.
+
+**Round-4 findings verified as fixed against the source:**
+
+- 1: server.address.007 now matches `CloudPlatform.java` (`spring-boot/.../boot/cloud/CloudPlatform.java`):
+  - `isActive` detects only when the property is `null`. `isEnforced` uses
+    `name().equalsIgnoreCase`, so `foo`, `""` and `cloud-foundry` give no
+    platform (cases -j, -k, -l).
+  - Kubernetes reads only the `systemEnvironment` source, with the
+    `<X>_SERVICE_HOST`/`<X>_SERVICE_PORT` pair rule (case -i).
+  - The other platforms use `environment.containsProperty` on the full
+    environment, which `TomcatWebServerFactoryCustomizer` passes (cases -m, -n).
+  - The `none` clause now carves out a `remoteip` header key with text
+    (`TomcatWebServerFactoryCustomizer.java:235`, case -o).
+  - Reuse is feasible. `CloudPlatform::deduce(None, property, sources)` in
+    `crates/frevo-config/src/config_data/profiles.rs:684-695` is exactly
+    `getActive`, and `is_detected` already takes an arbitrary source slice. It
+    already has `java_equals_ignore_case` and the pair rule.
+  - The `DEV-0031` amendment's premise is corrected.
+- 2: server.address.008 matches `RemoteIpValve.invoke` at 10.1.54:
+  - `setPorts` runs only in the non-null protocol-header branches. The port
+    header is used when it parses as an `int`, otherwise 443 or 80 (cases -b, -e).
+  - `Host.parse` drops a `:port` from the host header without moving the port
+    (case -f, `http://ext.example:8080/fhir`).
+  - The comma-separated "every part is https" rule matches
+    `isForwardedProtoHeaderValueSecure`.
+  - The remote-IP walk, the leftmost fallback and the removal or rewrite of
+    `X-Forwarded-For`/`X-Forwarded-By` all match. Everything except the
+    protocol and host rewrites is gated on `remoteIp != null`, which needs a
+    remote-IP header.
+  - Spring's defaults match `ServerProperties.Tomcat.Remoteip` and the
+    customizer: protocol header `X-Forwarded-Proto` when unset, host and port
+    headers set, and empty `internal-proxies`/`trusted-proxies` giving `null`.
+- The round-4 notes are addressed:
+  - `trusted-proxies` is in the WHEN clause, with case -g.
+  - The header rewriting is specified, with cases -c and -g.
+  - The stale proposal row is rewritten, and `DEV-0047` exists in
+    `register-entries.md`.
+  - The `none` clause is fixed.
+
+All 166 scenario IDs are unique and correctly formatted. Every `server.*.nnn`
+reference in the artifacts resolves. The case letters of server.address.007
+(-a..-o) and .008 (-a..-g) do not repeat. server.metadata.001 and .002 are not
+renumbered.
+
+Non-blocking. Fix these in the spec text before task 15's tests are written.
+Otherwise the task-2 record corrects them:
+
+1. **The order of `X-Forwarded-By` is reversed in server.address.008.** The
+   THEN says the client's own address comes "first" when it matched only
+   `trusted-proxies`. In `invoke`, the client is added to the deque with
+   `addFirst` *before* the walk, and every trusted `X-Forwarded-For` hop found
+   after it is also added with `addFirst`. So the client ends up **last**.
+   Example: client `C` (trusted only), `X-Forwarded-For: 1.1.1.1, T` with `T`
+   trusted gives `X-Forwarded-By: T,C`. Case -g has no trusted hop, so it does
+   not catch this. Say "last", and add a -g variant with one trusted hop.
+2. **Separator of the rewritten headers.** `StringUtils.join(Collection)` joins
+   with `,` and no space. A rewritten `X-Forwarded-For` reads `a,b`, not `a, b`.
+   The input is still split with trimming (`splitCommaSeparated`). Case -c checks
+   `${requestHeader.x-forwarded-for}`, so state the separator.
+3. **Case -g must send `X-Forwarded-For`.** Without a remote-IP header,
+   `remoteIp` stays `null` and `X-Forwarded-By` is never set, even for a
+   trusted-only client. Name the header value in the case, for example a
+   public address.
+4. **Task scope for the `frevo-config` entry point.** design.md and
+   server.address.007 require a new public entry point in `frevo-config`
+   (`deduce` is `pub(crate)`). tasks.md allows `crates/frevo-config/**` only
+   for task 8. Add it to task 15's scope so that the implementer neither
+   steps outside its task nor writes a second detection.
+5. **A strict read of `${nope}`.** The customizer's
+   `environment.getProperty("spring.main.cloud-platform")` resolves
+   placeholders strictly, as Actuator's read does (F-23). With the valve keys
+   unset, an unresolvable `${nope}` there fails HAPI's start in the customizer
+   as well. This belongs with F-23 in `add-observability`. Mention it in the
+   F-23 row so that the owner of that node sees both readers.
+
+---
 
 ## Round 4 (2026-12-18), against `b056fc4`: CHANGES_REQUESTED
 

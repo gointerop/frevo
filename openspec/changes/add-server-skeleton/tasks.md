@@ -119,7 +119,12 @@ open questions. Tasks that depend on one say so; the rest can proceed.
   compact output, `Content-Type` spelling, gzip.
   Covers: server.negotiate.009, .012-.014.
 
-- [ ] **15. Server base.** The three strategies and forwarded headers.
+- [ ] **15. Server base.** The three strategies, forwarded headers and the
+  forwarded-header valve. Includes a new public entry point in
+  `crates/frevo-config` that evaluates the existing `CloudPlatform` port
+  against the full environment after config data (its current deduction is
+  crate-private), with unit tests there; `frevo-server` calls it and has no
+  detection of its own.
   Covers: server.address.001-.009.
 
 - [ ] **16. CapabilityStatement generation.** Wiring registry, the
