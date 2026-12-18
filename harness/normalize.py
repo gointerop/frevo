@@ -98,6 +98,78 @@ RULES: dict[str, str] = {
         "similar transport headers. "
         "STOPS CHECKING: nothing of FHIR significance."
     ),
+
+    # ---- wire-level rules (transport: wire corpora; add-server-skeleton, server.oracle.001-.004).
+    # They act on WireNormalizer's form of an answer: status, the header list (stably sorted by
+    # name, so repeated headers keep their order), the body as text, the access-log lines.
+    "request_id_generated": (
+        "X-Request-ID: a value matching ^[A-Za-z0-9]{16}$ becomes <generated>; any other value "
+        "becomes <invalid-request-id:VALUE>, so a malformed id is still a diff. "
+        "STOPS CHECKING: which random id was generated. Not for cases that send a valid "
+        "X-Request-ID (server.header.002), whose echo is compared exactly."
+    ),
+    "date_header": (
+        "Date: an RFC 1123 GMT date becomes <date>; anything else stays a diff. "
+        "STOPS CHECKING: the instant of the answer. Presence and form are still checked."
+    ),
+    "framing_headers": (
+        "Drops Content-Length, Transfer-Encoding, Connection and Keep-Alive. "
+        "STOPS CHECKING: how the body is framed and whether the connection is kept. The body "
+        "itself is still compared byte for byte (after de-chunking)."
+    ),
+    "powered_by_dev0040": (
+        "X-Powered-By: a leading 'HAPI FHIR 8.12.0' or 'Frevo <version>' becomes <server> "
+        "(DEV-0040, identity strings). STOPS CHECKING: the product name and version only; the "
+        "rest of the value, ' REST Server (FHIR Server; FHIR 4.0.1/R4)', is compared."
+    ),
+    "spring_error_timestamp": (
+        "Spring Boot's error answer outside the FHIR base: the JSON member \"timestamp\" "
+        "(epoch milliseconds) becomes <timestamp>, and the Whitelabel page's date line "
+        "(java.util.Date.toString form) becomes <timestamp>; another form stays a diff. "
+        "STOPS CHECKING: the instant of the error."
+    ),
+    "header_name_case": (
+        "Header names are compared lower-cased. STOPS CHECKING: the spelling of header names, "
+        "which HTTP says is not significant (Tomcat writes X-Powered-By, hyper x-powered-by). "
+        "Values are not touched."
+    ),
+    "content_location_capability": (
+        "Content-Location of a CapabilityStatement answer: the trailing "
+        "/CapabilityStatement/<uuid> must name the body's own id, which becomes <id> "
+        "(server.header.006). The side's own base is always replaced by <base> in "
+        "Content-Location and Location. STOPS CHECKING: the random id, but not that header "
+        "and body agree on it."
+    ),
+    "headers_only": (
+        "The body is not compared; status and headers are. For a live-HAPI answer whose body "
+        "depends on which providers are wired (a CapabilityStatement, HAPI-0302): its body is "
+        "graded by a twin case of harness/corpus/server-probe.yaml (server.oracle.001). "
+        "STOPS CHECKING: the body entirely."
+    ),
+    "capability_id": (
+        "Every version-4 UUID in the body or in Content-Location becomes <uuid:N>, N counted "
+        "in first-seen order across all exchanges of the case; a UUID that is not lower-case "
+        "version 4 stays a diff. STOPS CHECKING: the random ids, but not which answers share "
+        "one (server.metadata.005, .015-.017)."
+    ),
+    "capability_date": (
+        "CapabilityStatement.date becomes <date> when it has the form of an instant "
+        "(seconds or milliseconds, Z or an offset). STOPS CHECKING: the generation or build "
+        "time (server.metadata.007); its form is checked."
+    ),
+    "identity_dev0040": (
+        "The identity strings of DEV-0040 in a CapabilityStatement: 'HAPI FHIR Server' and "
+        "'Frevo' (text.div, software.name), 'HAPI FHIR R4 Server' and 'Frevo R4 Server' "
+        "(implementation.description), the software.version '8.12.0' and Frevo's version, each "
+        "become <name>, <name> R4 Server, <version>. STOPS CHECKING: the product name and "
+        "version; their positions and the rest of the body are compared."
+    ),
+    "format_dev0039": (
+        "Applied to the HAPI side only: CapabilityStatement.format keeps only "
+        "application/fhir+json and json, re-written in the layout it had (DEV-0039: Frevo "
+        "lists the encodings it writes). STOPS CHECKING: HAPI's XML, Turtle and highlighter "
+        "entries; Frevo's list is compared whole."
+    ),
 }
 
 PLACEHOLDER_ID = "<id:{}>"
@@ -370,6 +442,169 @@ class Normalizer:
                 continue
             out[lk] = self._apply_tokens(v)
         return out
+
+
+# --------------------------------------------------------------------------
+# Wire-level normalisation (transport: wire corpora)
+# --------------------------------------------------------------------------
+# The same rules are implemented for the Rust side in
+# crates/frevo-server/tests/common/wire.rs; a change here is a change there.
+
+WIRE_RULES = {
+    "request_id_generated", "date_header", "framing_headers", "powered_by_dev0040",
+    "spring_error_timestamp", "header_name_case", "content_location_capability", "headers_only",
+    "base_url", "capability_id", "capability_date", "identity_dev0040", "format_dev0039",
+}
+FRAMING = {"content-length", "transfer-encoding", "connection", "keep-alive"}
+REQUEST_ID_RE = re.compile(r"^[A-Za-z0-9]{16}$")
+HTTP_DATE_RE = re.compile(r"^(Mon|Tue|Wed|Thu|Fri|Sat|Sun), \d\d (Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec) \d{4} \d\d:\d\d:\d\d GMT$")
+UUID4_RE = re.compile(r"[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}")
+UUID4_STRICT = re.compile(r"^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$")
+CAPABILITY_DATE_RE = re.compile(r'("date"\s*:\s*")(\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d(?:\.\d{3})?(?:Z|[+-]\d\d:\d\d))(")')
+SPRING_TS_JSON_RE = re.compile(r'("timestamp":)(\d{10,})')
+SPRING_TS_HTML_RE = re.compile(r"(Mon|Tue|Wed|Thu|Fri|Sat|Sun) (Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec) \d\d \d\d:\d\d:\d\d [A-Z]{2,5} \d{4}")
+POWERED_BY_RE = re.compile(r"^(HAPI FHIR 8\.12\.0|Frevo \S+)( REST Server .*)$")
+FORMAT_RE = re.compile(r'("format"\s*:\s*)\[([^\]]*)\]')
+ACCESS_LINE_RE = re.compile(
+    r"^(?P<ts>\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d\.\d{3}(?:Z|[+-]\d\d:\d\d))\s+(?P<level>[A-Z]+) (?P<pid>\d*) --- "
+    r"(?P<app>(?:\[[^\]]*\] )*)\[(?P<thread>[^\]]*)\] (?P<logger>.{40}) : (?P<msg>.*)$")
+
+
+def access_lines(lines: list[str], logger_name: str) -> list[str]:
+    """The access logger's lines among a side's standard output lines (server.oracle.004): the
+    lines whose logger field (logback's %-40.40logger{39}, trimmed) is the logger name. The
+    access logger names the cases use are short enough not to be abbreviated."""
+    return [l for l in lines
+            if (m := ACCESS_LINE_RE.match(l)) and m.group("logger").strip() == logger_name]
+
+
+def mask_access_line(line: str, masks: list[str]) -> str:
+    """Timestamp, process id and thread name masked; the case's own masks applied to the message
+    (the value of ${processingTimeMillis}, server.oracle.004)."""
+    m = ACCESS_LINE_RE.match(line)
+    if not m:
+        return line
+    msg = m.group("msg")
+    for rx in masks:
+        msg = re.sub(rx, "<masked>", msg)
+    pid = "<pid>" if m.group("pid") else ""
+    return f"<ts> {m.group('level'):>5} {pid} --- {m.group('app')}[<thread>] {m.group('logger')} : {msg}"
+
+
+class WireNormalizer:
+    """One side's answers to one case, in the form both sides are compared in.
+
+    `base` is the side's own FHIR base (replaced by <base> where the rules say); `side` is
+    "hapi" or "frevo" (format_dev0039 acts on the HAPI side only).
+    """
+
+    def __init__(self, rules: list[str], base: str, side: str):
+        unknown = [r for r in rules if r not in WIRE_RULES]
+        if unknown:
+            raise ValueError(f"unknown wire normalisation rule(s): {unknown}; known: {sorted(WIRE_RULES)}")
+        self.rules = set(rules)
+        self.base = base.rstrip("/")
+        self.side = side
+        self.uuids: dict[str, str] = {}
+
+    def _uuid(self, u: str) -> str:
+        if not UUID4_STRICT.match(u):
+            return f"<invalid-uuid:{u}>"
+        if u not in self.uuids:
+            self.uuids[u] = f"<uuid:{len(self.uuids)}>"
+        return self.uuids[u]
+
+    def exchange(self, status: int, headers: list[list[str]], body: bytes | None,
+                 access: list[str] | None, access_masks: list[str], compare_access_log: bool) -> dict:
+        text = None if body is None else body.decode("utf-8", "surrogateescape")
+        body_id = None
+        if text:
+            try:
+                doc = json.loads(text)
+                if isinstance(doc, dict) and doc.get("resourceType") == "CapabilityStatement":
+                    body_id = doc.get("id")
+            except ValueError:
+                pass
+        out_headers = []
+        for name, value in headers:
+            lname = name.lower()
+            if "framing_headers" in self.rules and lname in FRAMING:
+                continue
+            if lname == "x-request-id" and "request_id_generated" in self.rules:
+                value = "<generated>" if REQUEST_ID_RE.match(value) else f"<invalid-request-id:{value}>"
+            elif lname == "date" and "date_header" in self.rules:
+                value = "<date>" if HTTP_DATE_RE.match(value) else f"<invalid-date:{value}>"
+            elif lname == "x-powered-by" and "powered_by_dev0040" in self.rules:
+                m = POWERED_BY_RE.match(value)
+                if m:
+                    value = "<server>" + m.group(2)
+            elif lname in ("content-location", "location"):
+                if self.base and value.startswith(self.base):
+                    value = "<base>" + value[len(self.base):]
+                if lname == "content-location" and "content_location_capability" in self.rules \
+                        and body_id and value.endswith("/CapabilityStatement/" + body_id):
+                    value = value[: -len(body_id)] + "<id>"
+                if "capability_id" in self.rules:
+                    value = UUID4_RE.sub(lambda m: self._uuid(m.group(0)), value)
+            out_headers.append([lname if "header_name_case" in self.rules else name, value])
+        out_headers.sort(key=lambda h: h[0].lower())
+        if text is not None and "headers_only" not in self.rules:
+            if "spring_error_timestamp" in self.rules:
+                text = SPRING_TS_JSON_RE.sub(r"\1<timestamp>", text)
+                text = SPRING_TS_HTML_RE.sub("<timestamp>", text)
+            if "base_url" in self.rules and self.base:
+                text = text.replace(self.base, "<base>")
+            if "capability_id" in self.rules:
+                text = UUID4_RE.sub(lambda m: self._uuid(m.group(0)), text)
+            if "capability_date" in self.rules:
+                text = CAPABILITY_DATE_RE.sub(r"\1<date>\3", text, count=1)
+            if "identity_dev0040" in self.rules:
+                text = identity_dev0040(text)
+            if "format_dev0039" in self.rules and self.side == "hapi":
+                text = format_dev0039(text)
+        else:
+            text = None
+        out = {"status": status, "headers": out_headers, "body": text}
+        if compare_access_log:
+            out["access_log"] = [mask_access_line(l, access_masks) for l in (access or [])]
+        return out
+
+
+IDENTITY = [
+    ('"HAPI FHIR R4 Server"', '"<name> R4 Server"'),
+    ('>HAPI FHIR Server<', '><name><'),
+    ('"HAPI FHIR Server"', '"<name>"'),
+    ('"version":"8.12.0"', '"version":"<version>"'),
+    ('"version": "8.12.0"', '"version": "<version>"'),
+]
+FREVO_IDENTITY_RE = [
+    (re.compile(r'"Frevo R4 Server"'), '"<name> R4 Server"'),
+    (re.compile(r'>Frevo<'), '><name><'),
+    (re.compile(r'"Frevo"'), '"<name>"'),
+]
+
+
+def identity_dev0040(text: str) -> str:
+    for a, b in IDENTITY:
+        text = text.replace(a, b)
+    for rx, b in FREVO_IDENTITY_RE:
+        text = rx.sub(b, text)
+    # Frevo's version sits where HAPI's 8.12.0 sits: the software object's version member.
+    text = re.sub(r'("software"\s*:\s*\{\s*"name"\s*:\s*"<name>",\s*"version"\s*:\s*")[^"]*(")',
+                  r"\1<version>\2", text)
+    return text
+
+
+def format_dev0039(text: str) -> str:
+    def repl(m: re.Match) -> str:
+        inner = m.group(2)
+        items = re.findall(r'"([^"]*)"', inner)
+        keep = [i for i in items if i in ("application/fhir+json", "json")]
+        pretty = inner.startswith(" ")
+        if pretty:
+            return m.group(1) + "[ " + ", ".join(f'"{i}"' for i in keep) + " ]"
+        return m.group(1) + "[" + ",".join(f'"{i}"' for i in keep) + "]"
+    return FORMAT_RE.sub(repl, text, count=1)
 
 
 def describe_rules() -> str:

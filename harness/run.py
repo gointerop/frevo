@@ -130,6 +130,13 @@ def load_corpus(patterns: list[str]) -> list[Case]:
 
     for f in files:
         doc = yaml.safe_load(Path(f).read_text(encoding="utf-8")) or {}
+        if doc.get("transport") == "wire":
+            # Wire-level corpora (server-skeleton.yaml, server-probe.yaml) need the raw-socket
+            # client, the access log and the probe image: harness/server-probe/run.py records
+            # them and crates/frevo-server/tests/ grades Frevo against the record.
+            print(f"note: {f} is a wire corpus; skipped here (harness/server-probe/README.md)",
+                  file=sys.stderr)
+            continue
         suite = doc.get("suite") or Path(f).stem
         for raw in doc.get("cases") or []:
             cid = raw.get("id")
