@@ -1,9 +1,9 @@
 # 8. Two support crates for the HTTP server: flate2 and getrandom
 
-- **Status:** proposed by `add-server-skeleton`; awaiting the owner. The file
-  stays inside the change directory, because the proposer writes nothing
-  outside it, until the owner moves it to
-  `docs/adr/0008-http-support-crates.md`.
+- **Status:** accepted by the owner on 2026-12-18, relayed by the
+  coordinator. Constitution section 5 requires an ADR and the owner's approval
+  for any new runtime dependency; both exist. The dependencies are added by
+  `add-server-skeleton`.
 - **Date:** 2026-12-18
 - **Context phase:** Phase 1, `add-server-skeleton`
 

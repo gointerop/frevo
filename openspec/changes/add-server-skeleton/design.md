@@ -341,7 +341,7 @@ lines keep request-completion order.
 
 ## 12. Dependencies
 
-Two crates, proposed in [`adr-0008-http-support-crates.md`](adr-0008-http-support-crates.md):
+Two crates, proposed in [`docs/adr/0008-http-support-crates.md`](../../../docs/adr/0008-http-support-crates.md):
 
 - `flate2` with the pure-Rust `miniz_oxide` backend (`default-features =
   false, features = ["rust_backend"]`): gzip responses

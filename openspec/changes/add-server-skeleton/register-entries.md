@@ -1,5 +1,7 @@
 # Register entries — `add-server-skeleton`
 
+> **Owner decision 2026-12-18: every entry below is approved and has been applied to `docs/deviations.md`, `docs/tech-debt.md`, `docs/adr/0008-http-support-crates.md` and `tasks/graph.yaml`. The files in `docs/` are authoritative; this text is kept as the record of the proposal. Outstanding: the `config` delta that retires `DEV-0031` item (3).**
+
 Text for the coordinator, following the entry formats of `docs/deviations.md`
 and `docs/tech-debt.md`. The proposer writes nothing outside this directory.
 **Every entry is proposed and awaits the owner** (a new deviation is a

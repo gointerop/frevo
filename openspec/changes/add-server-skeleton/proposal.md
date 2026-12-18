@@ -147,7 +147,7 @@ the gates are the differential ones. There is no HL7 suite pass rate to meet.
    .008-a). Without them those cases are not recordable.
 6. **ADR 0008** (two crates: `flate2` with its pure-Rust backend for gzip, and
    `getrandom` for request ids and CapabilityStatement ids) is proposed in
-   [`adr-0008-http-support-crates.md`](adr-0008-http-support-crates.md) for
+   [`docs/adr/0008-http-support-crates.md`](../../../docs/adr/0008-http-support-crates.md) for
    the owner.
 
 ## Out of scope
