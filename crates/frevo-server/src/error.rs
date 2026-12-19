@@ -109,12 +109,19 @@ impl FhirError {
         }
     }
 
-    /// The internal error of a panic (server.error.003, .007): a `&str` or `String` payload is
-    /// the cause's message, written unchanged as the diagnostics; any other payload is a cause
-    /// with no message.
+    /// The error of a panic. A parser error (`frevo-model`'s decoder [`Diagnostic`], HAPI's
+    /// `DataFormatException`) is the `InvalidRequestException` that
+    /// `ExceptionHandlingInterceptor.preProcessOutgoingException` converts it to, its message
+    /// the diagnostics (server.error.008). Otherwise the internal error (server.error.003,
+    /// .007): a `&str` or `String` payload is the cause's message, written unchanged as the
+    /// diagnostics; any other payload is a cause with no message.
+    ///
+    /// [`Diagnostic`]: frevo_model::Diagnostic
     #[must_use]
     pub fn from_panic(payload: &(dyn Any + Send)) -> Self {
-        if let Some(s) = payload.downcast_ref::<&'static str>() {
+        if let Some(d) = payload.downcast_ref::<frevo_model::Diagnostic>() {
+            Self::invalid_request(d.to_string())
+        } else if let Some(s) = payload.downcast_ref::<&'static str>() {
             Self::internal((*s).to_owned())
         } else if let Some(s) = payload.downcast_ref::<String>() {
             Self::internal(s.clone())
