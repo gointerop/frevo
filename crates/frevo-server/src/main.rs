@@ -22,12 +22,12 @@ use frevo_server::start::{self, Shutdown};
 use std::sync::Arc;
 
 use axum::Router;
-use axum::body::{Body, Bytes};
 use axum::extract::Request;
-use axum::http::HeaderValue;
-use axum::http::header::CONTENT_TYPE;
+use axum::http::StatusCode;
+#[cfg(test)]
 use axum::response::Response;
 use frevo_server::pipeline::{Handler, Pipeline, RequestContext};
+use frevo_server::respond::{self, Encoded};
 use serde_json::{Value, json};
 
 /// Software version reported in the CapabilityStatement.
@@ -52,17 +52,18 @@ fn capability_statement() -> Value {
     })
 }
 
-/// The bootstrap conformance handler, its bytes encoded once (task 16 replaces it with the
-/// generated CapabilityStatement).
+/// The bootstrap conformance handler, its forms encoded once (task 16 replaces it with the
+/// generated CapabilityStatement, task 17 with its cache): written as the request negotiated
+/// it, compact or pretty, gzip when accepted (server.negotiate.009, .012-.014).
 fn metadata_handler() -> Handler {
-    let body = Bytes::from(serde_json::to_vec(&capability_statement()).unwrap_or_default());
-    Arc::new(move |_: &RequestContext, _: &Request| {
-        let mut response = Response::new(Body::from(body.clone()));
-        response.headers_mut().insert(
-            CONTENT_TYPE,
-            HeaderValue::from_static("application/fhir+json; charset=utf-8"),
-        );
-        response
+    let encoded = Encoded::new(serde_json::to_vec(&capability_statement()).unwrap_or_default());
+    Arc::new(move |context: &RequestContext, _: &Request| {
+        respond::write_encoded(
+            StatusCode::OK,
+            &encoded,
+            &context.negotiated,
+            context.respond_gzip,
+        )
     })
 }
 

@@ -34,18 +34,19 @@
 //!
 //! - **Negotiation** (server.negotiate.017): the OperationOutcome's content type and pretty
 //!   mode are the request's ([`FhirError::respond_as`], [`crate::negotiate`]); an encoding
-//!   other than JSON is answered in JSON (`DEV-0039`). Task 14 makes these layouts a case of
-//!   the general response writer.
+//!   other than JSON is answered in JSON (`DEV-0039`). The answer is written by the general
+//!   response writer ([`crate::respond::write`]), never compressed.
 
 use std::any::Any;
 
-use axum::body::Body;
+use axum::http::StatusCode;
+#[cfg(test)]
 use axum::http::header::CONTENT_TYPE;
-use axum::http::{HeaderValue, StatusCode};
 use axum::response::Response;
 
 pub use crate::negotiate::FHIR_JSON_UTF8;
 use crate::negotiate::Negotiated;
+use crate::respond;
 
 /// A `BaseServerResponseException` as the FHIR server answers it.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -181,20 +182,11 @@ impl FhirError {
         out
     }
 
-    /// The OperationOutcome in HAPI's pretty JSON layout (Jackson's, server.negotiate.012).
+    /// The OperationOutcome in HAPI's pretty JSON layout (Jackson's, server.negotiate.012):
+    /// the compact layout re-indented ([`respond::pretty`]).
     #[must_use]
     pub fn operation_outcome(&self) -> String {
-        let mut out = String::with_capacity(160 + self.diagnostics.as_ref().map_or(0, String::len));
-        out.push_str("{\n  \"resourceType\": \"OperationOutcome\",\n  \"issue\": [ {\n    \"severity\": \"error\",\n    \"code\": \"");
-        out.push_str(self.code);
-        out.push('"');
-        if let Some(d) = &self.diagnostics {
-            out.push_str(",\n    \"diagnostics\": \"");
-            push_json_escaped(&mut out, d);
-            out.push('"');
-        }
-        out.push_str("\n  } ]\n}");
-        out
+        respond::pretty_string(&self.operation_outcome_compact())
     }
 
     /// The answer with the class defaults' negotiation (JSON, pretty,
@@ -210,18 +202,13 @@ impl FhirError {
     /// adds `X-Powered-By` and `X-Request-ID`; a `HEAD` answer's body is not sent.
     #[must_use]
     pub fn respond_as(&self, negotiated: &Negotiated) -> Response {
-        let body = if negotiated.pretty {
-            self.operation_outcome()
-        } else {
-            self.operation_outcome_compact()
-        };
-        let mut response = Response::new(Body::from(body));
-        *response.status_mut() = self.status;
-        response.headers_mut().insert(
-            CONTENT_TYPE,
-            HeaderValue::from_static(negotiated.content_type()),
-        );
-        response
+        // never compressed (server.negotiate.014, server.error.004)
+        respond::write(
+            self.status,
+            self.operation_outcome_compact(),
+            negotiated,
+            false,
+        )
     }
 }
 
