@@ -149,3 +149,20 @@ oracle-findings.md). O-11: record counts 1026/584/138.
 5. DataFormatException -> InvalidRequestException 400: no scenario.
 6. server.error.001: `getAdditionalMessages()` extra issues not described.
 7. error_003 params.009-b: hyper rejects raw `<` (task 7 item 3, owner).
+
+## Task 13 (39a7586)
+
+1. Strict content-type tables for `Binary` (Accept and Content-Type strict,
+   `_format` lenient) are not in the spec; from source, unrecorded.
+2. A stage-2 failure (bad escape, duplicate key) is negotiated with an empty
+   parameter map: `_format`/`_pretty` ignored, headers only. Unrecorded.
+3. `Float.parseFloat` forms beyond the spec (`f`/`d` suffix, hex floats,
+   `Infinity`) unrecorded; hex rounding may differ beyond 14 digits.
+4. Null `default_encoding`/`default_pretty_print`: HAPI fails at start-up
+   (`Validate.notNull`, NPE); Frevo keeps class defaults (belongs to
+   server.start.*).
+5. Bootstrap `/metadata` handler not negotiated yet (tasks 14, 16).
+6. A space before media-type qualifiers is allowed (`application/json q=0.5`);
+   covered by server.negotiate.004 only implicitly.
+7. Measured (temporary, not committed): negotiation median 14 ns with
+   `_format`, ~170 ns parsing Accept, 0 allocations / 1000 runs.
