@@ -107,8 +107,11 @@ one-connection-per-request Python client tops out near 2,000 requests per
 second: the `frevo` binary runs in its own process with the packaged
 configuration (access lines to `/dev/null`), and the bench is the client, one
 keep-alive connection per unit of concurrency, one thread each. Each workload
-runs five times against the same server, warm-up repeated before each run;
-the recorded figures are the medians of the runs', each run's beside them. It
+runs eleven times against the same server, warm-up repeated before each run;
+the recorded figures are the medians of the runs', each run's beside them
+(one run's p99 is its 50th-slowest request and moves by tens of percent, and
+the first run after the start is several times slower, so five runs were not
+stable enough for the 10% regression policy). It
 writes `../results-frevo.json` (`--out ../baseline-frevo.json` for the
 baseline) in the form `run.py --json` writes, plus the server's first-answer
 time and resident set (`server.perf.005`).

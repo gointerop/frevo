@@ -49,8 +49,13 @@ use std::time::{Duration, Instant};
 use serde_json::{Value, json};
 use yaml_rust2::{Yaml, YamlLoader};
 
-/// Measured runs per workload, as `bench/micro` records five per row (`model.perf.006`).
-const RUNS: usize = record::RUNS;
+/// Measured runs per workload. One run of 5,000 requests takes about 25 ms here, and its p99
+/// is its 50th-slowest request, so one run's p99 moves by tens of percent between runs and
+/// the first run after the server starts is several times slower than the rest (see
+/// `openspec/changes/add-server-skeleton/implementation-notes.md`, task 21). The median of
+/// eleven is stable within a few percent across recordings, which the 10% regression policy
+/// (server.perf.006) needs; five, as `bench/micro` takes, was not.
+const RUNS: usize = 11;
 
 /// The workloads this bench measures by default: the ones that need no dataset.
 const DEFAULT_WORKLOADS: [&str; 2] = ["metadata", "unknown-type"];
@@ -553,6 +558,7 @@ fn main() {
     let repo = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../..");
     let mut out = repo.join("bench/results-frevo.json");
     let mut write = true;
+    let mut warmup: Option<usize> = None;
     let mut only: Vec<String> = DEFAULT_WORKLOADS.iter().map(|s| s.to_string()).collect();
     let mut args = std::env::args().skip(1);
     while let Some(arg) = args.next() {
@@ -560,6 +566,15 @@ fn main() {
             "--bench" => {}
             "--out" => out = repo.join(args.next().expect("--out takes a path")),
             "--no-write" => write = false,
+            // diagnosis only: another warm-up than the workload's, never recorded
+            "--warmup" => {
+                warmup = Some(
+                    args.next()
+                        .and_then(|n| n.parse().ok())
+                        .expect("--warmup takes a count"),
+                );
+                write = false;
+            }
             "--only" => {
                 only = args
                     .next()
@@ -576,7 +591,12 @@ fn main() {
             "run the HTTP workloads in release: cargo bench -p frevo-server --bench server_http"
         );
     }
-    let wls = workloads(&repo.join("bench/workloads.yaml"), &only);
+    let mut wls = workloads(&repo.join("bench/workloads.yaml"), &only);
+    if let Some(n) = warmup {
+        for w in &mut wls {
+            w.warmup = n;
+        }
+    }
 
     let server = start_server();
     let pid = server.child.id();
