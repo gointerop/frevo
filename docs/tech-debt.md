@@ -953,3 +953,87 @@ them is the whole reason that decision is safe to make.
 - **Size:** small.
 - **Status:** open
 - **Reviewed:** 2026-12-18, owner: approved with the `add-server-skeleton` proposal.
+
+### DEBT-0039 — the `metadata` p99 is unstable right after start
+
+- **Area:** server
+- **Origin:** `add-server-skeleton` (server.perf.001), task 21
+- **Owed:** find the cause of the p99 of 1.5-2.0 ms seen on the first
+  `metadata` run after a start and on about one later run in ten (budget
+  2 ms), and remove it.
+- **Why deferred:** unexplained and not reproducible on demand; the median
+  run is 0.146 ms against the budget.
+- **Cost if unpaid:** a one-shot CI measurement of server.perf.001 can fail
+  by noise.
+- **Trigger:** a CI failure of server.perf.001, or `add-observability`.
+- **Size:** small.
+- **Status:** open
+- **Reviewed:** 2026-12-19, owner: approved.
+
+### DEBT-0040 — three start-up orders are derived, not recorded
+
+- **Area:** server
+- **Origin:** `add-server-skeleton` (server.start.020, .011), task 31
+- **Owed:** record the pairs and follow them: a phase 4 bean-binding
+  failure (`hapi.fhir.cr.*`) with a `restfulServer` wiring failure
+  (`custom_interceptor_classes: a.B`); `server.ssl.protocol: TLS` alone
+  with a wiring failure; a strict `scheduling_disabled` read with a
+  phase 4 bean-binding failure.
+- **Why deferred:** no configuration sets two such failures at once in
+  practice; the source suggests the opposite of the spec for the first
+  (the wiring failures are wrapped in `onRefresh`'s
+  `Unable to start web server`), so the record may reorder it.
+- **Cost if unpaid:** with two failures at once Frevo may report the other
+  one first; it still fails to start.
+- **Trigger:** a differential case that holds such a pair, or an operator
+  report.
+- **Size:** small.
+- **Status:** open
+- **Reviewed:** 2026-12-19, owner: approved.
+
+### DEBT-0041 — the tester-off form decoding assumes UTF-8 and ASCII hex digits
+
+- **Area:** server
+- **Origin:** `add-server-skeleton` (server.params.005), task 31
+- **Owed:** record a `PUT` form body with `Content-Type:
+  application/x-www-form-urlencoded;charset=ISO-8859-1` and one whose
+  escape uses non-ASCII digits, with gate `tester` off, and follow them.
+- **Why deferred:** peripheral to the recorded decoding (`005-m` to `-p`).
+- **Cost if unpaid:** such a body may print other names or values than
+  HAPI's, or fail where HAPI does not.
+- **Trigger:** an operator report, or a change that reads form bodies.
+- **Size:** small.
+- **Status:** open
+- **Reviewed:** 2026-12-19, owner: approved.
+
+### DEBT-0042 — the tester-off error-document form is applied beyond its records
+
+- **Area:** server
+- **Origin:** `add-server-skeleton` (server.params.005, server.listen.003),
+  task 31
+- **Owed:** record the other Spring Boot error documents with gate `tester`
+  off (the `501` of a lower-case method, the Whitelabel page, the `500`s
+  of server.log.002-k and .004-c) and follow them.
+- **Why deferred:** the ISO-8601 timestamp and the three `Vary` headers are
+  recorded for the `404` and the form `500` only; the implementation
+  extends them to every document in that mode.
+- **Cost if unpaid:** a timestamp format or `Vary` headers that differ from
+  HAPI's on those answers.
+- **Trigger:** a differential case with gate `tester` off on one of them.
+- **Size:** small.
+- **Status:** open
+- **Reviewed:** 2026-12-19, owner: approved.
+
+### DEBT-0043 — an invalid `Host` is recognised by its characters only
+
+- **Area:** server
+- **Origin:** `add-server-skeleton` (server.address.003), task 31
+- **Owed:** record the owed case `server.address.003-i` (`Host: a..b`) and
+  follow Tomcat's `Host` grammar beyond the character set.
+- **Why deferred:** peripheral; `Host: a_b` is recorded and matched.
+- **Cost if unpaid:** a `Host` Tomcat refuses may get a FHIR answer from
+  Frevo instead of the `400` page.
+- **Trigger:** the record of `server.address.003-i`, or an operator report.
+- **Size:** small.
+- **Status:** open
+- **Reviewed:** 2026-12-19, owner: approved.
