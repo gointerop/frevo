@@ -218,9 +218,10 @@ corpora and the access-log comparison are test infrastructure.
    packaged `relaxed-query-chars: "|"` (design.md section 3).
 2. **Java's iteration order leaks.** The parameter list in HAPI-0303 and the
    access log follow `HashMap<String, …>` iteration order; Frevo reproduces
-   Java's `String.hashCode` bucketing (server.params.004). A mistake there
-   shows up only with three or more parameters, so the corpus carries such
-   cases.
+   Java's `String.hashCode` bucketing, and the in-bucket order and table
+   size of each way HAPI builds the map on Java 21 (server.params.004). A
+   mistake there shows up only with three or more parameters or with names
+   sharing a bucket, so the corpus carries such cases.
 3. **The CapabilityStatement is cached per HAPI's rules**, including the base
    URL of whichever request generated it (`DEBT-0033`, proposed). Matching it
    is a hazard behind a proxy, reproduced as HAPI behaves.

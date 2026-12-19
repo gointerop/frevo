@@ -250,22 +250,37 @@ The tokenizer and the selection order are ported line by line from
 type list in HAPI-0302 lists resource *providers* only, which is why it is
 `[]` while `OperationDefinition` has a binding (server.route.008, .010).
 
-Parameters (server.params.*) are held in insertion order together with each
-name's Java `String.hashCode`; iteration in Java `HashMap` order is a sort
-by `(bucket index for the final table size, insertion order)`, where the
-final table size follows `HashMap`'s resize rule. Treeified buckets (eight
-or more colliding names) are out of reach of any realistic request and are
-unit-tested against the probe's JVM-generated table up to 64 names. Which
-parser builds the map follows `handleRequest` exactly: HAPI's (`UrlUtil`)
-only for a `GET` or `POST` with a non-blank query (plus the form body of
-such a `POST`); else the query alone when `Content-Encoding` is set; else a
-copy of the container's map, whose observable behaviour (Tomcat's decoding,
-Spring's `FormContentFilter` for `PUT`/`PATCH`/`DELETE`) is ported from the
-record (server.params.001, .005-.007). The bucket order needs the table
-size of the construction path: one-by-one insertion for HAPI's parser and
-for the sanitised rebuild (`Collectors.toMap`, server.params.009), the
-copy constructor's `tableSizeFor(n / 0.75 + 1)` for the container's map
-(server.params.004). The id and version tokens are decoded a second time,
+Parameters (server.params.*) are held in order of first arrival together
+with each name's Java `String.hashCode`; iteration in Java 21 `HashMap`
+order is a sort by bucket index for the final table size, with a tie-break
+inside a bucket that depends on how HAPI built the map (server.params.004):
+
+| Construction path | Table size | Order inside a bucket |
+|---|---|---|
+| HAPI's parser, `GET`/`POST` with a non-blank query (`UrlUtil.parseQueryString(s)`: `computeIfAbsent`, then `toQueryStringMap`'s `put` copy) | grown by insertion from 16 | reverse first arrival |
+| sanitised rebuild (`Collectors.toMap`, server.params.009) | grown by insertion from 16 | iteration order of the map rebuilt |
+| container's map (`new HashMap<>(getParameterMap())`, server.params.005) | `tableSizeFor(ceil(n / 0.75))` at once (Java 21 `putMapEntries`) | first arrival |
+
+Treeified buckets (eight or more colliding names, or the resize that
+replaces treeification below 64 slots) are out of reach of any realistic
+request and are not graded; the rest is unit-tested against the probe's
+JVM-generated table up to 64 names, whose `GET`/`POST` column must be built
+HAPI's way (`computeIfAbsent` then the `put` copy), not by plain `put`.
+Which parser builds the map follows `handleRequest` exactly: HAPI's
+(`UrlUtil`) only for a `GET` or `POST` with a non-blank query (plus the
+body of such a `POST` whose `Content-Type` starts with
+`application/x-www-form-urlencoded`, decoded by `StringUtil.toUtf8String`,
+which drops a leading UTF-8 byte-order mark; one leading `?` of the query
+and of the body is dropped; no size or count limit); else the query alone
+when `Content-Encoding` is set; else a copy of the container's map, whose
+observable behaviour is ported from the record (server.params.001,
+.005-.007): Tomcat's decoding of the query, a form body parsed for `POST`
+only (record `server.params.005-b`: a `PUT` form body adds nothing, so
+Spring's `FormContentFilter` contributes nothing observable here), no
+multipart parsing (the servlet registration sets no multipart
+configuration), and Tomcat's 2 MB / 10000-parameter defaults
+(`DEV-0047`), whose exact effect is owed to the record.
+The id and version tokens are decoded a second time,
 as HAPI does (server.route.017).
 
 ## 7. Negotiation and response writing
@@ -372,7 +387,10 @@ only shared mutable state of the pipeline (server.pipeline.004).
   server.route.016). Its
   self-test (server.oracle.003) runs in CI. The probe also prints, once, the
   JVM's `HashMap` order for the name sets of the params unit tests
-  (server.params.004).
+  (server.params.004), one column per construction path of section 6: the
+  `GET`/`POST` column built as `UrlUtil` builds it (`computeIfAbsent`, then
+  the `put` copy), the one-by-one `put` column (server.params.009) and the
+  `copy` column (the container's map).
 - **config-roundtrip**: new cases of tasks.md task 2; the runner gains an
   optional `requests:` list issued after a case starts, whose answers are
   recorded beside the start-up lines; a `hold_port` setting

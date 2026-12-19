@@ -137,9 +137,26 @@ open questions. Tasks that depend on one say so; the rest can proceed.
   Depends on decision 2. Covers: server.header.001-.005,
   server.pipeline.002-.004.
 
-- [ ] **10. Parameters.** `GET`/`POST` parsing and decoding, form bodies,
-  `Content-Encoding`, the other methods, Java `HashMap` order, `_elements`.
+- [ ] **10. Parameters.** `GET`/`POST` parsing and decoding, form bodies
+  (`POST` only; the byte-order mark and the leading `?` of HAPI's parser),
+  `Content-Encoding`, the other methods, Java 21 `HashMap` order per
+  construction path (design.md section 6: reverse arrival in a bucket for
+  `GET`/`POST`, `ceil(n / 0.75)` sizing for the container's copy),
+  `_elements`. Graded against the probe table's HAPI-built `GET`/`POST`
+  column, which the oracle-builder re-records first (task 10a).
   Covers: server.params.001-.009.
+
+- [ ] **10a. Re-record the parameter order oracle (oracle-builder, before
+  task 10's box).** Add to `HashMapOrder` a column built as
+  `UrlUtil.parseQueryString` builds it (`computeIfAbsent` into a
+  `HashMap`, then `put` of each entry into a second `HashMap` in the first
+  one's iteration order), re-record `hashmap-order.json` with the pinned
+  image's JVM, and grade `GET`/`POST` against it, `DELETE` and the other
+  container-map methods against `copy`, server.params.009 against
+  `insert`. Add and record the owed cases `server.params.005-e` to `-i`
+  and `server.params.006-f` to `-i`; any record that contradicts the spec
+  goes back to the proposer.
+  Covers: server.params.004, .005, .006.
 
 - [ ] **11. Routing.** Tokenizer, sanitisation, path errors, root,
   `/metadata` verbs, unknown types, unknown methods, `OPTIONS`, `HEAD`,
