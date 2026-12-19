@@ -302,8 +302,8 @@ cases:
   - {id: server.params.006-i, scenarios: [server.params.006], request: {method: POST, path: "/_history?a=1", headers: [[Content-Type, "multipart/form-data; boundary=frevoBoundary"]], body: "--frevoBoundary\r\nContent-Disposition: form-data; name=\"b\"\r\n\r\n2\r\n--frevoBoundary--\r\n"}, compare_access_log: true, normalize: *fhir}
   - {id: server.params.007-a, scenarios: [server.params.007], request: {method: DELETE, path: "/$foo/1?a=1", headers: [[Content-Encoding, gzip]]}, normalize: *fhir}
   - {id: server.params.007-b, scenarios: [server.params.007], request: {method: POST, path: /_history, headers: [[Content-Type, application/x-www-form-urlencoded], [Content-Encoding, br]], body: "b=2&a=3"}, normalize: *fhir}
-  - {id: server.params.009-a, scenarios: [server.params.009], request: {raw_target: "/fhir/OperationDefinition?a<b=1&c=2"}, compare_access_log: true, normalize: *fhir}
-  - {id: server.params.009-b, scenarios: [server.params.009, server.error.003], request: {raw_target: "/fhir/OperationDefinition?a<=1&a%26lt;=2"}, normalize: *fhir}
+  - {id: server.params.009-a, scenarios: [server.listen.006], request: {raw_target: "/fhir/OperationDefinition?a<b=1&c=2"}, compare_access_log: true, normalize: *fhir}
+  - {id: server.params.009-b, scenarios: [server.listen.006], request: {raw_target: "/fhir/OperationDefinition?a<=1&a%26lt;=2"}, normalize: *fhir}
   - {id: server.params.009-c, scenarios: [server.params.009], request: {path: "/$foo?a%0Ab=1&a%22c=2&d=3"}, normalize: *fhir}
 
   # ======================================================================= the server base
@@ -331,3 +331,41 @@ cases:
   - {id: server.address.005-a, scenarios: [server.address.005], server_args: ["--hapi.fhir.server_address=http://fixed.example/fhir", "--hapi.fhir.use_apache_address_strategy=true"], request: {path: "/metadata?_pretty=false", headers: [[Cache-Control, no-cache], [X-Forwarded-Host, ext.example]]}, normalize: *capbase}
   - {id: server.address.006-a, scenarios: [server.address.006, server.error.003, server.pipeline.002], server_args: ["--hapi.fhir.use_apache_address_strategy=true"], request: {path: /metadata, headers: [[X-Forwarded-Port, abc]]}, compare_access_log: true, normalize: *fhir}
   - {id: server.address.006-b, scenarios: [server.address.006], server_args: ["--hapi.fhir.use_apache_address_strategy=true"], request: {path: /Foo, headers: [[Forwarded, "host=ext.example:abc"]]}, normalize: *fhir}
+
+  # ======================================================================= owed cases of the spec correction
+  # add-server-skeleton task 30 (register-entries.md section 5, item 9): each records on the HAPI
+  # side a statement the server delta marks UNVERIFIED; the record decides.
+  - {id: server.route.001-h, scenarios: [server.route.001], request: {path: "//"}, normalize: *fhir}
+  - {id: server.route.010-g, scenarios: [server.route.010], request: {path: /OperationDefinition/%20}, normalize: *fhir}
+  # lower-case method names: Spring Boot's JSON error document (recorded 501), its timestamp masked
+  - {id: server.route.013-f, scenarios: [server.route.013], request: {method: trace, path: /metadata}, compare_access_log: true, normalize: [date_header, framing_headers, header_name_case, spring_error_timestamp]}
+  - id: server.route.013-g
+    scenarios: [server.route.013]
+    requests:
+      - {method: get, path: /metadata}
+      - {method: head, path: /metadata}
+    compare_access_log: true
+    normalize: [date_header, framing_headers, header_name_case, spring_error_timestamp]
+  - {id: server.route.018-c, scenarios: [server.route.018], request: {raw_target: "/f%68ir/metadata"}, normalize: *fhir}
+  - {id: server.route.019-a, scenarios: [server.route.019], request: {path: "/OperationDefinition/x?_count=1"}, compare_access_log: true, normalize: *fhir}
+  - {id: server.route.019-b, scenarios: [server.route.019], request: {path: "/OperationDefinition/x?_COUNT=1&_sort=x"}, compare_access_log: true, normalize: *fhir}
+  # the message names the two merged String[] values by their JVM identity hashes
+  # (spec: "attempted merging values …"), masked by java_identity_hash
+  - {id: server.params.009-d, scenarios: [server.params.009], request: {path: "/OperationDefinition?a%3C=1&a%26lt;=2"}, compare_access_log: true, normalize: [request_id_generated, date_header, framing_headers, powered_by_dev0040, header_name_case, java_identity_hash]}
+  # a gzip body cut after 14 bytes (the header and the start of the deflate stream)
+  - {id: server.params.006-j, scenarios: [server.params.006], request: {method: POST, path: "/_history?a=1", headers: [[Content-Type, application/x-www-form-urlencoded], [Content-Encoding, gzip]], body_b64: "H4sIAAAAAAACCkuyNVI="}, compare_access_log: true, normalize: *fhir}
+  # two gzip members, "b=2" and "c=4"
+  - {id: server.params.006-k, scenarios: [server.params.006], request: {method: POST, path: "/_history?a=1", headers: [[Content-Type, application/x-www-form-urlencoded], [Content-Encoding, gzip]], body_b64: "H4sIAAAAAAACCkuyNQIAYt8tFgMAAAAfiwgAAAAAAAIKS7Y1AQBgEIz+AwAAAA=="}, compare_access_log: true, normalize: *fhir}
+  # the body "b=<0xFF>&a=3", the byte not percent-encoded
+  - {id: server.params.006-l, scenarios: [server.params.006], request: {method: POST, path: "/_history?a=1", headers: [[Content-Type, application/x-www-form-urlencoded]], body_b64: "Yj3/JmE9Mw=="}, compare_access_log: true, normalize: *fhir}
+  - {id: server.negotiate.013-b, scenarios: [server.negotiate.013], request: {path: "/OperationDefinition/a%2501?_pretty=false"}, normalize: *fhir}
+  - {id: server.negotiate.018-a, scenarios: [server.negotiate.018], request: {path: /Binary, headers: [[Accept, application/xml]]}, compare_access_log: true, normalize: *fhir}
+  - {id: server.negotiate.018-b, scenarios: [server.negotiate.018], request: {path: /Binary, headers: [[Content-Type, text/json]]}, compare_access_log: true, normalize: *fhir}
+  # _format keeps the lenient table: HAPI answers XML, which Frevo answers as JSON (DEV-0039), as
+  # HAPI answers 018-a (JSON; the same error line)
+  - {id: server.negotiate.018-c, scenarios: [server.negotiate.018], deviation: DEV-0039, expect_as: server.negotiate.018-a, request: {path: "/Binary?_format=application/xml"}, compare_access_log: true, normalize: *fhir}
+  # no Host header: HAPI's base is built from the connector's port (8080), so Frevo is graded
+  # listening on 8080 too (`listen_8080`, crates/frevo-server/tests/common/mod.rs)
+  - {id: server.address.001-i, scenarios: [server.address.001], listen_8080: true, request: {path: "/metadata?_pretty=false", version: HTTP/1.0, no_host: true, headers: [[Cache-Control, no-cache]]}, reset_cache: true, normalize: *capbase}
+  - {id: server.address.003-h, scenarios: [server.address.003], server_args: ["--hapi.fhir.use_apache_address_strategy=true"], request: {path: "/metadata?_pretty=false", headers: [[Host, a_b], [Cache-Control, no-cache]]}, reset_cache: true, normalize: *capbase}
+  - {id: server.address.006-c, scenarios: [server.address.006], server_args: ["--hapi.fhir.use_apache_address_strategy=true"], request: {path: /Foo, headers: [[Forwarded, "host=ext.example:abc"], [Content-Type, text/plain]]}, normalize: *fhir}

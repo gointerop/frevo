@@ -444,3 +444,52 @@ cases:
     request: {path: /metadata, headers: [[User-Agent, "${requestHeader.user-agent}"]]}
     compare_access_log: true
     normalize: *cap
+
+  # ======================================================================= owed cases of the spec correction
+  # add-server-skeleton task 30 (register-entries.md section 5, item 9): each records on the HAPI
+  # side a statement the server delta marks UNVERIFIED; the record decides.
+  - id: server.listen.003-e
+    scenarios: [server.listen.003]
+    root_path: true
+    request: {path: /nope, headers: [[Accept, "text/html;q=0.5, application/json"]]}
+    normalize: *spring
+  - id: server.listen.011-b
+    scenarios: [server.listen.011]
+    request: {raw_target: "http://localhost:8080/fhir/metadata", headers: [[Host, "other.example:8080"]]}
+    normalize: *cap
+  - id: server.listen.011-c
+    scenarios: [server.listen.011]
+    request: {method: OPTIONS, raw_target: "*"}
+    compare_access_log: true
+    normalize: *tomcat
+  - id: server.route.013-h
+    scenarios: [server.route.013]
+    root_path: true
+    request: {method: TRACE, path: /nope}
+    compare_access_log: true
+    normalize: *tomcat
+  # a space ends the media type: with q=0.5 read, the two tie and the default (JSON) wins;
+  # unread, XML has q=1
+  - {id: server.negotiate.004-h, scenarios: [server.negotiate.004], request: {path: /Foo/$a/$b, headers: [[Accept, "application/fhir+xml q=0.5, application/fhir+json;q=0.5"]]}, compare_access_log: true, normalize: *fhir}
+  # q as Java's Float.parseFloat reads it (a suffix, a hexadecimal float, Infinity): read, JSON
+  # wins each; unreadable (q stays 1.0), XML wins the first two
+  - id: server.negotiate.004-i
+    scenarios: [server.negotiate.004]
+    requests:
+      - {path: /Foo/$a/$b, headers: [[Accept, "application/fhir+xml;q=0.5f, application/fhir+json;q=0.6"]]}
+      - {path: /Foo/$a/$b, headers: [[Accept, "application/fhir+xml;q=0x1p-1, application/fhir+json;q=0.6"]]}
+      - {path: /Foo/$a/$b, headers: [[Accept, "application/fhir+json;q=Infinity, application/fhir+xml;q=0.9"]]}
+    compare_access_log: true
+    normalize: *fhir
+  - {id: server.negotiate.017-c, scenarios: [server.negotiate.017], request: {path: "/metadata?a=%zz&_pretty=false"}, normalize: *fhir}
+  # letters of ISO-8859-1 above U+007F (echoed), then two that are not (an id is generated)
+  - id: server.header.002-c
+    scenarios: [server.header.002]
+    request: {path: /Foo/$a/$b, headers: [[X-Request-ID, "\u00aa\u00b5\u00ba\u00c0\u00d6\u00d8\u00f6\u00f8\u00ff"]]}
+    normalize: [date_header, framing_headers, powered_by_dev0040, header_name_case]
+  - {id: server.header.002-d, scenarios: [server.header.002], request: {path: /Foo/$a/$b, headers: [[X-Request-ID, "a\u00d7b\u00f7"]]}, normalize: *fhir}
+  # quoted pieces and whitespace inside a piece of Access-Control-Request-Headers
+  - {id: server.cors.004-d, scenarios: [server.cors.004], request: {method: OPTIONS, path: /metadata, headers: [[Origin, "http://x.example"], [Access-Control-Request-Method, GET], [Access-Control-Request-Headers, "\"accept\", cache control,  Prefer ,"]]}, normalize: *fhir}
+  # the same-origin test with a Host cased differently from the Origin
+  - {id: server.cors.008-e, scenarios: [server.cors.008], request: {path: /Foo/$a/$b, headers: [[Host, "LOCALHOST:8080"], [Origin, "http://localhost:8080"]]}, normalize: *fhir}
+  - {id: server.cors.013-b, scenarios: [server.cors.013], request: {path: /Foo/$a/$b, headers: [[Origin, "http://a:x"]]}, normalize: *fhir}
