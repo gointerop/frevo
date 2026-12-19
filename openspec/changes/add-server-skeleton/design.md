@@ -100,7 +100,7 @@ reproduced from the differential record:
   decides the context-root redirect's `Location` (server.listen.014).
   The context-root redirect is not rewritten by the valve: Tomcat sends it
   from `CoyoteAdapter.postParseRequest`, before the engine's valves run, so
-  `listen.rs` answers it before the rewrite (UNVERIFIED, owed case
+  `listen.rs` answers it before the rewrite (record
   `server.listen.014-f`). The proxy patterns are Java regular expressions;
   only the `\p{…}` POSIX classes and possessive quantifiers are
   translated to the `regex` crate's syntax (server.address.008).
@@ -178,9 +178,9 @@ nothing after it runs (server.pipeline.002).
    whole component scan), `onRefresh` (`scheduling_disabled`, beside the
    `server.*` binding of step 3) or singleton creation (the Cr, Cql and
    CDS Hooks property beans; after step 3 and before step 4). The phase of
-   each failure is recorded (config.error.008's `WARN` exceptions); the
-   order across phases is derived and owed to cases `server.start.020-j`,
-   `-n`, `-o`, `-p`, `server.start.008-f`, `.025-g`, `.025-h`. Today `start()`
+   each failure is recorded (config.error.008's `WARN` exceptions), and
+   the order across phases by cases `server.start.020-j` to `-p`,
+   `server.start.008-f`, `.025-g`, `.025-h` (server.start.020). Today `start()`
    returns every `Refresh`-stage failure before steps 2 to 7 run
    (`crates/frevo-server/src/start/mod.rs:394-397`); task 31 changes that.
 2. `spring.main.*` bound to an `ApplicationProperties` descriptor through
@@ -202,12 +202,13 @@ nothing after it runs (server.pipeline.002).
    `ReactiveWebServerApplicationContext.onRefresh` before any bean is
    created (server.start.008, .020). The descriptor
    tables are written by hand from `ServerProperties.java` at `7d7b3ac1`
-   (types, defaults, enum constants). They are meant to be unit-tested
-   against the config-roundtrip probe's `properties` dump of the same
-   classes, but the record dumps only the nine starter beans, not
-   `ServerProperties`; until the oracle-builder records that dump (owed,
-   register-entries.md section 5), the tables are checked against the
-   source only.
+   (types, defaults, enum constants). They are unit-tested against the
+   record's `ServerProperties` dump: the top-level `server_properties`
+   member of `harness/config-roundtrip/hapi-8.12.0-results.json` (recorded
+   by `harness/config-roundtrip/src/main/java/dev/frevo/harness/config/ServerDump.java`,
+   commit 54882bd), which holds the value of every `server.*` property of
+   HAPI's `ServerProperties` as bound with no configuration of its own
+   (`server.address` `null`, `compression.min-response-size` `2048B`, …).
 4. The context path rule (server.start.005).
 5. The wiring checks HAPI's bean creation would hit, each a function of the
    effective configuration and gates that renders a recorded failure
@@ -215,8 +216,8 @@ nothing after it runs (server.pipeline.002).
    `<V>` table comes from the record.
 6. Frevo's own refusals: unsupported version (`DEV-0041`), unimplemented
    transport settings (`DEV-0044`). Then `spring.lifecycle.*` binding
-   (server.listen.009), whose place in HAPI is UNVERIFIED (owed case
-   `server.start.020-k`).
+   (server.listen.009), which HAPI binds after `restfulServer`, so after
+   every wiring failure (record `server.start.020-k`).
 7. Start the connector: a port above `65535` renders server.start.003's
    `webServerStartStop` failure, then the listener is bound and a bind
    error renders server.listen.005; both come after every wiring failure
@@ -258,11 +259,14 @@ The `none` path never binds a socket and never reaches the listener: with
 O-4), so no "runs with no listener" branch exists in `main` for it; "no
 listener" applies only to a negative `server.port`.
 
-Values the configuration layer accepts and the starter's bean methods
-reject (a blank `server_address`, `null` for a `Boolean` the starter
-unboxes, a `null` encoding or list element) are server.start.026's; their
-failures are owed to the record and rendered, once recorded, as one more
-wiring check of step 5.
+Values the configuration layer accepts and the starter's source suggested
+its bean methods would reject are server.start.026's. The record settles
+them: a blank `server_address` and `custom_interceptor_classes: [~]` fail
+in `restfulServer` and are rendered as one more wiring check of step 5;
+`logger: ~` is an `AppProperties` binding failure of the component scan
+(step 1); `spring.main.sources: [""]` fails in context preparation (step
+2b); a YAML `~` for the `Boolean`s, the encoding and an `allowed_methods`
+element is the empty string, and HAPI starts.
 
 ### Cloud-platform documents (`frevo-config`, task 29)
 
@@ -349,8 +353,8 @@ unexplained, as the sources predict that Spring Boot's
 is that the starter's `FhirTesterConfig` (active when any
 `hapi.fhir.tester*` key is set) imports `FhirTesterMvcConfig` with
 `@EnableWebMvc`, so `WebMvcAutoConfiguration` and its form filter back off.
-Owed case `005-l` repeats `005-b` without the tester keys and decides
-whether the behaviour depends on them. There is also no
+Case `005-l` repeats `005-b` without the tester keys and shows that the
+behaviour depends on them (below). There is also no
 multipart parsing (the servlet registration sets no multipart
 configuration). Tomcat's 2 MB / 10000-parameter defaults apply
 (`DEV-0047`), as recorded (`005-f`, `-f-at`, `-g`, `-g-at`: the excess is
@@ -363,8 +367,11 @@ map after the query's parameters, as Spring's form filter would; so the
 container-map path parses a form body for `POST` always and for `PUT`,
 `PATCH` and `DELETE` exactly when gate `tester` is off (server.params.005).
 The mechanism (`@EnableWebMvc` in `FhirTesterMvcConfig`) stays
-UNVERIFIED; the gate is the rule because the record shows the dependency
-on it.
+UNVERIFIED, though record `server.params.005-m`'s stack names
+`FormContentFilter`; the gate is the rule because the record shows the
+dependency on it. With it off, the body is decoded by that filter
+(records `005-m` to `-p`, server.params.005), and Spring's error document
+carries an ISO-8601 timestamp (record `005-l`, `GET /nope`).
 The id and version tokens are decoded a second time,
 as HAPI does (server.route.017).
 

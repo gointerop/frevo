@@ -15,7 +15,7 @@ needed from the owner" maps each to its question.
 | `DEBT-0033` to `DEBT-0038` | append to `docs/tech-debt.md` when decided |
 | `DEBT-0029`, `DEBT-0024` | amend: their triggers name this change (section 3) |
 | graph and inventory | section 4 |
-| spec correction of 2026-12-19: known-gap, deviation and debt candidates, reviewer and oracle-builder items | section 5 (nothing applied; `DEV-0050` owner-approved 2026-12-19, the others proposed) |
+| spec correction of 2026-12-19: known-gap, deviation and debt candidates, reviewer and oracle-builder items | section 5 (`DEV-0048`, `DEV-0049`, `DEV-0050` owner-approved 2026-12-19 and in `docs/deviations.md`; `DEBT-0039` proposed) |
 
 `DEV-0046` is the only entry of the first kind (HAPI and the specification
 disagree, HAPI chosen). The others are places where Frevo does not match
@@ -487,7 +487,7 @@ if others land first.
   (spec delta); server.params.009's cases `-a`, `-b` grade server.listen.006
   (the oracle-builder re-tags them, tasks.md task 30).
 
-### 2. Deviation candidate (`DEV-0048`): log lines other than the access line are not written
+### 2. Decided: `DEV-0048`: log lines other than the access line are not written
 
 - **Area:** server
 - **Scenario IDs:** server.log.010, server.log.009, server.params.005,
@@ -531,9 +531,10 @@ if others land first.
   is recommended.
 - **Normalizer impact:** none (server.oracle.004 compares the access logger
   only). server.log.010 and server.params.005 cite this entry as
-  "`DEV-0048`, proposed".
+  "`DEV-0048`, approved".
+- **Decision:** approved by the owner 2026-12-19; in `docs/deviations.md`.
 
-### 3. Deviation candidate (`DEV-0049`): response header names are written in lower case
+### 3. Decided: `DEV-0049`: response header names are written in lower case
 
 - **Area:** server
 - **Scenario IDs:** server.header.002, server.oracle.001 (`header_name_case`)
@@ -568,11 +569,10 @@ if others land first.
   `harness/server-probe/probe-self-test.json`; the two records echo each
   case's rule list (`harness/config-roundtrip/hapi-8.12.0-results.json`,
   `harness/server-probe/hapi-8.12.0-results.json`), so a removal also
-  re-records or regenerates them. If the entry is accepted, it names
-  `header_name_case` as its mechanism, and server.oracle.001 (which now
-  says "`DEV-0049`, proposed") cites it as the rule's reason. If it is
-  refused, the rule masks an undocumented difference and has to go: case
-  must then be compared, and Frevo must write HAPI's spellings.
+  re-records or regenerates them. The entry names `header_name_case` as
+  its mechanism, and server.oracle.001 (which says "`DEV-0049`,
+  approved") cites it as the rule's reason.
+- **Decision:** approved by the owner 2026-12-19; in `docs/deviations.md`.
 - **Recommendation:** accept as a deviation; no client is entitled to the
   case.
 
@@ -652,7 +652,7 @@ New scenarios, each needing a test with a `// covers:` tag:
 
 Owed cases named by the corrected spec (record on the HAPI side; any that
 contradicts the spec goes back to the proposer): server.start.011-c,
-.015-e, .020-j, -k, -l, -m, .026-a to -i; server.listen.003-e, .005-b,
+.020-j, -k, -l, -m, .026-a to -i; server.listen.003-e, .005-b,
 .006-f, .009-e, .011-b, -c, .014-f, -g; server.route.001-h, .010-g, .013-f,
 -g, .018-c, -d, .019-a, -b; server.params.009-d; server.negotiate.004-h, -i,
 .017-c, .018-a to -c; server.header.002-c; server.address.001-i, .003-h,
@@ -677,3 +677,16 @@ owed for server.log.010 are withdrawn: the start-up `CORS` lines and the
 `GracefulShutdown` and component shutdown lines are already in
 `server.listen.009-a`'s `application.stdout`, and server.log.010 cites
 them. Plus the harness and test fixes of tasks.md task 30.
+
+Round 16 (the records of task 30, commits 2947bef, 6f9ef3e): every owed
+case above is now recorded, and the spec states each record. Withdrawn:
+server.start.015-e (not recordable: every version condition reads the one
+`hapi.fhir.fhir_version`, so two version gates are never on at once).
+New owed cases, each for a statement the records leave UNVERIFIED:
+server.start.026-j (`use_apache_address_strategy_https: ~` with the
+strategy `true`), -k (`logger.log_exceptions: ~`), -l
+(`custom_provider_classes: [~]`), -m (`spring.main.sources: [~]`);
+server.params.006-m (gzip members `b=2&` and `c=4`: whether the second
+member is read); server.negotiate.013-c (`a%251F`: the case of the hex
+digits); server.address.003-i (`Host: a..b`); server.cors.013-c
+(`Origin: http://a:{1}`).

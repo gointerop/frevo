@@ -340,7 +340,8 @@ lines other than the access line). Items that need the owner are in
 register-entries.md section 5; none is written to `docs/` by this round.
 The owner decided item 1 on 2026-12-19: `DEV-0050` (a request target
 `hyper` refuses gets an empty `400`), graded per case; the deviation and
-debt candidates `DEV-0048`, `DEV-0049` and `DEBT-0039` are pending.
+the owner also approved `DEV-0048` and `DEV-0049` on 2026-12-19 (all
+three are in `docs/deviations.md`); `DEBT-0039` is pending.
 
 ## Registers this change touches
 

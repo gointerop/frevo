@@ -311,9 +311,12 @@ open questions. Tasks that depend on one say so; the rest can proceed.
   does; update the stale count literals of `frevo-config`'s
   `failure::tests` (303 → 305), `binder::tests` and `startup::tests`
   (1026-case record); record the probe's `ServerProperties` dump (design.md
-  section 5). Any record that contradicts the spec goes back to the
+  section 5; done: the record's `server_properties` member, commit
+  54882bd). Any record that contradicts the spec goes back to the
   proposer.
   **Done when** every owed case of register-entries.md section 5, item 9
+  (server.start.015-e excepted: withdrawn, a state HAPI cannot reach,
+  since every version condition reads the one `hapi.fhir.fhir_version`)
   is in the record (`harness/config-roundtrip` or `harness/server-probe`
   result file, the record's self-test passing), each new scenario
   (server.start.026, .route.019, .negotiate.018, .error.008, .log.010) has
@@ -341,6 +344,68 @@ open questions. Tasks that depend on one say so; the rest can proceed.
   `crates/frevo-server/src/start/mod.rs` that attributes the empty
   `timeout-per-shutdown-phase` default to `DefaultLifecycleProcessor` (it
   is `LifecycleProperties`).
+  **Per case.** The tests of commit 2675beb (`differential.rs`,
+  `startup.rs`, `log_lines.rs`, the pipeline unit test), one per recorded
+  owed case, state what Frevo must do; the scenario that each record
+  settles (round 16 of the spec) says the same in words:
+  - start-up order (`startup::start_020_j` to `_p`, `start_008_f`,
+    `start_025_g`, `_h`): report `spring.main.*` before an `AppProperties`
+    failure (`-j`); `AppProperties` before F-17 (`-n`, `008-f` with
+    `reactive`, `025-g` with `none`); `server.address` (server.start.004)
+    before the `cr.enabled` read (`-o`); `custom-bean-packages` in its
+    `FhirServerConfigR4` form before F-17 (`-p`) and with `none` (`025-h`);
+    F-17 before the `cloud-platform` read (`-l`); the `cloud-platform`
+    chain with the reactive logger field before the reactive failure
+    (`-m`); the interceptor failure before `spring.lifecycle.*` (`-k`);
+  - `startup::start_026_a`, `_f`, `_h`, `_i`: fail with HAPI's lines
+    (blank `server_address` in `restfulServer`; `logger: ~` as an
+    `AppProperties` binding failure; `Interceptor class was not found on
+    classpath: ` with an empty name; the `XmlBeanDefinitionStoreException`
+    of `spring.main.sources: [""]`); `_b`, `_c`, `_d`, `_e`, `_g`: start
+    and answer `GET /fhir/metadata` as the record does;
+  - `startup::start_011_c`: fail on `server.ssl.protocol: TLS` alone with
+    `SSL is enabled but no trust material is configured for the default host`;
+  - `startup::listen_005_b`, `listen_006_f` to `_h`, `listen_009_e`,
+    `_f`, `listen_014_f`, `_g`: the recorded bind failure chain, the
+    `relaxed-query-chars` element forms and their two failures, `SIGINT`
+    and the empty timeout, the context-root redirect's `Location`;
+  - `differential::listen_003_e` (the Whitelabel page for a mixed
+    `Accept`), `listen_011_b` (Tomcat's `400` page on a `Host` mismatch),
+    `listen_011_c` (`OPTIONS *`: `200`, `Allow`, empty body);
+  - `differential::route_001_h`, `route_010_g` (`HAPI-2245:
+    OperationDefinition`), `route_013_f`, `_g` (lower-case methods: `501`
+    Spring JSON, no access line), `route_013_h` (`TRACE /nope`: `405`,
+    `Allow`, empty body), `route_018_c` (`'ir'`), `route_019`,
+    `startup::route_018_d` (context path with a space), `route_003_b`
+    (`500` from `setParts`, `id[] ior[]`);
+  - `differential::params_006_j` to `_l`, `params_009_d`;
+    `startup::params_005_m` (`500` Spring JSON with an ISO timestamp, no
+    access line), `params_005_n` to `_p` (Spring's form decoding with
+    gate `tester` off);
+  - `differential::negotiate_004_h`, `_i`, `negotiate_013_b`,
+    `negotiate_017_c`, `negotiate_018`;
+  - `differential::header_002_c`, `_d`, `address_001_i` (no `Host`:
+    `localhost:8080`), `address_003_h` (Tomcat's `400` page for
+    `Host: a_b`, no URI construction), `address_006_c`;
+    `startup::address_008_j` (a lookahead `internal-proxies` matches as in
+    Java), `address_008_k` (`protocol-header-https-value: ~`: host
+    rewritten, scheme `http`);
+  - `differential::cors_004_d`, `cors_008_e`, `cors_013_b` (`500` `Bad
+    authority` for `Origin: http://a:x`); `startup::cors_008_d` (fail to
+    start with the `PatternSyntaxException`; with task 18b),
+    `cors_010_d` (an empty element kept in `Expose-Headers`, matching no
+    requested header);
+  - `startup::log_002_j`, `log_002_k` (normal line: `200` and no line;
+    error line: `500` Spring JSON and no line), `log_004_c` (`500` Spring
+    JSON and no line);
+  - `log_lines::the_requests_that_make_hapi_log_write_access_lines_only`,
+    `start_and_sigterm_write_no_line`: remove the `frevo listening`
+    `tracing` line (`crates/frevo-server/src/main.rs:211-219`) and write
+    nothing but access lines (server.log.010);
+  - the new scenarios' tests: `differential::route_019`,
+    `negotiate_018`, the `server.error.008` unit test in `pipeline.rs`.
+  Which of these tests fail today is the gatekeeper's report, not this
+  list; a test that already passes needs no change.
   **Gating.** Depends on task 30 (the owed case recorded and its failing
   test written). If the record agrees with the scenario, implement it. If
   it contradicts the scenario, wait for the proposer's correction and an
@@ -421,6 +486,8 @@ open questions. Tasks that depend on one say so; the rest can proceed.
   `docs/tech-debt.md` and `docs/known-gaps.md` as the owner decides them:
   `DEV-0050` (approved 2026-12-19, text final in item 1) first, since task
   34 waits for it; `DEV-0048`, `DEV-0049` and `DEBT-0039` when decided.
+  Status: `DEV-0050` (commit 26b2073), `DEV-0048` and `DEV-0049` (commit
+  8e89cd1) are in `docs/deviations.md`; `DEBT-0039` is pending.
   **Done when** `DEV-0050` is in `docs/deviations.md` with the text of
   item 1 and `check-registries.sh` passes (this unblocks task 34), and
   each other candidate of section 5 is either appended or recorded as

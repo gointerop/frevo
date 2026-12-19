@@ -136,8 +136,8 @@ HAPI's order, before any socket is bound.
   (`start()` returns `frevo-config`'s failure before its own checks run,
   `crates/frevo-server/src/start/mod.rs:394-397`), which is wrong for a pair
   such as `spring.main.banner-mode: bogus` with an unconvertible
-  `hapi.fhir.default_page_size` (UNVERIFIED pair, owed case
-  `server.start.020-j`; tasks.md task 31)
+  `hapi.fhir.default_page_size`, where HAPI reports the `spring.main`
+  failure (record `server.start.020-j`; tasks.md task 31)
 - **AND** oracle: config-roundtrip (every existing case whose `application`
   member fails in the configuration layer)
 
@@ -336,7 +336,7 @@ HAPI's order, before any socket is bound.
   `Application` starts, so the record lists it in `runner_disagreements`
   with `application_started: true` and Frevo is graded on its
   `application` member (config.oracle.001 as modified by the `config`
-  delta of this change); owed: `-f` (`reactive` with
+  delta of this change); and `-f` (`reactive` with
   `hapi.fhir.default_page_size: abc`, server.start.020)
 
 #### Scenario: [server.start.009] spring.main.allow-circular-references decides the bean-cycle failure
@@ -385,9 +385,12 @@ HAPI's order, before any socket is bound.
   `enabled` is not `false` (`Ssl.isEnabled`,
   `TomcatServletWebServerFactory.java:359`), so another `server.ssl.*` key
   without key material (`server.ssl.protocol: TLS` alone) makes HAPI try
-  SSL and, presumably, fail to start; Frevo currently starts and ignores
-  the key. UNVERIFIED (owed case `server.start.011-c`); the record decides
-  whether this becomes a refusal or a failure HAPI's record holds
+  SSL and fail to start: `server.ssl.protocol: TLS` alone fails with the
+  `WARN` `Unable to start web server` and the last cause
+  `java.lang.IllegalStateException: SSL is enabled but no trust material is configured for the default host`
+  in the run-failed form (record `server.start.011-c`); Frevo currently
+  starts and ignores the key, and must fail with HAPI's lines (tasks.md
+  task 31)
 - **AND** each remaining `server.*` property except those of
   server.start.002-.005 and server.listen.006, .007, .009, .013 and .014
   binds; those that
@@ -396,7 +399,7 @@ HAPI's order, before any socket is bound.
 - **AND** oracle: unit tests of `frevo`; config-roundtrip cases
   `server.start.011-a` (`server.ssl.enabled: true` with a key store) and
   `-b` (`server.compression.enabled: true`) recorded on the HAPI side;
-  owed: `-c` (`server.ssl.protocol: TLS` alone)
+  and `-c` (`server.ssl.protocol: TLS` alone), recorded
 
 #### Scenario: [server.start.012] a custom interceptor class fails to start (F-1)
 
@@ -471,10 +474,10 @@ HAPI's order, before any socket is bound.
   proposed)
 - **AND** this failure precedes server.start.017's: a non-R4 version without
   the setting fails here
-- **AND** when more than one version gate is on at once (through profiles or
-  gates set beside `fhir_version`), Frevo takes the first in
-  `FhirVersionEnum` order for `<V>` and for server.start.017; UNVERIFIED
-  (owed case `server.start.015-e`)
+- **AND** exactly one version gate is on when any is: every version
+  condition compares the single property `hapi.fhir.fhir_version` with
+  its own version (`OnR4Condition.java`, and its siblings), so `<V>` is
+  always that version's
 - **AND** oracle: config-roundtrip, every F-20 case of the record
   (`config.object.005` among them; recorded with `<V>` = `R4`) and cases
   `server.start.015-a` to `-d` (`DSTU2`, `DSTU3`, `R4B`, `R5`), recordable
@@ -595,29 +598,36 @@ HAPI's order, before any socket is bound.
   (server.start.011), `spring.lifecycle.*` binding (server.listen.009), then
   the connector's start: a port above `65535` (server.start.003) or the
   port in use (server.listen.005)
-- **AND** each failure's phase is recorded (its `WARN` exception), but no
-  case records a pair across phases; the order of the phases is derived:
-  component scanning runs while `Application` is parsed and the
-  auto-configuration imports are deferred until after it, `onRefresh`
-  follows bean-factory post-processing, and singletons are created after
-  `onRefresh`. UNVERIFIED pairs, owed cases: `-j` (`spring.main.banner-mode:
-  bogus` with `hapi.fhir.default_page_size: abc`: the `spring.main`
-  failure), `-n` (`server.port: not-a-number` with
-  `hapi.fhir.default_page_size: abc`: the `AppProperties` failure), `-o`
-  (`server.address: not a host` with `hapi.fhir.cr.enabled: maybe`:
-  server.start.004), `-p` (`custom-bean-packages: ${nope}` with
-  `server.port: not-a-number`: the `custom-bean-packages` failure of
-  phase 1, in its `FhirServerConfigR4` form), and `server.start.008-f`,
-  `server.start.025-g`, `-h` (below)
+- **AND** each failure's phase is recorded (its `WARN` exception), and
+  the order across phases is recorded by these pairs: `-j`
+  (`spring.main.banner-mode: bogus` with `hapi.fhir.default_page_size:
+  abc`: the `spring.main` failure,
+  `Failed to bind properties under 'spring.main.banner-mode' to org.springframework.boot.Banner$Mode`),
+  `-n` (`server.port: not-a-number` with `hapi.fhir.default_page_size:
+  abc`: the `AppProperties` failure, `WARN` naming
+  `common/PartitionModeConfigurer.class`, then
+  `Failed to bind properties under 'hapi.fhir.default-page-size' to java.lang.Integer`),
+  `-o` (`server.address: not a host` with `hapi.fhir.cr.enabled: maybe`:
+  server.start.004, `WARN` `Unable to start web server`, then
+  `Failed to bind properties under 'server.address' to java.net.InetAddress`),
+  `-p` (`custom-bean-packages: ${nope}` with `server.port:
+  not-a-number`: the `custom-bean-packages` failure, `WARN`
+  `Failed to process import candidates for configuration class [ca.uhn.fhir.jpa.starter.common.FhirServerConfigR4]: Could not resolve placeholder 'nope' in value "${nope}"`),
+  and `server.start.008-f`, `server.start.025-g`, `-h` (below); the
+  mechanism (component scanning while `Application` is parsed, the
+  deferred imports after it, `onRefresh` after bean-factory
+  post-processing, singletons after `onRefresh`) is consistent with them
 - **AND** Frevo currently reports every `Refresh`-stage failure of the
   configuration layer before all of these, even before `spring.main.*`
   (server.start.001); tasks.md task 31 brings it to this order
-- **AND** the place of `spring.lifecycle.*` binding is UNVERIFIED: HAPI
-  binds `LifecycleProperties` when it creates the lifecycle processor, and
-  neither `LifecycleAutoConfiguration` nor `DefaultLifecycleProcessor` is
-  in `reference/`; Frevo places it after its own refusals and before the
-  connector (owed case `server.start.020-k`, a `timeout-per-shutdown-phase`
-  that does not convert together with `custom_interceptor_classes: a.B`)
+- **AND** `spring.lifecycle.*` binds after the wiring: HAPI binds
+  `LifecycleProperties` when it creates the lifecycle processor, after
+  `restfulServer`, so `timeout-per-shutdown-phase: abc` with
+  `custom_interceptor_classes: a.B` reports server.start.012's failure
+  (`WARN` `Unable to start web server`, last causes
+  `ConfigurationException: Interceptor class was not found on classpath: a.B`
+  and `ClassNotFoundException: a.B`; record `server.start.020-k`); Frevo
+  places it after its own refusals and before the connector
 - **AND** the strict read of `spring.main.cloud-platform` (server.address.007,
   case `server.address.007-p`: an unresolvable `${nope}`) fails while
   configuration-class conditions are evaluated, the phase in which F-17 is
@@ -628,12 +638,16 @@ HAPI's order, before any socket is bound.
   `InvocationTargetException` and
   `PlaceholderResolutionException: Could not resolve placeholder 'nope' in value "${nope}"`,
   in the run-failed form; the valve's own check, which reads the same
-  environment later, is never reached. Its order against F-17 and against
-  the reactive failure is UNVERIFIED (owed cases `server.start.020-l`,
-  `${nope}` with `server.port: not-a-number`, and `-m`, `${nope}` with
-  `web-application-type: reactive`); Frevo reports it after F-17 and
-  before the reactive failure, with the reactive context's logger field
-  under `reactive`
+  environment later, is never reached. It comes after F-17 and before the
+  reactive failure: `${nope}` with `server.port: not-a-number` reports
+  F-17 (server.start.002's failure analysis, its `WARN` naming the
+  springdoc condition
+  `MultipleOpenApiSupportConfiguration$SpringDocWebMvcActuatorDifferentConfiguration`;
+  record `server.start.020-l`), and `${nope}` with
+  `web-application-type: reactive` reports the `cloud-platform` chain
+  above, the `HealthEndpointAutoConfiguration` condition failing on the
+  placeholder, with the logger field
+  `onfigReactiveWebServerApplicationContext` (record `-m`)
 - **AND** the port range is not checked when `server.port` binds: HAPI binds
   `70000` as an `Integer` and fails only when the `webServerStartStop`
   bean starts the connector in `finishRefresh`, after every bean is created,
@@ -647,9 +661,8 @@ HAPI's order, before any socket is bound.
   (`ReactiveWebServerApplicationContext.java:84-90`), before any singleton
   bean is created: it follows the configuration layer's environment
   stage, `spring.main.*` binding, `spring.main.sources`, the component-scan
-  failures of phase 1 (UNVERIFIED, owed case `server.start.008-f`,
-  `reactive` with `hapi.fhir.default_page_size: abc`: the `AppProperties`
-  failure) and an unconvertible `server.port` (below), and precedes the
+  failures of phase 1 (record `server.start.008-f`, `reactive` with
+  `hapi.fhir.default_page_size: abc`: the `AppProperties` failure) and an unconvertible `server.port` (below), and precedes the
   singleton-creation failures of phase 4, every wiring failure (server.start.016, .015, .018,
   .019, .012, .013; case `server.start.008-d`: with F-1 the reactive
   failure is reported), Frevo's .017 and .011 refusals, the other `server.*`
@@ -668,11 +681,11 @@ HAPI's order, before any socket is bound.
 - **AND** with `spring.main.web-application-type: none` the failure after
   `spring.main.sources` is a component-scan failure of phase 1 when there
   is one, the strict read of `custom-bean-packages` included (a plain
-  `AnnotationConfigApplicationContext` scans `Application` too;
-  UNVERIFIED, owed cases `server.start.025-g`, `none` with
-  `hapi.fhir.default_page_size: abc`: the `AppProperties` failure, and
-  `-h`, `none` with `hapi.fhir.custom-bean-packages: ${nope}`: the
-  `custom-bean-packages` failure in its `FhirServerConfigR4` form), else
+  `AnnotationConfigApplicationContext` scans `Application` too; records
+  `server.start.025-g`, `none` with `hapi.fhir.default_page_size: abc`:
+  the `AppProperties` failure, and `-h`, `none` with
+  `hapi.fhir.custom-bean-packages: ${nope}`: the `custom-bean-packages`
+  failure in its `FhirServerConfigR4` form), else
   server.start.008's or .025's
   bean-creation failure: no `server.*` binding failure (case
   `server.start.025-f`: an unconvertible `server.port` gives
@@ -689,9 +702,9 @@ HAPI's order, before any socket is bound.
   (`custom_provider_classes: a.B` with `fhir_version: R5`, server.start.013
   reported), `-i` (`server.servlet.context-path: x` with
   `fhir_version: r-4`, server.start.005 reported), recorded; and cases
-  `server.start.003-g`, `.008-d`, `.008-e` and `.025-f` above, recorded;
-  owed: `-j`, `-k`, `-l`, `-m`, `-n`, `-o`, `-p`, and
-  `server.start.008-f`, `.025-g`, `.025-h` (above)
+  `server.start.003-g`, `.008-d`, `.008-e` and `.025-f` above, and `-j`,
+  `-k`, `-l`, `-m`, `-n`, `-o`, `-p`, `server.start.008-f`, `.025-g`,
+  `.025-h` (above), recorded
 
 #### Scenario: [server.start.021] nothing listens before every check has passed
 
@@ -793,47 +806,70 @@ HAPI's order, before any socket is bound.
 
 #### Scenario: [server.start.026] values the starter's wiring does not accept
 
-- **WHEN** the configuration layer accepts a value that the starter's bean
-  methods then reject:
-  - `hapi.fhir.server_address` non-empty but blank (`"  "`):
-    `new HardcodedServerAddressStrategy(serverAddress)` calls
+- **WHEN** the configuration layer accepts one of these values, which the
+  starter's source suggested its bean methods would reject:
+  - `hapi.fhir.server_address` non-empty but blank (`"  "`), passed to
+    `new HardcodedServerAddressStrategy(serverAddress)`, which calls
     `Validate.notBlank(theValue, "theValue must not be null or empty")`
     (`StarterJpaConfig.java:445-447`, `HardcodedServerAddressStrategy.java:37-39`);
-  - `hapi.fhir.use_apache_address_strategy: null`, or
-    `use_apache_address_strategy_https: null` with the strategy `true`:
-    unboxed in `restfulServer` (`StarterJpaConfig.java:448-449`);
-  - `hapi.fhir.default_pretty_print: null` (`setDefaultPrettyPrint`,
-    unboxed, `StarterJpaConfig.java:408`) or `default_encoding: null`
-    (`Validate.notNull(theDefaultResponseEncoding, "theDefaultResponseEncoding can not be null")`,
-    `StarterJpaConfig.java:413`, `RestfulServer.java:627-629`);
-  - `hapi.fhir.allow_multiple_delete: null`: unboxed by the log line of
-    `FhirServerConfigCommon.java:51`;
-  - `hapi.fhir.logger: null` or `logger.log_exceptions: null`
-    (`StarterJpaConfig.java:261-264`);
-  - a `null` element of `hapi.fhir.cors.allowed_methods` (`[GET, ~]`):
-    `CorsConfiguration.setAllowedMethods` passes it to `HttpMethod.valueOf`
+  - `hapi.fhir.use_apache_address_strategy: ~`
+    (`StarterJpaConfig.java:448-449`);
+  - `hapi.fhir.default_pretty_print: ~` (`StarterJpaConfig.java:408`) or
+    `default_encoding: ~` (`StarterJpaConfig.java:413`,
+    `RestfulServer.java:627-629`);
+  - `hapi.fhir.allow_multiple_delete: ~` (`FhirServerConfigCommon.java:51`);
+  - `hapi.fhir.logger: ~` (`StarterJpaConfig.java:261-264`);
+  - `hapi.fhir.cors.allowed_methods: [GET, ~]`
     (`CorsConfiguration.java:302-312`);
-  - a `null` element of `custom_interceptor_classes`,
-    `custom_provider_classes` or `spring.main.sources`, or an empty
-    `spring.main.sources` entry
-- **THEN** HAPI fails to start, each failure raised by the bean method named
-  (an `IllegalArgumentException` or `NullPointerException` inside
-  `restfulServer`, `loggingInterceptor`, `corsInterceptor` or the
-  `FhirServerConfigCommon` constructor, wrapped as server.start.012's chain
-  is), and Frevo fails to start with the lines HAPI's record holds, in the
-  place of server.start.020 the record shows
-- **AND** every line, the exception chain and the place in the order are
-  UNVERIFIED: none of these values is recorded, and the chains above are
-  derived from the starter's source. Frevo currently starts with each of
-  them, reading the blank address as given, `null` as `false`, the class
-  defaults for a `null` encoding, pretty mode or logger, and skipping a
-  `null` list element; it follows the record once the owed cases exist
-- **AND** oracle: config-roundtrip, owed cases `server.start.026-a`
-  (blank `server_address`), `-b` (`use_apache_address_strategy: null`),
-  `-c` (`default_pretty_print: null`), `-d` (`default_encoding: null`),
-  `-e` (`allow_multiple_delete: null`), `-f` (`logger: null`), `-g`
+  - `custom_interceptor_classes: [~]`, or `spring.main.sources: [""]`
+- **THEN** the record shows (a YAML `~` is the empty string in Spring
+  Boot's YAML property source, so several of the derivations above do not
+  hold):
+  - blank `server_address` fails to start in `restfulServer`, as
+    server.start.012's chain does (`WARN` `Unable to start web server`,
+    `Unable to start embedded Tomcat`, `hapiServletRegistration`,
+    `restfulServer`), its last causes
+    `BeanInstantiationException: … Factory method 'restfulServer' threw exception with message: theValue must not be null or empty`
+    and `java.lang.IllegalArgumentException: theValue must not be null or empty`
+    (record `server.start.026-a`);
+  - `use_apache_address_strategy: ~`, `default_pretty_print: ~`,
+    `default_encoding: ~`, `allow_multiple_delete: ~` and
+    `cors.allowed_methods: [GET, ~]` start: `GET /fhir/metadata` is `200`
+    with the CapabilityStatement and its access line (records `-b`, `-c`,
+    `-d`, `-e`, `-g`); no other answer under these values is recorded;
+  - `logger: ~` fails in the component scan (server.start.020 phase 1),
+    in config.error.002's form: `WARN` naming
+    `common/PartitionModeConfigurer.class`, then
+    `Failed to bind properties under 'hapi.fhir.logger' to ca.uhn.fhir.jpa.starter.AppProperties$Logger:`,
+    `Reason: org.springframework.core.convert.ConverterNotFoundException: No converter found capable of converting from type [java.lang.String] to type [ca.uhn.fhir.jpa.starter.AppProperties$Logger]`
+    and `Update your application's configuration` (record `-f`);
+  - `custom_interceptor_classes: [~]` fails as server.start.012 does with
+    an empty class name: `Interceptor class was not found on classpath: `
+    and `java.lang.ClassNotFoundException: ` (record `-h`);
+  - `spring.main.sources: [""]` fails in context preparation, as
+    server.start.024 does, in the run-failed form with no `WARN` line:
+    `org.springframework.beans.factory.xml.XmlBeanDefinitionStoreException: Line 1 in XML document from class path resource [] is invalid`,
+    `Caused by: org.xml.sax.SAXParseException; lineNumber: 1; columnNumber: 1; Content is not allowed in prolog.`
+    (record `-i`)
+- **AND** Frevo follows each record: it fails to start with HAPI's lines
+  for `-a`, `-f`, `-h` and `-i`, in the place of server.start.020 that
+  each failure's phase gives, and starts for `-b`, `-c`, `-d`, `-e` and
+  `-g`, answering `GET /fhir/metadata` as HAPI does. Frevo currently
+  starts with every one of them (tasks.md task 31)
+- **AND** the siblings not recorded are UNVERIFIED and are taken to
+  behave as the recorded value they resemble until recorded:
+  `use_apache_address_strategy_https: ~` with the strategy `true` (as
+  `-b`; owed case `server.start.026-j`), `logger.log_exceptions: ~` (owed
+  case `-k`), `custom_provider_classes: [~]` (as `-h` with
+  `Provider class was not found on classpath: `, server.start.013; owed
+  case `-l`) and `spring.main.sources: [~]` (as `-i`; owed case `-m`)
+- **AND** oracle: config-roundtrip, cases `server.start.026-a`
+  (blank `server_address`), `-b` (`use_apache_address_strategy: ~`),
+  `-c` (`default_pretty_print: ~`), `-d` (`default_encoding: ~`),
+  `-e` (`allow_multiple_delete: ~`), `-f` (`logger: ~`), `-g`
   (`cors.allowed_methods: [GET, ~]`), `-h`
-  (`custom_interceptor_classes: [~]`), `-i` (`spring.main.sources: [""]`)
+  (`custom_interceptor_classes: [~]`), `-i` (`spring.main.sources: [""]`),
+  recorded
 
 ### Requirement: The listener and the FHIR base
 
@@ -883,10 +919,14 @@ path no component serves, except the paths later changes own.
   `/cds-services/**` (`add-cds-hooks`); Frevo answers them by this scenario
   until those changes land (`DEV-0045`, proposed)
 - **AND** no X-Powered-By, X-Request-ID or access-log line is produced
-- **AND** the Whitelabel page's date is written in GMT, and which document
-  a mixed `Accept` list (`text/html;q=0.5, application/json`) selects is
-  UNVERIFIED: only `Accept: text/html` is recorded (owed case
-  `server.listen.003-e`)
+- **AND** the Whitelabel page's date is written in GMT
+  (`Sat Dec 19 17:07:51 GMT 2026`), and a mixed `Accept` list
+  (`text/html;q=0.5, application/json`) selects the Whitelabel page
+  (`Content-Type: text/html;charset=UTF-8`, `Content-Language: en`),
+  despite `text/html`'s lower quality (record `server.listen.003-e`)
+- **AND** the JSON document's `timestamp` is epoch milliseconds
+  (record `-a`); with gate `tester` off it is ISO-8601 (server.params.005,
+  record `server.params.005-l`)
 - **AND** oracle: differential, cases `server.listen.003-a` to `-d`
   (`/nope`, `/fhirx/metadata`, `/healthz`, `/nope` with `text/html`);
   the timestamp member is masked by the new `spring_error_timestamp` rule
@@ -914,10 +954,13 @@ path no component serves, except the paths later changes own.
   and `Action:` `Identify and stop the process that's listening on port P or configure this application to listen on another port.`
 - **AND** this check is last (server.start.020): every configuration failure
   is reported in preference to it
-- **AND** another bind failure (an address that is not local, a privileged
-  port) is UNVERIFIED: Frevo renders it in server.start.003's run-failed
-  form, the `webServerStartStop` chain ending
-  `Caused by: java.net.BindException: <operating-system message>` (owed case
+- **AND** another bind failure (an address that is not local) is
+  reported in server.start.003's run-failed form: `WARN`
+  `Failed to start bean 'webServerStartStop'`, then
+  `WebServerException: Unable to start embedded Tomcat server`,
+  `IllegalArgumentException: standardService.connector.startFailed`,
+  `LifecycleException: Protocol handler start failed` and
+  `java.net.BindException: Cannot assign requested address` (record
   `server.listen.005-b`, `server.address: 192.0.2.1`)
 - **AND** oracle: config-roundtrip, case `server.listen.005-a` (the harness
   holds the port), recordable
@@ -941,21 +984,24 @@ path no component serves, except the paths later changes own.
   Frevo's listener sees the request, and answers `400` with an empty body,
   no `Content-Type` and no `Server` header, also when `relaxed-query-chars`
   or `relaxed-path-chars` lists the character; this differs from HAPI
-  (`DEV-0050`, approved by the owner 2026-12-19, its text in
-  register-entries.md section 5, item 1, appended to `docs/deviations.md`
-  by task 33), and the cases are graded per case against it; the other
+  (`DEV-0050`, approved), and the cases are graded per case against it; the other
   characters are rejected by Frevo's listener with HAPI's page
 - **AND** `relaxed-query-chars` binds as a list of characters
   (`java.util.List<java.lang.Character>`); an entry of more than one
   character fails to start in the failure-analysis form, as the record holds
-- **AND** the other forms Spring's `CharacterEditor` accepts for an element
-  (`\uXXXX`, a numeric string, an empty string) and indexed keys
-  (`relaxed-query-chars[0]`) are UNVERIFIED (owed case
-  `server.listen.006-f`)
+- **AND** indexed keys (`relaxed-query-chars[0]`) and the `\uXXXX` form
+  bind (record `server.listen.006-f`: `?x=a{b` is `200`, `?x=a^b`
+  Tomcat's `400` page); a numeric string of two characters fails to start
+  in the failure-analysis form, `Property: server.tomcat.relaxed-query-chars[0]`,
+  `Value: "94"`,
+  `Reason: failed to convert java.lang.String to java.lang.Character (caused by java.lang.IllegalArgumentException: String [94] with length 2 cannot be converted to char type: neither Unicode nor single character)`
+  (record `-g`); an empty element leaves the list unbound and fails to
+  start with each element listed, `Reason: The elements [server.tomcat.relaxed-query-chars[0],server.tomcat.relaxed-query-chars[1]] were left unbound.`
+  (record `-h`, `['', '{']`)
 - **AND** oracle: differential, cases `server.listen.006-a` (`|`), `-b`
   (`{`), `-c` (`^`); config-roundtrip case `server.listen.006-d`
   (`relaxed-query-chars: "ab"`) and `-e` (`relaxed-query-chars: ["{", "|"]`,
-  with `?x=a{b` and `?x=a^b`), recorded; owed: `-f` (above)
+  with `?x=a{b` and `?x=a^b`), `-f`, `-g`, `-h` (above), recorded
 
 #### Scenario: [server.listen.007] relaxed path characters
 
@@ -995,13 +1041,12 @@ path no component serves, except the paths later changes own.
 - **AND** `spring.lifecycle.timeout-per-shutdown-phase` binds as a
   `java.time.Duration` (config.coerce.* duration rules); an unconvertible
   value fails to start in the failure-analysis form; an empty value keeps
-  the `30s` default of `LifecycleProperties` (UNVERIFIED: not in
-  `reference/`; owed case `server.listen.009-f`,
-  `spring.lifecycle.timeout-per-shutdown-phase: ""` with a `SIGTERM` during
-  a slow request, which records at least whether HAPI starts)
-- **AND** on `SIGINT` Frevo exits with status `130`, as a JVM does; HAPI's
-  status and its handling of in-flight requests on `SIGINT` are UNVERIFIED
-  (owed case `server.listen.009-e`)
+  the default: with `timeout-per-shutdown-phase: ""` HAPI starts, answers
+  the in-flight request and exits with `143` (record
+  `server.listen.009-f`)
+- **AND** on `SIGINT` HAPI shuts down as on `SIGTERM`: the in-flight
+  request is answered and the exit status is `130` (record
+  `server.listen.009-e`); Frevo does the same
 - **AND** Spring Boot's graceful-shutdown log lines, which HAPI writes
   (record `server.listen.009-a`, `application.stdout`: `Commencing
   graceful shutdown. Waiting for active requests to complete`, `Graceful
@@ -1011,7 +1056,8 @@ path no component serves, except the paths later changes own.
   `server.listen.009-a` (`SIGTERM` with a request in flight), `-b` (an
   unconvertible timeout), `-c` (`server.shutdown: immediate`) and `-d`
   (`timeout-per-shutdown-phase: 2s`), recorded and graded by
-  `startup::listen_009`; owed: `-e` (`SIGINT`), `-f` (an empty timeout)
+  `startup::listen_009`, `-e` (`SIGINT`) and `-f` (an empty timeout),
+  recorded
 
 #### Scenario: [server.listen.010] HTTP/1.1 and keep-alive
 
@@ -1032,12 +1078,18 @@ path no component serves, except the paths later changes own.
   (server.address.001)
 - **AND** when the `Host` header differs from the absolute target's
   authority, Tomcat 10.1's default (`allowHostHeaderMismatch` `false`)
-  presumably rejects the request with `400`; Frevo currently lets the
-  `Host` header decide. UNVERIFIED (Tomcat is not in `reference/`; owed
-  case `server.listen.011-b`)
-- **AND** `OPTIONS *` is UNVERIFIED; Frevo answers the embedded server's
-  `400` page (owed case `server.listen.011-c`)
-- **AND** oracle: differential, case `server.listen.011-a`, recordable
+  rejects the request with its `400` page (`Content-Type:
+  text/html;charset=utf-8`, `Content-Language: en`, `Content-Length`,
+  `Connection: close`), no FHIR header and no access line (record
+  `server.listen.011-b`: `GET http://localhost:8080/fhir/metadata` with
+  `Host: other.example:8080`); Frevo currently lets the `Host` header
+  decide, and must answer Tomcat's page (tasks.md task 31)
+- **AND** `OPTIONS *` is answered by the embedded server itself: `200`,
+  `Allow: GET, HEAD, POST, PUT, DELETE, OPTIONS`, `Content-Length: 0`, an
+  empty body, no FHIR header and no access line (record
+  `server.listen.011-c`)
+- **AND** oracle: differential, case `server.listen.011-a`, recordable;
+  server-probe, case `server.listen.011-c`, recorded
 
 #### Scenario: [server.listen.012] the bootstrap endpoints are gone
 
@@ -1077,12 +1129,12 @@ path no component serves, except the paths later changes own.
   redirect from `CoyoteAdapter.postParseRequest`, while mapping the
   request, before the engine's valves (`RemoteIpValve` among them,
   server.address.008) run, so the `Location` uses the request's own scheme
-  and `Host` even when the valve is active. UNVERIFIED (Tomcat is not in
-  `reference/`; owed case `server.listen.014-f`, `GET /ctx` from an
-  internal proxy with `X-Forwarded-Proto: https` and
-  `X-Forwarded-Host: ext.example` under `remoteip.remote-ip-header`)
-- **AND** with no `Host` header (HTTP/1.0) Tomcat builds the `Location`
-  from its own local name; Frevo writes `localhost`. UNVERIFIED (owed case
+  and `Host` even when the valve is active (record
+  `server.listen.014-f`: `GET /ctx` with `X-Forwarded-Proto: https` and
+  `X-Forwarded-Host: ext.example` is `302` with
+  `Location: http://localhost:8080/ctx/`)
+- **AND** with no `Host` header (HTTP/1.0) the `Location` is
+  `http://localhost:8080/ctx/`, with `Connection: close` (record
   `server.listen.014-g`)
 - **AND** with `redirect-context-root: false`, and for `/ctx/` itself, HAPI
   answers with the web tester its packaged `hapi.fhir.tester` configuration
@@ -1092,8 +1144,8 @@ path no component serves, except the paths later changes own.
   following redirects (server.oracle.005), cases `server.listen.014-a`
   (`GET /ctx`), `-b` (`GET /ctx?a=1`), `-c` (`redirect-context-root:
   false`, recorded against `DEV-0045`), `-d` (`use-relative-redirects:
-  true`), `-e` (`Host: example.org:80`), recordable; owed: `-f`, `-g`
-  (above)
+  true`), `-e` (`Host: example.org:80`), recordable; `-f`, `-g`
+  (above), recorded
 
 ### Requirement: Routing
 
@@ -1115,16 +1167,17 @@ answer every request no wired handler serves exactly as HAPI 8.12.0's
   `TRACK` included; `CONNECT` never reaches it (server.route.013)
 - **AND** `/fhir//` is not the root request: the path beneath the base is
   `/` once the leading `/` is removed, which is not blank, so the answer is
-  server.route.011's error with `operation[/]` (UNVERIFIED; owed case
-  `server.route.001-h`)
+  server.route.011's error,
+  `Invalid request: The FHIR endpoint on this server does not know how to handle GET operation[/] with parameters [[]]`
+  with status `400` (record `server.route.001-h`)
 - **AND** a parameter named `_getpages` (even blank) changes this answer to
   server.route.011's, and a non-blank one on `GET` or `POST` to
   server.route.016's
 - **AND** oracle: differential (`GET`, `DELETE`, `PUT`; HAPI wires no root
   handler for them; cases `server.route.001-b`, `-c`), server-probe
   (`POST`, `PATCH`, `TRACK`, and `GET /fhir?_getpages=`; cases
-  `server.route.001-d`, `-e`, `-f`, `-g`, recorded); owed: `-h`
-  (`/fhir//`, above)
+  `server.route.001-d`, `-e`, `-f`, `-g`, `-h` (`/fhir//`, above),
+  recorded)
 
 #### Scenario: [server.route.002] the path tokens
 
@@ -1156,7 +1209,13 @@ answer every request no wired handler serves exactly as HAPI 8.12.0's
 - **THEN** the answer is the OperationOutcome error
   `HAPI-0298: Don't know how to handle request path: Foo/$op/_history/1`
   with status `400`, whatever the resource type
-- **AND** oracle: differential, case `server.route.003-a`
+- **AND** when the first token is the operation token
+  (`GET /fhir/$x/abc/_history/2`) the tokens fill an id and a version with
+  no resource type, and the answer is `500` with
+  `If theVersionIdPart is populated, theResourceType and theIdPart must be populated`
+  (server.log.002; record `server.route.003-b`)
+- **AND** oracle: differential, case `server.route.003-a`; config-roundtrip
+  plus a request, case `server.route.003-b`, recorded
 
 #### Scenario: [server.route.004] two operations
 
@@ -1240,9 +1299,11 @@ answer every request no wired handler serves exactly as HAPI 8.12.0's
 - **AND** an id with no id part (a blank id) is the OperationOutcome error
   `HAPI-2245: <id>` with status `404`
   (`ServerCapabilityStatementProvider.java:701-702`), `<id>` the id as
-  `IdType.toString` prints it, which is not in `reference/`; Frevo writes
-  `OperationDefinition/<id>`. UNVERIFIED (owed case `server.route.010-g`,
-  `GET /fhir/OperationDefinition/%20`)
+  `IdType.toString` prints it: the resource type alone, with no `/` and
+  no id part, so `GET /fhir/OperationDefinition/%20` is
+  `HAPI-2245: OperationDefinition` with the access line
+  `ERROR - GET http://localhost:8080/fhir/OperationDefinition/%20`
+  (record `server.route.010-g`)
 - **AND** oracle: server-probe, cases `server.route.010-a` (`x`), `-b`
   (`x?_pretty=true`: HAPI-2249), `-c` (`x?foo=1`: HAPI-0303), `-d`
   (`HEAD`), `-e` (`x/y`), `-f` (`$x`: HAPI-0303)
@@ -1300,19 +1361,26 @@ answer every request no wired handler serves exactly as HAPI 8.12.0's
   `server.route.013-c`)
 - **AND** `TRACE` is stopped before the FHIR server: `TRACE /fhir/metadata`
   is `405` with `Allow: HEAD, DELETE, POST, GET, OPTIONS, PUT`, an empty
-  body and no FHIR header (record `-d`); `TRACE` outside the FHIR base is
-  UNVERIFIED (owed case `server.route.013-h`, `TRACE /nope`)
+  body and no FHIR header (record `-d`); outside the FHIR base it is the
+  same: `TRACE /nope` is `405` with
+  `Allow: HEAD, DELETE, POST, GET, OPTIONS, PUT`, `Content-Length: 0`, an
+  empty body and no access line (record `server.route.013-h`)
 - **AND** a method name outside the enum (`FOO`) is answered with `501` and
   Spring Boot's JSON error document (`status` `501`, `error`
   `Not Implemented`, `path` the request path) with `Connection: close`, and
   no access line (record `-e`)
-- **AND** method names are case-sensitive; lower-case `trace` (Frevo:
-  `405`) and `get` or `head` (Frevo: `501`) are UNVERIFIED (owed cases
-  `server.route.013-f`, `-g`)
+- **AND** method names are case-sensitive: a lower-case `trace`, `get` or
+  `head` is a method outside the enum, answered as `FOO` is: `501`,
+  `Content-Type: application/json`, `Connection: close`, Spring Boot's
+  JSON error document
+  `{"timestamp":<ms>,"status":501,"error":"Not Implemented","path":"/fhir/metadata"}`
+  (for `head` the status and headers with an empty body), and no access
+  line (records `server.route.013-f`: `trace /fhir/metadata`; `-g`:
+  `get` and `head /fhir/metadata`)
 - **AND** oracle: server-probe, cases `server.route.013-a`
   (`TRACK /fhir/metadata`), `-b` (`TRACK /fhir`), `-c`
-  (`CONNECT /fhir/Foo`); differential, cases `-d` (`TRACE`), `-e` (`FOO`),
-  recorded
+  (`CONNECT /fhir/Foo`), `-f`, `-g`, `-h`; differential, cases `-d`
+  (`TRACE`), `-e` (`FOO`), recorded
 
 #### Scenario: [server.route.014] HEAD answers as GET without a body
 
@@ -1383,15 +1451,23 @@ answer every request no wired handler serves exactly as HAPI 8.12.0's
   `RestfulServer.java:850-852`), each space in them counted as three
   characters (`escapedLength`, `RestfulServer.java:2105-2114`), so an
   escape inside the `/fhir` segment shifts the cut:
-  `GET /f%68ir/metadata` has the path `8ir/metadata` (HAPI-0302 naming
-  `8ir`); UNVERIFIED (owed case `server.route.018-c`)
+  `GET /f%68ir/metadata` is cut after its first five raw characters
+  (`/f%68`, the length of the decoded `/fhir`), so its path is
+  `ir/metadata` and the answer is `404` with
+  `HAPI-0302: Unknown resource type 'ir' - Server knows how to handle: []`
+  and the access line `ERROR - GET http://localhost:8080/f%68ir/metadata`
+  (record `server.route.018-c`)
 - **AND** a path parameter of the context path (`/ctx;x=1/fhir/metadata`
   with `context-path: /ctx`) shifts the cut the same way; its answer is
   the one config-roundtrip case `server.address.001-h` records (HAPI's
   `404`)
 - **AND** a context path holding a space (raw `%20`, where
-  `escapedLength` applies) is not modelled by Frevo; UNVERIFIED (owed case
-  `server.route.018-d`, `context-path: "/a b"`)
+  `escapedLength` counts the space as three characters) is cut correctly:
+  with `context-path: "/a b"`, `GET /a%20b/fhir/Foo/$a/$b` is HAPI-0299
+  and `GET /a%20b/fhir/metadata` is `200` with
+  `Content-Location: http://localhost:8080/a%20b/fhir/CapabilityStatement/<id>`
+  (record `server.route.018-d`); Frevo currently does not model it
+  (tasks.md task 31)
 - **AND** oracle: server-probe, cases `server.route.018-a`, `-b`
 
 #### Scenario: [server.route.019] the OperationDefinition read refuses search parameters
@@ -1407,8 +1483,10 @@ answer every request no wired handler serves exactly as HAPI 8.12.0's
   order (server.params.004), joined by `, ` (`ReadMethodBinding.java:168-195`;
   message `ReadMethodBinding.invalidParamsInRequest`,
   `hapi-messages.properties:59`)
-- **AND** UNVERIFIED: no case records it (owed cases below)
-- **AND** oracle: server-probe, owed cases `server.route.019-a`
+- **AND** the records agree: `?_count=1` gives
+  `HAPI-0384: Invalid query parameter(s) for this request: "[_count]"` and
+  `?_COUNT=1&_sort=x` gives `"[_COUNT, _sort]"`, status `400`
+- **AND** oracle: server-probe, cases `server.route.019-a`
   (`?_count=1`), `-b` (`?_COUNT=1&_sort=x`)
 
 ### Requirement: Request parameters
@@ -1528,21 +1606,29 @@ observable.
   non-empty), imports `FhirTesterMvcConfig` with `@EnableWebMvc`, so
   `WebMvcAutoConfiguration` and its `OrderedFormContentFilter`, which adds
   `PUT`/`PATCH`/`DELETE` form bodies to the container's map, back off
-- **AND** with gate `tester` off, how such a body is decoded beyond record
-  `005-l` is UNVERIFIED and is not taken to follow `POST`'s rules: the body
-  would come from Spring's form filter (`FormHttpMessageConverter.read`,
-  spring-web, not in `reference/`), which, as far as is known without its
-  source, trims each `&`-separated piece and drops empty ones, throws on a
-  malformed escape (`%zz`) instead of dropping the parameter, and reads
-  the body stream itself, so that Tomcat's 2 MB and 10000-parameter limits
-  would not apply. Frevo implements only what `005-l` records until the
-  owed config-roundtrip cases, each with `005-l`'s configuration file, are
-  recorded: `server.params.005-m` (`PUT`, body `a=%zz&b=1`), `-n` (`PUT`, a
-  form body over 2 MB), `-o` (`PUT`, 10001 body parameters), `-p` (`PUT`,
-  body ` b =2&&c`: whitespace, an empty piece, a name with no `=`)
-- **AND** whether the answers outside the FHIR base (server.listen.003)
-  depend on the gate, since `WebMvcAutoConfiguration` would be active with
-  it off, is UNVERIFIED: owed request `GET /nope` in case `005-l`
+- **AND** with gate `tester` off such a body is decoded by Spring's form
+  filter (`FormContentFilter`, `FormHttpMessageConverter.read`), not by
+  `POST`'s rules, as the config-roundtrip records with `005-l`'s
+  configuration file show:
+  - a malformed escape fails the whole request before the FHIR server:
+    `PUT /fhir/$foo?q=a+b` with body `a=%zz&b=1` is `500`,
+    `Content-Type: application/json`, `Connection: close`, Spring Boot's
+    JSON error document with an ISO-8601 timestamp
+    (`{"timestamp":"<yyyy-MM-dd'T'HH:mm:ss.SSS+00:00>","status":500,"error":"Internal Server Error","path":"/fhir/$foo"}`),
+    no access line, and the container's `ERROR` line
+    `Servlet.service() for servlet [hapiServletRegistration] in context with path [] threw exception`
+    with `Could not decode HTTP form payload` (record `server.params.005-m`);
+  - Tomcat's 2 MB and 10000-parameter limits do not apply: a body over
+    2 MB holding `b=2` prints `[[q, b]]` (record `-n`) and 10001 body
+    parameters print `[[q, a, b]]` (record `-o`);
+  - each `&`-separated piece is trimmed and an empty piece dropped, the
+    name before `=` kept as it then stands and a piece with no `=` taken
+    as a name: body ` b =2&&c` prints `[[q, b , c]]` (record `-p`)
+- **AND** with gate `tester` off a path outside the FHIR base gets the
+  same `404` JSON as server.listen.003, but with an ISO-8601 `timestamp`
+  (`"2026-12-19T17:10:40.291+00:00"` in the record) and the three
+  `Vary` headers `Origin`, `Access-Control-Request-Method` and
+  `Access-Control-Request-Headers` (record `005-l`, request `GET /nope`)
 - **AND** a `multipart/form-data` body adds no parameters: HAPI's servlet
   registration (`Application.hapiServletRegistration`) sets no multipart
   configuration (record `005-e`: `[[]]`)
@@ -1565,7 +1651,7 @@ observable.
   `Character decoding failed. Parameter [a] with value [%zz] has been ignored. Note that the name and value quoted here may be corrupted due to the failed decoding. Use debug level logging to see the original, non-corrupted values.`
   and ` Note: further occurrences of Parameter errors will be logged at DEBUG level.`
   (record `005-a`); these are HAPI's lines, which Frevo does not write
-  (server.log.010, `DEV-0048`, proposed)
+  (server.log.010, `DEV-0048`, approved)
 - **AND** a UTF-8 byte-order mark at the start of a form body is not
   stripped by the container, so it is part of the first name (record
   `005-h`: `[[\uFEFFb, a]]`)
@@ -1579,8 +1665,8 @@ observable.
   and `-g-at` (10001 and 10000 parameters), `-h` (form body starting with a
   byte-order mark), `-i` (`DELETE /fhir/$foo??a=1`), `-j` (`PATCH`), `-k`
   (`DELETE`), all recorded; config-roundtrip plus requests, case `-l`
-  (gate `tester` off), recorded; owed: `-m` to `-p` and the `GET /nope`
-  request of `-l` (above); the container's log lines are recorded on the
+  (gate `tester` off) with its `GET /nope` request, and `-m` to `-p`
+  (above), recorded; the container's log lines are recorded on the
   HAPI side only and are not compared with Frevo (server.log.010)
 
 #### Scenario: [server.params.006] form parameters of a POST
@@ -1597,14 +1683,16 @@ observable.
   `HAPI-0308: Could not load request resource: Not in GZIP format` with
   status `400`; any other `Content-Encoding` value (`GZIP`, `br`) reads the
   raw bytes
-- **AND** the message of a gzip stream that is corrupt after its header
-  (Frevo: its decompressor's text), bytes after the first gzip member and
-  a body that is not valid UTF-8 (Frevo: replaced, not refused) are
-  UNVERIFIED; only `Not in GZIP format` is recorded. Owed cases:
-  `server.params.006-j` (a truncated gzip body), `-k` (two concatenated
-  gzip members with `Content-Encoding: gzip`, the second holding `c=4`:
-  whether the names include `c`) and `-l` (a form body holding the raw
-  byte `0xFF`, `b=%FF` not percent-encoded: the names and the access line)
+- **AND** a gzip stream that ends early is
+  `HAPI-0308: Could not load request resource: Unexpected end of ZLIB input stream`
+  with status `400` and the error access line (record
+  `server.params.006-j`), and a body that is not valid UTF-8 is read, not
+  refused: `b=<0xFF>&a=3` prints `[[a, b]]` (record `-l`)
+- **AND** for two concatenated gzip members (`b=2`, then `c=4`) HAPI
+  prints `[[a, b]]` (record `-k`), which holds whether the second member is
+  read (`b=2c=4`, one parameter `b`) or not; which of the two HAPI does is
+  UNVERIFIED (owed case `server.params.006-m`, members `b=2&` and `c=4`,
+  where reading the second adds `c`)
 - **AND** a failure to read the body (the client's connection breaking
   mid-body) is UNVERIFIED and cannot be recorded deterministically: the
   record harness cannot place the break at a fixed point of HAPI's read,
@@ -1667,10 +1755,12 @@ observable.
 - **AND** when two names rewrite to the same name (`?a%3C=1&a%26lt;=2`)
   the answer is an internal error (`500`) whose diagnostics is the
   `IllegalStateException` message `Duplicate key a&lt; (attempted merging values …)`,
-  the Java array identities masked; UNVERIFIED: the recorded duplicate
-  (`-b`) sends a raw `<`, which the embedded server rejects first
-  (server.listen.006), so no record reaches this answer (owed case
-  `server.params.009-d`, the percent-encoded form above)
+  with `Connection: close` and the access line
+  `ERROR - GET http://localhost:8080/fhir/OperationDefinition`, the Java
+  array identities masked by the `java_identity_hash` rule (record
+  `server.params.009-d`, the percent-encoded form; the duplicate of `-b`
+  sends a raw `<`, which the embedded server rejects first,
+  server.listen.006)
 - **AND** a raw `<` in the query never reaches this scenario with the
   packaged configuration: cases `server.params.009-a`
   (`GET /fhir/OperationDefinition?a<b=1&c=2`) and `-b`
@@ -1678,7 +1768,7 @@ observable.
   server.listen.006, so they grade server.listen.006, not the sanitising
 - **AND** oracle: server-probe, case `server.params.009-c`
   (`GET /fhir/$foo?a%0Ab=1&a%22c=2&d=3`: names sanitised, recorded); `-a`,
-  `-b` (recorded, the container's rejection); owed: `-d`
+  `-b` (recorded, the container's rejection), `-d` (recorded)
 
 ### Requirement: Content negotiation
 
@@ -1731,7 +1821,11 @@ JSON.
   `application/json q=0.5` reads `q=0.5` as a parameter; the `q` forms
   Java's `Float.parseFloat` reads beyond decimals and `NaN` (a `f` or `d`
   suffix, hexadecimal floats, `Infinity`) are read as Java reads them;
-  both are UNVERIFIED (owed cases `server.negotiate.004-h`, `-i`)
+  with the tie between equal `q` values broken in favour of the
+  preferred encoding (`RestfulServerUtils.java:609`), HAPI selects JSON for
+  `application/fhir+xml q=0.5, application/fhir+json;q=0.5` (record
+  `server.negotiate.004-h`) and for `q=0.5f`, `q=0x1p-1` against JSON's
+  `q=0.6`, and `q=Infinity` on JSON (record `-i`)
 - **AND** a media type is recognised by server.negotiate.001's table plus
   `application/fhir+xml`, `application/xml+fhir`, `application/xml`,
   `text/xml`, `xml`, `application/x-turtle`, `application/fhir+turtle`,
@@ -1833,11 +1927,13 @@ JSON.
 - **THEN** it has no whitespace outside strings and no trailing newline
 - **AND** a control character inside a string is escaped as Jackson
   escapes it (`\u00XX`, upper-case hex, besides `\n`, `\r`, `\t`, `\b`,
-  `\f`); no record contains one (UNVERIFIED; owed case
-  `server.negotiate.013-b`, `GET /fhir/OperationDefinition/a%2501?_pretty=false`
-  on the probe: the path token is sanitised after its first decoding,
-  server.route.002, and the id's second decoding, server.route.017, puts
-  U+0001 into the HAPI-2249 diagnostics)
+  `\f`): `GET /fhir/OperationDefinition/a%2501?_pretty=false` is the
+  compact `HAPI-2249: OperationDefinition/a\u0001` (record
+  `server.negotiate.013-b`: the path token is sanitised after its first
+  decoding, server.route.002, and the id's second decoding,
+  server.route.017, puts U+0001 into the diagnostics); a control
+  character with a hexadecimal letter is not recorded, so the case of the
+  hex digits is UNVERIFIED (owed case `server.negotiate.013-c`, `a%251F`)
 - **AND** member order is resource-definition order for every resource the
   server writes (model.bytes.005), not sorted
 - **AND** oracle: differential, case `server.negotiate.013-a`
@@ -1911,8 +2007,10 @@ JSON.
   malformed escape of server.params.003, the duplicate key of
   server.params.009) is negotiated with an empty parameter map: that
   request's `_format` and `_pretty` are ignored, and the headers and the
-  defaults decide; UNVERIFIED (owed case `server.negotiate.017-c`,
-  `GET /fhir/metadata?a=%zz&_pretty=false`)
+  defaults decide: `GET /fhir/metadata?a=%zz&_pretty=false` is `500`,
+  pretty JSON, with
+  `URLDecoder: Illegal hex characters in escape (%) pattern - Error at index 0 in: "zz"`
+  (record `server.negotiate.017-c`)
 - **AND** oracle: differential, cases `server.negotiate.017-a`
   (`GET /fhir/Foo/$a/$b?_format=application/json+fhir&_pretty=false`), `-b`
   (`GET /fhir/Foo/$a/$b` with `Accept: application/json`)
@@ -1936,12 +2034,14 @@ JSON.
 - **AND** so `GET /fhir/Binary` with `Accept: application/xml` falls back
   to the default (`${responseEncodingNoDefault}` empty), where
   `GET /fhir/Foo` with the same header selects XML
-- **AND** UNVERIFIED: derived from the source, no case records it (owed
-  cases below)
-- **AND** oracle: differential with the access line, owed cases
+- **AND** the records agree: `Accept: application/xml` and
+  `Content-Type: text/json` give the JSON OperationOutcome (records
+  `server.negotiate.018-a`, `-b`), `_format=application/xml` gives XML in
+  HAPI (record `-c`, graded as `-a` under `DEV-0039`)
+- **AND** oracle: differential with the access line, cases
   `server.negotiate.018-a` (`GET /fhir/Binary`, `Accept: application/xml`),
   `-b` (`GET /fhir/Binary`, `Content-Type: text/json`), `-c`
-  (`GET /fhir/Binary?_format=application/xml`)
+  (`GET /fhir/Binary?_format=application/xml`), recorded
 
 ### Requirement: Response headers
 
@@ -1972,13 +2072,14 @@ Frevo SHALL add to every response its FHIR server writes the headers HAPI's
   `x-request-id` and a generated one (server.header.003) as
   `X-Request-ID` (record; header names are compared ignoring case,
   `header_name_case`); Frevo's HTTP layer writes every header name in
-  lower case (`DEV-0049`, proposed), which the `header_name_case` rule
-  hides from the oracle; once the entry is accepted, server.oracle.001
-  cites it as that rule's reason
+  lower case (`DEV-0049`, approved), which the `header_name_case` rule
+  hides from the oracle; server.oracle.001 cites it as that rule's
+  reason
 - **AND** "letter or digit" for a character above U+007F is
   `Character.isLetterOrDigit` over ISO-8859-1 (`ª`, `µ`, `º`, `À`-`Ö`,
-  `Ø`-`ö`, `ø`-`ÿ` are letters; `×`, `÷` are not); UNVERIFIED beyond `é`
-  (owed case `server.header.002-c`)
+  `Ø`-`ö`, `ø`-`ÿ` are letters; `×`, `÷` are not): the id `ªµºÀÖØöøÿ` is
+  echoed (record `server.header.002-c`) and `a×b÷` is replaced by a
+  generated id (record `-d`)
 - **AND** oracle: differential, cases `server.header.002-a` (`abc-1.2_3 4`),
   `-b` (lower-case header name), compared exactly
 
@@ -2422,8 +2523,10 @@ incoming request.
   from the scheme, the `Host` header's host and its port, the port omitted
   when it is the scheme's default, so `Host: example.org:80` gives
   `http://example.org`; with no `Host`, Frevo uses the listener's address,
-  where Tomcat uses its local name, UNVERIFIED: owed case
-  `server.address.001-i`)
+  where Tomcat uses its local name: an HTTP/1.0 request with no `Host`
+  gives `Content-Location: http://localhost:8080/fhir/CapabilityStatement/<id>`
+  and `Connection: close`, record `server.address.001-i`, graded on port
+  8080)
   followed by the raw request path, cut at the end of the first occurrence
   of `/fhir/` (or, failing that, `/fhir`) after the authority, with one
   trailing `/` removed (`IncomingRequestAddressStrategy`,
@@ -2466,11 +2569,20 @@ incoming request.
 - **AND** when Spring's `ServletServerHttpRequest.getURI` cannot build a
   URI from the request (`Could not resolve HttpServletRequest as URI`), the
   request is an internal error (server.error.003); Frevo models this for
-  path characters only; a `Host` that `java.net.URI` reads as
-  registry-based (no host) is not modelled, and Tomcat's `Host` parsing is
-  approximated (labels of letters, digits and `-` separated by `.`, or a
-  bracketed IPv6 literal; `_` refused); all UNVERIFIED beyond the cases
-  (owed case `server.address.003-h`, `Host: a_b`)
+  path characters only
+- **AND** a `Host` header Tomcat's parser refuses never reaches a URI
+  construction: Tomcat answers it itself, before the FHIR server, with
+  `400`, `Content-Type: text/html;charset=utf-8`, `Content-Language: en`,
+  `Content-Length`, `Connection: close` and its page titled
+  `HTTP Status 400 – Bad Request` (as server.listen.006's), with no FHIR
+  header and no access line, and writes the `INFO` line
+  `o.apache.coyote.http11.Http11Processor : The host [a_b] is not valid`
+  with the "Note:" line and `java.lang.IllegalArgumentException: The character [_] is never valid in a domain name.`
+  (record `server.address.003-h`, `Host: a_b`; Frevo writes no such line,
+  server.log.010). Tomcat's `Host` grammar is approximated (labels of
+  letters, digits and `-` separated by `.`, or a bracketed IPv6 literal);
+  its other refused forms are UNVERIFIED (owed case
+  `server.address.003-i`, `Host: a..b`)
 - **AND** oracle: server-probe, cases `server.address.003-a` to `-g`
   (each header alone, host with port, prefix, the https flag, `Forwarded`)
 
@@ -2499,9 +2611,9 @@ incoming request.
   as the record holds
 - **AND** Frevo's model of this answer writes `Content-Type` last, with
   `;charset=UTF-8`, which assumes that Spring Boot's character-encoding
-  filter (`force-request`) ran before the failure; UNVERIFIED beyond cases
-  `-a` and `-b` (owed case `server.address.006-c`, the request of `-b`
-  with its own `Content-Type: text/plain`)
+  filter (`force-request`) ran before the failure; the request of `-b`
+  with its own `Content-Type: text/plain` gives the same headers in the
+  same order (record `server.address.006-c`)
 - **AND** oracle: server-probe, cases `server.address.006-a` (`/metadata`),
   `-b` (`/Foo`)
 
@@ -2625,12 +2737,17 @@ incoming request.
   expressions; any other construct only Java accepts (lookaround,
   backreferences) does not compile in Frevo and then matches nothing, where
   HAPI matches it, or fails to start with a `PatternSyntaxException` when
-  Java refuses it too; UNVERIFIED (owed case `server.address.008-j`, a
-  lookahead pattern)
-- **AND** `protocol-header-https-value: null` makes Tomcat's valve fail on
-  each request that carries the protocol header (a `NullPointerException`
-  in its comparison); Frevo treats every protocol value as not secure;
-  UNVERIFIED (owed case `server.address.008-k`)
+  Java refuses it too. HAPI matches a lookahead pattern:
+  `internal-proxies: '(?=127\.)127\.0\.0\.1'` applies the valve
+  (record `server.address.008-j`: `remote[203.0.113.9]`,
+  `url[https://ext.example/fhir/metadata]`); Frevo must match such
+  patterns as Java does (tasks.md task 31)
+- **AND** `protocol-header-https-value: ~` (the empty string in Spring
+  Boot's YAML property source) does not fail: the valve still rewrites the
+  host, and no protocol value is secure, so the base is
+  `http://ext.example` for `X-Forwarded-Proto: https` with
+  `X-Forwarded-Host: ext.example`, and `http://localhost:8080` without
+  them (record `server.address.008-k`)
 - **AND** every `server.tomcat.remoteip.*` key binds as
   `ServerProperties` declares it and is honoured
 - **AND** oracle: config-roundtrip plus requests with
@@ -2653,8 +2770,8 @@ incoming request.
   `X-Forwarded-For: 203.0.113.9, 198.51.100.7`:
   `${requestHeader.x-forwarded-by}` is `198.51.100.7,<client>`),
   recordable; the expected values are derived from the Tomcat source and
-  are corrected by the record if it differs (task 2); owed: `-j`, `-k`
-  (above)
+  are corrected by the record if it differs (task 2); `-j`, `-k` (above),
+  recorded
 
 #### Scenario: [server.address.009] a client outside the internal proxies
 
@@ -2736,8 +2853,10 @@ Spring Framework 6.2.19's `DefaultCorsProcessor`.
   allowed and exposed lists are joined with `, `, skipping `null`
   elements; Spring's `HttpHeaders`, which does this, is not in
   `reference/` (the pinned spring-web sources hold `web/cors` and
-  `web/util` only), so this is reconstructed: UNVERIFIED for quoted pieces
-  and for whitespace inside a piece (owed case `server.cors.004-d`)
+  `web/util` only), so this is reconstructed; the record of
+  `Access-Control-Request-Headers: "accept", cache control,  Prefer ,`
+  allows `accept, Prefer` (record `server.cors.004-d`): the quoted piece
+  matches `accept`, and `cache control` matches no allowed header
 - **AND** processing stops: no FHIR processing, no `X-Powered-By`, no
   `X-Request-ID`, no access-log line
 - **AND** oracle: differential, cases `server.cors.004-a` to `-c`
@@ -2798,15 +2917,20 @@ Spring Framework 6.2.19's `DefaultCorsProcessor`.
   `\Q<pattern>\E` with each `*` replaced by `\E.*\Q`
   (`CorsConfiguration.java:803-804`), so a pattern that itself contains
   `\E` ends the quoting early and its remainder is read as regular
-  expression syntax; Frevo currently quotes the whole literal, and follows
-  HAPI once the owed case `server.cors.008-d`
-  (`allowed_origin: ['http://a\E.*']`) is recorded
+  expression syntax: `allowed_origin: ['http://a\E.*']` compiles
+  `\Qhttp://a\E.\E.*\Q\E` and fails to start in `corsInterceptor`
+  (`WARN` `Unable to start web server`, server.start.012's chain through
+  `restfulServer` to `corsInterceptor`, last cause
+  `java.util.regex.PatternSyntaxException: Illegal/unsupported escape sequence near index 13`
+  with the pattern and a caret line; record `server.cors.008-d`); Frevo
+  currently quotes the whole literal and starts (tasks.md task 18b)
 - **AND** `Access-Control-Allow-Origin` echoes the request's `Origin`
   unchanged, never `*`
 - **AND** the same-origin test compares the request's server name (the
   `Host` header as sent) with the origin's host case-sensitively
-  (`ObjectUtils.nullSafeEquals`); UNVERIFIED for a `Host` cased differently
-  from the `Origin` (owed case `server.cors.008-e`)
+  (`ObjectUtils.nullSafeEquals`): `Host: LOCALHOST:8080` with
+  `Origin: http://localhost:8080` is cross-origin and gets the CORS
+  headers (record `server.cors.008-e`)
 - **AND** oracle: differential (`*`, `null` origin); config-roundtrip plus
   requests, cases `server.cors.008-a` to `-c`, recordable
 
@@ -2827,14 +2951,19 @@ Spring Framework 6.2.19's `DefaultCorsProcessor`.
   list stays empty (an empty `exposed_headers` sends no
   `Access-Control-Expose-Headers`)
 - **AND** the binding and its failures are `frevo-config`'s (config.*)
-- **AND** a `null` element of `allowed_methods` fails HAPI's start
-  (server.start.026); a `null` exposed header is skipped in the join, and
-  a `null` allowed header equals no requested header; both UNVERIFIED
-  (owed case `server.cors.010-d`)
+- **AND** a YAML `~` element is the empty string in Spring Boot's YAML
+  property source, not `null`: `allowed_methods: [GET, ~]` starts
+  (server.start.026, record `server.start.026-g`); an empty exposed header
+  is kept in the join, so `exposed_headers: [Location, ~]` sends
+  `Access-Control-Expose-Headers: Location,`, and an empty allowed header
+  equals no requested header, so with `allowed_headers: [~, accept]` a
+  preflight requesting `accept, x-b` allows `accept` and one requesting
+  `x-b` alone is `403` `Invalid CORS request` (record
+  `server.cors.010-d`)
 - **AND** oracle: config-roundtrip plus requests, cases `server.cors.010-a`
   (`exposed_headers: []`), `-b` (null `allowed_headers` and
-  `allowed_methods`), `-c` (`allowed_headers: []`), recorded; owed: `-d`
-  (above)
+  `allowed_methods`), `-c` (`allowed_headers: []`), `-d` (above),
+  recorded
 
 #### Scenario: [server.cors.011] credentials with every origin
 
@@ -2856,12 +2985,20 @@ Spring Framework 6.2.19's `DefaultCorsProcessor`.
 
 - **WHEN** the `Origin` header cannot be parsed as a URI (`http://a b`)
 - **THEN** the answer is what HAPI's record holds for it
-- **AND** Spring's `RfcUriParser` failures other than `Bad authority`
-  (`The port must be an integer: <p>`, a `{` in the port, the
-  `StringIndexOutOfBoundsException` of crossing indices) are derived from
-  its source and UNVERIFIED (owed case `server.cors.013-b`,
-  `Origin: http://a:x`)
-- **AND** oracle: differential, case `server.cors.013-a`, recordable
+- **AND** a non-numeric port is also `Bad authority`, not
+  `The port must be an integer`: `Origin: http://a:x` is `500` with the
+  OperationOutcome diagnostics `Bad authority`, `Connection: close`, the
+  access line `ERROR - GET http://localhost:8080/fhir/Foo/$a/$b` and the
+  interceptor service's `ERROR` line naming
+  `SERVER_INCOMING_REQUEST_PRE_PROCESSED` and
+  `org.springframework.web.util.InvalidUrlException: Bad authority`, the
+  failure raised in `RfcUriParser.captureHost` (record
+  `server.cors.013-b`); the other `RfcUriParser` failures (a `{` in the
+  port, the `StringIndexOutOfBoundsException` of crossing indices) are
+  derived from its source and UNVERIFIED (owed case `server.cors.013-c`,
+  `Origin: http://a:{1}`)
+- **AND** oracle: differential, case `server.cors.013-a`, recordable;
+  server-probe, case `server.cors.013-b`, recorded
 
 #### Scenario: [server.cors.014] CORS runs before path parsing
 
@@ -2914,22 +3051,33 @@ configuration.
   request's id after path parsing and the server base
   (`RestfulServer.java:1137-1144`: `id.setValue(contentLocation)`), so
   `id` and `idOrResourceName` print that header's value as an id prints
-  it; UNVERIFIED (owed case `server.log.002-j`,
-  `PUT /fhir/Foo/1` with `Content-Location: Foo/2`)
+  it: `PUT /fhir/Foo/1` with `Content-Location: Foo/2` prints
+  `id[Foo/2] ior[Foo/2]` (record `server.log.002-j`)
 - **AND** `requestBodyFhir` of a body with `Content-Encoding: gzip` that
-  does not decompress throws `HAPI-0308` inside the hook: on a normal line
-  the failure is server.log.009's (no line), on the error line it escapes
-  (server.log.004); UNVERIFIED (owed case `server.log.002-k`); Frevo
-  currently prints an empty body
+  does not decompress (`{}` sent as plain text) fails inside the hook,
+  with `c.u.f.r.s.servlet.ServletRequestDetails : Could not load request resource`
+  written: on a normal line the failure is server.log.009's, so
+  `GET /fhir/metadata` is answered `200` with the CapabilityStatement and
+  no access line; on the error line it escapes (server.log.004), so
+  `POST /fhir/Foo/$a/$b` is `500`, `Content-Type: application/json`,
+  `Connection: close`, Spring Boot's JSON error document
+  (`"status":500,"error":"Internal Server Error","path":"/fhir/Foo/$a/$b"`)
+  and no access line (record `server.log.002-k`, `logger.format`
+  `body[${requestBodyFhir}]`, `error_format` `E body[${requestBodyFhir}]`)
 - **AND** `responseId` reads the `Location` response header as `IdDt`
   does; no handler of this change writes `Location`, so it is always empty
 - **AND** an id with a version and no resource type, which
   `IdType.setParts` receives during path parsing for
   `GET /fhir/$x/abc/_history/2` (an operation token first, so no resource
   type, then an id and a version, `RestfulServer.java`
-  `populateRequestDetailsFromRequestPath`), is not modelled by Frevo; what
-  HAPI answers, and so what `${id}` prints, is UNVERIFIED (owed case
-  `server.route.003-b`, that request with the access line)
+  `populateRequestDetailsFromRequestPath`), fails in `setParts` with a
+  `NullPointerException`: the answer is `500`, `Connection: close`, the
+  OperationOutcome diagnostics
+  `If theVersionIdPart is populated, theResourceType and theIdPart must be populated`,
+  and the error line prints `${id}` and `${idOrResourceName}` empty
+  (`E id[] ior[] ex[If theVersionIdPart is populated, theResourceType and theIdPart must be populated]`
+  with `error_format` `E id[${id}] ior[${idOrResourceName}] ex[${exceptionMessage}]`;
+  record `server.route.003-b`)
 - **AND** `exceptionMessage` is the error's message on the error line and
   is left as the literal `${exceptionMessage}` on a normal line
 - **AND** any other key is replaced by `!VAL!`, and `\${x}` writes `${x}`
@@ -2948,7 +3096,8 @@ configuration.
   (HAPI-0299, raised before any resource type is looked up), so its
   `${exceptionMessage}` does not depend on the providers wired, and
   requests 0 and 3 of `-e` (`_format=xml`, `_format=ttl`) are graded
-  under `DEV-0039` per request (server.negotiate.015); owed: `-j`, `-k`
+  under `DEV-0039` per request (server.negotiate.015); `-j`, `-k`
+  (above), recorded
 
 #### Scenario: [server.log.009] an expansion failure after the response
 
@@ -2990,10 +3139,16 @@ configuration.
 - **AND** with `log_exceptions: false` no access line is written for it
 - **AND** when expanding the error line itself fails (a self-referencing
   header with a custom `error_format`), the exception escapes
-  `handleRequest`, since `SERVER_HANDLE_EXCEPTION` swallows nothing; what
-  Tomcat and Spring then answer is UNVERIFIED (owed case
-  `server.log.004-c`); Frevo currently writes no line and answers the
-  error's OperationOutcome
+  `handleRequest`, since `SERVER_HANDLE_EXCEPTION` swallows nothing: the
+  answer is `500`, `Content-Type: application/json`, `Connection: close`,
+  Spring Boot's JSON error document
+  (`"status":500,"error":"Internal Server Error","path":"/fhir/Foo/$a/$b"`),
+  no access line, and the interceptor service's `ERROR` line
+  `Exception thrown by interceptor for pointcut SERVER_HANDLE_EXCEPTION: java.lang.IllegalStateException: Infinite loop in property interpolation of E ${requestHeader.x-a}: requestHeader.x-a`
+  (record `server.log.004-c`: `error_format` `E ${requestHeader.x-a}`,
+  `GET /fhir/Foo/$a/$b` with `X-A: ${requestHeader.x-a}`); Frevo currently
+  writes no line and answers the error's OperationOutcome (tasks.md task
+  31)
 - **AND** oracle: access-log, every differential error case;
   config-roundtrip plus a request for `false`
 
@@ -3079,9 +3234,15 @@ configuration.
     `application.stdout`)
 - **AND** Frevo writes none of them: its standard output holds the access
   lines (server.log.*) and the start-up failure lines (config.error.*)
-  only (`DEV-0048`, proposed). This is also the out-of-scope row
+  only (`DEV-0048`, approved). This is also the out-of-scope row
   "start-up and runtime log lines other than the access log" of
   proposal.md (`add-observability`)
+- **AND** this includes Frevo's own lines: Frevo currently writes the
+  `tracing` line `INFO frevo: frevo listening addr=<address> version=<version>`
+  to standard output when it starts listening
+  (`crates/frevo-server/src/main.rs:211-219`), which neither HAPI nor
+  `DEV-0048` has; that line is removed (tasks.md task 31), and no other
+  line is written in its place
 - **AND** oracle: a test of `frevo` that, for the requests of cases
   `server.params.005-a`, `-c`, `-g`, `server.params.009-a` and
   `server.log.009-a`, and for the start and the `SIGTERM` of case
@@ -3197,7 +3358,7 @@ access log.
   checked), `Content-Length`, `Transfer-Encoding`, `Connection` and
   `Keep-Alive` (framing), `X-Powered-By` compared with `DEV-0040`'s
   substitution, header names compared ignoring case (`header_name_case`,
-  whose reason is `DEV-0049`, proposed), and the Spring error
+  whose reason is `DEV-0049`, approved), and the Spring error
   `timestamp` (format checked)
 - **AND** `Content-Location` on a CapabilityStatement response is compared
   with its UUID replaced by the body's `id` on each side
