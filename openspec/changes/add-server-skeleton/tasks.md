@@ -495,7 +495,7 @@ open questions. Tasks that depend on one say so; the rest can proceed.
 - [x] **28. [chore] Graph.** `tasks/graph.yaml` per section 4 of
   `register-entries.md` (decision 8).
 
-- [ ] **32. [chore] Bench and provenance corrections.** The
+- [x] **32. [chore] Bench and provenance corrections.** The
   `server-pipeline` description in `bench/micro/workloads.yaml` says
   "compact" where the packaged configuration serves the stored pretty form
   (server.perf.003); `server-negotiate`'s fixture never reads `Accept`
@@ -507,7 +507,7 @@ open questions. Tasks that depend on one say so; the rest can proceed.
   what server.perf.003 serves, `server-negotiate`'s fixture or its
   description matches server.perf.004 as the owner chooses, and
   `docs/provenance.md` lists `frevo-server`'s derived files, merged on a
-  `chore/` branch.
+  `chore/` branch. Status: landed in `main` through PR #53.
 
 - [x] **33. [chore] Registers of the spec correction.** Append the entries
   of register-entries.md section 5 to `docs/deviations.md`,

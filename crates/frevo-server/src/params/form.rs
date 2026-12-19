@@ -1,6 +1,7 @@
 // Reproduced from the config-roundtrip records `server.params.005-l` to `-p` of HAPI FHIR JPA
 // Server Starter 8.12.0 (server.params.005). Spring's `FormContentFilter` and
-// `FormHttpMessageConverter` are not in `reference/`; no Spring code is translated.
+// `FormHttpMessageConverter` are in `reference/spring-framework` at the pinned SHA; no Spring
+// code is translated.
 
 //! The form body of a `PUT`, `PATCH` or `DELETE` with gate `tester` off (server.params.005,
 //! task 10b): the servlet container leaves it unread, and Spring's form filter, which the
