@@ -1115,7 +1115,7 @@ fixture is judged against HAPI rather than against this text.
   accepts the case (its locations, parsing, binding, placeholders,
   conversion, reads and gates), not that HAPI starts: the record's
   `application_failures` member lists every case the probe passes and the
-  real `Application` does not start (135 cases in the record of 1020,
+  real `Application` does not start (138 cases in the record of 1025,
   against 583 whose `"application"` member started), and [design.md](../../changes/archive/2026-12-18-add-config-application-yaml/design.md) section 7 classifies each `config.*` group,
   with the change that owes it. For a `config.*` case of a group that is a
   wiring or subsystem failure no change has yet taken on, Frevo is graded on

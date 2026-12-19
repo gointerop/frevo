@@ -147,12 +147,14 @@ nothing after it runs (server.pipeline.002).
    context-refresh stage (server.start.002, .004, .006): type conversion
    only. `server.port` binds any Java `Integer`; its range is not checked
    here (an out-of-range port is step 7's failure, server.start.020). With
-   `web-application-type: reactive`, this step and every later one are
+   `web-application-type: reactive`, an unconvertible `server.port` still
+   renders F-17 here, with the recorded reactive `WARN` line (logger field
+   `onfigReactiveWebServerApplicationContext`, Actuator's
+   `ManagementContextAutoConfiguration$DifferentManagementContextConfiguration`
+   condition; case `server.start.008-e`); every other check from here on is
    replaced by the recorded reactive failure, which HAPI raises in
    `ReactiveWebServerApplicationContext.onRefresh` before any bean is
-   created (server.start.008, .020); whether a `server.port` binding
-   failure precedes it is taken from case `server.start.008-e` once
-   recorded (task 2b). The descriptor
+   created (server.start.008, .020). The descriptor
    tables are written by hand from `ServerProperties.java` at `7d7b3ac1`
    (types, defaults, enum constants) and unit-tested against the
    config-roundtrip probe's `properties` dump of the same classes.
@@ -176,8 +178,9 @@ failure when a version gate is on, the `entityManagerFactory` failure
 when none is. It is one more failure template, selected by a function of
 the effective configuration and gates, rendered in the same stage as the
 wiring checks; it never binds a socket. `reactive` is placed at step 3
-above. What `none` does with a `server.*`
-binding failure is taken from case `server.start.025-f` once recorded.
+above. With `none` no `server.*` binding failure is rendered: an unconvertible
+`server.port` gives the same `VersionedUrlFallbackConfig` lines (case
+`server.start.025-f`), so the `none` path skips steps 3 to 7 entirely.
 A negative `server.port` binds and opens no listener (server.start.003);
 only a value above `65535` fails, with the `webServerStartStop` chain, at
 step 7.

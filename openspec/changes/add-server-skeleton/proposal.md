@@ -276,17 +276,20 @@ owner, the ones that change what Frevo does:
   `ValidationSupportChain` bean), and with F-1, F-3 or F-20 it reports that
   same failure instead of the owned one, while F-18 gives an
   `entityManagerFactory` failure (server.start.008, .025). Frevo now
-  reproduces these failures; no deviation. Two combinations the record does
-  not hold are owed as cases (`server.start.025-e`, `none` with R5, and
-  `-f`, `none` with an unbindable `server.port`; task 2b), and the scenario
-  is completed from them before task 5.
+  reproduces these failures; no deviation. Task 2b's cases (oracle finding
+  O-7) show the same failure with `none` and R5 (`server.start.025-e`) and
+  with an unconvertible `server.port` (`-f`): with `none` no `server.*`
+  failure is ever reported.
 - **O-3, `server.port: -2`.** Every negative port starts with no listener,
   as `-1` does; only values above `65535` fail (server.start.003), and only
   when the connector starts, after every wiring failure (server.start.020;
-  case `server.start.003-g` owed in task 2b).
+  case `server.start.003-g`: `70000` with F-1 reports F-1).
 - **`reactive`** fails before any bean is created, so before every wiring
-  failure (server.start.008, .020); cases `server.start.008-d` and `-e`
-  owed in task 2b.
+  failure (server.start.008, .020; case `server.start.008-d`), except an
+  unconvertible `server.port`, which reports F-17 first with a `WARN` line
+  naming Spring Boot Actuator's management-context condition (oracle
+  finding O-6, case `-e`).
+- **O-8** updates config.oracle.001's counts (138 of 1025, 583 started).
 - **O-1, the `date`.** Decision 11 above.
 - **O-2, `supportedProfile`** is absent for `OperationDefinition`
   (server.metadata.014); **O-5** is a harness fact recorded in

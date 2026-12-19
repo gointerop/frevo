@@ -129,6 +129,9 @@ HAPI's order, before any socket is bound.
   `\t- In 'Config resource 'class path resource [application.yaml]' via location 'optional:classpath:/'' with the value '8080' (originating from 'class path resource [application.yaml] - 8:9').`,
   two blank lines, `Action:`, a blank line and
   `Review the value of the property with the provided reason.`
+- **AND** with `spring.main.web-application-type: reactive` the same
+  failure analysis follows a different `WARN` line (server.start.020, case
+  `server.start.008-e`)
 - **AND** the value, its origin and the "Additionally" lines follow the
   source that set the value (config.error.004, .005): one "Additionally"
   line per other source holding `server.port`, none when no other source
@@ -167,9 +170,10 @@ HAPI's order, before any socket is bound.
   `-c` (`-1`, starts; the request is refused, `start_signal` `running`),
   `-d` (`70000`, fails with the lines above), `-e` (`-2`, starts, as
   `-1`), `-f` (`" 8080 "`, starts and answers `GET /fhir/metadata`), all
-  recorded; `-g` (`70000` with `custom_interceptor_classes: a.B`) is
-  recordable and is expected to report server.start.012's failure, the port
-  range being checked only at the connector's start (server.start.020); the
+  recorded; `-g` (`70000` with `custom_interceptor_classes: a.B`),
+  recorded with server.start.012's failure, its lines identical to
+  `server.start.012-a`'s, the port range being checked only at the
+  connector's start (server.start.020); the
   "process keeps running" outcome of `-c` and `-e` is graded
   on the record's `application.started` member, and for `-c` Frevo must
   also refuse the connection
@@ -295,10 +299,11 @@ HAPI's order, before any socket is bound.
   `GET /fhir/metadata` as with the packaged configuration
 - **AND** oracle: config-roundtrip, cases `server.start.008-a` (`none`,
   recorded failure), `-b` (`reactive`, recorded failure), `-c` (`servlet`,
-  recorded start and `200` answer), and the recordable `-d` (`reactive`
-  with `custom_interceptor_classes: a.B`, expected to report the reactive
-  failure) and `-e` (`reactive` with `server.port: not-a-number`), whose
-  order server.start.020 states; `-c` is the one case the probe runner
+  recorded start and `200` answer), `-d` (`reactive` with
+  `custom_interceptor_classes: a.B`, recorded with the reactive failure,
+  its lines identical to `-b`'s) and `-e` (`reactive` with
+  `server.port: not-a-number`, recorded with F-17 in its reactive form,
+  server.start.020); `-c` is the one case the probe runner
   cannot run (it exits 1 with no servlet container) while the
   `Application` starts, so the record lists it in `runner_disagreements`
   with `application_started: true` and Frevo is graded on its
@@ -505,28 +510,35 @@ HAPI's order, before any socket is bound.
   bean starts the connector in `finishRefresh`, after every bean is created,
   so every wiring failure (server.start.016, .015, .018, .019, .012, .013),
   Frevo's .017 and .011 refusals and the context path (.005) are reported
-  in preference to it (recordable, case `server.start.003-g`: `70000` with
-  `custom_interceptor_classes: a.B`, expected to report server.start.012's
-  failure)
+  in preference to it (case `server.start.003-g`: `70000` with
+  `custom_interceptor_classes: a.B` reports server.start.012's failure)
 - **AND** with `spring.main.web-application-type: reactive` the reactive
   failure of server.start.008 is raised in
   `ReactiveWebServerApplicationContext.onRefresh`
   (`ReactiveWebServerApplicationContext.java:84-90`), before any singleton
   bean is created: it follows the configuration layer, `spring.main.*`
-  binding and `spring.main.sources`, precedes every wiring failure
-  (server.start.016, .015, .018, .019, .012, .013), Frevo's .017 and .011
-  refusals and the servlet-container checks (context path .005, port range
-  .003, port in use .listen.005), and is preceded only by a failure raised
-  during bean-factory post-processing; whether the `server.port` failure of
-  server.start.002 (F-17, raised by a springdoc condition outside the
-  pinned sources) is one is recordable, case `server.start.008-e`, as is
-  the reactive failure's precedence over F-1, case `server.start.008-d`
+  binding, `spring.main.sources` and an unconvertible `server.port`
+  (below), and precedes every wiring failure (server.start.016, .015, .018,
+  .019, .012, .013; case `server.start.008-d`: with F-1 the reactive
+  failure is reported), Frevo's .017 and .011 refusals, the other `server.*`
+  binding failures (server.start.004, .006, bound only when a bean is
+  created) and the servlet-container checks (context path .005, port range
+  .003, port in use .listen.005)
+- **AND** with `reactive`, an unconvertible `server.port` reports F-17
+  before the reactive failure (case `server.start.008-e`), with
+  server.start.002's failure analysis unchanged (description,
+  `Failed to convert to type java.lang.Integer`, the "Additionally" lines
+  and the action) and a different `WARN` line: its logger field is
+  `onfigReactiveWebServerApplicationContext` and the condition it names is
+  Spring Boot Actuator's, not springdoc's:
+  `<ts>  WARN <pid> --- [hapi-fhir-jpaserver-starter] [           main] onfigReactiveWebServerApplicationContext : Exception encountered during context initialization - cancelling refresh attempt: org.springframework.beans.factory.BeanDefinitionStoreException: Failed to process import candidates for configuration class [ca.uhn.fhir.jpa.starter.Application]: Error processing condition on org.springframework.boot.actuate.autoconfigure.web.server.ManagementContextAutoConfiguration$DifferentManagementContextConfiguration`,
+  followed by the `INFO` line of config.error.013
 - **AND** with `spring.main.web-application-type: none` the failure after
-  `spring.main.sources` is server.start.008's or .025's: none of the
-  wiring failures (server.start.016, .015, .018, .019, .012, .013) nor the
-  unsupported-version refusal (.017) is reported, and the `server.*`,
-  context-path, transport and port-in-use failures are as server.start.025
-  states
+  `spring.main.sources` is always server.start.008's or .025's: no
+  `server.*` binding failure (case `server.start.025-f`: an unconvertible
+  `server.port` gives server.start.008's lines), no context-path, wiring,
+  unsupported-version, transport, port-range or port-in-use failure is
+  reported (server.start.025)
 - **AND** where HAPI's record of a pair disagrees with this order the record
   wins and this scenario is corrected
 - **AND** oracle: config-roundtrip, cases `server.start.020-a` (F-17 with
@@ -536,8 +548,8 @@ HAPI's order, before any socket is bound.
   (`spring.main.sources: a.B` with `server.servlet.context-path: x`), `-h`
   (`custom_provider_classes: a.B` with `fhir_version: R5`, server.start.013
   reported), `-i` (`server.servlet.context-path: x` with
-  `fhir_version: r-4`, server.start.005 reported), recorded; and the
-  recordable cases `server.start.003-g`, `.008-d` and `.008-e` above
+  `fhir_version: r-4`, server.start.005 reported), recorded; and cases
+  `server.start.003-g`, `.008-d`, `.008-e` and `.025-f` above, recorded
 
 #### Scenario: [server.start.021] nothing listens before every check has passed
 
@@ -617,31 +629,23 @@ HAPI's order, before any socket is bound.
 - **AND** so with `none`, server.start.012, .013, .015, .016, .018 and .019
   are never reported, and neither is Frevo's own refusal of a non-R4
   version (server.start.017, `DEV-0041`, which applies only where HAPI
-  starts): a version gate other than `fhir-r4` with `none` is expected,
-  from the sources, to give the `VersionedUrlFallbackConfig` failure too
-  (the class is unconditional and version-independent, and its parameter 0,
-  `FhirContext`, exists whenever a version gate is on, as the F-18 case
-  shows by failing on it instead); this is recordable, case
-  `server.start.025-e` (`none` with `fhir_version: R5`), and its record
-  corrects this sentence if it differs
-- **AND** a `server.*` value that does not bind (server.start.002, .004,
-  .006), the context path (server.start.005), Frevo's transport refusal
-  (server.start.011) and the port in use (server.listen.005) concern the
-  web server, which `none` does not create: Spring Boot binds
-  `ServerProperties` only in auto-configurations conditional on a web
-  application (`ServletWebServerFactoryAutoConfiguration`,
-  `EmbeddedWebServerFactoryCustomizerAutoConfiguration`,
-  `HttpEncodingAutoConfiguration`, `ErrorMvcAutoConfiguration`, all
-  `@ConditionalOnWebApplication`) and the starter binds none itself; whether
-  the springdoc condition that raises F-17 (server.start.002) is still
-  evaluated is outside the pinned sources. These combinations are
-  recordable, case `server.start.025-f` (`none` with
-  `server.port: not-a-number`); Frevo reports what that record holds, and
-  this sentence is completed from it (task 2b) before task 5 implements it
+  starts): a version gate other than `fhir-r4` with `none` gives the
+  `VersionedUrlFallbackConfig` failure too (case `server.start.025-e`,
+  `none` with `fhir_version: R5`, lines identical to
+  `server.start.008-a`'s)
+- **AND** with `none` no `server.*` failure is reported: a `server.*` value
+  that does not convert gives the failure above for the configuration's
+  gates (case `server.start.025-f`: `server.port: not-a-number` with the
+  packaged file gives server.start.008's lines exactly, not F-17), and the
+  context path (server.start.005), Frevo's transport refusal
+  (server.start.011), the port range (server.start.003) and the port in
+  use (server.listen.005) are never reached
 - **AND** oracle: config-roundtrip, cases `server.start.025-a` (F-1),
   `-b` (F-3), `-c` (F-18), `-d` (F-20), recorded with the failures above
   and graded on the `application` member's config-related lines as
-  config.oracle.003 compares them; `-e` and `-f` recordable
+  config.oracle.003 compares them; `-e` (`none` with `fhir_version: R5`)
+  and `-f` (`none` with `server.port: not-a-number`), recorded, each with
+  server.start.008-a's lines
 
 ### Requirement: The listener and the FHIR base
 
