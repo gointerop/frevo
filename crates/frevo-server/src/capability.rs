@@ -48,6 +48,7 @@ use axum::http::{HeaderValue, StatusCode};
 use axum::response::Response;
 use frevo_config::binder::BeanValue;
 use frevo_config::config::app as keys;
+use frevo_model::r4::profiles;
 use frevo_model::r4::searchparam::{self, SearchParamRow};
 use frevo_model::r4::types::TABLES;
 
@@ -429,11 +430,11 @@ fn resource_profile(resource_type: &str) -> String {
 /// `getSupportedProfileMultimap` for one type, sorted: the URLs of the resource-kind
 /// StructureDefinitions on it whose base is not `DomainResource` or `Resource`, among those
 /// the validation-support chain holds. With the packaged configuration the chain is the R4
-/// core package alone, which has none on any type this change wires (server.metadata.014,
-/// oracle finding O-2), so the member is omitted. The core-profile table of design.md
-/// section 8 (task 6) and the packages later changes load feed this list.
-fn supported_profiles(_resource_type: &str) -> Vec<&'static str> {
-    Vec::new()
+/// core package alone, read from `frevo-model`'s generated core-profile table (design.md
+/// section 8), which has none on any type this change wires (server.metadata.014, oracle
+/// finding O-2), so the member is omitted. The packages later changes load extend this list.
+fn supported_profiles(resource_type: &str) -> Vec<&'static str> {
+    profiles::profiles_for(resource_type)
 }
 
 /// One `searchParam` entry: `name`, `definition`, `type`, `documentation`, in the element
@@ -455,11 +456,10 @@ fn push_search_param(out: &mut String, row: &SearchParamRow) {
     out.push('}');
 }
 
-/// A search parameter's `SearchParameter.description`. `frevo-model`'s search-parameter
-/// table does not have the column yet (design.md sections 8 and 13; tasks.md task 6), so no
-/// description is known and `documentation` is not written until it does.
-fn description(_row: &SearchParamRow) -> Option<&'static str> {
-    None
+/// A search parameter's `SearchParameter.description`: the `description` column of
+/// `frevo-model`'s generated search-parameter table (design.md sections 8 and 13).
+fn description(row: &SearchParamRow) -> Option<&'static str> {
+    row.description
 }
 
 /// `ServerCapabilityStatementProvider.transformRelativeUrls` for R4: every

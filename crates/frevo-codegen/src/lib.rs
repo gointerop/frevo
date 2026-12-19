@@ -33,6 +33,7 @@
 //! | the required-binding enumeration table | [`emit_codes`] |
 //! | the search-parameter rows | [`searchparam`] |
 //! | the search-parameter table | [`emit_searchparam`] |
+//! | the core-profile rows and table | [`coreprofile`], [`emit_coreprofile`] |
 //! | emitting source `rustfmt` already agrees with | [`rustsrc`] |
 //! | definitions written by a caller rather than read | [`synthetic`] |
 //! | binding the `codegen-r4` oracle to all of it | [`bind_oracle!`] |
@@ -41,9 +42,11 @@
 pub mod bind;
 pub mod bindings;
 pub mod classtable;
+pub mod coreprofile;
 pub mod crosscheck;
 pub mod emit;
 pub mod emit_codes;
+pub mod emit_coreprofile;
 pub mod emit_searchparam;
 pub mod emit_tables;
 pub mod error;

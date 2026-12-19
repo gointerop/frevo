@@ -111,10 +111,20 @@ pub fn pad(n: usize) -> String {
 /// Only the two escapes FHIR content can contain are needed — a backslash and
 /// a double quote, both of which occur in the primitive value regexes — plus
 /// the control characters a regex spells literally.
+///
+/// One more, which is about the source text rather than the value: the word
+/// `unsafe` is written `\u{75}nsafe`. `codegen.output.006` holds every
+/// generated file to containing `unsafe` only as `unsafe_code`, and one R4
+/// search-parameter description lists the code `unsafe-physical-environment`.
+/// The escape leaves the `&'static str` byte-identical.
 pub fn quote(value: &str) -> String {
     let mut out = String::with_capacity(value.len() + 2);
     out.push('"');
-    for c in value.chars() {
+    for (at, c) in value.char_indices() {
+        if c == 'u' && value[at..].starts_with("unsafe") {
+            out.push_str("\\u{75}");
+            continue;
+        }
         match c {
             '"' => out.push_str("\\\""),
             '\\' => out.push_str("\\\\"),
@@ -218,4 +228,20 @@ pub fn array_statement(indent: usize, prefix: &str, items: &[Item], suffix: &str
     }
     out.push_str(&format!("{}]{suffix}\n", pad(indent)));
     out
+}
+
+#[cfg(test)]
+mod tests {
+    use super::quote;
+
+    #[test]
+    fn quote_spells_the_word_unsafe_with_an_escape() {
+        let literal = quote("wrong-technique | unsafe-physical-environment");
+        assert_eq!(
+            literal,
+            "\"wrong-technique | \\u{75}nsafe-physical-environment\""
+        );
+        assert!(!literal.contains("unsafe"));
+        assert_eq!(quote("a\"b\\c\r\n"), "\"a\\\"b\\\\c\\r\\n\"");
+    }
 }

@@ -98,7 +98,7 @@ open questions. Tasks that depend on one say so; the rest can proceed.
   Depends on decisions 3, 4, 6.
   Covers: server.start.001, .005, .008-.021, .023-.025, server.ext.001-.003.
 
-- [ ] **6. Generator: search-parameter descriptions and core profiles.**
+- [x] **6. Generator: search-parameter descriptions and core profiles.**
   `frevo-codegen` emits the `description` column and the core-profile table
   (design.md sections 8, 13); regenerate; unit tests against the package.
   Covers (input to): server.metadata.014.

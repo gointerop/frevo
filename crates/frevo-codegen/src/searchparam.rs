@@ -70,6 +70,10 @@ pub struct Row {
     pub base: String,
     /// Every base the parameter declares, so a row knows its siblings.
     pub declared_bases: Vec<String>,
+    /// `SearchParameter.description`, as the package writes it; `None` only
+    /// when the resource has none. HAPI's CapabilityStatement writes it as
+    /// `searchParam.documentation` (`add-server-skeleton`, server.metadata.014).
+    pub description: Option<String>,
     /// `None` when the parameter declares no `expression` at all, which is
     /// distinct from `Some(String::new())` (`codegen.searchparam.005`). R4 has
     /// exactly three: `DomainResource-text`, `Resource-content` and
@@ -111,6 +115,7 @@ pub fn table(package: &Package) -> Vec<Row> {
                 search_type: parameter.search_type.clone(),
                 base: base.clone(),
                 declared_bases: parameter.bases.clone(),
+                description: parameter.description.clone(),
                 expression: parameter.expression.clone(),
                 components: parameter
                     .components
@@ -203,4 +208,93 @@ pub fn distinct_expressions(rows: &[Row]) -> Vec<&str> {
         .collect::<BTreeSet<&str>>()
         .into_iter()
         .collect()
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::package;
+
+    fn pinned_rows() -> Vec<Row> {
+        table(&package::pinned().expect("the pinned R4 core package"))
+    }
+
+    #[test]
+    fn every_row_carries_its_parameters_description() {
+        let package = package::pinned().expect("the pinned R4 core package");
+        let rows = table(&package);
+        for row in &rows {
+            let parameter = package
+                .search_parameters
+                .iter()
+                .find(|p| p.id == row.id)
+                .expect("every row is a package parameter");
+            assert_eq!(row.description, parameter.description, "{}", row.id);
+            // SearchParameter.description is 1..1 in R4, and every one is written.
+            assert!(
+                row.description
+                    .as_deref()
+                    .is_some_and(|d| !d.trim().is_empty()),
+                "{}",
+                row.id
+            );
+        }
+    }
+
+    // covers: server.metadata.014
+    #[test]
+    fn descriptions_are_as_the_package_writes_them() {
+        let rows = pinned_rows();
+        let of = |id: &str| {
+            rows.iter()
+                .find(|row| row.id == id)
+                .and_then(|row| row.description.clone())
+                .unwrap_or_else(|| panic!("{id} has a description"))
+        };
+        assert_eq!(of("Resource-id"), "Logical id of this artifact");
+        assert_eq!(of("OperationDefinition-kind"), "operation | query");
+        // Line breaks and relative links are kept as written: making links
+        // absolute is the CapabilityStatement's `transformRelativeUrls`.
+        assert!(of("conformance-date").starts_with(
+            "Multiple Resources: \r\n\r\n* [CapabilityStatement](capabilitystatement.html): "
+        ));
+        // A parameter on several bases has one description on every row.
+        let date: BTreeSet<Option<String>> = rows
+            .iter()
+            .filter(|row| row.id == "conformance-date")
+            .map(|row| row.description.clone())
+            .collect();
+        assert_eq!(date.len(), 1);
+    }
+
+    #[test]
+    fn the_checked_in_table_carries_the_same_descriptions() {
+        let fresh = pinned_rows();
+        let checked_in = frevo_model::r4::searchparam::SEARCH_PARAMETERS;
+        assert_eq!(fresh.len(), checked_in.len());
+        for (fresh, checked_in) in fresh.iter().zip(checked_in) {
+            assert_eq!(
+                (
+                    fresh.id.as_str(),
+                    fresh.base.as_str(),
+                    fresh.description.as_deref()
+                ),
+                (checked_in.id, checked_in.base, checked_in.description)
+            );
+        }
+    }
+
+    #[test]
+    fn each_distinct_description_is_emitted_once() {
+        let rows = pinned_rows();
+        let distinct: BTreeSet<&str> = rows
+            .iter()
+            .filter_map(|r| r.description.as_deref())
+            .collect();
+        assert_eq!(distinct.len(), 1213);
+        let file = crate::emit_searchparam::searchparam_file(&crate::pin::recorded_pin(), &rows);
+        let source = String::from_utf8(file.bytes).expect("UTF-8");
+        let hoisted = source.lines().filter(|l| l.starts_with("const D_")).count();
+        assert_eq!(hoisted, distinct.len());
+    }
 }

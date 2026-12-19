@@ -102,6 +102,10 @@ pub struct Definition {
     /// [`crate::inventory`] for why that is the scoping rule.
     pub standards_status: Option<String>,
     pub snapshot: Vec<SnapshotElement>,
+    /// The first `differential.element.path`, the fallback HAPI's
+    /// `getSupportedProfileMultimap` reads a profile's resource type from when
+    /// the snapshot has none.
+    pub differential_root_path: Option<String>,
 }
 
 impl Definition {
@@ -126,6 +130,8 @@ pub struct SearchParameter {
     pub code: String,
     pub search_type: String,
     pub bases: Vec<String>,
+    /// `SearchParameter.description`, as written: `None` only when absent.
+    pub description: Option<String>,
     /// `None` when the resource declares no `expression` at all, which is
     /// distinct from an empty one (`codegen.searchparam.005`).
     pub expression: Option<String>,
@@ -418,6 +424,13 @@ fn definition(value: &Value, path: &Path) -> Result<Definition> {
         fhir_version: string_at(value, "fhirVersion").map(str::to_string),
         standards_status: extension_value_code(value, STANDARDS_STATUS_EXTENSION),
         snapshot,
+        differential_root_path: value
+            .get("differential")
+            .and_then(|d| d.get("element"))
+            .and_then(Value::as_array)
+            .and_then(|elements| elements.first())
+            .and_then(|element| string_at(element, "path"))
+            .map(str::to_string),
     })
 }
 
@@ -524,6 +537,7 @@ fn search_parameter(value: &Value, path: &Path) -> Result<SearchParameter> {
         code: required("code")?,
         search_type: required("type")?,
         bases: string_array(value, "base"),
+        description: string_at(value, "description").map(str::to_string),
         expression: string_at(value, "expression").map(str::to_string),
         components: value
             .get("component")

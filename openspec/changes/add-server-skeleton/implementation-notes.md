@@ -300,6 +300,41 @@ Spec gaps (proposer / oracle-builder):
 6. `server.metadata.002`'s unit tests in `main.rs` now run against the generator through a
    `#[cfg(test)] capability_statement()` (test code unchanged).
 
+## Task 6 (generator: descriptions and core profiles)
+
+Done: `frevo-codegen` reads `SearchParameter.description` and emits it as the
+`description: Option<&'static str>` column of `searchparam.rs` (1,213 distinct texts,
+91 KB, hoisted once each as `D_nnnn`); a new generated `profiles.rs` (`CORE_PROFILES`,
+`profiles_for`) holds the 44 rows of HAPI's `getSupportedProfileMultimap` rule over the
+package (20 types; none on `OperationDefinition`). `capability::description` returns
+`row.description`; `supported_profiles` reads `profiles_for`. Unit tests in
+`coreprofile.rs`, `searchparam.rs`, `rustsrc.rs`.
+
+Findings (proposer / oracle-builder / reviewer):
+1. The package's descriptions equal HAPI's record for all 28 `OperationDefinition`
+   parameters after `transformRelativeUrls`, so no generator rule was needed. HAPI reads
+   `sp/search-parameters.json` (not in `reference/`); other types are unverified.
+2. **Proposal defect candidate (design.md section 8):** HAPI's
+   `DefaultProfileValidationSupportBundleStrategy.fetchAllNonBaseStructureDefinitions`
+   returns `null` (`hapi-fhir-base/.../DefaultProfileValidationSupportBundleStrategy.java:175`),
+   and `ValidationSupportChain` is not in `reference/`, so whether the core package gives
+   any type a `supportedProfile` in HAPI is unverified. The design assumes it does. No
+   effect in this change (`OperationDefinition` has none either way); a later change that
+   wires `Observation` must record its `supportedProfile` first.
+3. `Resource` (no `baseDefinition`) is kept by the literal rule, under key `Resource`;
+   `IValidationSupport`'s default non-base filter might drop it. No `rest.resource` has
+   that type, so unobservable.
+4. **Test stricter than its scenario (reviewer to confirm):** `generated_code_contains_no_unsafe`
+   (codegen.output.006) rejects any `unsafe` substring, and the description of one R4
+   parameter lists the code `unsafe-physical-environment`. The generator's `quote` now
+   writes `unsafe` in string literals as `\u{75}nsafe` (value unchanged); test not edited.
+5. Measured (container, 2 runs each): clean `frevo-model` build dev 2.13-2.21 s before,
+   2.23-2.25 s after; release 3.00-3.01 s before, 3.06-3.08 s after. rlib debug 27.38 MB
+   to 28.65 MB, release 11.29 MB to 12.53 MB. The statement's bytes are still encoded
+   once at start-up; no per-request cost was added.
+6. Still red among task 16's scenarios: server.metadata.005 (the cache, task 17),
+   server.route.010 (access line, task 19); task 16's box stays unticked.
+
 ## Oracle-builder TODO (stale counts)
 
 `crates/frevo-config/src/failure/tests.rs` asserts 303 failing record cases; the record has 305 since 22ebcdd (008-d, 008-e); classify them. Counts after 10a: 1026 / 584 / 138.

@@ -8,6 +8,7 @@
 
 use std::path::{Path, PathBuf};
 
+use crate::coreprofile::{self, CoreProfile};
 use crate::crosscheck::{self, CrossCheckReport};
 use crate::emit::{self, GeneratedFile};
 use crate::error::{CodegenError, Result};
@@ -17,11 +18,11 @@ use crate::package::{self, Package};
 use crate::pin::{self, PACKAGE_NAME, PACKAGE_VERSION, PackagePin, VERSION_SELECTOR};
 use crate::searchparam::{self, Row};
 use crate::synthetic;
-use crate::{emit_codes, emit_searchparam, emit_tables};
+use crate::{emit_codes, emit_coreprofile, emit_searchparam, emit_tables};
 
 /// The modules a run writes beside the R4 module root, in the order the module
 /// root declares them.
-const GENERATED_MODULES: [&str; 4] = ["codes", "elements", "searchparam", "types"];
+const GENERATED_MODULES: [&str; 5] = ["codes", "elements", "profiles", "searchparam", "types"];
 
 /// One generator invocation.
 #[derive(Debug, Clone)]
@@ -72,6 +73,8 @@ pub struct GenerateReport {
     /// The search-parameter table: one row per declared base
     /// (`codegen.searchparam.001`).
     pub search_parameters: Vec<Row>,
+    /// The core-profile table (`add-server-skeleton` design.md section 8).
+    pub core_profiles: Vec<CoreProfile>,
     pub files: Vec<GeneratedFile>,
 }
 
@@ -94,6 +97,7 @@ struct Plan {
     inputs_read: Vec<PathBuf>,
     model: Model,
     search_parameters: Vec<Row>,
+    core_profiles: Vec<CoreProfile>,
     files: Vec<GeneratedFile>,
 }
 
@@ -126,7 +130,8 @@ fn plan(request: &GenerateRequest) -> Result<Plan> {
     let pin = pin::recorded_pin();
     let model = model::from_package(&loaded)?;
     let search_parameters = searchparam::table(&loaded);
-    let files = files_for(&pin, &found, &model, &search_parameters);
+    let core_profiles = coreprofile::table(&loaded);
+    let files = files_for(&pin, &found, &model, &search_parameters, &core_profiles);
     let summary = summary(&pin, &loaded, &found, &model, &search_parameters, &files);
     Ok(Plan {
         pin,
@@ -135,6 +140,7 @@ fn plan(request: &GenerateRequest) -> Result<Plan> {
         inputs_read: loaded.files_read.clone(),
         model,
         search_parameters,
+        core_profiles,
         files,
     })
 }
@@ -145,11 +151,13 @@ fn files_for(
     inventory: &Inventory,
     model: &Model,
     search_parameters: &[Row],
+    core_profiles: &[CoreProfile],
 ) -> Vec<GeneratedFile> {
     vec![
         emit::module_root(pin, inventory, &GENERATED_MODULES),
         emit_codes::codes_file(pin, model),
         emit_tables::elements_file(pin, model),
+        emit_coreprofile::profiles_file(pin, core_profiles),
         emit_searchparam::searchparam_file(pin, search_parameters),
         emit_tables::types_file(pin, model),
     ]
@@ -216,6 +224,7 @@ pub fn generate(request: &GenerateRequest) -> Result<GenerateReport> {
         inputs_read: planned.inputs_read,
         model: planned.model,
         search_parameters: planned.search_parameters,
+        core_profiles: planned.core_profiles,
         files: planned.files,
     })
 }
@@ -246,7 +255,9 @@ pub fn generate_synthetic(request: &synthetic::Request) -> Result<GenerateReport
     // reaches are about naming, cardinality and bindings, and a table that
     // claimed rows nobody wrote would be an invention.
     let search_parameters: Vec<Row> = Vec::new();
-    let files = files_for(&pin, &inventory, &model, &search_parameters);
+    // Nor StructureDefinitions of kind `resource` that profile another type.
+    let core_profiles: Vec<CoreProfile> = Vec::new();
+    let files = files_for(&pin, &inventory, &model, &search_parameters, &core_profiles);
     emit::write_all(&request.out_dir, &files)?;
 
     Ok(GenerateReport {
@@ -265,6 +276,7 @@ pub fn generate_synthetic(request: &synthetic::Request) -> Result<GenerateReport
         inputs_read: Vec::new(),
         model,
         search_parameters,
+        core_profiles,
         files,
     })
 }
