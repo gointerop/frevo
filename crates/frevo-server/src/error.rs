@@ -9,13 +9,33 @@
 
 //! The FHIR server's error answers (design.md section 2, `error.rs`; server.error.*).
 //!
-//! This is the minimum the routing of task 11 needs to be graded: an error value with its
-//! status, the issue it is answered with, and the exception's message (the access log's
-//! `${exceptionMessage}`, task 19), written as HAPI writes it with the packaged configuration
-//! (JSON, pretty, `application/fhir+json;charset=UTF-8`, never gzip). Task 12 owns the rest
-//! of server.error.* (internal errors from panics, `_summary`/`_elements` removal, error
-//! headers), task 13 the negotiation of the error's encoding and pretty mode, task 14 the
-//! general response writer this layout becomes a case of.
+//! An error is a value with its status, the issue it is answered with, and the exception's
+//! message (the access log's `${exceptionMessage}`, task 19), written as HAPI writes it with
+//! the packaged configuration (JSON, pretty, `application/fhir+json;charset=UTF-8`).
+//!
+//! - **The OperationOutcome** (server.error.001): one issue, `severity` `error`, `code`
+//!   `processing`, `diagnostics` the exception's message with its `HAPI-nnnn: ` prefix; no
+//!   `id`, `meta`, `text` or `details`. server.route.011's error carries its own issue
+//!   ([`FhirError::unknown_operation`]).
+//! - **Statuses** (server.error.002): one constructor per exception class.
+//! - **Internal errors** (server.error.003, .007): an error that is not a HAPI request error
+//!   becomes `InternalErrorException`, `500`, whose diagnostics is the cause's message, or
+//!   absent when it has none. In Rust such an error is a panic in a pipeline stage or a
+//!   handler; [`FhirError::from_panic`] converts its payload (`ExceptionHandlingInterceptor
+//!   .preProcessOutgoingException` and `populateDetails`).
+//! - **Headers** (server.error.004): the answer is written afresh, so nothing a failed handler
+//!   set (in particular no `Content-Encoding`, `resetOutputStreamIfPossible`) survives; the
+//!   pipeline adds `X-Powered-By` and `X-Request-ID`. The body is never compressed.
+//! - **`_summary` and `_elements`** (server.error.005): `ExceptionHandlingInterceptor` streams
+//!   the OperationOutcome with `SUMMARY_MODE` `{FALSE}` and no element filter, so the layout
+//!   here takes neither into account: the OperationOutcome is always written whole.
+//! - **No narrative** (server.error.006): with `narrative_enabled: false` (the packaged value)
+//!   HAPI adds no `text`; Frevo never does until `add-narrative` (`DEV-0045`).
+//!
+//! Task 13 negotiates the error's encoding and pretty mode, task 14 makes this layout a case
+//! of the general response writer.
+
+use std::any::Any;
 
 use axum::body::Body;
 use axum::http::header::CONTENT_TYPE;
@@ -34,8 +54,9 @@ pub struct FhirError {
     code: &'static str,
     /// The issue's `diagnostics`; `None` writes no member (server.error.007).
     diagnostics: Option<String>,
-    /// The exception's message, `HAPI-nnnn: ` prefix included (server.log.004).
-    message: String,
+    /// The exception's message, `HAPI-nnnn: ` prefix included (server.log.004); `None` for
+    /// an internal error whose cause has no message (server.error.007).
+    message: Option<String>,
 }
 
 impl FhirError {
@@ -44,7 +65,7 @@ impl FhirError {
             status,
             code: "processing",
             diagnostics: Some(message.clone()),
-            message,
+            message: Some(message),
         }
     }
 
@@ -74,6 +95,32 @@ impl FhirError {
         Self::new(StatusCode::INTERNAL_SERVER_ERROR, message)
     }
 
+    /// `InternalErrorException` wrapping an exception with no message (`500`): the issue has
+    /// no diagnostics (server.error.007), as for an escaped `StackOverflowError`.
+    #[must_use]
+    pub fn internal_without_message() -> Self {
+        Self {
+            status: StatusCode::INTERNAL_SERVER_ERROR,
+            code: "processing",
+            diagnostics: None,
+            message: None,
+        }
+    }
+
+    /// The internal error of a panic (server.error.003, .007): a `&str` or `String` payload is
+    /// the cause's message, written unchanged as the diagnostics; any other payload is a cause
+    /// with no message.
+    #[must_use]
+    pub fn from_panic(payload: &(dyn Any + Send)) -> Self {
+        if let Some(s) = payload.downcast_ref::<&'static str>() {
+            Self::internal((*s).to_owned())
+        } else if let Some(s) = payload.downcast_ref::<String>() {
+            Self::internal(s.clone())
+        } else {
+            Self::internal_without_message()
+        }
+    }
+
     /// `InvalidRequestException` carrying its own OperationOutcome (`400`), as
     /// `throwUnknownFhirOperationException` builds it (server.route.011): one issue with code
     /// `not-supported` and the message without the `HAPI-0303: ` prefix, which the exception's
@@ -84,7 +131,7 @@ impl FhirError {
             status: StatusCode::BAD_REQUEST,
             code: "not-supported",
             diagnostics: Some(message.clone()),
-            message: format!("HAPI-0303: {message}"),
+            message: Some(format!("HAPI-0303: {message}")),
         }
     }
 
@@ -94,10 +141,18 @@ impl FhirError {
         self.status
     }
 
-    /// The exception's message (server.log.004).
+    /// The exception's message (server.log.004), empty when it has none (server.error.007).
     #[must_use]
     pub fn message(&self) -> &str {
-        &self.message
+        self.message.as_deref().unwrap_or_default()
+    }
+
+    /// The exception's message, `None` when it has none (server.error.007): Java's `null`
+    /// `getMessage()`, which the access log's `${exceptionMessage}` (task 19) tells apart from
+    /// an empty message.
+    #[must_use]
+    pub fn exception_message(&self) -> Option<&str> {
+        self.message.as_deref()
     }
 
     /// The OperationOutcome's diagnostics.
@@ -190,6 +245,48 @@ mod tests {
         );
         assert_eq!(e.message(), "HAPI-0303: Invalid request: x");
         assert_eq!(e.status(), StatusCode::BAD_REQUEST);
+    }
+
+    // covers: server.error.001, server.error.002
+    #[test]
+    fn every_error_has_one_processing_issue_and_its_status() {
+        for (e, status) in [
+            (FhirError::invalid_request("HAPI-0299: m".into()), 400),
+            (FhirError::not_found("HAPI-0302: m".into()), 404),
+            (FhirError::method_not_allowed("HAPI-0388: m".into()), 405),
+            (FhirError::internal("m".into()), 500),
+        ] {
+            assert_eq!(e.status().as_u16(), status);
+            let oo: serde_json::Value = serde_json::from_str(&e.operation_outcome()).expect("JSON");
+            let keys: Vec<&String> = oo.as_object().expect("object").keys().collect();
+            assert_eq!(keys, ["issue", "resourceType"], "no id, meta or text: {oo}");
+            let issue = &oo["issue"];
+            assert_eq!(issue.as_array().map(Vec::len), Some(1));
+            assert_eq!(issue[0]["severity"], "error");
+            assert_eq!(issue[0]["code"], "processing");
+            assert_eq!(issue[0]["diagnostics"].as_str(), e.exception_message());
+            assert!(issue[0].get("details").is_none());
+        }
+    }
+
+    // covers: server.error.003, server.error.007
+    #[test]
+    fn a_panic_is_an_internal_error_with_its_message() {
+        let e = FhirError::from_panic(&"boom");
+        assert_eq!(e.status(), StatusCode::INTERNAL_SERVER_ERROR);
+        assert_eq!(e.diagnostics(), Some("boom"));
+        assert_eq!(e.exception_message(), Some("boom"));
+        let e = FhirError::from_panic(&String::from("index out of bounds"));
+        assert_eq!(e.diagnostics(), Some("index out of bounds"));
+        let e = FhirError::from_panic(&42_u8);
+        assert_eq!(e.status(), StatusCode::INTERNAL_SERVER_ERROR);
+        assert_eq!(e.diagnostics(), None);
+        assert_eq!(e.exception_message(), None);
+        assert_eq!(e.message(), "");
+        assert_eq!(
+            e.operation_outcome(),
+            "{\n  \"resourceType\": \"OperationOutcome\",\n  \"issue\": [ {\n    \"severity\": \"error\",\n    \"code\": \"processing\"\n  } ]\n}"
+        );
     }
 
     #[test]

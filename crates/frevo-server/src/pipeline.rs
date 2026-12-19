@@ -28,7 +28,7 @@
 //! | 10 | pre-handled (`SERVER_INCOMING_REQUEST_PRE_HANDLED`) | nothing registered |
 //! | 11 | the handler | [`Handler`] |
 //! | 12 | normal completion (`SERVER_PROCESSING_COMPLETED_NORMALLY`) | the access line, task 19 |
-//! | E1-E3 | an error: outgoing exception, exception handling, the OperationOutcome | [`FhirError::respond`] (the rest is task 12) |
+//! | E1-E3 | an error: outgoing exception, exception handling, the OperationOutcome | [`FhirError::respond`]; a panic of any stage is an internal error ([`FhirError::from_panic`]) |
 //! | 13 | completion (`SERVER_PROCESSING_COMPLETED`) | nothing registered |
 //!
 //! A stage is a function call, not a hook registry: a stage with nothing registered costs
@@ -189,35 +189,59 @@ impl Pipeline {
     fn run(&self, started: Instant, request: Request, body: Option<params::Body>) -> Response {
         // 1. start time and request id
         let mut context = begin(started, &request);
+        // `RestfulServer.handleRequest` catches every `Throwable` of the stages after the
+        // request id; a panic is Rust's counterpart of an exception that is not a HAPI request
+        // error, and becomes the internal error of server.error.003 and .007 (E1-E3). The
+        // stages share nothing mutable between requests (server.pipeline.004), and the context
+        // a panic leaves half-written is only read for the request id, which stage 1 set.
+        let stages = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
+            self.stages(&mut context, &request, body.as_ref())
+        }));
+        match stages {
+            Ok(Stage::Finish(response)) => self.finish(&context, response),
+            Ok(Stage::Answered(response)) => response,
+            Err(payload) => self.finish(&context, FhirError::from_panic(&*payload).respond()),
+        }
+    }
+
+    /// Stages 2 to 13. A stage that answers the request itself returns
+    /// [`Stage::Answered`]; every other answer is [`Stage::Finish`]ed with the headers of
+    /// [`Pipeline::finish`].
+    fn stages(
+        &self,
+        context: &mut RequestContext,
+        request: &Request,
+        body: Option<&params::Body>,
+    ) -> Stage {
         // 2. parameters
         match params::build(
             request.method(),
             request.uri().query(),
             request.headers(),
-            body.as_ref(),
+            body,
         ) {
             Ok(built) => {
                 context.params = built.params;
                 context.contents = built.contents;
             }
-            Err(e) => return self.finish(&context, failed(&e)),
+            Err(e) => return Stage::Finish(failed(&e)),
         }
         // 3. incoming-request pre-processing: a stage that answers ends the request here
-        if let Some(answered) = pre_process(&context, &request) {
-            return answered;
+        if let Some(answered) = pre_process(context, request) {
+            return Stage::Answered(answered);
         }
         // 4. path parsing and server base
         context.request_path = parse_path(request.uri().path());
         match route::parse(&context.request_path) {
             Ok(path) => context.path = path,
-            Err(e) => return self.finish(&context, e.respond()),
+            Err(e) => return Stage::Finish(e.respond()),
         }
         // 5. Accept-Encoding
         context.respond_gzip = respond_gzip(request.headers());
         // 6. pre-handler selection: nothing registered
         // 7. request validation
         if let Err(e) = params::validate(&context.params) {
-            return self.finish(&context, failed(&e));
+            return Stage::Finish(failed(&e));
         }
         // 8. handler selection
         let selected = route::select(
@@ -229,7 +253,7 @@ impl Pipeline {
         // 9, 10. post-processing, pre-handled: nothing registered
         // 11. the handler (and 12, normal completion: the access line, task 19)
         let response = match selected {
-            Ok(Route::Conformance) => (self.metadata)(&context, &request),
+            Ok(Route::Conformance) => (self.metadata)(context, request),
             Ok(Route::Paging) => route::paging().respond(),
             Ok(Route::OperationDefinitionRead) => {
                 route::read_operation_definition(&context.path, &context.params).respond()
@@ -237,7 +261,7 @@ impl Pipeline {
             Err(e) => e.respond(),
         };
         // 13. completion: nothing registered
-        self.finish(&context, response)
+        Stage::Finish(response)
     }
 
     /// The headers `RestfulServer` adds to every answer the FHIR server writes:
@@ -253,6 +277,15 @@ impl Pipeline {
         }
         response
     }
+}
+
+/// How the stages of one request ended.
+enum Stage {
+    /// An answer of the FHIR server, success or error: it gets `X-Powered-By` and
+    /// `X-Request-ID`.
+    Finish(Response),
+    /// An answer a pre-processing stage wrote itself (server.pipeline.002), as it is.
+    Answered(Response),
 }
 
 /// An error of the parameter stages (2, 7), answered with its OperationOutcome: the decoder's
@@ -596,6 +629,43 @@ mod tests {
         // `handle` reads no body
         let r = pipeline.handle(post("/fhir/metadata", &[form], b"_elements=a:b"));
         assert_eq!(r.status(), StatusCode::METHOD_NOT_ALLOWED);
+    }
+
+    // covers: server.error.003, server.error.004
+    #[tokio::test]
+    async fn a_panicking_handler_is_an_internal_error_with_the_error_headers() {
+        let pipeline = Pipeline::new(Arc::new(|_: &RequestContext, _: &Request| -> Response {
+            // a handler that had started a compressed answer before it failed
+            let _started = [(axum::http::header::CONTENT_ENCODING, "gzip")].into_response();
+            panic!("the cause's message")
+        }));
+        let r = pipeline.handle(
+            Request::builder()
+                .uri("/fhir/metadata?_summary=count")
+                .header("X-Request-ID", "abc")
+                .header("Accept-Encoding", "gzip")
+                .body(axum::body::Body::empty())
+                .unwrap(),
+        );
+        assert_eq!(r.status(), StatusCode::INTERNAL_SERVER_ERROR);
+        assert_eq!(r.headers()[X_REQUEST_ID], "abc");
+        assert_eq!(r.headers()[X_POWERED_BY], powered_by().as_str());
+        assert_eq!(
+            r.headers()[axum::http::header::CONTENT_TYPE],
+            crate::error::FHIR_JSON_UTF8
+        );
+        assert!(
+            r.headers()
+                .get(axum::http::header::CONTENT_ENCODING)
+                .is_none()
+        );
+        let body = axum::body::to_bytes(r.into_body(), usize::MAX)
+            .await
+            .unwrap();
+        assert_eq!(
+            std::str::from_utf8(&body).unwrap(),
+            FhirError::internal("the cause's message".into()).operation_outcome()
+        );
     }
 
     #[test]

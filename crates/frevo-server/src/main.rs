@@ -26,8 +26,6 @@ use axum::extract::Request;
 use axum::http::HeaderValue;
 use axum::http::header::CONTENT_TYPE;
 use axum::response::Response;
-#[cfg(test)]
-use axum::routing::get;
 use frevo_server::pipeline::{Handler, Pipeline, RequestContext};
 use serde_json::{Value, json};
 
@@ -70,7 +68,12 @@ fn metadata_handler() -> Handler {
 /// The FHIR servlet: every request beneath `/fhir` runs the pipeline (design.md section 4);
 /// the context path is the listener's ([`listen::mount`]).
 fn app() -> Router {
-    Pipeline::new(metadata_handler()).router()
+    app_with(metadata_handler())
+}
+
+/// The FHIR servlet with `metadata` as its conformance handler.
+fn app_with(metadata: Handler) -> Router {
+    Pipeline::new(metadata).router()
 }
 
 fn main() -> ExitCode {
@@ -262,24 +265,22 @@ mod tests {
     ///
     /// The in-process test of an internal error whose exception has no message (as an escaped
     /// `StackOverflowError` has none in HAPI). The injected failing handler panics with a
-    /// payload that is not a string, the Rust counterpart of a message-less throwable; it is
-    /// mounted on the server's own router (`app()`), so the answer is whatever the server's
+    /// payload that is not a string, the Rust counterpart of a message-less throwable, and
+    /// the server's own router (`app_with`, which `app()` is with the bootstrap handler)
+    /// runs it as the handler of `GET /fhir/metadata`, so the answer is whatever the server's
     /// error handling makes of it. Expected: `500`, an OperationOutcome whose one issue has
-    /// `severity` `error`, `code` `processing` and no `diagnostics`. If task 12 gives internal
-    /// errors another seam than a panic, it moves this test to that seam with the same
-    /// assertions.
+    /// `severity` `error`, `code` `processing` and no `diagnostics`.
+    ///
+    /// Task 12 moved the handler from a route added to `app()` to the pipeline's handler seam:
+    /// an axum route added after the fact bypasses the pipeline (and every layer of the
+    /// router), so no error handling of the server can see its panic; a handler of a later
+    /// change runs at stage 11, where the pipeline catches it. The assertions are unchanged.
     #[tokio::test]
     async fn an_internal_error_with_no_message_has_no_diagnostics() {
         use std::io::{Read, Write};
-        let router = app().route(
-            "/fhir/frevo-test-internal-error",
-            get(|| async {
-                if true {
-                    std::panic::panic_any(());
-                }
-                ""
-            }),
-        );
+        let router = app_with(Arc::new(|_: &RequestContext, _: &Request| -> Response {
+            std::panic::panic_any(())
+        }));
         let listener = tokio::net::TcpListener::bind("127.0.0.1:0")
             .await
             .expect("bind");
@@ -292,7 +293,7 @@ mod tests {
             s.set_read_timeout(Some(std::time::Duration::from_secs(5)))
                 .expect("timeout");
             s.write_all(
-                b"GET /fhir/frevo-test-internal-error HTTP/1.1\r\nHost: localhost\r\n\
+                b"GET /fhir/metadata HTTP/1.1\r\nHost: localhost\r\n\
                   Accept: application/fhir+json\r\nConnection: close\r\n\r\n",
             )
             .expect("write");
