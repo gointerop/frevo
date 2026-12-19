@@ -25,6 +25,8 @@ tracing.workspace = true
 tracing-subscriber.workspace = true
 # The request id (server.header.003) from the operating system's random source (ADR 0008).
 getrandom = "0.3"
+# Gunzipping a `Content-Encoding: gzip` form body (server.params.006, ADR 0008).
+flate2.workspace = true
 
 [dev-dependencies]
 # Test-only, for the server oracles (tests/common): the recorded HAPI answers are JSON,

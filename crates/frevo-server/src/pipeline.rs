@@ -17,12 +17,12 @@
 //! | # | stage | here |
 //! |---|---|---|
 //! | 1 | start time; request id (server.header.002, .003) | [`begin`] |
-//! | 2 | parameter map (server.params.*) | the raw query, parsed by task 10 |
+//! | 2 | parameter map (server.params.*) | [`params::build`] |
 //! | 3 | incoming-request pre-processing (`SERVER_INCOMING_REQUEST_PRE_PROCESSED`) | [`pre_process`]: nothing registered (CORS, task 18) |
 //! | 4 | path parsing; server base (server.route.002-.005, server.address.*) | [`parse_path`] |
 //! | 5 | `Accept-Encoding` (server.negotiate.014) | [`respond_gzip`] |
 //! | 6 | pre-handler selection (`SERVER_INCOMING_REQUEST_PRE_HANDLER_SELECTED`) | nothing registered |
-//! | 7 | request validation (`_elements`, server.params.008) | task 10 |
+//! | 7 | request validation (`_elements`, server.params.008) | [`params::validate`] |
 //! | 8 | handler selection (server.route.*) | [`select`] |
 //! | 9 | post-processing (`SERVER_INCOMING_REQUEST_POST_PROCESSED`) | nothing registered |
 //! | 10 | pre-handled (`SERVER_INCOMING_REQUEST_PRE_HANDLED`) | nothing registered |
@@ -44,10 +44,13 @@ use std::sync::Arc;
 use std::time::{Duration, Instant};
 
 use axum::Router;
+use axum::body::{Body, Bytes};
 use axum::extract::Request;
 use axum::http::header::ACCEPT_ENCODING;
 use axum::http::{HeaderMap, HeaderName, HeaderValue, Method, StatusCode};
 use axum::response::{IntoResponse, Response};
+
+use crate::params::{self, BodyUse, ParamError, Params};
 
 /// `Constants.HEADER_REQUEST_ID`.
 pub const X_REQUEST_ID: HeaderName = HeaderName::from_static("x-request-id");
@@ -88,6 +91,11 @@ pub struct RequestContext {
     pub request_path: String,
     /// The raw query string, if any.
     pub query: Option<String>,
+    /// The parameter map (stage 2, server.params.*).
+    pub params: Params,
+    /// HAPI's request contents, when stage 2 loaded them (a form `POST` with a query,
+    /// server.params.006): decompressed as `ServletRequestDetails` reads them.
+    pub contents: Option<Bytes>,
     /// Whether the client accepts a gzip answer (stage 5).
     pub respond_gzip: bool,
 }
@@ -146,16 +154,62 @@ impl Pipeline {
         let pipeline = Arc::new(self);
         Router::new().fallback(move |request: Request| {
             let pipeline = Arc::clone(&pipeline);
-            async move { pipeline.handle(request) }
+            async move { pipeline.serve(request).await }
         })
     }
 
-    /// Runs one request through the stages of the module documentation.
+    /// Runs one request through the stages of the module documentation, reading its body
+    /// first when the parameter stage needs it (a form `POST`, server.params.005, .006).
+    pub async fn serve(&self, request: Request) -> Response {
+        // the start time precedes reading the body, as the FHIR servlet receives the request
+        // before HAPI reads it (server.pipeline.003)
+        let started = Instant::now();
+        let use_ = params::body_use(request.method(), request.uri().query(), request.headers());
+        if use_ == BodyUse::None {
+            return self.run(started, request, None);
+        }
+        let (parts, body) = request.into_parts();
+        let (read, left) = match use_ {
+            BodyUse::Contents => match axum::body::to_bytes(body, usize::MAX).await {
+                // HAPI keeps the contents; a later reader gets them again
+                Ok(bytes) => (params::Body::Contents(Ok(bytes.clone())), Body::from(bytes)),
+                Err(e) => (params::Body::Contents(Err(e.to_string())), Body::empty()),
+            },
+            _ if params::container_reads_form(&parts.headers) => {
+                // the container consumes the body it parses
+                let bytes = axum::body::to_bytes(body, params::MAX_FORM_POST_SIZE)
+                    .await
+                    .ok();
+                (params::Body::ContainerForm(bytes), Body::empty())
+            }
+            _ => (params::Body::ContainerForm(None), body),
+        };
+        self.run(started, Request::from_parts(parts, left), Some(read))
+    }
+
+    /// Runs one request through the stages of the module documentation without reading its
+    /// body: a form body's parameters are not seen ([`Pipeline::serve`] reads them).
     #[must_use]
     pub fn handle(&self, request: Request) -> Response {
+        self.run(Instant::now(), request, None)
+    }
+
+    fn run(&self, started: Instant, request: Request, body: Option<params::Body>) -> Response {
         // 1. start time and request id
-        let mut context = begin(&request);
-        // 2. parameters: parsed by task 10 from `context.query`
+        let mut context = begin(started, &request);
+        // 2. parameters
+        match params::build(
+            request.method(),
+            request.uri().query(),
+            request.headers(),
+            body.as_ref(),
+        ) {
+            Ok(built) => {
+                context.params = built.params;
+                context.contents = built.contents;
+            }
+            Err(e) => return self.finish(&context, failed(&e)),
+        }
         // 3. incoming-request pre-processing: a stage that answers ends the request here
         if let Some(answered) = pre_process(&context, &request) {
             return answered;
@@ -165,7 +219,10 @@ impl Pipeline {
         // 5. Accept-Encoding
         context.respond_gzip = respond_gzip(request.headers());
         // 6. pre-handler selection: nothing registered
-        // 7. request validation: task 10
+        // 7. request validation
+        if let Err(e) = params::validate(&context.params) {
+            return self.finish(&context, failed(&e));
+        }
         // 8. handler selection
         let selected = self.select(&context);
         // 9, 10. post-processing, pre-handled: nothing registered
@@ -204,9 +261,14 @@ impl Pipeline {
     }
 }
 
+/// An error of the parameter stages (2, 7). Until errors (task 12) give it HAPI's
+/// OperationOutcome, it is answered with its status and no body.
+fn failed(error: &ParamError) -> Response {
+    error.status().into_response()
+}
+
 /// Stage 1: the start time, then the request id (`RestfulServer.getOrCreateRequestId`).
-fn begin(request: &Request) -> RequestContext {
-    let started = Instant::now();
+fn begin(started: Instant, request: &Request) -> RequestContext {
     let request_id = request_id(request.headers()).unwrap_or_else(new_request_id);
     RequestContext {
         started,
@@ -214,6 +276,8 @@ fn begin(request: &Request) -> RequestContext {
         method: request.method().clone(),
         request_path: String::new(),
         query: request.uri().query().map(str::to_owned),
+        params: Params::default(),
+        contents: None,
         respond_gzip: false,
     }
 }
@@ -454,6 +518,79 @@ mod tests {
         assert_eq!(r.headers()[X_POWERED_BY], powered_by().as_str());
         let id = r.headers()[X_REQUEST_ID].to_str().unwrap();
         assert_eq!(id.len(), REQUEST_ID_LENGTH);
+    }
+
+    fn recording() -> (Pipeline, Arc<std::sync::Mutex<Option<RequestContext>>>) {
+        let seen = Arc::new(std::sync::Mutex::new(None));
+        let record = Arc::clone(&seen);
+        let pipeline = Pipeline::new(Arc::new(move |ctx: &RequestContext, _: &Request| {
+            *record.lock().unwrap() = Some(ctx.clone());
+            StatusCode::OK.into_response()
+        }));
+        (pipeline, seen)
+    }
+
+    fn post(target: &str, headers: &[(&str, &str)], body: &'static [u8]) -> Request {
+        let mut b = Request::builder().method(Method::POST).uri(target);
+        for (n, v) in headers {
+            b = b.header(*n, *v);
+        }
+        b.body(Body::from(body)).unwrap()
+    }
+
+    // covers: server.params.001, server.params.003, server.params.008
+    #[tokio::test(flavor = "multi_thread")]
+    async fn the_handler_sees_the_map_and_parameter_errors_end_the_request() {
+        let (pipeline, seen) = recording();
+        let get = |target: &str| Request::builder().uri(target).body(Body::empty()).unwrap();
+        let r = pipeline.serve(get("/fhir/metadata?b=1&a=2&_count=3")).await;
+        assert_eq!(r.status(), StatusCode::OK);
+        let ctx = seen.lock().unwrap().take().unwrap();
+        assert_eq!(ctx.params.key_set_string(), "[a, b, _count]");
+        // stage 2: a malformed escape, before handler selection
+        let r = pipeline.serve(get("/fhir/metadata?a=%zz")).await;
+        assert_eq!(r.status(), StatusCode::INTERNAL_SERVER_ERROR);
+        assert!(r.headers().contains_key(X_POWERED_BY));
+        assert!(r.headers().contains_key(X_REQUEST_ID));
+        // stage 7: `_elements`
+        let r = pipeline.serve(get("/fhir/metadata?_elements=a:b")).await;
+        assert_eq!(r.status(), StatusCode::BAD_REQUEST);
+        assert!(seen.lock().unwrap().is_none(), "no handler ran");
+    }
+
+    // covers: server.params.005, server.params.006
+    #[tokio::test(flavor = "multi_thread")]
+    async fn serve_reads_a_form_body_when_the_map_needs_it() {
+        let (pipeline, _) = recording();
+        let form = ("Content-Type", params::FORM_URLENCODED);
+        // a form POST with a query: HAPI's contents, here not gzip data
+        let r = pipeline
+            .serve(post(
+                "/fhir/_history?a=1",
+                &[form, ("Content-Encoding", "gzip")],
+                b"b=2&a=3",
+            ))
+            .await;
+        assert_eq!(r.status(), StatusCode::BAD_REQUEST);
+        // the body's parameters reach stage 7: HAPI's parser (with a query), the container's
+        // (without), and neither with a Content-Encoding (server.params.007)
+        for target in ["/fhir/metadata?x=1", "/fhir/metadata"] {
+            let r = pipeline
+                .serve(post(target, &[form], b"_elements=a:b"))
+                .await;
+            assert_eq!(r.status(), StatusCode::BAD_REQUEST, "{target}");
+        }
+        let r = pipeline
+            .serve(post(
+                "/fhir/metadata",
+                &[form, ("Content-Encoding", "br")],
+                b"_elements=a:b",
+            ))
+            .await;
+        assert_eq!(r.status(), StatusCode::NOT_FOUND);
+        // `handle` reads no body
+        let r = pipeline.handle(post("/fhir/metadata", &[form], b"_elements=a:b"));
+        assert_eq!(r.status(), StatusCode::NOT_FOUND);
     }
 
     #[test]
