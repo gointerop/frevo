@@ -108,7 +108,7 @@ open questions. Tasks that depend on one say so; the rest can proceed.
   `FREVO_PORT` and `/healthz`.
   Covers: server.listen.001-.014.
 
-- [ ] **29. `frevo-config`: activate `on-cloud-platform` documents for a real
+- [x] **29. `frevo-config`: activate `on-cloud-platform` documents for a real
   platform.** design.md section 5, "Cloud-platform documents"; owner
   decision of 2026-12-18 retiring `DEV-0031` item (3). A real platform's
   document applies when the platform decided by the existing

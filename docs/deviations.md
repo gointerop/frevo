@@ -1322,21 +1322,14 @@ Deviations are expected to concentrate in:
 - `$expand` paging and `ValueSet.expansion.total` on pre-expanded value sets;
 - HAPI's identifier and placeholder-reference handling in transactions.
 
-### DEV-0031 — `configtree:` and `.xml` configuration locations fail loudly; `on-cloud-platform` for a real platform never matches
-
-> **Owner decision 2026-12-18:** item (3) is retired. Documents with `on-cloud-platform` for a real platform activate as HAPI activates them, reusing the detection `add-server-skeleton` task 15 exposes. A config delta MODIFYING config.profile.014 and config.source.020 is owed by that change; until it lands, item (3) stands.
+### DEV-0031 — `configtree:` and `.xml` configuration locations fail loudly
 
 - **Area:** config
-- **Scenario IDs:** config.source.020, config.profile.014, config.profile.019, config.source.041
-- **HAPI 8.12.0 behaviour:** Spring Boot 3.5.14 in the starter loads three
+- **Scenario IDs:** config.source.020, config.source.041
+- **HAPI 8.12.0 behaviour:** Spring Boot 3.5.14 in the starter loads two
   things Frevo does not. (1) `spring.config.import=configtree:<dir>/`, one
   property per file under the directory. (2) `.xml` files in Java
-  `Properties.loadFromXML` format at any location. (3) Documents with `spring.config.activate.on-cloud-platform`
-  naming a real platform (`kubernetes`, `cloud_foundry`, `heroku`, `sap`,
-  `nomad`, `azure_app_service`), activated when Spring Boot detects that
-  platform or `spring.main.cloud-platform` enforces it. `on-cloud-platform:
-  none` is not part of this entry: Frevo activates it, as HAPI does, when no
-  platform is enforced or detected (config.profile.019).
+  `Properties.loadFromXML` format at any location.
   `classpath:` locations are **not** part of this entry: Frevo resolves them
   as the image does, to the packaged files and then the fixed directory
   `/app/extra-classes/` (the last entry of the ENTRYPOINT's `loader.path`),
@@ -1347,8 +1340,7 @@ Deviations are expected to concentrate in:
 - **Chosen behaviour:** Frevo. A `configtree:` or `.xml` location fails to
   start with a report naming the location and the supported kinds (`file:`,
   `classpath:`, `.properties`, `.yml`, `.yaml`); `optional:` makes it a no-op
-  instead, as it does for a missing file. An `on-cloud-platform` document for a
-  real platform never activates, whatever is detected or enforced.
+  instead, as it does for a missing file.
 - **Configuration flag:** none.
 - **Debt:** `DEBT-0027`
 - **Rationale:** Owner ruling of 2026-11-22: support is owed when, and only
@@ -1357,17 +1349,16 @@ Deviations are expected to concentrate in:
   configuration silently missing. (1) and (2) are rare in starter deployments; the starter's
   own Helm chart uses `SPRING_CONFIG_IMPORT` with a plain file path, which
   Frevo supports. Failing loudly turns both into a startup error instead of a
-  silent difference in effective configuration. `on-cloud-platform` cannot
-  fail loudly without failing every Kubernetes deployment that never uses it,
-  so it is the one silent case, and it is listed here for that reason.
-- **Normalizer impact:** none. The `config-roundtrip` cases for these three
-  record HAPI's result and assert Frevo's documented failure (or, for
-  `on-cloud-platform`, its non-activation) instead of equality; no
-  normalisation rule is added.
+  silent difference in effective configuration.
+- **Normalizer impact:** none. The `config-roundtrip` cases for these two
+  record HAPI's result and assert Frevo's documented failure instead of
+  equality; no normalisation rule is added.
 - **Reviewed:** 2026-11-22, owner: chosen as written (relayed by the
   coordinator); narrowed the same day after review finding 8, by the
   coordinator's direction that `classpath:` match HAPI. Narrowed on
   2026-12-16 toward HAPI (`none`), under the standing rule that HAPI prevails.
+  2026-12-18, owner: item (3) retired; `on-cloud-platform` documents activate
+  as in HAPI (`add-server-skeleton`).
 
 ### DEV-0032 — two non-kebab spellings of one property in one source fail to start
 
