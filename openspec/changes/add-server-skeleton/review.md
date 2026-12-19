@@ -1,4 +1,102 @@
-CHANGES_REQUESTED
+APPROVED
+
+## Round 15 (2026-12-19), against `8fa5498` (the fix of the round 14 findings and the record of the owner's DEV-0050 decision): APPROVED
+
+Scope: `git diff 000356d..8fa5498 -- openspec/changes/add-server-skeleton`
+(design.md, proposal.md, register-entries.md, the server delta, tasks.md).
+I checked it against the pinned sources, the config-roundtrip record
+(`harness/config-roundtrip/hapi-8.12.0-results.json`), the corpora,
+`harness/normalize.py`, `crates/frevo-server/src/listen.rs` and
+`docs/deviations.md`. `openspec validate add-server-skeleton --strict`
+passes. `check-registries.sh` reports "registers agree" (44 deviations, 38
+debts). `scenario-coverage.sh` gives 1011 scenarios in scope, 1006 covered
+and 0 unresolved tags. The 5 uncovered ones are the new scenarios whose
+tests task 30 owes (server.error.008, .log.010, .negotiate.018, .route.019,
+.start.026), as in rounds 13 and 14. That is not a finding. The `###`/`####`
+headings of the server delta are identical to `000356d`'s, and the config
+delta is untouched.
+
+Round 14 findings:
+
+- **(1) Fixed.** server.start.020 phase (1) now ends with the strict read
+  of `custom-bean-packages`, after every scanned class is read, in both
+  forms. Phase (2) is only F-17 and `cloud-platform`, under the
+  `[ca.uhn.fhir.jpa.starter.Application]` import-candidates line. I checked
+  the forms in the record. `config.read.007-e`, `-e-dstu2`, `-e-dstu3`,
+  `-e-r4b`, `-e-r5` and `config.gate.026-c` carry `Failed to process
+  import candidates for configuration class
+  [ca.uhn.fhir.jpa.starter.common.FhirServerConfig<V>]` (R4, Dstu2, Dstu3,
+  R4B, R5, R4). `config.gate.026-d`, `config.read.010` and `-b` carry
+  `Failed to parse configuration class
+  [ca.uhn.fhir.jpa.starter.Application]`. The citations hold:
+  `FhirServerConfigR4.java:12-21` is the `@Configuration`/`@Conditional(OnR4Condition)`/`@Import`
+  block that imports `StarterJpaConfig`, and `StarterJpaConfig.java:109`
+  is `@ComponentScan(basePackages = {"${hapi.fhir.custom-bean-packages:}"})`.
+  Owed case `-p` now has an expected outcome: the R4 form, because the
+  packaged version is R4. The `none` clause covers this read, as
+  UNVERIFIED, with owed case `server.start.025-h`. No record, corpus or
+  `make_cases.py` id uses that id. server.start.025's oracle, design.md
+  section 5 step 1, task 31 and item 9 of register-entries.md section 5
+  say the same thing. The count is now "130 record cases … 92". My own
+  count over each whole case gives 130 and 92.
+- **(2) Fixed.** DEV-0049's normalizer impact now lists every place
+  `header_name_case` appears. I grepped `harness/`, `crates/`, `docs/`
+  and `.github/` and found nothing missing. The list has:
+  - the `normalize.py` description at `:131-135`, `WIRE_RULES` at
+    `:464` and the lower-casing at `:565` (lines checked);
+  - the inline lists at `server-probe.yaml:59` and
+    `server-skeleton.yaml:337`, `:338`, `:346`, `:350`;
+  - the rule sets in both corpora and `make_cases.py:1788-1794`;
+  - `wire.rs:366`, `:522`;
+  - 102 of the 103 `cases/*/requests.json` (counted);
+  - `probe-self-test.json`;
+  - the two records.
+- **(3) Fixed.** Each of tasks 7, 10, 12, 30, 32, 33 and 34 now has a
+  **Done when** that can be checked. Task 34's covers the three points I
+  asked for: the list-exact grading, a differing case outside the list
+  still failing, and the function failing on a body or `Content-Type`.
+  Task 7 depends on 34 only, 34 on 33, and 33 names `DEV-0050` first. No
+  cycle. Tasks 35 and 36 are ticked as cancelled. Nothing in the change
+  files or in `tasks/graph.yaml` still depends on them. The only remaining
+  mention outside the cancelled tasks is the decision note in
+  register-entries.md:419.
+
+Owner decision (option (e), `DEV-0050`, 2026-12-19):
+
+- **Format.** The entry has the same fields, in the same order, as
+  `DEV-0039`..`DEV-0047` in `docs/deviations.md`: Area, Scenario IDs,
+  HAPI 8.12.0 behaviour, Specification requirement, Chosen behaviour,
+  Configuration flag, Debt, Rationale, Normalizer impact, Reviewed.
+  `Debt:` is exactly `none`. The heading form is `### DEV-nnnn — …`.
+- **Consequence for `relaxed-path-chars` / `relaxed-query-chars`.** The
+  consequence is correct against the code. `listen.rs:86` (`RELAXABLE`, Tomcat's relaxable set) lets either list exempt `<`, `>`, `` ` `` and
+  `"`, and the decision at `:179`/`:184` runs only on a request `hyper`
+  has already accepted. So when the list names one of the bytes `hyper`
+  refuses, Frevo still answers the empty `400`. Tomcat's `HttpParser`
+  accepts the same set when it is listed, so HAPI processes the request.
+  server.listen.006 states this ("also when `relaxed-query-chars` or
+  `relaxed-path-chars` lists the character"). No recorded case exercises
+  it, so no graded case is affected.
+- Proposal, design.md section 3, tasks 7, 33 and 34 and the server delta
+  all describe the decision the same way. Nothing was written to `docs/`
+  on this branch, which matches task 33 (the coordinator appends it).
+
+Non-blocking:
+
+- `DEV-0050`'s `Scenario IDs` lists server.listen.006 and
+  server.params.009. Its Chosen behaviour also cites server.listen.007:
+  path characters listed in `relaxed-path-chars`. Adding
+  `server.listen.007` to the field when task 33 appends the entry would
+  keep the register's index complete. Nothing grades or parses that
+  field today.
+- Phase (1) of server.start.020 explains both forms through
+  `FhirServerConfig<V>` importing `StarterJpaConfig`. That explains the
+  gate-on form only. With no gate on, the read comes from
+  `StarterJpaConfig` itself. It is an unconditional `@Configuration` in
+  `ca.uhn.fhir.jpa.starter.common`, so `Application`'s scan parses it
+  directly, hence the `Application` parse line. The recorded outcomes
+  stated for each form are correct, so no test changes.
+
 
 ## Round 14 (2026-12-19), against `e4a6f39` (the fix of the round 13 findings): CHANGES_REQUESTED
 
