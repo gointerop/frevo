@@ -394,9 +394,15 @@ pub fn grade(id: &str) {
                 // server.listen.005: the harness holds the port; HAPI's record names 8080.
                 let held = TcpListener::bind("0.0.0.0:0").expect("hold a port");
                 let port = held.local_addr().unwrap().port();
+                // The port goes in `args`, not `Launch::port`: with `port` set the harness
+                // probes that port for readiness, connects to the held listener and reports
+                // Listening before frevo can fail. With no port to watch, only frevo exiting
+                // (or running past the deadline) decides the outcome.
+                let mut l = launch(&c, None);
+                l.args.push(format!("--server.port={port}"));
                 assert_fails(
                     &c,
-                    &launch(&c, Some(port)),
+                    &l,
                     exit,
                     &lines,
                     &[

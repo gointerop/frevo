@@ -7282,3 +7282,9 @@ and HAPI's config-related lines after the `Port 8080` substitution. **Decision n
 (oracle-builder):** pass `--server.port=<port>` in `args` with `port: None`, so
 nothing is watched and the held port is not mistaken for `frevo`'s listener. `listen_005` and `start_020` stay red
 until then; task 7 stays unticked.
+
+**Resolved (2026-12-18, oracle-builder):** `grade()` in `crates/frevo-server/tests/startup.rs` now
+launches the `hold_port` case with `port: None` and `--server.port=<held port>` appended to `args`,
+so no port is probed for readiness and only `frevo`'s exit (or running past the deadline) decides
+the outcome. Assertions against the HAPI record are unchanged. `server.listen.005-a` is the only
+case with `hold_port`; `listen_005` and `start_020` share the one grading path.
