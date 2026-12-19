@@ -47,10 +47,9 @@ RUN set -eux; \
     for d in crates/*/; do \
       name=$(basename "$d"); \
       mkdir -p "$d/src"; \
+      : > "$d/src/lib.rs"; \
       if [ "$name" = "frevo-server" ]; then \
         echo 'fn main() {}' > "$d/src/main.rs"; \
-      else \
-        : > "$d/src/lib.rs"; \
       fi; \
     done; \
     cargo build --profile dist --locked --target "$TARGET" -p frevo-server; \
