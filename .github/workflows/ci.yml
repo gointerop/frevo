@@ -250,7 +250,7 @@ jobs:
         run: |
           docker run -d --name frevo-ci -p 8080:8080 frevo:ci
           for i in $(seq 1 30); do
-            if curl -fsS http://localhost:8080/healthz >/dev/null 2>&1; then break; fi
+            if curl -fsS http://localhost:8080/fhir/metadata >/dev/null 2>&1; then break; fi
             sleep 1
           done
           body=$(curl -fsS http://localhost:8080/fhir/metadata)
