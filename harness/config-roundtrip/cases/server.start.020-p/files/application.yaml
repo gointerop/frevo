@@ -1,0 +1,2 @@
+hapi.fhir.custom-bean-packages: ${nope}
+server.port: not-a-number

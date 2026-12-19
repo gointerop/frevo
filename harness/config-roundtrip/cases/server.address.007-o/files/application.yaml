@@ -1,0 +1,2 @@
+server.forward-headers-strategy: none
+server.tomcat.remoteip.protocol-header: X-Forwarded-Proto

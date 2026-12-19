@@ -63,12 +63,12 @@ Anything that cannot be made to pass is recorded in
 <!-- PARITY-TABLE:BEGIN -->
 | Area | Done | Parity |
 |---|---|---|
-| Configuration keys | 14 / 220 | `..........` 6% |
+| Configuration keys | 31 / 220 | `#.........` 14% |
 | Operations | 0 / 67 | `..........` 0% |
-| REST interactions | 0 / 24 | `..........` 0% |
+| REST interactions | 1 / 24 | `..........` 4% |
 | Search features | 0 / 42 | `..........` 0% |
-| Interceptor pointcuts | 0 / 112 | `..........` 0% |
-| **Total** | **14 / 465** | `..........` **3%** |
+| Interceptor pointcuts | 12 / 112 | `#.........` 10% |
+| **Total** | **44 / 465** | `..........` **9%** |
 
 _Generated from [`docs/inventory.md`](docs/inventory.md) by `harness/scripts/parity-table.sh`. A row counts as done only when its status names scenario ids that resolve to passing tests._
 <!-- PARITY-TABLE:END -->

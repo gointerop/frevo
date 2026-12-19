@@ -302,6 +302,29 @@ pub struct RefreshFailure {
     /// Whether a Spring Boot condition had recorded an outcome before the failure, so that
     /// HAPI logs the condition-evaluation report's `INFO` line.
     pub condition_report: bool,
+    /// The phase of the context refresh in which HAPI raises it.
+    pub phase: RefreshPhase,
+}
+
+/// The phase of the context refresh in which HAPI raises a [`RefreshFailure`]
+/// (add-server-skeleton, server.start.020). `frevo-server`'s start reports a failure of this
+/// module in its phase, among the failures of its own (the `server.*` binding, the
+/// management-port condition, the reactive context).
+#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
+pub enum RefreshPhase {
+    /// The component scan of `Application`, while it is parsed: the scanned candidates'
+    /// conditions, `AppProperties`, `ElasticsearchProperties`, then
+    /// `hapi.fhir.custom-bean-packages` (step 1 and 2 of [`start`]).
+    ComponentScan,
+    /// The bean definitions of the parsed configuration classes, loaded once the deferred
+    /// imports were processed: the bean-registration conditions (step 3).
+    BeanDefinitions,
+    /// `onRefresh`: the web server's creation, where the scheduler service reads
+    /// `scheduling_disabled` (step 5).
+    OnRefresh,
+    /// The creation of the remaining singletons: the properties beans (step 4), and the
+    /// reads and gates reported after them.
+    Singletons,
 }
 
 impl RefreshFailure {
@@ -446,6 +469,8 @@ struct Run<'a> {
     elasticsearch: Option<Option<BeanValue>>,
     /// The version configuration class registered by the scan.
     version_class: Option<FhirVersion>,
+    /// The phase of the context refresh the run is in.
+    phase: RefreshPhase,
 }
 
 impl<'a> Run<'a> {
@@ -456,6 +481,7 @@ impl<'a> Run<'a> {
             app: None,
             elasticsearch: None,
             version_class: None,
+            phase: RefreshPhase::ComponentScan,
         }
     }
 
@@ -584,6 +610,7 @@ impl<'a> Run<'a> {
             exception,
             bind,
             condition_report: self.report,
+            phase: self.phase,
         }))
     }
 
@@ -812,9 +839,13 @@ pub fn start(sources: &PropertySources) -> Result<Started, StartupFailure> {
     let mut run = Run::new(sources);
     run.scan()?;
     run.custom_bean_packages()?;
+    run.phase = RefreshPhase::BeanDefinitions;
     let (binary_storage_filesystem, binary_storage_database) = run.binary_storage()?;
+    run.phase = RefreshPhase::Singletons;
     let properties = run.beans()?;
+    run.phase = RefreshPhase::OnRefresh;
     run.scheduler()?;
+    run.phase = RefreshPhase::Singletons;
 
     let mut values = Vec::with_capacity(READS.len());
     for name in READS {

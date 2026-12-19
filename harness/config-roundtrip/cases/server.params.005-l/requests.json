@@ -1,0 +1,72 @@
+{
+ "requests": [
+  {
+   "method": "PUT",
+   "target": "/fhir/$foo?q=a+b",
+   "headers": [
+    [
+     "Content-Type",
+     "application/x-www-form-urlencoded"
+    ]
+   ],
+   "normalize": [
+    "request_id_generated",
+    "date_header",
+    "framing_headers",
+    "powered_by_dev0040",
+    "header_name_case"
+   ],
+   "compare_access_log": true,
+   "body": "b=2&q=3"
+  },
+  {
+   "method": "PATCH",
+   "target": "/fhir/$foo?q=a+b",
+   "headers": [
+    [
+     "Content-Type",
+     "application/x-www-form-urlencoded"
+    ]
+   ],
+   "normalize": [
+    "request_id_generated",
+    "date_header",
+    "framing_headers",
+    "powered_by_dev0040",
+    "header_name_case"
+   ],
+   "compare_access_log": true,
+   "body": "b=2&q=3"
+  },
+  {
+   "method": "DELETE",
+   "target": "/fhir/$foo?q=a+b",
+   "headers": [
+    [
+     "Content-Type",
+     "application/x-www-form-urlencoded"
+    ]
+   ],
+   "normalize": [
+    "request_id_generated",
+    "date_header",
+    "framing_headers",
+    "powered_by_dev0040",
+    "header_name_case"
+   ],
+   "compare_access_log": true,
+   "body": "b=2&q=3"
+  },
+  {
+   "method": "GET",
+   "target": "/nope",
+   "headers": [],
+   "normalize": [
+    "date_header",
+    "framing_headers",
+    "header_name_case",
+    "spring_error_timestamp"
+   ]
+  }
+ ]
+}

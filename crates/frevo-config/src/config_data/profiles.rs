@@ -4,8 +4,7 @@
 // at 6214eae8bd02c2ed7ab382bb8d16a9cc6de49522.
 // Original work Copyright 2002-present and 2012-present the original author or authors,
 // licensed under the Apache License, Version 2.0.
-// Modified by the Frevo authors: a document with `on-cloud-platform` set to a platform other
-// than `none` never activates (`DEV-0031`); there are no programmatically set profiles and
+// Modified by the Frevo authors: there are no programmatically set profiles and
 // no additional profiles from `SpringApplication`; a profile expression is parsed into a
 // tree instead of nested predicates.
 
@@ -641,23 +640,27 @@ impl CloudPlatform {
         platform.is_some_and(|p| java_equals_ignore_case(self.name(), p))
     }
 
-    /// `isDetected(environment)` over the sources HAPI has before any file is read.
-    fn is_detected(self, environment: &[Arc<PropertySource>]) -> bool {
-        let contains = |name: &str| environment.iter().any(|s| s.contains_property(name));
-        match self {
+    /// `isDetected(environment)`: `contains` is the environment's `containsProperty`, and
+    /// `system_environment` its `systemEnvironment` source, the only one Kubernetes reads.
+    fn is_detected<E>(
+        self,
+        contains: &dyn Fn(&str) -> Result<bool, E>,
+        system_environment: Option<&PropertySource>,
+    ) -> Result<bool, E> {
+        Ok(match self {
             Self::None => false,
-            Self::CloudFoundry => contains("VCAP_APPLICATION") || contains("VCAP_SERVICES"),
-            Self::Heroku => contains("DYNO"),
-            Self::Sap => contains("HC_LANDSCAPE"),
-            Self::Nomad => contains("NOMAD_ALLOC_ID"),
+            Self::CloudFoundry => contains("VCAP_APPLICATION")? || contains("VCAP_SERVICES")?,
+            Self::Heroku => contains("DYNO")?,
+            Self::Sap => contains("HC_LANDSCAPE")?,
+            Self::Nomad => contains("NOMAD_ALLOC_ID")?,
             Self::Kubernetes => {
-                let Some(env) = environment.iter().find(|s| s.is_system_environment()) else {
-                    return false;
+                let Some(env) = system_environment else {
+                    return Ok(false);
                 };
                 if env.contains_property("KUBERNETES_SERVICE_HOST")
                     && env.contains_property("KUBERNETES_SERVICE_PORT")
                 {
-                    return true;
+                    return Ok(true);
                 }
                 env.property_names().iter().any(|name| {
                     name.strip_suffix("_SERVICE_HOST").is_some_and(|service| {
@@ -666,21 +669,33 @@ impl CloudPlatform {
                     })
                 })
             }
-            Self::AzureAppService => [
-                "WEBSITE_SITE_NAME",
-                "WEBSITE_INSTANCE_ID",
-                "WEBSITE_RESOURCE_GROUP",
-                "WEBSITE_SKU",
-            ]
-            .iter()
-            .all(|n| contains(n)),
-        }
+            Self::AzureAppService => {
+                for name in [
+                    "WEBSITE_SITE_NAME",
+                    "WEBSITE_INSTANCE_ID",
+                    "WEBSITE_RESOURCE_GROUP",
+                    "WEBSITE_SKU",
+                ] {
+                    if !contains(name)? {
+                        return Ok(false);
+                    }
+                }
+                true
+            }
+        })
+    }
+
+    /// `isUsingForwardHeaders()`: every platform but `NONE`.
+    #[must_use]
+    pub fn is_using_forward_headers(self) -> bool {
+        self != Self::None
     }
 
     /// `ConfigDataActivationContext.deduceCloudPlatform`: the platform `enforced` names
     /// (`spring.main.cloud-platform` bound from every contributor), else
     /// `CloudPlatform.getActive(environment)`, where `property` is
-    /// `spring.main.cloud-platform` as the environment alone has it.
+    /// `spring.main.cloud-platform` as the environment alone has it and `environment` the
+    /// sources HAPI has before any file is read.
     pub(crate) fn deduce(
         enforced: Option<&str>,
         property: Option<&str>,
@@ -689,9 +704,57 @@ impl CloudPlatform {
         if let Some(platform) = Self::ALL.into_iter().find(|p| p.is_enforced(enforced)) {
             return Some(platform);
         }
-        Self::ALL
-            .into_iter()
-            .find(|p| p.is_enforced(property) || (property.is_none() && p.is_detected(environment)))
+        let contains = |name: &str| -> Result<bool, std::convert::Infallible> {
+            Ok(environment.iter().any(|s| s.contains_property(name)))
+        };
+        let system = environment
+            .iter()
+            .find(|s| s.is_system_environment())
+            .map(AsRef::as_ref);
+        Self::ALL.into_iter().find(|p| {
+            p.is_enforced(property)
+                || (property.is_none()
+                    && p.is_detected(&contains, system)
+                        .unwrap_or_else(|e| match e {}))
+        })
+    }
+
+    /// `CloudPlatform.getActive(environment)` over a whole environment, such as the
+    /// application's once every configuration file has loaded: the first constant whose
+    /// `isActive(environment)` holds, `None` (Java's `null`) when none does.
+    ///
+    /// `isActive` reads `spring.main.cloud-platform` with `Environment.getProperty`, so its
+    /// placeholders are resolved strictly. When it has a value the platform is the
+    /// constant whose name equals it ignoring case, with no detection (a value naming no
+    /// constant gives `None`); otherwise the platforms are detected in declaration order,
+    /// each through `containsProperty` of the whole environment, except Kubernetes, which
+    /// reads only the `systemEnvironment` source.
+    ///
+    /// This is the port `TomcatWebServerFactoryCustomizer` calls to decide whether the
+    /// forwarded-header valve is installed (server.address.007); config data's own decision
+    /// of which `on-cloud-platform` documents apply is made earlier, over fewer sources
+    /// (config.profile.019).
+    ///
+    /// # Errors
+    ///
+    /// `spring.main.cloud-platform`'s read failing: an unresolvable or circular placeholder
+    /// (`PlaceholderResolutionException`), a malformed `random.*` range, `DEV-0032`.
+    pub fn active(environment: &PropertySources) -> Result<Option<Self>, PlaceholderError> {
+        let property = environment.get_property(CLOUD_PLATFORM_PROPERTY)?;
+        let contains = |name: &str| environment.contains_property(name);
+        let system = environment
+            .sources()
+            .iter()
+            .map(|s| s.source())
+            .find(|s| s.is_system_environment());
+        for platform in Self::ALL {
+            if platform.is_enforced(property.as_deref())
+                || (property.is_none() && platform.is_detected(&contains, system)?)
+            {
+                return Ok(Some(platform));
+            }
+        }
+        Ok(None)
     }
 }
 
@@ -748,9 +811,7 @@ impl Activate {
         let platform = context.cloud_platform.unwrap_or(CloudPlatform::None);
         let on_platform = match self.on_cloud_platform {
             None => true,
-            Some(CloudPlatform::None) => platform == CloudPlatform::None,
-            // `DEV-0031`: a document for a real platform never activates.
-            Some(_) => false,
+            Some(on_platform) => on_platform == platform,
         };
         if !on_platform {
             return Ok(false);
@@ -1019,7 +1080,6 @@ mod tests {
     #[test]
     fn documents_activate_by_profile_and_platform() {
         // covers: config.profile.006, config.profile.014
-        // DEV-0031
         let on = |p: &[&str]| Activate {
             on_cloud_platform: None,
             on_profile: Some(p.iter().map(|&s| s.to_owned()).collect()),
@@ -1046,10 +1106,16 @@ mod tests {
             cloud_platform: Some(CloudPlatform::Kubernetes),
             profiles: after.profiles.clone(),
         };
-        // DEV-0031: a real platform never matches, detected or not.
+        // A real platform's document matches exactly when that platform is the decided one
+        // (DEV-0031 item (3) retired, add-server-skeleton task 29).
         let k8s = platform(CloudPlatform::Kubernetes);
         assert!(!k8s.is_active(Some(&after)).unwrap());
-        assert!(!k8s.is_active(Some(&kubernetes)).unwrap());
+        assert!(k8s.is_active(Some(&kubernetes)).unwrap());
+        assert!(
+            !platform(CloudPlatform::Heroku)
+                .is_active(Some(&kubernetes))
+                .unwrap()
+        );
         // `none` matches when no platform is detected, as HAPI does.
         let none = platform(CloudPlatform::None);
         assert!(none.is_active(Some(&after)).unwrap());
@@ -1096,5 +1162,122 @@ mod tests {
             Some(CloudPlatform::AzureAppService)
         );
         assert_eq!(CloudPlatform::of("KUBERNETES"), kubernetes);
+    }
+
+    /// The whole environment as `CloudPlatform.getActive` reads it: `vars` as the
+    /// `systemEnvironment` source, below a configuration document holding `file`.
+    fn whole(file: &[(&str, &str)], vars: &[(&str, &str)]) -> PropertySources {
+        let strings = |e: &[(&str, &str)]| {
+            e.iter()
+                .map(|(k, v)| ((*k).to_owned(), (*v).to_owned()))
+                .collect::<Vec<_>>()
+        };
+        PropertySources::new(&[
+            Arc::new(PropertySource::environment(strings(vars))),
+            Arc::new(PropertySource::strings(
+                "Config resource 'file [application.yaml]'",
+                strings(file),
+            )),
+        ])
+    }
+
+    // covers: server.address.007
+    #[test]
+    fn the_active_platform_is_read_from_the_whole_environment() {
+        let active = |file: &[(&str, &str)], vars: &[(&str, &str)]| {
+            CloudPlatform::active(&whole(file, vars)).unwrap()
+        };
+        let k8s = [
+            ("KUBERNETES_SERVICE_HOST", "10.0.0.1"),
+            ("KUBERNETES_SERVICE_PORT", "443"),
+        ];
+        let kubernetes = Some(CloudPlatform::Kubernetes);
+        assert_eq!(active(&[], &[]), None);
+        assert_eq!(active(&[], &k8s), kubernetes);
+        // both variables, or any `<X>_SERVICE_HOST` with its `<X>_SERVICE_PORT`
+        assert_eq!(active(&[], &k8s[..1]), None);
+        assert_eq!(
+            active(
+                &[],
+                &[("DB_SERVICE_HOST", "10.0.0.2"), ("DB_SERVICE_PORT", "5432")]
+            ),
+            kubernetes
+        );
+        // Kubernetes reads only the system environment; the others the whole environment,
+        // configuration files included
+        assert_eq!(active(&k8s, &[]), None);
+        assert_eq!(active(&[("DYNO", "1")], &[]), Some(CloudPlatform::Heroku));
+        assert_eq!(
+            active(&[], &[("VCAP_APPLICATION", "{}")]),
+            Some(CloudPlatform::CloudFoundry)
+        );
+        assert_eq!(
+            active(&[], &[("HC_LANDSCAPE", "x")]),
+            Some(CloudPlatform::Sap)
+        );
+        assert_eq!(
+            active(&[], &[("NOMAD_ALLOC_ID", "x")]),
+            Some(CloudPlatform::Nomad)
+        );
+        let azure = [
+            ("WEBSITE_SITE_NAME", "a"),
+            ("WEBSITE_INSTANCE_ID", "b"),
+            ("WEBSITE_RESOURCE_GROUP", "c"),
+            ("WEBSITE_SKU", "d"),
+        ];
+        assert_eq!(active(&[], &azure), Some(CloudPlatform::AzureAppService));
+        assert_eq!(active(&[], &azure[..2]), None);
+        // declaration order: Cloud Foundry before Heroku before Kubernetes
+        let mut many = k8s.to_vec();
+        many.extend([("DYNO", "1"), ("VCAP_SERVICES", "{}")]);
+        assert_eq!(active(&[], &many), Some(CloudPlatform::CloudFoundry));
+        // a value, from any source, decides without detection, ignoring case
+        let set = |v: &'static str| [("spring.main.cloud-platform", v)];
+        assert_eq!(active(&set("kubernetes"), &[]), kubernetes);
+        assert_eq!(active(&set("none"), &k8s), Some(CloudPlatform::None));
+        assert_eq!(
+            active(&set("CLOUD_FOUNDRY"), &[]),
+            Some(CloudPlatform::CloudFoundry)
+        );
+        assert_eq!(
+            active(&set("azure_app_service"), &[]),
+            Some(CloudPlatform::AzureAppService)
+        );
+        for unknown in ["foo", "", "cloud-foundry", "azure-app-service"] {
+            assert_eq!(active(&set(unknown), &k8s), None, "{unknown:?}");
+        }
+        assert_eq!(
+            active(
+                &[],
+                &[k8s[0], k8s[1], ("SPRING_MAIN_CLOUD_PLATFORM", "foo")]
+            ),
+            None
+        );
+        // every platform but none uses forward headers
+        for p in CloudPlatform::ALL {
+            assert_eq!(p.is_using_forward_headers(), p != CloudPlatform::None);
+        }
+    }
+
+    // covers: server.address.007
+    #[test]
+    fn the_platform_property_is_resolved_strictly() {
+        let e = CloudPlatform::active(&whole(&[("spring.main.cloud-platform", "${nope}")], &[]))
+            .unwrap_err();
+        assert_eq!(
+            e.to_exception().unwrap().to_java_string(),
+            "org.springframework.util.PlaceholderResolutionException: Could not resolve placeholder 'nope' in value \"${nope}\""
+        );
+        let resolved = whole(
+            &[
+                ("spring.main.cloud-platform", "${platform}"),
+                ("platform", "heroku"),
+            ],
+            &[],
+        );
+        assert_eq!(
+            CloudPlatform::active(&resolved).unwrap(),
+            Some(CloudPlatform::Heroku)
+        );
     }
 }

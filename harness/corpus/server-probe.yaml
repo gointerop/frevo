@@ -1,0 +1,371 @@
+suite: server.probe
+transport: wire
+description: >
+  add-server-skeleton, the server probe (server.oracle.002): the pinned image's own Application
+  with harness/server-probe/'s bean, which keeps in RestfulServer only what
+  harness/server-probe/wiring.yaml lists (what Frevo wires) and unsets the paging provider.
+  Recorded by harness/server-probe/run.py (target "probe"); graded by
+  crates/frevo-server/tests/. Request fields as in server-skeleton.yaml.
+
+  A case with `server_args` runs in a probe started with those command-line arguments added.
+  `requests` is a sequence of exchanges in one case (`wait_s` before an exchange); a case that
+  leaves a CapabilityStatement generated for another base in the cache sets `reset_cache`, after
+  which the runner (not the comparison) regenerates it with the default base.
+
+  Probe-only masks (server.oracle.002): `capability_id` (UUIDs numbered within the case, so
+  equality across exchanges is still graded), `capability_date`, `identity_dev0040` and
+  `format_dev0039` (DEV-0040, DEV-0039, documented results). A case that grades the base sends
+  fixed `Host` or forwarded headers and compares `implementation.url` and `Content-Location`
+  exactly; the others use `base_url`.
+
+x-rules:
+  fhir: &fhir [request_id_generated, date_header, framing_headers, powered_by_dev0040, header_name_case]
+  cap: &cap [request_id_generated, date_header, framing_headers, powered_by_dev0040, header_name_case, base_url, capability_id, capability_date, identity_dev0040, format_dev0039]
+  capbase: &capbase [request_id_generated, date_header, framing_headers, powered_by_dev0040, header_name_case, capability_id, capability_date, identity_dev0040, format_dev0039]
+
+cases:
+  # ======================================================================= the CapabilityStatement
+  - id: server.metadata.001-p
+    scenarios: [server.metadata.001]
+    request: {path: /metadata}
+    normalize: *cap
+  - id: server.metadata.002-a
+    scenarios: [server.metadata.002, server.metadata.003, server.pipeline.001]
+    request: {path: "/metadata?_pretty=false"}
+    normalize: *cap
+  - id: server.metadata.003-a
+    scenarios: [server.metadata.003, server.metadata.011]
+    request: {path: /metadata}
+    normalize: *cap
+  - id: server.metadata.004-a
+    scenarios: [server.metadata.004, server.metadata.005, server.metadata.006, server.metadata.008, server.metadata.009, server.metadata.010, server.metadata.011, server.metadata.012, server.metadata.013, server.metadata.014, server.negotiate.012, server.header.006, server.oracle.002]
+    request: {path: /metadata, headers: [[Host, "fhir.test:8080"], [Cache-Control, no-cache]]}
+    reset_cache: true
+    normalize: *capbase
+  - id: server.metadata.005-a
+    scenarios: [server.metadata.005, server.metadata.015]
+    requests:
+      - {path: /metadata, headers: [[Cache-Control, no-cache]]}
+      - {path: /metadata}
+      - {method: HEAD, path: /metadata}
+      - {method: OPTIONS, path: ""}
+    normalize: *cap
+  - id: server.metadata.007-a
+    description: two generations a minute apart; whether HAPI's date is a constant (a build time) is what is recorded
+    scenarios: [server.metadata.007]
+    requests:
+      - {path: "/metadata?_pretty=false", headers: [[Cache-Control, no-cache]]}
+      - {path: "/metadata?_pretty=false", headers: [[Cache-Control, no-cache]], wait_s: 61}
+    normalize: [request_id_generated, date_header, framing_headers, powered_by_dev0040, header_name_case, base_url, capability_id, identity_dev0040, format_dev0039]
+  - id: server.metadata.012-a
+    scenarios: [server.metadata.012]
+    deviation: DEV-0039
+    request: {path: "/metadata?_pretty=false"}
+    normalize: *cap
+  - id: server.metadata.014-a
+    scenarios: [server.metadata.014]
+    request: {path: "/metadata?_pretty=false"}
+    normalize: *cap
+  - id: server.metadata.014-b
+    scenarios: [server.metadata.014]
+    server_args: ["--hapi.fhir.allow_multiple_delete=true"]
+    request: {path: "/metadata?_pretty=false"}
+    normalize: *cap
+  - id: server.metadata.015-a
+    scenarios: [server.metadata.015]
+    requests:
+      - {path: "/metadata?_pretty=false", headers: [[Cache-Control, no-cache]]}
+      - {path: "/metadata?_pretty=false"}
+    normalize: *cap
+  - id: server.metadata.015-b
+    description: across the 60-second expiry the stale statement is served once while a new one is generated
+    scenarios: [server.metadata.015]
+    requests:
+      - {path: "/metadata?_pretty=false", headers: [[Cache-Control, no-cache]]}
+      - {path: "/metadata?_pretty=false", wait_s: 61}
+      # the new statement is generated in the background; 3 s was not always enough (self-test)
+      - {path: "/metadata?_pretty=false", wait_s: 15}
+    normalize: *cap
+  - id: server.metadata.016-a
+    scenarios: [server.metadata.016, server.header.006]
+    requests:
+      - {path: "/metadata?_pretty=false", headers: [[Host, "a.test:8080"], [Cache-Control, no-cache]]}
+      - {path: "/metadata?_pretty=false", headers: [[Host, "b.test"]]}
+    reset_cache: true
+    normalize: *capbase
+  - id: server.metadata.017-a
+    scenarios: [server.metadata.017]
+    requests:
+      - {path: "/metadata?_pretty=false", headers: [[Cache-Control, no-cache]]}
+      - {path: "/metadata?_pretty=false", headers: [[Cache-Control, "max-age=10 , no-cache"]]}
+    normalize: *cap
+  - id: server.metadata.017-b
+    scenarios: [server.metadata.017]
+    requests:
+      - {path: "/metadata?_pretty=false", headers: [[Cache-Control, no-cache]]}
+      - {path: "/metadata?_pretty=false", headers: [[Cache-Control, no-store]]}
+      - {path: "/metadata?_pretty=false", headers: [[Cache-Control, No-Cache]]}
+      - {path: "/metadata?_pretty=false", headers: [[Cache-Control, "max-age=0"]]}
+    normalize: *cap
+  - id: server.metadata.017-c
+    scenarios: [server.metadata.017]
+    requests:
+      - {path: "/metadata?_pretty=false", headers: [[Cache-Control, no-cache]]}
+      - {path: "/metadata?_pretty=false", headers: [[Cache-Control, "no-cache=x"], [Pragma, no-cache]]}
+    normalize: *cap
+  - id: server.header.006-a
+    scenarios: [server.header.006, server.metadata.010]
+    request: {path: "/metadata?_pretty=false", headers: [[Host, "fhir.test:8080"], [Cache-Control, no-cache]]}
+    reset_cache: true
+    normalize: *capbase
+  - id: server.header.006-b
+    scenarios: [server.header.006, server.metadata.016]
+    requests:
+      - {path: "/metadata?_pretty=false", headers: [[Host, "fhir.test:8080"], [Cache-Control, no-cache]]}
+      - {method: HEAD, path: /metadata, headers: [[Host, "other.test:9090"]]}
+      - {method: OPTIONS, path: "", headers: [[Host, "other.test:9090"]]}
+    reset_cache: true
+    normalize: *capbase
+  - id: server.negotiate.012-p
+    scenarios: [server.negotiate.012]
+    request: {path: "/metadata?_pretty=true"}
+    normalize: *cap
+  - id: server.negotiate.013-p
+    scenarios: [server.negotiate.013]
+    request: {path: "/metadata?_pretty=false"}
+    normalize: *cap
+  - {id: server.negotiate.014-a-p, scenarios: [server.negotiate.014], request: {path: /metadata, headers: [[Accept-Encoding, gzip]]}, normalize: *cap}
+  - {id: server.negotiate.014-b-p, scenarios: [server.negotiate.014], request: {path: "/metadata?_pretty=false", headers: [[Accept-Encoding, " deflate , gzip "]]}, normalize: *cap}
+  - {id: server.negotiate.014-f-p, scenarios: [server.negotiate.014], request: {path: /metadata, headers: [[Accept-Encoding, deflate], [Accept-Encoding, gzip]]}, normalize: *cap}
+  - {id: server.negotiate.014-h-p, scenarios: [server.negotiate.014], request: {method: HEAD, path: /metadata, headers: [[Accept-Encoding, gzip]]}, normalize: *cap}
+
+  # ======================================================================= twins of headers_only live cases
+  - {id: server.listen.001-a-p, scenarios: [server.listen.001], request: {path: /metadata}, normalize: *cap}
+  - {id: server.listen.006-a-p, scenarios: [server.listen.006], request: {raw_target: "/fhir/metadata?x=a|b"}, normalize: *cap}
+  - {id: server.listen.008-a-p, scenarios: [server.listen.008], request: {path: /Foo%2Fbar}, normalize: *fhir}
+  - {id: server.listen.008-b-p, scenarios: [server.listen.008], request: {path: /Foo%5Cbar}, normalize: *fhir}
+  - {id: server.listen.008-c-p, scenarios: [server.listen.008], request: {path: /Foo%00bar}, normalize: *fhir}
+  - {id: server.listen.008-d-p, scenarios: [server.listen.008], request: {path: /Foo%zz}, normalize: *fhir}
+  - {id: server.listen.008-e-p, scenarios: [server.listen.008], request: {path: /a/../metadata}, normalize: *cap}
+  - {id: server.listen.008-f-p, scenarios: [server.listen.008], request: {path: /Foo;x=1}, normalize: *fhir}
+  - {id: server.listen.011-a-p, scenarios: [server.listen.011], request: {raw_target: "http://localhost:8080/fhir/metadata"}, normalize: *cap}
+  - {id: server.route.002-a-p, scenarios: [server.route.002], request: {path: /F%6Fo}, normalize: *fhir}
+  - {id: server.route.002-b-p, scenarios: [server.route.002], request: {path: /%3Cb%3E}, normalize: *fhir}
+  - {id: server.route.002-c-p, scenarios: [server.route.002], request: {path: //metadata}, normalize: *cap}
+  - {id: server.route.002-d-p, scenarios: [server.route.002], request: {path: "/%27x%22%0Ay%0D%01z"}, normalize: *fhir}
+  - {id: server.route.002-e-p, scenarios: [server.route.002], request: {path: "/a+b/application%2Fx+y"}, normalize: *fhir}
+  - {id: server.route.006-a-p, scenarios: [server.route.006], request: {method: OPTIONS, path: ""}, normalize: *cap}
+  - {id: server.route.006-b-p, scenarios: [server.route.006], request: {method: OPTIONS, path: /}, normalize: *cap}
+  - {id: server.route.006-c-p, scenarios: [server.route.006], request: {method: OPTIONS, path: /Foo}, normalize: *fhir}
+  - {id: server.route.006-d-p, scenarios: [server.route.006], request: {method: OPTIONS, path: /$op}, normalize: *fhir}
+  - {id: server.route.006-e-p, scenarios: [server.route.006], request: {method: OPTIONS, path: /OperationDefinition}, normalize: *fhir}
+  - {id: server.route.007-f-p, scenarios: [server.route.007], request: {path: /metadata/x}, normalize: *cap}
+  - {id: server.route.007-h-p, scenarios: [server.route.007], request: {method: HEAD, path: /metadata}, normalize: *cap}
+  - {id: server.route.012-d-p, scenarios: [server.route.012], request: {method: POST, path: /Foo/metadata}, normalize: *fhir}
+  - {id: server.route.017-a-p, scenarios: [server.route.017], request: {path: /Foo/a%2525b}, normalize: *fhir}
+
+  # ======================================================================= routing with this change's wiring
+  - {id: server.route.001-d, scenarios: [server.route.001], request: {method: POST, path: /, headers: [[Content-Type, application/fhir+json]], body: {resourceType: Bundle, type: transaction}}, normalize: *fhir}
+  - {id: server.route.001-e, scenarios: [server.route.001], request: {method: PATCH, path: ""}, normalize: *fhir}
+  - {id: server.route.001-f, scenarios: [server.route.001, server.route.013], request: {method: TRACK, path: /}, normalize: *fhir}
+  - {id: server.route.001-g, scenarios: [server.route.001, server.route.011], request: {path: "?_getpages="}, normalize: *fhir}
+  - id: server.route.008-a
+    scenarios: [server.route.008, server.error.002, server.log.004]
+    request: {path: /Foo}
+    compare_access_log: true
+    normalize: *fhir
+  - {id: server.route.008-b, scenarios: [server.route.008], request: {path: /patient}, normalize: *fhir}
+  - {id: server.route.008-c, scenarios: [server.route.008], request: {method: POST, path: /Patient, headers: [[Content-Type, application/fhir+json]], body: {resourceType: Patient}}, normalize: *fhir}
+  - {id: server.route.008-d, scenarios: [server.route.008], request: {path: /Patient/metadata}, normalize: *fhir}
+  - {id: server.route.009-a, scenarios: [server.route.009], request: {path: /OperationDefinition}, normalize: *fhir}
+  - {id: server.route.009-b, scenarios: [server.route.009], request: {method: DELETE, path: /OperationDefinition/x}, normalize: *fhir}
+  - {id: server.route.009-c, scenarios: [server.route.009], request: {path: /OperationDefinition/x/_history/1}, normalize: *fhir}
+  - id: server.route.010-a
+    scenarios: [server.route.010, server.error.002]
+    request: {path: /OperationDefinition/x}
+    compare_access_log: true
+    normalize: *fhir
+  - {id: server.route.010-b, scenarios: [server.route.010], request: {path: "/OperationDefinition/x?_pretty=true"}, normalize: *fhir}
+  - {id: server.route.010-c, scenarios: [server.route.010], request: {path: "/OperationDefinition/x?foo=1"}, normalize: *fhir}
+  - {id: server.route.010-d, scenarios: [server.route.010], request: {method: HEAD, path: /OperationDefinition/x}, normalize: *fhir}
+  - {id: server.route.010-e, scenarios: [server.route.010], request: {path: /OperationDefinition/x/y}, normalize: *fhir}
+  - {id: server.route.010-f, scenarios: [server.route.010], request: {path: /OperationDefinition/$x}, normalize: *fhir}
+  - id: server.route.011-a
+    scenarios: [server.route.011, server.error.001, server.log.004]
+    request: {path: /$foo}
+    compare_access_log: true
+    normalize: *fhir
+  - {id: server.route.011-b, scenarios: [server.route.011], request: {method: POST, path: /_history}, normalize: *fhir}
+  - {id: server.route.011-c, scenarios: [server.route.011], request: {path: "/OperationDefinition?a=1"}, normalize: *fhir}
+  - id: server.route.011-d
+    scenarios: [server.route.011, server.params.004]
+    request: {path: "/$foo?b=1&a=2&_count=3"}
+    compare_access_log: true
+    normalize: *fhir
+  - {id: server.route.013-a, scenarios: [server.route.013], request: {method: TRACK, path: /metadata}, compare_access_log: true, normalize: *fhir}
+  - {id: server.route.013-b, scenarios: [server.route.013], request: {method: TRACK, path: ""}, normalize: *fhir}
+  - {id: server.route.013-c, scenarios: [server.route.013], request: {method: CONNECT, path: /Foo}, normalize: *fhir}
+  - {id: server.route.015-a, scenarios: [server.route.015], request: {method: POST, path: /Foo, headers: [[Content-Type, application/fhir+json]], body: "{not json"}, normalize: *fhir}
+  - {id: server.route.015-b, scenarios: [server.route.015], request: {method: PUT, path: /Foo/1, headers: [[Content-Type, application/fhir+json]], body: {resourceType: Foo, id: "1"}}, normalize: *fhir}
+  - {id: server.route.016-a, scenarios: [server.route.016], request: {path: "?_getpages=abc"}, compare_access_log: true, normalize: *fhir}
+  - {id: server.route.016-b, scenarios: [server.route.016], request: {path: "/$foo?_getpages=abc"}, normalize: *fhir}
+  - {id: server.route.016-c, scenarios: [server.route.016], request: {path: "/_history?_getpages=abc"}, normalize: *fhir}
+  - {id: server.route.016-d, scenarios: [server.route.016], request: {path: "/metadata?_getpages=abc"}, normalize: *cap}
+  - {id: server.route.016-e, scenarios: [server.route.016], request: {method: POST, path: "/metadata?_getpages=abc"}, normalize: *fhir}
+  - {id: server.route.016-f, scenarios: [server.route.016], request: {method: PUT, path: "?_getpages=abc"}, normalize: *fhir}
+  - {id: server.route.017-c, scenarios: [server.route.017], request: {path: /OperationDefinition/a%2525b}, normalize: *fhir}
+  - {id: server.route.018-a, scenarios: [server.route.018], request: {path: "/metadata;x=1"}, normalize: *fhir}
+  - {id: server.route.018-b, scenarios: [server.route.018], request: {raw_target: "/fhir;x=1/metadata"}, normalize: *fhir}
+
+  # ======================================================================= parameters
+  - {id: server.params.001-a, scenarios: [server.params.001], request: {path: "/$foo?a=1&b"}, compare_access_log: true, normalize: *fhir}
+  - {id: server.params.001-b, scenarios: [server.params.001], request: {path: "/$foo?&&a=1&&b=x=y&"}, compare_access_log: true, normalize: *fhir}
+  - {id: server.params.001-c, scenarios: [server.params.001, server.params.005], request: {path: "/$foo?"}, compare_access_log: true, normalize: *fhir}
+  - id: server.params.004-a
+    scenarios: [server.params.004]
+    request: {path: "/$foo?b&a&_count"}
+    compare_access_log: true
+    normalize: *fhir
+  - id: server.params.004-b
+    scenarios: [server.params.004]
+    request: {path: "/$foo?m=1&l=1&k=1&j=1&i=1&h=1&g=1&f=1&e=1&d=1&c=1&b=1&a=1"}
+    compare_access_log: true
+    normalize: *fhir
+  - id: server.params.004-c
+    scenarios: [server.params.004, server.params.005]
+    request: {method: DELETE, path: "/$foo?p12=1&p11=1&p10=1&p9=1&p8=1&p7=1&p6=1&p5=1&p4=1&p3=1&p2=1&p1=1"}
+    compare_access_log: true
+    normalize: *fhir
+  - id: server.params.004-d
+    scenarios: [server.params.004]
+    request: {path: "/$foo?AaAa=1&BBBB=2&AaBB=3&BBAa=4&x=5"}
+    compare_access_log: true
+    normalize: *fhir
+  # task 10a: a form POST with no query, the container's map copied (crates/frevo-server/tests/params_order.rs)
+  - id: server.params.004-e
+    scenarios: [server.params.004, server.params.005]
+    request: {method: POST, path: "/$foo", headers: [[Content-Type, application/x-www-form-urlencoded]], body: "m=1&l=1&k=1&j=1&i=1&h=1&g=1&f=1&e=1&d=1&c=1&b=1&a=1"}
+    compare_access_log: true
+    normalize: *fhir
+  - {id: server.params.005-a, scenarios: [server.params.005], request: {method: DELETE, path: "/Foo?a=%zz"}, normalize: *fhir}
+  - id: server.params.005-b
+    scenarios: [server.params.005]
+    request: {method: PUT, path: "/$foo?q=a+b", headers: [[Content-Type, application/x-www-form-urlencoded]], body: "b=2&q=3"}
+    compare_access_log: true
+    normalize: *fhir
+  - {id: server.params.005-c, scenarios: [server.params.005], request: {method: DELETE, path: "/$foo?a=%zz&b=%41+c"}, compare_access_log: true, normalize: *fhir}
+  - {id: server.params.005-d, scenarios: [server.params.005], request: {method: POST, path: /_history, headers: [[Content-Type, application/x-www-form-urlencoded]], body: "b=2&a=3"}, compare_access_log: true, normalize: *fhir}
+  # owed cases of task 10a (server.params.005, .006): multipart, the container's form limits,
+  # a byte-order mark, a leading "?", PATCH and DELETE form bodies
+  - {id: server.params.005-e, scenarios: [server.params.005], request: {method: POST, path: /_history, headers: [[Content-Type, "multipart/form-data; boundary=frevoBoundary"]], body: "--frevoBoundary\r\nContent-Disposition: form-data; name=\"b\"\r\n\r\n2\r\n--frevoBoundary--\r\n"}, compare_access_log: true, normalize: *fhir}
+  - id: server.params.005-f
+    scenarios: [server.params.005]
+    # 2 MB plus one byte: "b=2" and 2097150 "&"
+    request: {method: POST, path: /_history, headers: [[Content-Type, application/x-www-form-urlencoded]], body_parts: [["b=2", 1], ["&", 2097150]]}
+    compare_access_log: true
+    normalize: *fhir
+  - id: server.params.005-f-at
+    scenarios: [server.params.005]
+    # exactly 2 MB: "b=2" and 2097149 "&"
+    request: {method: POST, path: /_history, headers: [[Content-Type, application/x-www-form-urlencoded]], body_parts: [["b=2", 1], ["&", 2097149]]}
+    compare_access_log: true
+    normalize: *fhir
+  - id: server.params.005-g
+    scenarios: [server.params.005]
+    # 10001 parameters: "a=1" ten thousand times, then "b=1"
+    request: {method: POST, path: /_history, headers: [[Content-Type, application/x-www-form-urlencoded]], body_parts: [["a=1&", 10000], ["b=1", 1]]}
+    compare_access_log: true
+    normalize: *fhir
+  - id: server.params.005-g-at
+    scenarios: [server.params.005]
+    # exactly 10000 parameters: "a=1" 9999 times, then "b=1"
+    request: {method: POST, path: /_history, headers: [[Content-Type, application/x-www-form-urlencoded]], body_parts: [["a=1&", 9999], ["b=1", 1]]}
+    compare_access_log: true
+    normalize: *fhir
+  - {id: server.params.005-h, scenarios: [server.params.005], request: {method: POST, path: /_history, headers: [[Content-Type, application/x-www-form-urlencoded]], body: "\ufeffb=2&a=3"}, compare_access_log: true, normalize: *fhir}
+  - {id: server.params.005-i, scenarios: [server.params.005], request: {method: DELETE, path: "/$foo??a=1"}, compare_access_log: true, normalize: *fhir}
+  - {id: server.params.005-j, scenarios: [server.params.005], request: {method: PATCH, path: "/$foo?q=a+b", headers: [[Content-Type, application/x-www-form-urlencoded]], body: "b=2&q=3"}, compare_access_log: true, normalize: *fhir}
+  - {id: server.params.005-k, scenarios: [server.params.005], request: {method: DELETE, path: "/$foo?q=a+b", headers: [[Content-Type, application/x-www-form-urlencoded]], body: "b=2&q=3"}, compare_access_log: true, normalize: *fhir}
+  - {id: server.params.006-a, scenarios: [server.params.006], request: {method: POST, path: "/_history?a=1", headers: [[Content-Type, application/x-www-form-urlencoded]], body: "b=2&a=3"}, compare_access_log: true, normalize: *fhir}
+  - {id: server.params.006-b, scenarios: [server.params.006], request: {method: POST, path: /_history, headers: [[Content-Type, application/x-www-form-urlencoded]], body: "b=2&a=3"}, normalize: *fhir}
+  - {id: server.params.006-c, scenarios: [server.params.006], request: {method: POST, path: "/_history?a=1", headers: [[Content-Type, application/x-www-form-urlencoded], [Content-Encoding, gzip]], body: "b=2&a=3", gzip_body: true}, normalize: *fhir}
+  - {id: server.params.006-d-p, scenarios: [server.params.006], request: {method: POST, path: "/_history?a=1", headers: [[Content-Type, application/x-www-form-urlencoded], [Content-Encoding, gzip]], body: "b=2&a=3"}, normalize: *fhir}
+  - {id: server.params.006-e, scenarios: [server.params.006], request: {method: POST, path: "/_history?a=1", headers: [[Content-Type, application/x-www-form-urlencoded], [Content-Encoding, GZIP]], body: "b=2&a=3"}, normalize: *fhir}
+  - {id: server.params.006-f, scenarios: [server.params.006], request: {method: POST, path: "/_history?a=1", headers: [[Content-Type, application/x-www-form-urlencoded]], body: "\ufeffb=2"}, compare_access_log: true, normalize: *fhir}
+  - {id: server.params.006-g, scenarios: [server.params.006], request: {path: "/$foo??a=1"}, compare_access_log: true, normalize: *fhir}
+  - id: server.params.006-h
+    scenarios: [server.params.006]
+    # over 2 MB: "b=2" and 2097152 "&"
+    request: {method: POST, path: "/_history?a=1", headers: [[Content-Type, application/x-www-form-urlencoded]], body_parts: [["b=2", 1], ["&", 2097152]]}
+    compare_access_log: true
+    normalize: *fhir
+  - {id: server.params.006-i, scenarios: [server.params.006], request: {method: POST, path: "/_history?a=1", headers: [[Content-Type, "multipart/form-data; boundary=frevoBoundary"]], body: "--frevoBoundary\r\nContent-Disposition: form-data; name=\"b\"\r\n\r\n2\r\n--frevoBoundary--\r\n"}, compare_access_log: true, normalize: *fhir}
+  - {id: server.params.007-a, scenarios: [server.params.007], request: {method: DELETE, path: "/$foo/1?a=1", headers: [[Content-Encoding, gzip]]}, normalize: *fhir}
+  - {id: server.params.007-b, scenarios: [server.params.007], request: {method: POST, path: /_history, headers: [[Content-Type, application/x-www-form-urlencoded], [Content-Encoding, br]], body: "b=2&a=3"}, normalize: *fhir}
+  - {id: server.params.009-a, scenarios: [server.listen.006], request: {raw_target: "/fhir/OperationDefinition?a<b=1&c=2"}, compare_access_log: true, normalize: *fhir}
+  - {id: server.params.009-b, scenarios: [server.listen.006], request: {raw_target: "/fhir/OperationDefinition?a<=1&a%26lt;=2"}, normalize: *fhir}
+  - {id: server.params.009-c, scenarios: [server.params.009], request: {path: "/$foo?a%0Ab=1&a%22c=2&d=3"}, normalize: *fhir}
+
+  # ======================================================================= the server base
+  - {id: server.address.001-a, scenarios: [server.address.001], request: {path: "/metadata?_pretty=false", headers: [[Cache-Control, no-cache]]}, normalize: *capbase}
+  - {id: server.address.001-b, scenarios: [server.address.001], request: {path: "/metadata?_pretty=false", headers: [[Host, "fhir.test:8080"], [Cache-Control, no-cache]]}, reset_cache: true, normalize: *capbase}
+  - {id: server.address.001-c, scenarios: [server.address.001], request: {path: "/metadata?_pretty=false", headers: [[Host, "fhir.test"], [Cache-Control, no-cache], [X-Forwarded-Host, ext.example], [Forwarded, "host=ext2.example;proto=https"]]}, reset_cache: true, normalize: *capbase}
+  - {id: server.address.001-d, scenarios: [server.address.001], request: {path: "/metadata?_pretty=false", headers: [[Host, "example.org:80"], [Cache-Control, no-cache]]}, reset_cache: true, normalize: *capbase}
+  - {id: server.address.001-e, scenarios: [server.address.001], request: {path: "/metadata?_pretty=false", headers: [[Host, "example.org:8080"], [Cache-Control, no-cache]]}, reset_cache: true, normalize: *capbase}
+  - {id: server.address.002-a, scenarios: [server.address.002], server_args: ["--hapi.fhir.server_address=http://fhir.example.org/fhir/"], request: {path: "/metadata?_pretty=false", headers: [[Host, "fhir.test:8080"], [Cache-Control, no-cache]]}, normalize: *capbase}
+  - {id: server.address.002-b, scenarios: [server.address.002], server_args: ["--hapi.fhir.server_address=not a url"], request: {path: "/metadata?_pretty=false", headers: [[Cache-Control, no-cache]]}, normalize: *capbase}
+  - {id: server.address.003-a, scenarios: [server.address.003], server_args: ["--hapi.fhir.use_apache_address_strategy=true"], request: {path: "/metadata?_pretty=false", headers: [[Cache-Control, no-cache], [X-Forwarded-Host, ext.example]]}, normalize: *capbase}
+  - {id: server.address.003-b, scenarios: [server.address.003], server_args: ["--hapi.fhir.use_apache_address_strategy=true"], request: {path: "/metadata?_pretty=false", headers: [[Cache-Control, no-cache], [X-Forwarded-Host, "ext.example:9000"]]}, normalize: *capbase}
+  - {id: server.address.003-c, scenarios: [server.address.003], server_args: ["--hapi.fhir.use_apache_address_strategy=true"], request: {path: "/metadata?_pretty=false", headers: [[Cache-Control, no-cache], [X-Forwarded-Host, ext.example], [X-Forwarded-Proto, https], [X-Forwarded-Port, "8443"]]}, normalize: *capbase}
+  - {id: server.address.003-d, scenarios: [server.address.003], server_args: ["--hapi.fhir.use_apache_address_strategy=true"], request: {path: "/metadata?_pretty=false", headers: [[Cache-Control, no-cache], [X-Forwarded-Host, ext.example], [X-Forwarded-Prefix, /proxy]]}, normalize: *capbase}
+  - {id: server.address.003-e, scenarios: [server.address.003], server_args: ["--hapi.fhir.use_apache_address_strategy=true", "--hapi.fhir.use_apache_address_strategy_https=true"], request: {path: "/metadata?_pretty=false", headers: [[Cache-Control, no-cache], [X-Forwarded-Host, ext.example]]}, normalize: *capbase}
+  - {id: server.address.003-f, scenarios: [server.address.003], server_args: ["--hapi.fhir.use_apache_address_strategy=true"], request: {path: "/metadata?_pretty=false", headers: [[Cache-Control, no-cache], [Forwarded, "for=1.2.3.4;proto=https;host=fwd.example:7443, proto=http;host=second.example"]]}, normalize: *capbase}
+  - {id: server.address.003-g, scenarios: [server.address.003], server_args: ["--hapi.fhir.use_apache_address_strategy=true"], request: {path: "/metadata?_pretty=false", headers: [[Cache-Control, no-cache], [X-Forwarded-Ssl, "on"], [X-Forwarded-Host, ext.example]]}, normalize: *capbase}
+  - id: server.address.004-a
+    scenarios: [server.address.004]
+    server_args: ["--hapi.fhir.use_apache_address_strategy=true"]
+    requests:
+      - {path: "/metadata?_pretty=false", headers: [[Cache-Control, no-cache], [X-Forwarded-Host, evil.example]]}
+      - {path: "/metadata?_pretty=false"}
+    normalize: *capbase
+  - {id: server.address.005-a, scenarios: [server.address.005], server_args: ["--hapi.fhir.server_address=http://fixed.example/fhir", "--hapi.fhir.use_apache_address_strategy=true"], request: {path: "/metadata?_pretty=false", headers: [[Cache-Control, no-cache], [X-Forwarded-Host, ext.example]]}, normalize: *capbase}
+  - {id: server.address.006-a, scenarios: [server.address.006, server.error.003, server.pipeline.002], server_args: ["--hapi.fhir.use_apache_address_strategy=true"], request: {path: /metadata, headers: [[X-Forwarded-Port, abc]]}, compare_access_log: true, normalize: *fhir}
+  - {id: server.address.006-b, scenarios: [server.address.006], server_args: ["--hapi.fhir.use_apache_address_strategy=true"], request: {path: /Foo, headers: [[Forwarded, "host=ext.example:abc"]]}, normalize: *fhir}
+
+  # ======================================================================= owed cases of the spec correction
+  # add-server-skeleton task 30 (register-entries.md section 5, item 9): each records on the HAPI
+  # side a statement the server delta marks UNVERIFIED; the record decides.
+  - {id: server.route.001-h, scenarios: [server.route.001], request: {path: "//"}, normalize: *fhir}
+  - {id: server.route.010-g, scenarios: [server.route.010], request: {path: /OperationDefinition/%20}, normalize: *fhir}
+  # lower-case method names: Spring Boot's JSON error document (recorded 501), its timestamp masked
+  - {id: server.route.013-f, scenarios: [server.route.013], request: {method: trace, path: /metadata}, compare_access_log: true, normalize: [date_header, framing_headers, header_name_case, spring_error_timestamp]}
+  - id: server.route.013-g
+    scenarios: [server.route.013]
+    requests:
+      - {method: get, path: /metadata}
+      - {method: head, path: /metadata}
+    compare_access_log: true
+    normalize: [date_header, framing_headers, header_name_case, spring_error_timestamp]
+  - {id: server.route.018-c, scenarios: [server.route.018], request: {raw_target: "/f%68ir/metadata"}, normalize: *fhir}
+  - {id: server.route.019-a, scenarios: [server.route.019], request: {path: "/OperationDefinition/x?_count=1"}, compare_access_log: true, normalize: *fhir}
+  - {id: server.route.019-b, scenarios: [server.route.019], request: {path: "/OperationDefinition/x?_COUNT=1&_sort=x"}, compare_access_log: true, normalize: *fhir}
+  # the message names the two merged String[] values by their JVM identity hashes
+  # (spec: "attempted merging values …"), masked by java_identity_hash
+  - {id: server.params.009-d, scenarios: [server.params.009], request: {path: "/OperationDefinition?a%3C=1&a%26lt;=2"}, compare_access_log: true, normalize: [request_id_generated, date_header, framing_headers, powered_by_dev0040, header_name_case, java_identity_hash]}
+  # a gzip body cut after 14 bytes (the header and the start of the deflate stream)
+  - {id: server.params.006-j, scenarios: [server.params.006], request: {method: POST, path: "/_history?a=1", headers: [[Content-Type, application/x-www-form-urlencoded], [Content-Encoding, gzip]], body_b64: "H4sIAAAAAAACCkuyNVI="}, compare_access_log: true, normalize: *fhir}
+  # two gzip members, "b=2" and "c=4"
+  - {id: server.params.006-k, scenarios: [server.params.006], request: {method: POST, path: "/_history?a=1", headers: [[Content-Type, application/x-www-form-urlencoded], [Content-Encoding, gzip]], body_b64: "H4sIAAAAAAACCkuyNQIAYt8tFgMAAAAfiwgAAAAAAAIKS7Y1AQBgEIz+AwAAAA=="}, compare_access_log: true, normalize: *fhir}
+  # the body "b=<0xFF>&a=3", the byte not percent-encoded
+  - {id: server.params.006-l, scenarios: [server.params.006], request: {method: POST, path: "/_history?a=1", headers: [[Content-Type, application/x-www-form-urlencoded]], body_b64: "Yj3/JmE9Mw=="}, compare_access_log: true, normalize: *fhir}
+  - {id: server.negotiate.013-b, scenarios: [server.negotiate.013], request: {path: "/OperationDefinition/a%2501?_pretty=false"}, normalize: *fhir}
+  - {id: server.negotiate.018-a, scenarios: [server.negotiate.018], request: {path: /Binary, headers: [[Accept, application/xml]]}, compare_access_log: true, normalize: *fhir}
+  - {id: server.negotiate.018-b, scenarios: [server.negotiate.018], request: {path: /Binary, headers: [[Content-Type, text/json]]}, compare_access_log: true, normalize: *fhir}
+  # _format keeps the lenient table: HAPI answers XML, which Frevo answers as JSON (DEV-0039), as
+  # HAPI answers 018-a (JSON; the same error line)
+  - {id: server.negotiate.018-c, scenarios: [server.negotiate.018], deviation: DEV-0039, expect_as: server.negotiate.018-a, request: {path: "/Binary?_format=application/xml"}, compare_access_log: true, normalize: *fhir}
+  # no Host header: HAPI's base is built from the connector's port (8080), so Frevo is graded
+  # listening on 8080 too (`listen_8080`, crates/frevo-server/tests/common/mod.rs)
+  - {id: server.address.001-i, scenarios: [server.address.001], listen_8080: true, request: {path: "/metadata?_pretty=false", version: HTTP/1.0, no_host: true, headers: [[Cache-Control, no-cache]]}, reset_cache: true, normalize: *capbase}
+  - {id: server.address.003-h, scenarios: [server.address.003], server_args: ["--hapi.fhir.use_apache_address_strategy=true"], request: {path: "/metadata?_pretty=false", headers: [[Host, a_b], [Cache-Control, no-cache]]}, reset_cache: true, normalize: *capbase}
+  - {id: server.address.006-c, scenarios: [server.address.006], server_args: ["--hapi.fhir.use_apache_address_strategy=true"], request: {path: /Foo, headers: [[Forwarded, "host=ext.example:abc"], [Content-Type, text/plain]]}, normalize: *fhir}

@@ -157,6 +157,7 @@ macro_rules! bind_oracle {
                     search_type,
                     base,
                     declared_bases,
+                    description: _,
                     expression,
                     components,
                     targets,

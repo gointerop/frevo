@@ -8,14 +8,53 @@ authors.workspace = true
 repository.workspace = true
 description = "Frevo server binary: HTTP surface, interceptor pipeline and capability wiring."
 
+[lib]
+name = "frevo_server"
+path = "src/lib.rs"
+
 [[bin]]
 name = "frevo"
 path = "src/main.rs"
 
+# The `bench/micro/` server workloads (design.md section 10): `server-pipeline` and
+# `server-negotiate`. A plain `main` timed with `std::time::Instant`, as the model, path and
+# config benches are, so the workspace adds no dependency for it. See bench/micro/README.md.
+[[bench]]
+name = "server_micro"
+harness = false
+
+# The HTTP workloads `metadata` and `unknown-type` of bench/workloads.yaml (server.perf.001,
+# .002) against the `frevo` binary in its own process, with a keep-alive client written on
+# `std::net` (bench/run.py's one-connection-per-request Python client cannot load the server
+# to its budget); writes bench/results-frevo.json. Reads the workloads with the YAML
+# dev-dependency the tests already use; no new dependency.
+[[bench]]
+name = "server_http"
+harness = false
+
 [dependencies]
 frevo-config.workspace = true
+# The generated R4 tables: the search parameters and base types the CapabilityStatement
+# lists (design.md sections 2 and 8).
+frevo-model.workspace = true
 axum.workspace = true
 tokio.workspace = true
 serde_json.workspace = true
-tracing.workspace = true
-tracing-subscriber.workspace = true
+# The request id (server.header.003) from the operating system's random source (ADR 0008).
+getrandom = "0.3"
+# Gunzipping a `Content-Encoding: gzip` form body (server.params.006, ADR 0008).
+flate2.workspace = true
+# Java patterns of `server.tomcat.remoteip.*-proxies` and the `Forwarded` header's patterns
+# (server.address.007, .008); already a runtime dependency of frevo-config.
+regex.workspace = true
+
+[dev-dependencies]
+# Test-only, for the server oracles (tests/common): the recorded HAPI answers are JSON,
+# gzip answers are decompressed to compare (server.negotiate.014, ADR 0008), and the
+# console log-line form is parsed (server.oracle.004). All are workspace dependencies.
+flate2.workspace = true
+regex.workspace = true
+serde_json.workspace = true
+# The corpora the record holds are YAML: the grader reads each case's `reset_cache` from them,
+# as harness/server-probe/run.py does (already a runtime dependency of frevo-config).
+yaml-rust2.workspace = true

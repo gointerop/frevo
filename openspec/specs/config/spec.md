@@ -351,6 +351,11 @@ treating the starter's packaged files as the `classpath:` location.
   and `Caused by: java.lang.IllegalStateException: File extension is not
   known to any PropertySourceLoader. If the location is meant to reference a
   directory, it must end in '/' or File.separator`, as in config.source.027
+- **AND** these two location kinds are now the whole of `DEV-0031`: a
+  document holding `spring.config.activate.on-cloud-platform` is loaded from
+  any supported location and activated as HAPI activates it
+  (config.profile.014; item (3) of `DEV-0031` retired by the owner on
+  2026-12-18)
 
 #### Scenario: [config.source.021] an empty or comment-only file contributes nothing
 
@@ -1048,7 +1053,10 @@ and SHALL flatten it into properties the way Spring's `YamlProcessor` does.
 
 `frevo-config` SHALL activate profiles and load profile-specific files and
 documents as Spring Boot 3.5.14 does, including the starter's packaged `cds` and
-`elastic` profiles.
+`elastic` profiles, and SHALL activate `spring.config.activate.on-cloud-platform`
+documents against the cloud platform Spring Boot 3.5.14 decides, detected from
+the environment or enforced by `spring.main.cloud-platform`, as HAPI 8.12.0
+does.
 
 #### Scenario: [config.profile.001] the packaged cds profile
 
@@ -1158,17 +1166,38 @@ documents as Spring Boot 3.5.14 does, including the starter's packaged `cds` and
 
 #### Scenario: [config.profile.014] on-cloud-platform documents for a real platform never activate
 
-- **WHEN** `./application.yaml` has a document with
+The title is the archived one, kept because `openspec` matches a MODIFIED
+requirement's scenarios by title and cannot rename one. It no longer
+describes the behaviour: since the owner decision of 2026-12-18 these
+documents activate when their platform is active, as below.
+
+- **WHEN** `./application.yaml` has a plain document setting
+  `hapi.fhir.max_page_size: 1` and a document with
   `spring.config.activate.on-cloud-platform: kubernetes` setting
   `hapi.fhir.default_page_size: 7`, and the environment has
   `KUBERNETES_SERVICE_HOST` and `KUBERNETES_SERVICE_PORT` set
-- **THEN** Frevo starts and `default-page-size` = `20`: a document for a real
-  platform (`cloud_foundry`, `heroku`, `sap`, `nomad`, `kubernetes`,
-  `azure_app_service`) never applies, whatever is detected or set in
-  `spring.main.cloud-platform` (`DEV-0031`: HAPI applies it when it detects
-  or is told that platform)
-- **AND** `on-cloud-platform: none` is not part of this: it applies as in
-  HAPI (config.profile.019)
+- **THEN** Frevo starts with `default-page-size` = `7` and `max-page-size` =
+  `1`, as HAPI does
+- **AND** with no platform variable the same document applies when
+  `--spring.main.cloud-platform=kubernetes` is given, or when the plain
+  document of `./application.yaml` holds `spring.main.cloud-platform:
+  kubernetes`; an `on-cloud-platform: heroku` document applies with `DYNO=1`
+- **AND** with no platform detected or enforced it does not apply:
+  `default-page-size` = `20`
+- **AND** a document for a real platform (`cloud_foundry`, `heroku`, `sap`,
+  `nomad`, `kubernetes`, `azure_app_service`) applies exactly when the
+  platform decided as config.profile.028 to .031 state is that platform; the
+  `none` document follows config.profile.019 and never applies together with
+  a real platform's document (config.profile.032)
+- **AND** Frevo does not differ from HAPI here: item (3) of `DEV-0031` ("a
+  document for a real platform never activates") was retired by the owner on
+  2026-12-18
+- **AND** oracle: `config-roundtrip`, probe runner, recorded: cases
+  `config.profile.014` (the Kubernetes variables), `-b` (the argument), `-c`
+  (`DYNO=1` and a `heroku` document) and `-d` (the property in
+  `./application.yaml`), for each of which HAPI reports `default-page-size` =
+  `7`; they are graded by equality, no longer as `deviation: DEV-0031` cases;
+  the no-platform case is owed (add-server-skeleton task 29)
 
 #### Scenario: [config.profile.015] profile names are validated
 
@@ -1246,8 +1275,10 @@ documents as Spring Boot 3.5.14 does, including the starter's packaged `cds` and
   any configuration file is in it: on Kubernetes,
   `--spring.main.cloud-platform=foo` applies the `none` document, while `foo`
   in `./application.yaml` leaves Kubernetes detected and does not apply it
-- **AND** a document for a real platform still never activates
-  (config.profile.014, `DEV-0031`)
+- **AND** the platform decided here is the one every `on-cloud-platform`
+  document is matched against: a document for a real platform applies when
+  it names that platform (config.profile.014, .028 to .031), and never
+  together with the `none` document (config.profile.032)
 - **AND** oracle: `config-roundtrip`, recordable; cases owed (task 27)
 
 #### Scenario: [config.profile.020] invalid on-cloud-platform and spring.profiles.validate values
@@ -1371,6 +1402,170 @@ documents as Spring Boot 3.5.14 does, including the starter's packaged `cds` and
 - **AND** a name holding a supplementary character (`a😀`) fails as
   config.profile.015 does, the check failing on its low surrogate
 - **AND** oracle: `config-roundtrip`, recordable; cases owed (task 27)
+
+#### Scenario: [config.profile.028] each real platform is detected from its own variables
+
+- **WHEN** no source sets `spring.main.cloud-platform`, `./application.yaml`
+  has a plain document setting `hapi.fhir.max_page_size: 1` and a document
+  with `spring.config.activate.on-cloud-platform: <platform>` setting
+  `hapi.fhir.default_page_size: 7`, and the environment holds the variables
+  of one row:
+  - `cloud_foundry`: `VCAP_APPLICATION`, or `VCAP_SERVICES`
+  - `heroku`: `DYNO`
+  - `sap`: `HC_LANDSCAPE`
+  - `nomad`: `NOMAD_ALLOC_ID`
+  - `kubernetes`: `KUBERNETES_SERVICE_HOST` with `KUBERNETES_SERVICE_PORT`,
+    or any pair `<X>_SERVICE_HOST` with `<X>_SERVICE_PORT`
+    (`FOO_SERVICE_HOST=10.0.0.2` with `FOO_SERVICE_PORT=80`)
+  - `azure_app_service`: all four of `WEBSITE_SITE_NAME`,
+    `WEBSITE_INSTANCE_ID`, `WEBSITE_RESOURCE_GROUP` and `WEBSITE_SKU`
+- **THEN** Frevo starts with `default-page-size` = `7`
+- **AND** a variable's presence counts, not its value: one set to the empty
+  string detects (`DYNO=` gives Heroku)
+- **AND** an incomplete set detects nothing and the document does not apply
+  (`default-page-size` = `20`): `KUBERNETES_SERVICE_HOST` alone,
+  `FOO_SERVICE_HOST` alone, or three of the four Azure variables
+- **AND** a document naming another platform does not apply: with the
+  Kubernetes variables set, an `on-cloud-platform: heroku` document gives
+  `20`
+- **AND** the `on-cloud-platform` value names its platform leniently, as
+  config.profile.020 binds it: `KUBERNETES`, `Cloud-Foundry` and
+  `azure-app-service` each name theirs
+- **AND** detection reads only the sources present before any configuration
+  file is read (config.profile.019): the Cloud Foundry, Heroku, SAP, Nomad and
+  Azure checks look in each of them (`--DYNO=1`,
+  `JAVA_TOOL_OPTIONS=-DDYNO=1` and `SPRING_APPLICATION_JSON={"DYNO":"1"}`
+  each give Heroku), the Kubernetes check in the process environment only
+  (`--KUBERNETES_SERVICE_HOST=10.0.0.1 --KUBERNETES_SERVICE_PORT=443` gives
+  nothing)
+- **AND** a variable written in a configuration file never detects: `DYNO: 1`
+  in `./application.yaml` leaves the `heroku` document unapplied, although
+  the forwarded-header valve, which reads the full environment, sees Heroku
+  (server.address.007)
+- **AND** oracle: `config-roundtrip`, probe runner; recorded for
+  `kubernetes` and `heroku` (config.profile.014, `-c`); the other rows and
+  clauses are recordable, cases owed (add-server-skeleton task 29)
+
+#### Scenario: [config.profile.029] when several platforms are detected the first in declaration order is active
+
+- **WHEN** no source sets `spring.main.cloud-platform`, the environment holds
+  `DYNO=1` and the Kubernetes variables, and `./application.yaml` has a plain
+  document setting `hapi.fhir.max_page_size: 1`, an `on-cloud-platform:
+  heroku` document setting `hapi.fhir.default_page_size: 7` and an
+  `on-cloud-platform: kubernetes` document setting `hapi.fhir.max_page_size:
+  8`
+- **THEN** `default-page-size` = `7` and `max-page-size` = `1`: only the
+  Heroku document applies
+- **AND** one platform at most is active: the first detected in
+  `CloudPlatform`'s declaration order, `cloud_foundry`, `heroku`, `sap`,
+  `nomad`, `kubernetes`, `azure_app_service`; so `VCAP_SERVICES` with the
+  four Azure variables is Cloud Foundry, and the Kubernetes variables with
+  the four Azure variables are Kubernetes
+- **AND** oracle: `config-roundtrip`, probe runner, recordable; cases owed
+  (add-server-skeleton task 29)
+
+#### Scenario: [config.profile.030] spring.main.cloud-platform enforces a platform
+
+- **WHEN** no platform variable is set, `./application.yaml` has an
+  `on-cloud-platform: heroku` document setting
+  `hapi.fhir.default_page_size: 7`, and Frevo is started with
+  `--spring.main.cloud-platform=heroku`
+- **THEN** `default-page-size` = `7`
+- **AND** an enforced platform replaces detection: with the Kubernetes
+  variables set, `--spring.main.cloud-platform=heroku` applies the `heroku`
+  document and not an `on-cloud-platform: kubernetes` one, and
+  `--spring.main.cloud-platform=none` applies neither (only an
+  `on-cloud-platform: none` document, config.profile.019)
+- **AND** the value enforces a platform only when it equals a
+  `CloudPlatform` constant's name ignoring case (`HEROKU`, `Heroku`,
+  `cloud_foundry`, `azure_app_service`); unlike `on-cloud-platform` it is not
+  matched leniently, so `cloud-foundry`, `azure-app-service` and `k8s`
+  enforce nothing, and given in an initial source they also turn detection
+  off (config.profile.019's `foo`): with `VCAP_APPLICATION` set,
+  `--spring.main.cloud-platform=cloud-foundry` applies an `on-cloud-platform:
+  none` document and not an `on-cloud-platform: cloud_foundry` one
+- **AND** every initial source and environment spelling sets it:
+  `SPRING_MAIN_CLOUDPLATFORM=heroku`, `SPRING_MAIN_CLOUD_PLATFORM=heroku`,
+  `JAVA_TOOL_OPTIONS=-Dspring.main.cloud-platform=heroku` and
+  `SPRING_APPLICATION_JSON={"spring":{"main":{"cloud-platform":"heroku"}}}`
+  each apply the `heroku` document
+- **AND** a higher-ranked source wins (config.source.019):
+  `--spring.main.cloud-platform=heroku` with `spring.main.cloud-platform:
+  kubernetes` in the plain document of `./application.yaml` applies the
+  `heroku` document and not the `kubernetes` one, with or without the
+  Kubernetes variables
+- **AND** oracle: `config-roundtrip`, probe runner; enforcement of
+  `kubernetes` by an argument and by `./application.yaml` is recorded
+  (config.profile.014 `-b`, `-d`); the other clauses are recordable, cases
+  owed (add-server-skeleton task 29)
+
+#### Scenario: [config.profile.031] the platform is decided once, before any activated document is read
+
+- **WHEN** Frevo loads its configuration
+- **THEN** the cloud platform is decided once: after the initial sources, the
+  files of the default or configured locations, the files an initial source's
+  `spring.config.import` names, and every file imported from a document with
+  no `spring.config.activate.*` key are loaded, and before any
+  document with a `spring.config.activate.*` key, any profile-specific file
+  and any file imported from an activated document is considered; it is not
+  revised afterwards
+- **AND** `spring.main.cloud-platform` is read for enforcement from the
+  initial sources and those plain documents, in precedence order, with
+  placeholders resolved as config.placeholder.014 states: with
+  `spring.config.import: platform.yaml` in the plain document of
+  `./application.yaml` and `spring.main.cloud-platform: heroku` in
+  `./platform.yaml`, the `heroku` document of `./application.yaml` applies
+- **AND** it enforces nothing from a profile-specific file or from a file
+  imported by an activated document: with `SPRING_PROFILES_ACTIVE=p` and no
+  platform variable, `spring.main.cloud-platform: heroku` in
+  `./application-p.yaml` leaves the `heroku` document of `./application.yaml`
+  unapplied (`default-page-size` = `20`), although the forwarded-header valve
+  sees it (server.address.007)
+- **AND** `spring.main.cloud-platform` written in any document with a
+  `spring.config.activate.*` key, an `on-profile` document or an
+  `on-cloud-platform` document alike, and whether or not that document would
+  apply, fails to start with the `InactiveConfigDataAccessException` output
+  of config.profile.021, naming that document's source and location
+- **AND** the decided platform holds for every document loaded after it: an
+  `on-cloud-platform: kubernetes` document in `./application-p.yaml`
+  (profile `p` active) or in a file imported from a plain document applies
+  when the Kubernetes variables are set, and not otherwise
+- **AND** an unresolvable placeholder in an initial source's value
+  (`--spring.main.cloud-platform=${nope}`, no source setting `nope`) fails to
+  start before any document is activated, in the run-failed form of
+  config.error.007 with no process id, whose one exception line is
+  `org.springframework.util.PlaceholderResolutionException: Could not resolve
+  placeholder 'nope' in value "${nope}"`; the same value in a configuration
+  file stays text and enforces nothing (config.placeholder.017)
+- **AND** oracle: `config-roundtrip`, probe runner, recordable; cases owed
+  (add-server-skeleton task 29); the placeholder failure is derived from
+  `CloudPlatform.isActive`'s strict `Environment.getProperty` read, not yet
+  recorded
+
+#### Scenario: [config.profile.032] the none document and a real platform's documents never apply together
+
+- **WHEN** `./application.yaml` has an `on-cloud-platform: none` document
+  setting `hapi.fhir.default_page_size: 7` and an `on-cloud-platform:
+  kubernetes` document setting `hapi.fhir.default_page_size: 8`
+- **THEN** `default-page-size` is `8` with the Kubernetes variables set and
+  `7` without them
+- **AND** with the Kubernetes variables set it is `7` under
+  `--spring.main.cloud-platform=none` or `--spring.main.cloud-platform=foo`
+  (detection turned off), `8` under `spring.main.cloud-platform: foo` in the
+  plain document of `./application.yaml` (detection still on), and `20`
+  under `--spring.main.cloud-platform=heroku` (neither document)
+- **AND** a document holding both `on-cloud-platform` and `on-profile`
+  applies only when both hold; its profile expression is parsed only when its
+  platform condition passes (config.profile.022)
+- **AND** a real platform's document may hold what a plain document may: its
+  `spring.config.import` is loaded only when the document applies (a missing
+  mandatory import in a `kubernetes` document fails to start only when
+  Kubernetes is the platform);
+  its `spring.profiles.include` adds profiles when it applies and fails as
+  config.profile.021 states when it does not; its `spring.profiles.active` is
+  bound whether or not it applies (config.profile.021)
+- **AND** oracle: `config-roundtrip`, probe runner, recordable; cases owed
+  (add-server-skeleton task 29)
 
 ### Requirement: Environment variables
 
@@ -3650,21 +3845,41 @@ fixture is judged against HAPI rather than against this text.
   accepts the case (its locations, parsing, binding, placeholders,
   conversion, reads and gates), not that HAPI starts: the record's
   `application_failures` member lists every case the probe passes and the
-  real `Application` does not start (89 cases in the record of 799, against
-  425 that start), and [design.md](../../changes/archive/2026-12-18-add-config-application-yaml/design.md) section 7 classifies each of its groups,
-  with the change that owes it. For a case of a group that is a wiring or
-  subsystem failure this change does not own, Frevo is graded on the probe's
-  document, and the `"application"` member is not compared with Frevo; the
-  one group in scope (F-24, config.gate.026-c and -d: a strict read of a
-  configuration value that the probe does not make) is graded on the
-  `"application"` member
+  real `Application` does not start (138 cases in the record of 1026,
+  against 584 whose `"application"` member started), and [design.md](../../changes/archive/2026-12-18-add-config-application-yaml/design.md) section 7 classifies each `config.*` group,
+  with the change that owes it. For a `config.*` case of a group that is a
+  wiring or subsystem failure no change has yet taken on, Frevo is graded on
+  the probe's document, and the `"application"` member is not compared with
+  Frevo; the `config.*` group graded on the `"application"` member is F-24
+  (config.gate.026-c and -d: a strict read of a configuration value that
+  the probe does not make)
+- **AND** every `server.*` case (add-server-skeleton) is graded on its
+  `"application"` member, whether that member started or is listed in
+  `application_failures` (among them server.start.003-d, .008-a and .025-a
+  to -d): a failure on its config-related lines as config.oracle.003
+  compares them, a start on its start outcome and recorded requests; a case
+  of a scenario citing a `DEV-` entry is recorded on the HAPI side and
+  graded as that scenario states. The F-1, F-3, F-17, F-18 and F-20 cases
+  of `config.*` that add-server-skeleton's scenarios cite (server.start.002,
+  .012, .015, .016, .018) are likewise graded on their failure lines
 - **AND** each recorded case names its runner (`"runner": "probe"` or
   `"application"`, with `"application_main":
   "ca.uhn.fhir.jpa.starter.Application"` for the latter); every case whose
-  exit status is not `0` has the runner `application`; the record's
-  `runners` member describes both, and its `runner_disagreements` member,
-  which lists every case where the probe fails and the real `Application`
-  starts the server instead, is `[]`
+  exit status is not `0` has the runner `application`, except a runner
+  disagreement; the record's `runners` member describes both, and its
+  `runner_disagreements` member lists every case where the probe fails and
+  the real `Application` starts the server instead
+- **AND** that list is exactly `["server.start.008-c"]`
+  (`spring.main.web-application-type: servlet`, add-server-skeleton): the
+  setting makes the probe build a servlet context, and the probe has no
+  servlet container, so it exits 1 with the description
+  `Web application could not be started as there was no org.springframework.boot.web.servlet.server.ServletWebServerFactory bean defined in the context.`,
+  while the `Application` starts normally. Such a case keeps `"runner":
+  "probe"` with the probe's exit status and lines, is flagged
+  `"application_started": true`, and carries the `Application`'s outcome
+  under `"application"`; Frevo is graded on that member, not on the probe's
+  failure. Any other case where the two runners disagree this way is a
+  harness defect until it is added here with its cause
 - **AND** its jar versions are those inside the pinned image (`spring-boot`
   3.5.14, `spring-core`, `-beans`, `-context`, `-aop` and `-expression`
   6.2.19, `snakeyaml` 2.4, `slf4j-api` 2.0.16, and no `spring-jcl` jar; the

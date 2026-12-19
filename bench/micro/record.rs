@@ -1,12 +1,13 @@
 //! Shared recording for the `bench/micro/` workloads.
 //!
-//! Four bench binaries write rows into the same two files --
+//! Five bench binaries write rows into the same two files --
 //! `crates/frevo-model/benches/model_micro.rs` (the `model-*` rows),
 //! `crates/frevo-model/benches/path_bytes.rs` (`path-eval-compiled`,
 //! `path-extract-patient`), `crates/frevo-path/benches/path_micro.rs`
 //! (`path-compile`, `path-suite-wallclock`) and
 //! `crates/frevo-config/benches/config_micro.rs` (`config-load-packaged`,
-//! `config-get`). Each
+//! `config-get`) and `crates/frevo-server/benches/server_micro.rs`
+//! (`server-pipeline`, `server-negotiate`). Each
 //! includes this file with `#[path]`, so there is one writer implementation
 //! and no dependency.
 //!
@@ -255,7 +256,7 @@ pub fn write_merged(
 
     let mut s = String::new();
     s.push_str("{\n");
-    s.push_str("  \"label\": \"frevo bench/micro (crates/frevo-model/benches/model_micro.rs, crates/frevo-model/benches/path_bytes.rs, crates/frevo-path/benches/path_micro.rs, crates/frevo-config/benches/config_micro.rs)\",\n");
+    s.push_str("  \"label\": \"frevo bench/micro (crates/frevo-model/benches/model_micro.rs, crates/frevo-model/benches/path_bytes.rs, crates/frevo-path/benches/path_micro.rs, crates/frevo-config/benches/config_micro.rs, crates/frevo-server/benches/server_micro.rs)\",\n");
     s.push_str("  \"profile\": \"release\",\n");
     let _ = writeln!(s, "  \"commit\": {},", json_string(&commit));
     let _ = writeln!(s, "  \"worktree_dirty\": {dirty},");

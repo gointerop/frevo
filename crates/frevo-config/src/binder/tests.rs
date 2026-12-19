@@ -14,7 +14,9 @@ use std::path::Path;
 use serde_json::{Value, json};
 
 use super::*;
-use crate::config_data::tests::{hapi, image_process, record, try_load_case_as};
+use crate::config_data::tests::{
+    graded_by_the_server, hapi, image_process, record, try_load_case_as,
+};
 use crate::sources::PropertySource;
 
 /// Paths of `Set` properties, sorted before comparing (config.oracle.004).
@@ -343,6 +345,131 @@ const FAILS_BEFORE_BINDING: [(&str, &str); 18] = [
     ("config.source.033-e", "spring.config.on-not-found"),
 ];
 
+/// The cases HAPI fails with a binding failure analysis of a `spring.main.*` property: Spring
+/// Boot binds `spring.main` to `SpringApplication` while it prepares the environment, before
+/// any bean is bound, and `frevo-server`'s `start` module binds it to its
+/// `ApplicationProperties` descriptor (add-server-skeleton design.md section 5, step 2;
+/// server.start.007, .020), which `crates/frevo-server/tests/startup.rs` grades. Each entry
+/// names that property; [`bound_by_the_server`] asserts that HAPI's analysis names it, that
+/// this binder binds the beans (HAPI never reached them), and that the server's tests grade
+/// the case.
+const BOUND_BY_THE_SERVER: [(&str, &str); 5] = [
+    ("server.start.007-a", "spring.main.banner-mode"),
+    ("server.start.007-b", "spring.main.web-application-type"),
+    (
+        "server.start.007-c",
+        "spring.main.allow-circular-references",
+    ),
+    ("server.start.007-d", "spring.main.lazy-initialization"),
+    ("server.start.020-e", "spring.main.banner-mode"),
+];
+
+/// The cases HAPI fails with a binding failure analysis of a property `frevo-server`'s `start`
+/// module binds (`spring.main.*` in the environment-preparation stage, step 2; `server.*` in
+/// `onRefresh`, step 3: add-server-skeleton design.md section 5) while one of the beans this
+/// binder binds holds a value that fails too: HAPI raises the server's failure first and
+/// never reaches the bean's, so this binder's failure is held for the server, which reports
+/// the phase HAPI reports (server.start.020, task 31). Each entry names the property HAPI's
+/// analysis names and the bean property this binder fails on; [`bound_before_the_beans`]
+/// asserts both and that the server's tests grade the case.
+const BOUND_BEFORE_THE_BEANS: [(&str, &str, &str); 2] = [
+    (
+        "server.start.020-j",
+        "spring.main.banner-mode",
+        "hapi.fhir.default-page-size",
+    ),
+    (
+        "server.start.020-o",
+        "server.address",
+        "hapi.fhir.cr.enabled",
+    ),
+];
+
+/// A case of [`BOUND_BEFORE_THE_BEANS`].
+fn bound_before_the_beans(id: &str, property: &str, bean: &str) -> Result<(), String> {
+    if hapi(id)["exit"] == json!(0) || hapi(id)["runner"] != "application" {
+        return Err(format!(
+            "{id}: excluded as bound before the beans, but not a failure of HAPI's real \
+             Application"
+        ));
+    }
+    let Some(analysis) = hapi_analysis(id) else {
+        return Err(format!(
+            "{id}: excluded as bound before the beans, but HAPI's record has no binding analysis"
+        ));
+    };
+    if !((property.starts_with("spring.main.") || property.starts_with("server."))
+        && analysis[2].starts_with(&format!("Failed to bind properties under '{property}' ")))
+    {
+        return Err(format!(
+            "{id}: excluded as bound before the beans ({property}), but HAPI's analysis is {:?}",
+            analysis[2]
+        ));
+    }
+    match bind_case(id) {
+        Outcome::Failed(f)
+            if matches!(&f.error, BindError::Bind(e) if lines_of(&e.analysis()).get(2)
+                .is_some_and(|l| l.starts_with(&format!("Failed to bind properties under '{bean}' ")))) =>
+            {}
+        Outcome::Failed(f) => {
+            return Err(format!(
+                "{id}: excluded as bound before the beans, but the beans fail on another \
+                 property than {bean}:\n{}",
+                f.error
+            ));
+        }
+        Outcome::Bound(_) => {
+            return Err(format!(
+                "{id}: excluded as bound before the beans, but the beans bind ({bean} does not \
+                 fail)"
+            ));
+        }
+        Outcome::NotLoaded(e) => {
+            return Err(format!(
+                "{id}: excluded as bound before the beans, but not loaded: {e}"
+            ));
+        }
+    }
+    graded_by_the_server(id)
+}
+
+/// A case of [`BOUND_BY_THE_SERVER`].
+fn bound_by_the_server(id: &str, property: &str) -> Result<(), String> {
+    if hapi(id)["exit"] == json!(0) || hapi(id)["runner"] != "application" {
+        return Err(format!(
+            "{id}: excluded as bound by the server, but not a failure of HAPI's real Application"
+        ));
+    }
+    let Some(analysis) = hapi_analysis(id) else {
+        return Err(format!(
+            "{id}: excluded as bound by the server, but HAPI's record has no binding analysis"
+        ));
+    };
+    if !(property.starts_with("spring.main.")
+        && analysis[2].starts_with(&format!("Failed to bind properties under '{property}' ")))
+    {
+        return Err(format!(
+            "{id}: excluded as bound by the server ({property}), but HAPI's analysis is {:?}",
+            analysis[2]
+        ));
+    }
+    match bind_case(id) {
+        Outcome::Bound(_) => {}
+        Outcome::Failed(f) => {
+            return Err(format!(
+                "{id}: excluded as bound by the server, but the beans fail to bind:\n{}",
+                f.error
+            ));
+        }
+        Outcome::NotLoaded(e) => {
+            return Err(format!(
+                "{id}: excluded as bound by the server, but not loaded: {e}"
+            ));
+        }
+    }
+    graded_by_the_server(id)
+}
+
 // covers: config.dump.002, config.key.004, config.key.005, config.key.006, config.key.007
 // DEBT-0022
 #[test]
@@ -351,7 +478,24 @@ fn every_recorded_case_binds_as_hapi_binds_it() {
     let (mut started, mut failed) = (0, 0);
     let mut differ = BTreeMap::new();
     let mut before_binding = BTreeMap::new();
+    for (id, property) in BOUND_BY_THE_SERVER {
+        assert!(cases.contains_key(id), "{id} is in the record");
+        if let Err(e) = bound_by_the_server(id, property) {
+            differ.insert(id.to_owned(), e);
+        }
+    }
+    for (id, property, bean) in BOUND_BEFORE_THE_BEANS {
+        assert!(cases.contains_key(id), "{id} is in the record");
+        if let Err(e) = bound_before_the_beans(id, property, bean) {
+            differ.insert(id.to_owned(), e);
+        }
+    }
     for id in cases.keys() {
+        if BOUND_BY_THE_SERVER.iter().any(|(c, _)| c == id)
+            || BOUND_BEFORE_THE_BEANS.iter().any(|(c, ..)| c == id)
+        {
+            continue;
+        }
         match agrees(id) {
             Ok(true) if hapi(id)["exit"] == json!(0) => started += 1,
             Ok(true) => failed += 1,
@@ -401,7 +545,7 @@ fn every_recorded_case_binds_as_hapi_binds_it() {
     }
     // Read from the record: every case HAPI starts (exit 0) that no deviation decides, and
     // every case HAPI fails with a binding failure analysis that no deviation decides and
-    // that is not in FAILS_BEFORE_BINDING.
+    // that is not in FAILS_BEFORE_BINDING, BOUND_BY_THE_SERVER or BOUND_BEFORE_THE_BEANS.
     let starts = cases
         .iter()
         .filter(|(id, h)| h["exit"] == json!(0) && case_list(id, "deviation").is_empty())
@@ -413,6 +557,8 @@ fn every_recorded_case_binds_as_hapi_binds_it() {
                 && hapi_analysis(id).is_some()
                 && case_list(id, "deviation").is_empty()
                 && !FAILS_BEFORE_BINDING.iter().any(|(c, _)| c == id)
+                && !BOUND_BY_THE_SERVER.iter().any(|(c, _)| c == id)
+                && !BOUND_BEFORE_THE_BEANS.iter().any(|(c, ..)| c == id)
         })
         .count();
     assert_eq!(
@@ -420,10 +566,21 @@ fn every_recorded_case_binds_as_hapi_binds_it() {
         (starts, binding_failures),
         "cases judged"
     );
-    // Of the 799 cases, HAPI starts 514 (18 of which a deviation decides instead) and fails
-    // 146 with a binding failure analysis that no deviation decides, 18 of them in
-    // FAILS_BEFORE_BINDING.
-    assert_eq!((started, failed), (496, 128), "cases judged");
+    // Of the record's 1026 cases, HAPI starts 721 (32 of which a deviation decides instead)
+    // and fails 151 with a binding failure analysis that no deviation decides, 18 of them in
+    // FAILS_BEFORE_BINDING and 5 in BOUND_BY_THE_SERVER: 721 - 32 = 689 and
+    // 151 - 18 - 5 = 128. Against the 799-case record of add-config-application-yaml
+    // (496, 128): 227 cases were added (159 server.*, 68 config.*), none removed; 189 of
+    // them are judged starts (128 server.*, 61 config.*), none a judged binding failure;
+    // config.profile.014 and 014-b to 014-d, starts HAPI's record still holds, lost their
+    // DEV-0031 tag (add-server-skeleton task 2) and are judged now. 496 + 189 + 4 = 689;
+    // no case of the old record changed its HAPI outcome.
+    // The 1067-case record of add-server-skeleton task 30 adds 41 cases (all server.*, none
+    // tagged with a deviation, none of the old record changed its outcome): 31 HAPI starts,
+    // and 10 failures, 6 of them with a binding failure analysis, 2 of which are in
+    // BOUND_BEFORE_THE_BEANS (server.start.020-j, -o); the other 4 are judged
+    // (server.start.008-f, 020-n, 025-g, 026-f). 689 + 31 = 720 and 128 + 4 = 132.
+    assert_eq!((started, failed), (720, 132), "cases judged");
 }
 
 // covers: config.dump.002
@@ -796,10 +953,11 @@ fn a_getter_only_scalar_binds_its_current_value() {
 // covers: config.profile.014, config.relaxed.007, config.source.020
 #[test]
 fn the_deviation_cases_follow_their_entries() {
-    // DEV-0031: the on-cloud-platform document never applies.
+    // DEV-0031 item (3) is retired (owner decision 2026-12-18, add-server-skeleton task 29):
+    // the on-cloud-platform: kubernetes document applies on Kubernetes, as in HAPI.
     assert_eq!(
         ours_at("config.profile.014", "hapi.fhir:default-page-size"),
-        json!(20)
+        json!(7)
     );
     // DEV-0032: two relaxed spellings in one source fail, where HAPI picks one.
     for (id, property) in [

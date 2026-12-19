@@ -1,0 +1,2 @@
+server.servlet.context-path: /ctx
+server.port: 8080

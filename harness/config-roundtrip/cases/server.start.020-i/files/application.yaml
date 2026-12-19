@@ -1,0 +1,2 @@
+server.servlet.context-path: x
+hapi.fhir.fhir_version: r-4

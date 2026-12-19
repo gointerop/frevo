@@ -1,0 +1,2 @@
+spring.main.cloud-platform: ${nope}
+server.port: not-a-number

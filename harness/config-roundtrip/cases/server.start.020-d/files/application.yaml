@@ -1,0 +1,2 @@
+hapi.fhir.logger.name: ""
+hapi.fhir.custom_interceptor_classes: a.B

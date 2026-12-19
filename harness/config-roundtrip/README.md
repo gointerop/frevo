@@ -13,7 +13,7 @@ effective-configuration document, or fail the same way.
 | `src/main/java/dev/frevo/harness/config/Schema.java` | prints the bean-property schema of the image's classes (`run.py schema`); `schema.tsv` is its committed output, read by `make_cases.py` |
 | `loader.properties` | `loader.main` for the image's `PropertiesLauncher` (read from its home directory, `/app`; not a system property) |
 | `make_cases.py` | writes `cases/`; edit it, not the case directories |
-| `cases/<id>/` | one case: `case.yaml` (`covers:` tags), `files/` (into the working directory `/app`), `root/` (absolute paths), `env`, `args`; a `%3A` in a name under `files/` stands for `:`, which NTFS refuses (config.source.035): `run.py` copies such files through a tar stream with the decoded name, and the test harness decodes it too |
+| `cases/<id>/` | one case: `case.yaml` (`covers:` tags), `files/` (into the working directory `/app`), `root/` (absolute paths), `env`, `args`, `requests.json` (server cases, below); a `%3A` in a name under `files/` stands for `:`, which NTFS refuses (config.source.035): `run.py` copies such files through a tar stream with the decoded name, and the test harness decodes it too |
 | `packaged/` | the three `application*.yaml` files exactly as `main.war!/WEB-INF/classes/` holds them (config.source.001); Apache-2.0, from `hapi-fhir-jpaserver-starter@377e6eba` after Maven resource filtering, unmodified |
 | `run.py` | `inspect`, `build`, `record`, `self-test`, `schema`, `case <id>` |
 | `hapi-8.12.0-results.json` | the record the Rust tests compare against (`crates/frevo-config/tests/`); written only by `run.py record` |
@@ -84,6 +84,30 @@ space and is kept.
 Logback's own status lines (`HH:MM:SS,mmm |-INFO in …`, printed because the
 packaged `logback.xml` sets `scan="true"`) are removed from both streams before
 recording and counted in `logback_status_lines`.
+
+## Server cases: start-up plus requests (add-server-skeleton)
+
+The cases `server.*` are graded by `crates/frevo-server/tests/startup.rs`, not
+by `frevo-config`'s tests. A case may carry `requests.json`:
+
+- `requests`: issued once the real `Application` has started (the start line,
+  then `/frevo-harness-ready` answers), each with its wire rules
+  (`../normalize.py`); answers and access lines are recorded under
+  `application.requests` (server.oracle.005). Requests go through `../wire.py`
+  from a helper container in the HAPI container's network namespace, from
+  `127.0.0.1` with `Host: localhost:8080`, and never follow a redirect.
+  Without a readiness URL (no listener: `server.port: -1`,
+  `web-application-type: none`) the outcome is `start_signal: running` once
+  the process is alive 15 s after the start line;
+- `hold_port`: a listener the helper holds on that port before HAPI starts
+  (server.listen.005);
+- `sigterm_during_request`: a request whose body is sent in two halves
+  `pause_s` apart, with `SIGTERM` sent `term_after_s` after the first; the
+  exit status, the seconds to exit and the in-flight answer are recorded under
+  `application.sigterm` (server.listen.009).
+
+`run.py record server.` re-records only the cases whose id starts with
+`server.` and merges them into the record.
 
 ## Inspection (task 1)
 

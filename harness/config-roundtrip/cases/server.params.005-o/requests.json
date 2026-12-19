@@ -1,0 +1,32 @@
+{
+ "requests": [
+  {
+   "method": "PUT",
+   "target": "/fhir/$foo?q=a+b",
+   "headers": [
+    [
+     "Content-Type",
+     "application/x-www-form-urlencoded"
+    ]
+   ],
+   "normalize": [
+    "request_id_generated",
+    "date_header",
+    "framing_headers",
+    "powered_by_dev0040",
+    "header_name_case"
+   ],
+   "compare_access_log": true,
+   "body_parts": [
+    [
+     "a=1&",
+     10000
+    ],
+    [
+     "b=1",
+     1
+    ]
+   ]
+  }
+ ]
+}

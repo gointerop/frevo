@@ -5,16 +5,17 @@
 //!
 //! # Why everything a row points at is hoisted
 //!
-//! A row has fourteen fields, four of them lists and one of them a string that
-//! reaches 1,386 characters. Hoisting each list and each expression into its
-//! own `const` does three things at once: the longest value is written once
-//! rather than once per base, a row's field value is always a single short
+//! A row has fifteen fields, four of them lists and two of them strings that
+//! reach 1,386 (an expression) and 2,558 (a description) characters. Hoisting
+//! each list, each expression and each description into its own `const` does
+//! three things at once: the longest value is written once rather than once
+//! per base, a row's field value is always a single short
 //! token, and `crate::rustsrc` never has to reproduce how `rustfmt` breaks a
 //! nested literal apart — which it would otherwise have to, because
 //! `codegen.output.004` compares the emitted bytes with `rustfmt`'s own output.
 //!
 //! The row itself is a **struct literal** rather than a constructor call for a
-//! related reason: fourteen arguments is past
+//! related reason: fifteen arguments is past
 //! `clippy::too_many_arguments`, and `codegen.output.004` forbids an
 //! `#[allow]` added to accommodate the generator's output style. A struct
 //! literal wider than `rustfmt`'s `struct_lit_width` is always broken one
@@ -126,6 +127,9 @@ pub struct SearchParamRow {\n\
 \x20   pub base: &'static str,\n\
 \x20   /// Every base the parameter declares.\n\
 \x20   pub declared_bases: &'static [&'static str],\n\
+\x20   /// `SearchParameter.description`, as the package writes it; `None` only\n\
+\x20   /// when the parameter has none.\n\
+\x20   pub description: Option<&'static str>,\n\
 \x20   /// `None` when the parameter declares no expression at all, which is not\n\
 \x20   /// the same as an empty one.\n\
 \x20   pub expression: Option<&'static str>,\n\
@@ -194,6 +198,7 @@ struct Hoisted {
     targets: BTreeMap<Vec<String>, String>,
     code_lists: BTreeMap<Vec<String>, String>,
     expressions: BTreeMap<String, String>,
+    descriptions: BTreeMap<String, String>,
     /// Keyed by `SearchParameter.id`, because a composite's components belong
     /// to the parameter rather than to one of its rows.
     components: BTreeMap<String, (String, Components)>,
@@ -205,6 +210,7 @@ impl Hoisted {
         let mut targets: BTreeSet<Vec<String>> = BTreeSet::new();
         let mut code_lists: BTreeSet<Vec<String>> = BTreeSet::new();
         let mut expressions: BTreeSet<String> = BTreeSet::new();
+        let mut descriptions: BTreeSet<String> = BTreeSet::new();
         let mut components: BTreeMap<String, Components> = BTreeMap::new();
 
         for row in rows {
@@ -220,6 +226,9 @@ impl Hoisted {
             }
             if let Some(expression) = &row.expression {
                 expressions.insert(expression.clone());
+            }
+            if let Some(description) = &row.description {
+                descriptions.insert(description.clone());
             }
             if !row.components.is_empty() {
                 components.insert(
@@ -239,6 +248,7 @@ impl Hoisted {
             targets: numbered(targets, "G"),
             code_lists: numbered(code_lists, "C"),
             expressions: numbered(expressions, "X"),
+            descriptions: numbered(descriptions, "D"),
             components: components
                 .into_iter()
                 .enumerate()
@@ -316,6 +326,25 @@ impl Hoisted {
                 ";",
             ));
         }
+
+        if !self.descriptions.is_empty() {
+            out.push_str(
+                "\n// Every distinct description, written once. A parameter declared on\n\
+                 // several bases shares one.\n",
+            );
+            let mut by_name: BTreeMap<&str, &str> = BTreeMap::new();
+            for (description, name) in &self.descriptions {
+                by_name.insert(name.as_str(), description.as_str());
+            }
+            for (name, description) in by_name {
+                out.push_str(&scalar_statement(
+                    0,
+                    &format!("const {name}: &str = "),
+                    &quote(description),
+                    ";",
+                ));
+            }
+        }
         out
     }
 
@@ -333,13 +362,25 @@ impl Hoisted {
                 None => "None".to_string(),
             }
         };
-        let fields: [(&str, String); 14] = [
+        let fields: [(&str, String); 15] = [
             ("id", quote(&row.id)),
             ("code", quote(&row.code)),
             ("url", quote(&row.url)),
             ("search_type", quote(&row.search_type)),
             ("base", quote(&row.base)),
             ("declared_bases", list(&row.declared_bases, &self.bases)),
+            (
+                "description",
+                match &row.description {
+                    Some(description) => format!(
+                        "Some({})",
+                        self.descriptions
+                            .get(description)
+                            .expect("every description is hoisted")
+                    ),
+                    None => "None".to_string(),
+                },
+            ),
             (
                 "expression",
                 match &row.expression {

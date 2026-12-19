@@ -1,0 +1,2 @@
+hapi.fhir.cors.exposed_headers: [Location, ~]
+hapi.fhir.cors.allowed_headers: [~, accept]

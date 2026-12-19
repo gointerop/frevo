@@ -1,0 +1,34 @@
+{
+ "requests": [
+  {
+   "method": "GET",
+   "target": "/ctx",
+   "headers": [
+    [
+     "Host",
+     "example.org:80"
+    ]
+   ],
+   "normalize": [
+    "date_header",
+    "framing_headers",
+    "header_name_case"
+   ]
+  },
+  {
+   "method": "GET",
+   "target": "/ctx",
+   "headers": [
+    [
+     "Host",
+     "example.org:8443"
+    ]
+   ],
+   "normalize": [
+    "date_header",
+    "framing_headers",
+    "header_name_case"
+   ]
+  }
+ ]
+}

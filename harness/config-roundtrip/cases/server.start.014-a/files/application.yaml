@@ -1,0 +1,2 @@
+hapi.fhir.custom_provider_classes: p.Q
+hapi.fhir.custom_interceptor_classes: a.B

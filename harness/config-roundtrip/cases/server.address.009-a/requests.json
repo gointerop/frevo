@@ -1,0 +1,36 @@
+{
+ "requests": [
+  {
+   "method": "GET",
+   "target": "/fhir/metadata",
+   "headers": [
+    [
+     "Cache-Control",
+     "no-cache"
+    ],
+    [
+     "X-Forwarded-Proto",
+     "https"
+    ],
+    [
+     "X-Forwarded-Host",
+     "ext.example"
+    ],
+    [
+     "X-Forwarded-For",
+     "203.0.113.9"
+    ]
+   ],
+   "normalize": [
+    "request_id_generated",
+    "date_header",
+    "framing_headers",
+    "powered_by_dev0040",
+    "header_name_case",
+    "headers_only",
+    "content_location_capability"
+   ],
+   "compare_access_log": true
+  }
+ ]
+}

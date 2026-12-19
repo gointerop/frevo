@@ -251,7 +251,13 @@ pub fn run(id: &str) -> Run {
 }
 
 pub fn run_case(case: Case) -> Run {
-    let bin = frevo_bin();
+    run_case_with(case, &frevo_bin())
+}
+
+/// Runs `effective` of the given binary on a case (frevo-server's tests locate `frevo-config`
+/// beside `frevo`, server.start.001).
+pub fn run_case_with(case: Case, bin: &Path) -> Run {
+    let bin = bin.to_path_buf();
     let n = COUNTER.fetch_add(1, Ordering::SeqCst);
     let base = std::env::temp_dir()
         .join("frevo-config-tests")

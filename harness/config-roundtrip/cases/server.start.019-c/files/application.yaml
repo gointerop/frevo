@@ -1,0 +1,2 @@
+hapi.fhir.logger.format: " "
+hapi.fhir.logger.error_format: ""

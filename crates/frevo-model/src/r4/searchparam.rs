@@ -63,6 +63,9 @@ pub struct SearchParamRow {
     pub base: &'static str,
     /// Every base the parameter declares.
     pub declared_bases: &'static [&'static str],
+    /// `SearchParameter.description`, as the package writes it; `None` only
+    /// when the parameter has none.
+    pub description: Option<&'static str>,
     /// `None` when the parameter declares no expression at all, which is not
     /// the same as an empty one.
     pub expression: Option<&'static str>,
@@ -3012,6 +3015,1274 @@ const X_1341: &str = "VisionPrescription.prescriber";
 const X_1342: &str = "VisionPrescription.status";
 const X_1343: &str = "name | alias";
 
+// Every distinct description, written once. A parameter declared on
+// several bases shares one.
+const D_0000: &str = "A (part of the) address of the location";
+const D_0001: &str = "A Schedule Identifier";
+const D_0002: &str = "A Slot Identifier";
+const D_0003: &str =
+    "A broad categorization of the service that is to be performed during this appointment";
+const D_0004: &str = "A channel of communication";
+const D_0005: &str = "A city specified in an address";
+const D_0006: &str = "A code defined in the code system";
+const D_0007: &str = "A code for the StructureDefinition";
+const D_0008: &str = "A code for the type of location";
+const D_0009: &str = "A code for the type of organization";
+const D_0010: &str = "A code system included or excluded in the value set or an imported value set";
+const D_0011: &str = "A code that corresponds to one of its items in the questionnaire";
+const D_0012: &str = "A code that identifies the charge, like a billing code";
+const D_0013: &str = "A coded conclusion (interpretation/impression) on the report";
+const D_0014: &str = "A component of the substance";
+const D_0015: &str = "A composite of both characteristic and value";
+const D_0016: &str = "A country specified in an address";
+const D_0017: &str = "A custom search profile that describes a specific defined query operation";
+const D_0018: &str = "A language in which a designation is provided";
+const D_0019: &str = "A location of which this location is a part";
+const D_0020: &str = "A location, where the resource is found";
+const D_0021: &str = "A name that this endpoint can be identified by";
+const D_0022: &str = "A path that is constrained in the StructureDefinition";
+const D_0023: &str = "A patient identifier";
+const D_0024: &str = "A person Identifier";
+const D_0025: &str = "A portion of the Healthcare service name";
+const D_0026: &str = "A portion of the location's name or alias";
+const D_0027: &str = "A portion of the organization's name or alias";
+const D_0028: &str =
+    "A portion of the organization's name using some kind of phonetic matching algorithm";
+const D_0029: &str = "A postal code specified in an address";
+const D_0030: &str = "A practitioner's Identifier";
+const D_0031: &str = "A profile id invoked in a capability statement";
+const D_0032: &str = "A quantity- or range-valued use context assigned to the activity definition";
+const D_0033: &str =
+    "A quantity- or range-valued use context assigned to the charge item definition";
+const D_0034: &str =
+    "A quantity- or range-valued use context assigned to the effect evidence synthesis";
+const D_0035: &str = "A quantity- or range-valued use context assigned to the event definition";
+const D_0036: &str = "A quantity- or range-valued use context assigned to the evidence";
+const D_0037: &str = "A quantity- or range-valued use context assigned to the evidence variable";
+const D_0038: &str = "A quantity- or range-valued use context assigned to the example scenario";
+const D_0039: &str = "A quantity- or range-valued use context assigned to the library";
+const D_0040: &str = "A quantity- or range-valued use context assigned to the measure";
+const D_0041: &str = "A quantity- or range-valued use context assigned to the plan definition";
+const D_0042: &str = "A quantity- or range-valued use context assigned to the questionnaire";
+const D_0043: &str = "A quantity- or range-valued use context assigned to the research definition";
+const D_0044: &str =
+    "A quantity- or range-valued use context assigned to the research element definition";
+const D_0045: &str =
+    "A quantity- or range-valued use context assigned to the risk evidence synthesis";
+const D_0046: &str = "A quantity- or range-valued use context assigned to the test script";
+const D_0047: &str = "A reference to data that supports this section";
+const D_0048: &str = "A reference to the image source.";
+const D_0049: &str = "A request for this procedure";
+const D_0050: &str = "A resource that is a permitted focus of the message";
+const D_0051: &str = "A resource that is the parent of the definition";
+const D_0052: &str = "A resource that was validated";
+const D_0053: &str = "A search by a relationship type";
+const D_0054: &str = "A search by a sex code of a family member";
+const D_0055: &str = "A server defined search that may match any of the string fields in Device.deviceName or Device.type.";
+const D_0056: &str = "A server defined search that may match any of the string fields in the Address, including line, city, district, state, country, postalCode, and/or text";
+const D_0057: &str = "A server defined search that may match any of the string fields in the HumanName, including family, give, prefix, suffix, suffix, and/or text";
+const D_0058: &str = "A source definition of the contract";
+const D_0059: &str = "A state specified in an address";
+const D_0060: &str = "A type of use context assigned to the activity definition";
+const D_0061: &str = "A type of use context assigned to the charge item definition";
+const D_0062: &str = "A type of use context assigned to the effect evidence synthesis";
+const D_0063: &str = "A type of use context assigned to the event definition";
+const D_0064: &str = "A type of use context assigned to the evidence";
+const D_0065: &str = "A type of use context assigned to the evidence variable";
+const D_0066: &str = "A type of use context assigned to the example scenario";
+const D_0067: &str = "A type of use context assigned to the library";
+const D_0068: &str = "A type of use context assigned to the measure";
+const D_0069: &str = "A type of use context assigned to the plan definition";
+const D_0070: &str = "A type of use context assigned to the questionnaire";
+const D_0071: &str = "A type of use context assigned to the research definition";
+const D_0072: &str = "A type of use context assigned to the research element definition";
+const D_0073: &str = "A type of use context assigned to the risk evidence synthesis";
+const D_0074: &str = "A type of use context assigned to the test script";
+const D_0075: &str = "A use code specified in an address";
+const D_0076: &str = "A use context assigned to the activity definition";
+const D_0077: &str = "A use context assigned to the charge item definition";
+const D_0078: &str = "A use context assigned to the effect evidence synthesis";
+const D_0079: &str = "A use context assigned to the event definition";
+const D_0080: &str = "A use context assigned to the evidence";
+const D_0081: &str = "A use context assigned to the evidence variable";
+const D_0082: &str = "A use context assigned to the example scenario";
+const D_0083: &str = "A use context assigned to the library";
+const D_0084: &str = "A use context assigned to the measure";
+const D_0085: &str = "A use context assigned to the plan definition";
+const D_0086: &str = "A use context assigned to the questionnaire";
+const D_0087: &str = "A use context assigned to the research definition";
+const D_0088: &str = "A use context assigned to the research element definition";
+const D_0089: &str = "A use context assigned to the risk evidence synthesis";
+const D_0090: &str = "A use context assigned to the test script";
+const D_0091: &str =
+    "A use context type and quantity- or range-based value assigned to the activity definition";
+const D_0092: &str =
+    "A use context type and quantity- or range-based value assigned to the charge item definition";
+const D_0093: &str = "A use context type and quantity- or range-based value assigned to the effect evidence synthesis";
+const D_0094: &str =
+    "A use context type and quantity- or range-based value assigned to the event definition";
+const D_0095: &str =
+    "A use context type and quantity- or range-based value assigned to the evidence";
+const D_0096: &str =
+    "A use context type and quantity- or range-based value assigned to the evidence variable";
+const D_0097: &str =
+    "A use context type and quantity- or range-based value assigned to the example scenario";
+const D_0098: &str =
+    "A use context type and quantity- or range-based value assigned to the library";
+const D_0099: &str =
+    "A use context type and quantity- or range-based value assigned to the measure";
+const D_0100: &str =
+    "A use context type and quantity- or range-based value assigned to the plan definition";
+const D_0101: &str =
+    "A use context type and quantity- or range-based value assigned to the questionnaire";
+const D_0102: &str =
+    "A use context type and quantity- or range-based value assigned to the research definition";
+const D_0103: &str = "A use context type and quantity- or range-based value assigned to the research element definition";
+const D_0104: &str =
+    "A use context type and quantity- or range-based value assigned to the risk evidence synthesis";
+const D_0105: &str =
+    "A use context type and quantity- or range-based value assigned to the test script";
+const D_0106: &str = "A use context type and value assigned to the activity definition";
+const D_0107: &str = "A use context type and value assigned to the charge item definition";
+const D_0108: &str = "A use context type and value assigned to the effect evidence synthesis";
+const D_0109: &str = "A use context type and value assigned to the event definition";
+const D_0110: &str = "A use context type and value assigned to the evidence";
+const D_0111: &str = "A use context type and value assigned to the evidence variable";
+const D_0112: &str = "A use context type and value assigned to the example scenario";
+const D_0113: &str = "A use context type and value assigned to the library";
+const D_0114: &str = "A use context type and value assigned to the measure";
+const D_0115: &str = "A use context type and value assigned to the plan definition";
+const D_0116: &str = "A use context type and value assigned to the questionnaire";
+const D_0117: &str = "A use context type and value assigned to the research definition";
+const D_0118: &str = "A use context type and value assigned to the research element definition";
+const D_0119: &str = "A use context type and value assigned to the risk evidence synthesis";
+const D_0120: &str = "A use context type and value assigned to the test script";
+const D_0121: &str = "A value in a phone contact";
+const D_0122: &str = "A value in an email contact";
+const D_0123: &str = "A vocabulary binding reference";
+const D_0124: &str = "Abatement as a string";
+const D_0125: &str = "Abatement as age or age range";
+const D_0126: &str = "Account number";
+const D_0127: &str = "Account that is being balanced";
+const D_0128: &str = "Account to place this charge";
+const D_0129: &str = "Actions controlled by this rule";
+const D_0130: &str = "Activity details defined in specific resource";
+const D_0131: &str = "Activity or plan definitions used by plan definition";
+const D_0132: &str = "Actual destination address or id";
+const D_0133: &str = "Actual entry";
+const D_0134: &str = "Actual message source address or id";
+const D_0135: &str =
+    "Additional details about where the content was created (e.g. clinical specialty)";
+const D_0136: &str = "Additional information on reaction";
+const D_0137: &str = "Additional information to support the appointment";
+const D_0138: &str = "AdverseEvent.study";
+const D_0139: &str = "Agent role in the event";
+const D_0140: &str = "All patients linked to the given patient";
+const D_0141: &str = "Alternative User identity";
+const D_0142: &str = "Amino Acid Sequence/ DNA Sequence / RNA Sequence";
+const D_0143: &str = "Amount of substance in the package";
+const D_0144: &str = "An Identifier in this appointment response";
+const D_0145: &str = "An Identifier of the Appointment";
+const D_0146: &str = "An Identifier of the RelatedPerson";
+const D_0147: &str = "An evaluated resource referenced by the measure report";
+const D_0148: &str = "An external identifier for the test report";
+const D_0149: &str = "An identifier for the location";
+const D_0150: &str = "An identifier for the pharmaceutical medicinal product";
+const D_0151: &str = "An organization affiliation's Identifier";
+const D_0152: &str = "An organization of which this organization forms a part";
+const D_0153: &str = "Anatomical location, if relevant";
+const D_0154: &str = "Another Encounter this encounter is part of";
+const D_0155: &str =
+    "Any identifier for the organization (not the accreditation issuer's identifier)";
+const D_0156: &str = "Any link has this Patient, Person, RelatedPerson or Practitioner reference";
+const D_0157: &str = "Any one of the individuals participating in the appointment";
+const D_0158: &str = "Appointment date/time.";
+const D_0159: &str = "As defined by affinity domain";
+const D_0160: &str = "Associated documentation about the medication";
+const D_0161: &str = "Associated insurance coverage";
+const D_0162: &str = "Author of the Linkage";
+const D_0163: &str = "Body site";
+const D_0164: &str = "Bodystructure identifier";
+const D_0165: &str = "Business Identifier for item";
+const D_0166: &str = "Business Identifier for research subject in a study";
+const D_0167: &str = "Business Identifier for study";
+const D_0168: &str = "Business identifier";
+const D_0169: &str =
+    "Business identifier for the marketing authorization, as assigned by a regulator";
+const D_0170: &str = "Business identifier for this product. Could be an MPID";
+const D_0171: &str = "Care manager/care coordinator for the patient";
+const D_0172: &str = "CarePlan replaced by this CarePlan";
+const D_0173: &str = "Categorization of Composition";
+const D_0174: &str = "Categorization of document";
+const D_0175: &str = "Chromosome number of the reference sequence";
+const D_0176: &str = "Classification of media as image, video, or audio";
+const D_0177: &str = "Classification of patient encounter";
+const D_0178: &str = "Classification of section (recommended)";
+const D_0179: &str = "Classification of service";
+const D_0180: &str = "Classification of the consent statement - for indexing/retrieval";
+const D_0181: &str = "Classification of the procedure";
+const D_0182: &str = "Classifications for the study";
+const D_0183: &str = "Clinical symptoms/signs associated with the Event";
+const D_0184: &str = "Code and coded value parameter pair";
+const D_0185: &str = "Code and coded value parameter pair, including in components";
+const D_0186: &str = "Code and date/time value parameter pair";
+const D_0187: &str = "Code and quantity value parameter pair";
+const D_0188: &str = "Code and quantity value parameter pair, including in components";
+const D_0189: &str = "Code and string value parameter pair";
+const D_0190: &str = "Code for the event this message represents or link to event definition";
+const D_0191: &str = "Code that identifies the target element";
+const D_0192: &str = "Code that identifies this medication";
+const D_0193: &str = "Code used in URL";
+const D_0194: &str = "Code(s) that apply to the event being documented";
+const D_0195: &str = "Coded expression for the route";
+const D_0196: &str = "Coded expression for the species";
+const D_0197: &str = "Coded reason procedure performed";
+const D_0198: &str = "Coded reason the encounter takes place";
+const D_0199: &str = "Coded reason this appointment is scheduled";
+const D_0200: &str = "Combination of relation and relatesTo";
+const D_0201: &str = "Component code and component coded value parameter pair";
+const D_0202: &str = "Component code and component quantity value parameter pair";
+const D_0203: &str = "Composite Request ID";
+const D_0204: &str = "Composite request this is part of";
+const D_0205: &str = "Computationally friendly name of the activity definition";
+const D_0206: &str = "Computationally friendly name of the effect evidence synthesis";
+const D_0207: &str = "Computationally friendly name of the event definition";
+const D_0208: &str = "Computationally friendly name of the evidence";
+const D_0209: &str = "Computationally friendly name of the evidence variable";
+const D_0210: &str = "Computationally friendly name of the example scenario";
+const D_0211: &str = "Computationally friendly name of the library";
+const D_0212: &str = "Computationally friendly name of the measure";
+const D_0213: &str = "Computationally friendly name of the plan definition";
+const D_0214: &str = "Computationally friendly name of the questionnaire";
+const D_0215: &str = "Computationally friendly name of the research definition";
+const D_0216: &str = "Computationally friendly name of the research element definition";
+const D_0217: &str = "Computationally friendly name of the risk evidence synthesis";
+const D_0218: &str = "Computationally friendly name of the test script";
+const D_0219: &str = "Condition assessed";
+const D_0220: &str = "Conditions/problems/diagnoses this episode of care is for";
+const D_0221: &str = "Contact details for individual or organization";
+const D_0222: &str = "Contact details for the subscription";
+const D_0223: &str = "Context of activities covered by this rule";
+const D_0224: &str = "Contract Signatory Party";
+const D_0225: &str = "Coverage class (eg. plan, group)";
+const D_0226: &str = "Covered party";
+const D_0227: &str = "Creation date fro the notice";
+const D_0228: &str = "Custodian of the consent";
+const D_0229: &str = "DICOM Series Instance UID for a series";
+const D_0230: &str = "Date administration happened (or did not happen)";
+const D_0231: &str = "Date recommendation(s) created";
+const D_0232: &str = "Date record was first recorded";
+const D_0233: &str = "Date related onsets (dateTime and Period)";
+const D_0234: &str = "Date request signed";
+const D_0235: &str = "Date the charge item was entered";
+const D_0236: &str = "Date the evaluation was generated";
+const D_0237: &str = "Date when patient was taking (or not taking) the medication";
+const D_0238: &str = "Date(/time) of last known occurrence of a reaction";
+const D_0239: &str = "Date(/time) when manifestations showed";
+const D_0240: &str = "Date-related abatements (dateTime and period)";
+const D_0241: &str = "Defines how the part works";
+const D_0242: &str = "Definition of the role the participatingOrganization plays";
+const D_0243: &str = "Definition that this type is constrained/specialized from";
+const D_0244: &str = "Dependent number";
+const D_0245: &str = "Descriptive name for the list";
+const D_0246: &str = "Descriptive or actual";
+const D_0247: &str = "Descriptor for entity";
+const D_0248: &str = "Desired outcome of plan";
+const D_0249: &str = "Desired performer for service";
+const D_0250: &str = "Detail type of activity";
+const D_0251: &str = "Disease to be immunized against";
+const D_0252: &str = "Dispenser";
+const D_0253: &str = "Document security-tags";
+const D_0254: &str = "Drugs, devices, etc. under study";
+const D_0255: &str = "E.g. Treatment, dietary, behavioral, etc.";
+const D_0256: &str = "E.g. patient, expense, depreciation";
+const D_0257: &str = "Effect on the subject due to this event";
+const D_0258: &str = "ElementDefinition - details for the item";
+const D_0259: &str = "Encounter / Episode associated with event";
+const D_0260: &str = "Encounter associated with media";
+const D_0261: &str = "Encounter associated with the questionnaire response";
+const D_0262: &str = "Encounter created as part of";
+const D_0263: &str = "Encounters associated with a billed line item";
+const D_0264: &str = "End position (0-based exclusive, which menas the acid at this position will not be included, 1-based inclusive, which means the acid at this position will be included) of the reference sequence.";
+const D_0265: &str = "End position (0-based exclusive, which menas the acid at this position will not be included, 1-based inclusive, which means the acid at this position will be included) of the variant.";
+const D_0266: &str = "Entity managing the Account";
+const D_0267: &str = "Entity that is the custodian of the Group's definition";
+const D_0268: &str = "Episode(s) of care that this encounter should be recorded against";
+const D_0269: &str = "Evaluation mechanism";
+const D_0270: &str = "Expiry date of package or container of substance";
+const D_0271: &str = "External identifier for the activity definition";
+const D_0272: &str = "External identifier for the charge item definition";
+const D_0273: &str = "External identifier for the effect evidence synthesis";
+const D_0274: &str = "External identifier for the event definition";
+const D_0275: &str = "External identifier for the evidence";
+const D_0276: &str = "External identifier for the evidence variable";
+const D_0277: &str = "External identifier for the example scenario";
+const D_0278: &str = "External identifier for the library";
+const D_0279: &str = "External identifier for the measure";
+const D_0280: &str = "External identifier for the plan definition";
+const D_0281: &str = "External identifier for the questionnaire";
+const D_0282: &str = "External identifier for the research definition";
+const D_0283: &str = "External identifier for the research element definition";
+const D_0284: &str = "External identifier for the risk evidence synthesis";
+const D_0285: &str = "External identifier for the test script";
+const D_0286: &str = "External identifier of the measure report to be returned";
+const D_0287: &str = "External identifiers for the request group";
+const D_0288: &str = "External identifiers for this item";
+const D_0289: &str = "Facility responsible for the goods and services";
+const D_0290: &str = "Facility where study activities are conducted";
+const D_0291: &str = "Facility where the products or services have been or will be provided";
+const D_0292: &str = "Factor overriding the associated rules";
+const D_0293: &str = "Final responsibility for event";
+const D_0294: &str = "Find code system supplements for the referenced code system";
+const D_0295: &str = "Flag creator";
+const D_0296: &str = "Focus of message";
+const D_0297: &str = "For testing purposes, not real usage";
+const D_0298: &str = "Format/content rules for the document";
+const D_0299: &str = "Fulfills CarePlan";
+const D_0300: &str = "Fulfills plan or proposal";
+const D_0301: &str = "Geographic region(s) for study";
+const D_0302: &str = "Gross total of this Invoice";
+const D_0303: &str = "Group includes or excludes";
+const D_0304: &str = "Health insurance provider network in which the participatingOrganization provides the role's services (if defined) at the indicated locations (if defined)";
+const D_0305: &str = "Health issues this plan addresses";
+const D_0306: &str = "Healthcare services provided through the role";
+const D_0307: &str = "High-level category";
+const D_0308: &str = "How the agent participated";
+const D_0309: &str = "How the subject was exposed to the substance";
+const D_0310: &str = "Human Readable name/title";
+const D_0311: &str = "Human friendly name for the agent";
+const D_0312: &str = "Human language of the content (BCP-47)";
+const D_0313: &str = "Human-readable description";
+const D_0314: &str = "Human-readable description (title)";
+const D_0315: &str = "Human-readable label";
+const D_0316: &str = "ID of the evaluation";
+const D_0317: &str = "Id of original message";
+const D_0318: &str = "Identifier for the network access point of the user device";
+const D_0319: &str = "Identifier of the package/container";
+const D_0320: &str = "Identifier of who";
+const D_0321: &str = "Identifier(s) for the image";
+const D_0322: &str = "Identifiers of things that are related";
+const D_0323: &str = "Identifies element being mapped";
+const D_0324: &str = "Identifies the focus of this resource";
+const D_0325: &str = "Identifies the value set expansion (business identifier)";
+const D_0326: &str = "Identifies this endpoint across multiple systems";
+const D_0327: &str = "Identifies where the resource comes from";
+const D_0328: &str = "Identity of entity";
+const D_0329: &str = "Identity of the IG that this depends on";
+const D_0330: &str = "If all resources have the same subject";
+const D_0331: &str = "Imaging view, e.g. Lateral or Antero-posterior";
+const D_0332: &str = "Immunization evaluation status";
+const D_0333: &str = "Immunization event status";
+const D_0334: &str = "Implementation guides supported";
+const D_0335: &str = "Incoming Referral Request";
+const D_0336: &str = "Indicates if the related person record is active";
+const D_0337: &str = "Indication of the reason the entity signed the object(s)";
+const D_0338: &str = "Individual making the request";
+const D_0339: &str = "Individual service was done for/to";
+const D_0340: &str = "Individual the service is ordered for";
+const D_0341: &str = "Individual who was entering";
+const D_0342: &str = "Individual who was involved";
+const D_0343: &str = "Individual who was performing";
+const D_0344: &str = "Information supporting the clinical impression";
+const D_0345: &str = "Instance id from manufacturer, owner, and others";
+const D_0346: &str = "Instantiates FHIR protocol or definition";
+const D_0347: &str = "Instantiates external protocol or definition";
+const D_0348: &str = "Intended \"real-world\" recipient for the data";
+const D_0349: &str = "Intended jurisdiction for the activity definition";
+const D_0350: &str = "Intended jurisdiction for the charge item definition";
+const D_0351: &str = "Intended jurisdiction for the effect evidence synthesis";
+const D_0352: &str = "Intended jurisdiction for the event definition";
+const D_0353: &str = "Intended jurisdiction for the evidence";
+const D_0354: &str = "Intended jurisdiction for the evidence variable";
+const D_0355: &str = "Intended jurisdiction for the example scenario";
+const D_0356: &str = "Intended jurisdiction for the library";
+const D_0357: &str = "Intended jurisdiction for the measure";
+const D_0358: &str = "Intended jurisdiction for the plan definition";
+const D_0359: &str = "Intended jurisdiction for the questionnaire";
+const D_0360: &str = "Intended jurisdiction for the research definition";
+const D_0361: &str = "Intended jurisdiction for the research element definition";
+const D_0362: &str = "Intended jurisdiction for the risk evidence synthesis";
+const D_0363: &str = "Intended jurisdiction for the test script";
+const D_0364: &str = "Intended to get notified about this set of documents";
+const D_0365: &str = "Invoice date / posting date";
+const D_0366: &str = "Invoke at the system level?";
+const D_0367: &str = "Invoke at the type level?";
+const D_0368: &str = "Invoke on an instance?";
+const D_0369: &str = "Is the Organization record active";
+const D_0370: &str = "Is the schedule in active use";
+const D_0371: &str = "Issue Category, e.g. drug-drug, duplicate therapy, etc.";
+const D_0372: &str = "Issuing Organization of Invoice";
+const D_0373: &str = "Items in manifest";
+const D_0374: &str = "Kind of Resource";
+const D_0375: &str = "Kind of Structure";
+const D_0376: &str = "Kind of characteristic";
+const D_0377: &str = "Kind of facility where patient was seen";
+const D_0378: &str = "Language code (irrespective of use value)";
+const D_0379: &str = "Language code for this name";
+const D_0380: &str = "Length of encounter in days";
+const D_0381: &str = "Likelihood of specified outcome";
+const D_0382: &str = "Likelihood of specified outcome as a qualitative value";
+const D_0383: &str = "Link to an atomic result (observation resource)";
+const D_0384: &str = "Location of the resource";
+const D_0385: &str = "Location the encounter takes place";
+const D_0386: &str = "Location where adverse event occurred";
+const D_0387: &str = "Location(s) service is intended for/available to";
+const D_0388: &str = "Logical id of this artifact";
+const D_0389: &str = "Logical source location within the enterprise";
+const D_0390: &str = "Main clinical acts documented";
+const D_0391: &str = "Manifestation/symptom";
+const D_0392: &str = "Manufacturer of the item";
+const D_0393: &str = "Marketing Authorization Holder";
+const D_0394: &str = "Marks this as a profile of the base";
+const D_0395: &str = "Matches if the practitioner is listed as a performer in any of the \"simple\" activities.  (For performers of the detailed activities, chain through the activitydetail search parameter.)";
+const D_0396: &str = "Matches on any item in the Linkage";
+const D_0397: &str = "Matches on any item in the Linkage with a type of 'source'";
+const D_0398: &str = "Medication(s) or substance(s) contained in the medication";
+const D_0399: &str = "Member of the CareTeam";
+const D_0400: &str = "Message category";
+const D_0401: &str = "Message recipient";
+const D_0402: &str = "Message sender";
+const D_0403: &str = "Mime type of the content, with charset etc.";
+const D_0404: &str = "Mode - restful (server/client) or messaging (sender/receiver)";
+const D_0405: &str = "More specific type/id for the event";
+const D_0406: &str = "Multiple Resources: \r\n\r\n* [AllergyIntolerance](allergyintolerance.html): Code that identifies the allergy or intolerance\r\n* [Condition](condition.html): Code for the condition\r\n* [DeviceRequest](devicerequest.html): Code for what is being requested/ordered\r\n* [DiagnosticReport](diagnosticreport.html): The code for the report, as opposed to codes for the atomic results, which are the names on the observation resource referred to from the result\r\n* [FamilyMemberHistory](familymemberhistory.html): A search by a condition code\r\n* [List](list.html): What the purpose of this list is\r\n* [Medication](medication.html): Returns medications for a specific code\r\n* [MedicationAdministration](medicationadministration.html): Return administrations of this medication code\r\n* [MedicationDispense](medicationdispense.html): Returns dispenses of this medicine code\r\n* [MedicationRequest](medicationrequest.html): Return prescriptions of this medication code\r\n* [MedicationStatement](medicationstatement.html): Return statements of this medication code\r\n* [Observation](observation.html): The code of the observation type\r\n* [Procedure](procedure.html): A code to identify a  procedure\r\n* [ServiceRequest](servicerequest.html): What is being requested/ordered\r\n";
+const D_0407: &str = "Multiple Resources: \r\n\r\n* [AllergyIntolerance](allergyintolerance.html): Date first version of the resource instance was recorded\r\n* [CarePlan](careplan.html): Time period plan covers\r\n* [CareTeam](careteam.html): Time period team covers\r\n* [ClinicalImpression](clinicalimpression.html): When the assessment was documented\r\n* [Composition](composition.html): Composition editing time\r\n* [Consent](consent.html): When this Consent was created or indexed\r\n* [DiagnosticReport](diagnosticreport.html): The clinically relevant time of the report\r\n* [Encounter](encounter.html): A date within the period the Encounter lasted\r\n* [EpisodeOfCare](episodeofcare.html): The provided date search value falls within the episode of care's period\r\n* [FamilyMemberHistory](familymemberhistory.html): When history was recorded or last updated\r\n* [Flag](flag.html): Time period when flag is active\r\n* [Immunization](immunization.html): Vaccination  (non)-Administration Date\r\n* [List](list.html): When the list was prepared\r\n* [Observation](observation.html): Obtained date/time. If the obtained element is a period, a date that falls in the period\r\n* [Procedure](procedure.html): When the procedure was performed\r\n* [RiskAssessment](riskassessment.html): When was assessment made?\r\n* [SupplyRequest](supplyrequest.html): When the request was made\r\n";
+const D_0408: &str = "Multiple Resources: \r\n\r\n* [AllergyIntolerance](allergyintolerance.html): External ids for this item\r\n* [CarePlan](careplan.html): External Ids for this plan\r\n* [CareTeam](careteam.html): External Ids for this team\r\n* [Composition](composition.html): Version-independent identifier for the Composition\r\n* [Condition](condition.html): A unique identifier of the condition record\r\n* [Consent](consent.html): Identifier for this record (external references)\r\n* [DetectedIssue](detectedissue.html): Unique id for the detected issue\r\n* [DeviceRequest](devicerequest.html): Business identifier for request/order\r\n* [DiagnosticReport](diagnosticreport.html): An identifier for the report\r\n* [DocumentManifest](documentmanifest.html): Unique Identifier for the set of documents\r\n* [DocumentReference](documentreference.html): Master Version Specific Identifier\r\n* [Encounter](encounter.html): Identifier(s) by which this encounter is known\r\n* [EpisodeOfCare](episodeofcare.html): Business Identifier(s) relevant for this EpisodeOfCare\r\n* [FamilyMemberHistory](familymemberhistory.html): A search by a record identifier\r\n* [Goal](goal.html): External Ids for this goal\r\n* [ImagingStudy](imagingstudy.html): Identifiers for the Study, such as DICOM Study Instance UID and Accession number\r\n* [Immunization](immunization.html): Business identifier\r\n* [List](list.html): Business identifier\r\n* [MedicationAdministration](medicationadministration.html): Return administrations with this external identifier\r\n* [MedicationDispense](medicationdispense.html): Returns dispenses with this external identifier\r\n* [MedicationRequest](medicationrequest.html): Return prescriptions with this external identifier\r\n* [MedicationStatement](medicationstatement.html): Return statements with this external identifier\r\n* [NutritionOrder](nutritionorder.html): Return nutrition orders with this external identifier\r\n* [Observation](observation.html): The unique id for a particular observation\r\n* [Procedure](procedure.html): A unique identifier for a procedure\r\n* [RiskAssessment](riskassessment.html): Unique identifier for the assessment\r\n* [ServiceRequest](servicerequest.html): Identifiers assigned to this order\r\n* [SupplyDelivery](supplydelivery.html): External identifier\r\n* [SupplyRequest](supplyrequest.html): Business Identifier for SupplyRequest\r\n* [VisionPrescription](visionprescription.html): Return prescriptions with this external identifier\r\n";
+const D_0409: &str = "Multiple Resources: \r\n\r\n* [AllergyIntolerance](allergyintolerance.html): Who the sensitivity is for\r\n* [CarePlan](careplan.html): Who the care plan is for\r\n* [CareTeam](careteam.html): Who care team is for\r\n* [ClinicalImpression](clinicalimpression.html): Patient or group assessed\r\n* [Composition](composition.html): Who and/or what the composition is about\r\n* [Condition](condition.html): Who has the condition?\r\n* [Consent](consent.html): Who the consent applies to\r\n* [DetectedIssue](detectedissue.html): Associated patient\r\n* [DeviceRequest](devicerequest.html): Individual the service is ordered for\r\n* [DeviceUseStatement](deviceusestatement.html): Search by subject - a patient\r\n* [DiagnosticReport](diagnosticreport.html): The subject of the report if a patient\r\n* [DocumentManifest](documentmanifest.html): The subject of the set of documents\r\n* [DocumentReference](documentreference.html): Who/what is the subject of the document\r\n* [Encounter](encounter.html): The patient or group present at the encounter\r\n* [EpisodeOfCare](episodeofcare.html): The patient who is the focus of this episode of care\r\n* [FamilyMemberHistory](familymemberhistory.html): The identity of a subject to list family member history items for\r\n* [Flag](flag.html): The identity of a subject to list flags for\r\n* [Goal](goal.html): Who this goal is intended for\r\n* [ImagingStudy](imagingstudy.html): Who the study is about\r\n* [Immunization](immunization.html): The patient for the vaccination record\r\n* [List](list.html): If all resources have the same subject\r\n* [MedicationAdministration](medicationadministration.html): The identity of a patient to list administrations  for\r\n* [MedicationDispense](medicationdispense.html): The identity of a patient to list dispenses  for\r\n* [MedicationRequest](medicationrequest.html): Returns prescriptions for a specific patient\r\n* [MedicationStatement](medicationstatement.html): Returns statements for a specific patient.\r\n* [NutritionOrder](nutritionorder.html): The identity of the person who requires the diet, formula or nutritional supplement\r\n* [Observation](observation.html): The subject that the observation is about (if patient)\r\n* [Procedure](procedure.html): Search by subject - a patient\r\n* [RiskAssessment](riskassessment.html): Who/what does assessment apply to?\r\n* [ServiceRequest](servicerequest.html): Search by subject - a patient\r\n* [SupplyDelivery](supplydelivery.html): Patient for whom the item is supplied\r\n* [VisionPrescription](visionprescription.html): The identity of a patient to list dispenses for\r\n";
+const D_0410: &str = "Multiple Resources: \r\n\r\n* [AllergyIntolerance](allergyintolerance.html): allergy | intolerance - Underlying mechanism (if known)\r\n* [Composition](composition.html): Kind of composition (LOINC if possible)\r\n* [DocumentManifest](documentmanifest.html): Kind of document set\r\n* [DocumentReference](documentreference.html): Kind of document (LOINC if possible)\r\n* [Encounter](encounter.html): Specific type of encounter\r\n* [EpisodeOfCare](episodeofcare.html): Type/class  - e.g. specialist referral, disease management\r\n";
+const D_0411: &str = "Multiple Resources: \r\n\r\n* [CapabilityStatement](capabilitystatement.html): A quantity- or range-valued use context assigned to the capability statement\r\n* [CodeSystem](codesystem.html): A quantity- or range-valued use context assigned to the code system\r\n* [CompartmentDefinition](compartmentdefinition.html): A quantity- or range-valued use context assigned to the compartment definition\r\n* [ConceptMap](conceptmap.html): A quantity- or range-valued use context assigned to the concept map\r\n* [GraphDefinition](graphdefinition.html): A quantity- or range-valued use context assigned to the graph definition\r\n* [ImplementationGuide](implementationguide.html): A quantity- or range-valued use context assigned to the implementation guide\r\n* [MessageDefinition](messagedefinition.html): A quantity- or range-valued use context assigned to the message definition\r\n* [NamingSystem](namingsystem.html): A quantity- or range-valued use context assigned to the naming system\r\n* [OperationDefinition](operationdefinition.html): A quantity- or range-valued use context assigned to the operation definition\r\n* [SearchParameter](searchparameter.html): A quantity- or range-valued use context assigned to the search parameter\r\n* [StructureDefinition](structuredefinition.html): A quantity- or range-valued use context assigned to the structure definition\r\n* [StructureMap](structuremap.html): A quantity- or range-valued use context assigned to the structure map\r\n* [TerminologyCapabilities](terminologycapabilities.html): A quantity- or range-valued use context assigned to the terminology capabilities\r\n* [ValueSet](valueset.html): A quantity- or range-valued use context assigned to the value set\r\n";
+const D_0412: &str = "Multiple Resources: \r\n\r\n* [CapabilityStatement](capabilitystatement.html): A type of use context assigned to the capability statement\r\n* [CodeSystem](codesystem.html): A type of use context assigned to the code system\r\n* [CompartmentDefinition](compartmentdefinition.html): A type of use context assigned to the compartment definition\r\n* [ConceptMap](conceptmap.html): A type of use context assigned to the concept map\r\n* [GraphDefinition](graphdefinition.html): A type of use context assigned to the graph definition\r\n* [ImplementationGuide](implementationguide.html): A type of use context assigned to the implementation guide\r\n* [MessageDefinition](messagedefinition.html): A type of use context assigned to the message definition\r\n* [NamingSystem](namingsystem.html): A type of use context assigned to the naming system\r\n* [OperationDefinition](operationdefinition.html): A type of use context assigned to the operation definition\r\n* [SearchParameter](searchparameter.html): A type of use context assigned to the search parameter\r\n* [StructureDefinition](structuredefinition.html): A type of use context assigned to the structure definition\r\n* [StructureMap](structuremap.html): A type of use context assigned to the structure map\r\n* [TerminologyCapabilities](terminologycapabilities.html): A type of use context assigned to the terminology capabilities\r\n* [ValueSet](valueset.html): A type of use context assigned to the value set\r\n";
+const D_0413: &str = "Multiple Resources: \r\n\r\n* [CapabilityStatement](capabilitystatement.html): A use context assigned to the capability statement\r\n* [CodeSystem](codesystem.html): A use context assigned to the code system\r\n* [CompartmentDefinition](compartmentdefinition.html): A use context assigned to the compartment definition\r\n* [ConceptMap](conceptmap.html): A use context assigned to the concept map\r\n* [GraphDefinition](graphdefinition.html): A use context assigned to the graph definition\r\n* [ImplementationGuide](implementationguide.html): A use context assigned to the implementation guide\r\n* [MessageDefinition](messagedefinition.html): A use context assigned to the message definition\r\n* [NamingSystem](namingsystem.html): A use context assigned to the naming system\r\n* [OperationDefinition](operationdefinition.html): A use context assigned to the operation definition\r\n* [SearchParameter](searchparameter.html): A use context assigned to the search parameter\r\n* [StructureDefinition](structuredefinition.html): A use context assigned to the structure definition\r\n* [StructureMap](structuremap.html): A use context assigned to the structure map\r\n* [TerminologyCapabilities](terminologycapabilities.html): A use context assigned to the terminology capabilities\r\n* [ValueSet](valueset.html): A use context assigned to the value set\r\n";
+const D_0414: &str = "Multiple Resources: \r\n\r\n* [CapabilityStatement](capabilitystatement.html): A use context type and quantity- or range-based value assigned to the capability statement\r\n* [CodeSystem](codesystem.html): A use context type and quantity- or range-based value assigned to the code system\r\n* [CompartmentDefinition](compartmentdefinition.html): A use context type and quantity- or range-based value assigned to the compartment definition\r\n* [ConceptMap](conceptmap.html): A use context type and quantity- or range-based value assigned to the concept map\r\n* [GraphDefinition](graphdefinition.html): A use context type and quantity- or range-based value assigned to the graph definition\r\n* [ImplementationGuide](implementationguide.html): A use context type and quantity- or range-based value assigned to the implementation guide\r\n* [MessageDefinition](messagedefinition.html): A use context type and quantity- or range-based value assigned to the message definition\r\n* [NamingSystem](namingsystem.html): A use context type and quantity- or range-based value assigned to the naming system\r\n* [OperationDefinition](operationdefinition.html): A use context type and quantity- or range-based value assigned to the operation definition\r\n* [SearchParameter](searchparameter.html): A use context type and quantity- or range-based value assigned to the search parameter\r\n* [StructureDefinition](structuredefinition.html): A use context type and quantity- or range-based value assigned to the structure definition\r\n* [StructureMap](structuremap.html): A use context type and quantity- or range-based value assigned to the structure map\r\n* [TerminologyCapabilities](terminologycapabilities.html): A use context type and quantity- or range-based value assigned to the terminology capabilities\r\n* [ValueSet](valueset.html): A use context type and quantity- or range-based value assigned to the value set\r\n";
+const D_0415: &str = "Multiple Resources: \r\n\r\n* [CapabilityStatement](capabilitystatement.html): A use context type and value assigned to the capability statement\r\n* [CodeSystem](codesystem.html): A use context type and value assigned to the code system\r\n* [CompartmentDefinition](compartmentdefinition.html): A use context type and value assigned to the compartment definition\r\n* [ConceptMap](conceptmap.html): A use context type and value assigned to the concept map\r\n* [GraphDefinition](graphdefinition.html): A use context type and value assigned to the graph definition\r\n* [ImplementationGuide](implementationguide.html): A use context type and value assigned to the implementation guide\r\n* [MessageDefinition](messagedefinition.html): A use context type and value assigned to the message definition\r\n* [NamingSystem](namingsystem.html): A use context type and value assigned to the naming system\r\n* [OperationDefinition](operationdefinition.html): A use context type and value assigned to the operation definition\r\n* [SearchParameter](searchparameter.html): A use context type and value assigned to the search parameter\r\n* [StructureDefinition](structuredefinition.html): A use context type and value assigned to the structure definition\r\n* [StructureMap](structuremap.html): A use context type and value assigned to the structure map\r\n* [TerminologyCapabilities](terminologycapabilities.html): A use context type and value assigned to the terminology capabilities\r\n* [ValueSet](valueset.html): A use context type and value assigned to the value set\r\n";
+const D_0416: &str = "Multiple Resources: \r\n\r\n* [CapabilityStatement](capabilitystatement.html): Computationally friendly name of the capability statement\r\n* [CodeSystem](codesystem.html): Computationally friendly name of the code system\r\n* [CompartmentDefinition](compartmentdefinition.html): Computationally friendly name of the compartment definition\r\n* [ConceptMap](conceptmap.html): Computationally friendly name of the concept map\r\n* [GraphDefinition](graphdefinition.html): Computationally friendly name of the graph definition\r\n* [ImplementationGuide](implementationguide.html): Computationally friendly name of the implementation guide\r\n* [MessageDefinition](messagedefinition.html): Computationally friendly name of the message definition\r\n* [NamingSystem](namingsystem.html): Computationally friendly name of the naming system\r\n* [OperationDefinition](operationdefinition.html): Computationally friendly name of the operation definition\r\n* [SearchParameter](searchparameter.html): Computationally friendly name of the search parameter\r\n* [StructureDefinition](structuredefinition.html): Computationally friendly name of the structure definition\r\n* [StructureMap](structuremap.html): Computationally friendly name of the structure map\r\n* [TerminologyCapabilities](terminologycapabilities.html): Computationally friendly name of the terminology capabilities\r\n* [ValueSet](valueset.html): Computationally friendly name of the value set\r\n";
+const D_0417: &str = "Multiple Resources: \r\n\r\n* [CapabilityStatement](capabilitystatement.html): Intended jurisdiction for the capability statement\r\n* [CodeSystem](codesystem.html): Intended jurisdiction for the code system\r\n* [ConceptMap](conceptmap.html): Intended jurisdiction for the concept map\r\n* [GraphDefinition](graphdefinition.html): Intended jurisdiction for the graph definition\r\n* [ImplementationGuide](implementationguide.html): Intended jurisdiction for the implementation guide\r\n* [MessageDefinition](messagedefinition.html): Intended jurisdiction for the message definition\r\n* [NamingSystem](namingsystem.html): Intended jurisdiction for the naming system\r\n* [OperationDefinition](operationdefinition.html): Intended jurisdiction for the operation definition\r\n* [SearchParameter](searchparameter.html): Intended jurisdiction for the search parameter\r\n* [StructureDefinition](structuredefinition.html): Intended jurisdiction for the structure definition\r\n* [StructureMap](structuremap.html): Intended jurisdiction for the structure map\r\n* [TerminologyCapabilities](terminologycapabilities.html): Intended jurisdiction for the terminology capabilities\r\n* [ValueSet](valueset.html): Intended jurisdiction for the value set\r\n";
+const D_0418: &str = "Multiple Resources: \r\n\r\n* [CapabilityStatement](capabilitystatement.html): Name of the publisher of the capability statement\r\n* [CodeSystem](codesystem.html): Name of the publisher of the code system\r\n* [CompartmentDefinition](compartmentdefinition.html): Name of the publisher of the compartment definition\r\n* [ConceptMap](conceptmap.html): Name of the publisher of the concept map\r\n* [GraphDefinition](graphdefinition.html): Name of the publisher of the graph definition\r\n* [ImplementationGuide](implementationguide.html): Name of the publisher of the implementation guide\r\n* [MessageDefinition](messagedefinition.html): Name of the publisher of the message definition\r\n* [NamingSystem](namingsystem.html): Name of the publisher of the naming system\r\n* [OperationDefinition](operationdefinition.html): Name of the publisher of the operation definition\r\n* [SearchParameter](searchparameter.html): Name of the publisher of the search parameter\r\n* [StructureDefinition](structuredefinition.html): Name of the publisher of the structure definition\r\n* [StructureMap](structuremap.html): Name of the publisher of the structure map\r\n* [TerminologyCapabilities](terminologycapabilities.html): Name of the publisher of the terminology capabilities\r\n* [ValueSet](valueset.html): Name of the publisher of the value set\r\n";
+const D_0419: &str = "Multiple Resources: \r\n\r\n* [CapabilityStatement](capabilitystatement.html): The business version of the capability statement\r\n* [CodeSystem](codesystem.html): The business version of the code system\r\n* [CompartmentDefinition](compartmentdefinition.html): The business version of the compartment definition\r\n* [ConceptMap](conceptmap.html): The business version of the concept map\r\n* [GraphDefinition](graphdefinition.html): The business version of the graph definition\r\n* [ImplementationGuide](implementationguide.html): The business version of the implementation guide\r\n* [MessageDefinition](messagedefinition.html): The business version of the message definition\r\n* [OperationDefinition](operationdefinition.html): The business version of the operation definition\r\n* [SearchParameter](searchparameter.html): The business version of the search parameter\r\n* [StructureDefinition](structuredefinition.html): The business version of the structure definition\r\n* [StructureMap](structuremap.html): The business version of the structure map\r\n* [TerminologyCapabilities](terminologycapabilities.html): The business version of the terminology capabilities\r\n* [ValueSet](valueset.html): The business version of the value set\r\n";
+const D_0420: &str = "Multiple Resources: \r\n\r\n* [CapabilityStatement](capabilitystatement.html): The capability statement publication date\r\n* [CodeSystem](codesystem.html): The code system publication date\r\n* [CompartmentDefinition](compartmentdefinition.html): The compartment definition publication date\r\n* [ConceptMap](conceptmap.html): The concept map publication date\r\n* [GraphDefinition](graphdefinition.html): The graph definition publication date\r\n* [ImplementationGuide](implementationguide.html): The implementation guide publication date\r\n* [MessageDefinition](messagedefinition.html): The message definition publication date\r\n* [NamingSystem](namingsystem.html): The naming system publication date\r\n* [OperationDefinition](operationdefinition.html): The operation definition publication date\r\n* [SearchParameter](searchparameter.html): The search parameter publication date\r\n* [StructureDefinition](structuredefinition.html): The structure definition publication date\r\n* [StructureMap](structuremap.html): The structure map publication date\r\n* [TerminologyCapabilities](terminologycapabilities.html): The terminology capabilities publication date\r\n* [ValueSet](valueset.html): The value set publication date\r\n";
+const D_0421: &str = "Multiple Resources: \r\n\r\n* [CapabilityStatement](capabilitystatement.html): The current status of the capability statement\r\n* [CodeSystem](codesystem.html): The current status of the code system\r\n* [CompartmentDefinition](compartmentdefinition.html): The current status of the compartment definition\r\n* [ConceptMap](conceptmap.html): The current status of the concept map\r\n* [GraphDefinition](graphdefinition.html): The current status of the graph definition\r\n* [ImplementationGuide](implementationguide.html): The current status of the implementation guide\r\n* [MessageDefinition](messagedefinition.html): The current status of the message definition\r\n* [NamingSystem](namingsystem.html): The current status of the naming system\r\n* [OperationDefinition](operationdefinition.html): The current status of the operation definition\r\n* [SearchParameter](searchparameter.html): The current status of the search parameter\r\n* [StructureDefinition](structuredefinition.html): The current status of the structure definition\r\n* [StructureMap](structuremap.html): The current status of the structure map\r\n* [TerminologyCapabilities](terminologycapabilities.html): The current status of the terminology capabilities\r\n* [ValueSet](valueset.html): The current status of the value set\r\n";
+const D_0422: &str = "Multiple Resources: \r\n\r\n* [CapabilityStatement](capabilitystatement.html): The description of the capability statement\r\n* [CodeSystem](codesystem.html): The description of the code system\r\n* [CompartmentDefinition](compartmentdefinition.html): The description of the compartment definition\r\n* [ConceptMap](conceptmap.html): The description of the concept map\r\n* [GraphDefinition](graphdefinition.html): The description of the graph definition\r\n* [ImplementationGuide](implementationguide.html): The description of the implementation guide\r\n* [MessageDefinition](messagedefinition.html): The description of the message definition\r\n* [NamingSystem](namingsystem.html): The description of the naming system\r\n* [OperationDefinition](operationdefinition.html): The description of the operation definition\r\n* [SearchParameter](searchparameter.html): The description of the search parameter\r\n* [StructureDefinition](structuredefinition.html): The description of the structure definition\r\n* [StructureMap](structuremap.html): The description of the structure map\r\n* [TerminologyCapabilities](terminologycapabilities.html): The description of the terminology capabilities\r\n* [ValueSet](valueset.html): The description of the value set\r\n";
+const D_0423: &str = "Multiple Resources: \r\n\r\n* [CapabilityStatement](capabilitystatement.html): The human-friendly name of the capability statement\r\n* [CodeSystem](codesystem.html): The human-friendly name of the code system\r\n* [ConceptMap](conceptmap.html): The human-friendly name of the concept map\r\n* [ImplementationGuide](implementationguide.html): The human-friendly name of the implementation guide\r\n* [MessageDefinition](messagedefinition.html): The human-friendly name of the message definition\r\n* [OperationDefinition](operationdefinition.html): The human-friendly name of the operation definition\r\n* [StructureDefinition](structuredefinition.html): The human-friendly name of the structure definition\r\n* [StructureMap](structuremap.html): The human-friendly name of the structure map\r\n* [TerminologyCapabilities](terminologycapabilities.html): The human-friendly name of the terminology capabilities\r\n* [ValueSet](valueset.html): The human-friendly name of the value set\r\n";
+const D_0424: &str = "Multiple Resources: \r\n\r\n* [CapabilityStatement](capabilitystatement.html): The uri that identifies the capability statement\r\n* [CodeSystem](codesystem.html): The uri that identifies the code system\r\n* [CompartmentDefinition](compartmentdefinition.html): The uri that identifies the compartment definition\r\n* [ConceptMap](conceptmap.html): The uri that identifies the concept map\r\n* [GraphDefinition](graphdefinition.html): The uri that identifies the graph definition\r\n* [ImplementationGuide](implementationguide.html): The uri that identifies the implementation guide\r\n* [MessageDefinition](messagedefinition.html): The uri that identifies the message definition\r\n* [OperationDefinition](operationdefinition.html): The uri that identifies the operation definition\r\n* [SearchParameter](searchparameter.html): The uri that identifies the search parameter\r\n* [StructureDefinition](structuredefinition.html): The uri that identifies the structure definition\r\n* [StructureMap](structuremap.html): The uri that identifies the structure map\r\n* [TerminologyCapabilities](terminologycapabilities.html): The uri that identifies the terminology capabilities\r\n* [ValueSet](valueset.html): The uri that identifies the value set\r\n";
+const D_0425: &str = "Multiple Resources: \r\n\r\n* [CodeSystem](codesystem.html): External identifier for the code system\r\n* [ConceptMap](conceptmap.html): External identifier for the concept map\r\n* [MessageDefinition](messagedefinition.html): External identifier for the message definition\r\n* [StructureDefinition](structuredefinition.html): External identifier for the structure definition\r\n* [StructureMap](structuremap.html): External identifier for the structure map\r\n* [ValueSet](valueset.html): External identifier for the value set\r\n";
+const D_0426: &str = "Multiple Resources: \r\n\r\n* [Composition](composition.html): Context of the Composition\r\n* [DeviceRequest](devicerequest.html): Encounter during which request was created\r\n* [DiagnosticReport](diagnosticreport.html): The Encounter when the order was made\r\n* [DocumentReference](documentreference.html): Context of the document  content\r\n* [Flag](flag.html): Alert relevant during encounter\r\n* [List](list.html): Context in which list created\r\n* [NutritionOrder](nutritionorder.html): Return nutrition orders with this encounter identifier\r\n* [Observation](observation.html): Encounter related to the observation\r\n* [Procedure](procedure.html): Encounter created as part of\r\n* [RiskAssessment](riskassessment.html): Where was assessment performed?\r\n* [ServiceRequest](servicerequest.html): An encounter in which this request is made\r\n* [VisionPrescription](visionprescription.html): Return prescriptions with this encounter identifier\r\n";
+const D_0427: &str = "Multiple Resources: \r\n\r\n* [MedicationAdministration](medicationadministration.html): MedicationAdministration event status (for example one of active/paused/completed/nullified)\r\n* [MedicationDispense](medicationdispense.html): Returns dispenses with a specified dispense status\r\n* [MedicationRequest](medicationrequest.html): Status of the prescription\r\n* [MedicationStatement](medicationstatement.html): Return statements that match the given status\r\n";
+const D_0428: &str = "Multiple Resources: \r\n\r\n* [MedicationAdministration](medicationadministration.html): Return administrations of this medication resource\r\n* [MedicationDispense](medicationdispense.html): Returns dispenses of this medicine resource\r\n* [MedicationRequest](medicationrequest.html): Return prescriptions for this medication reference\r\n* [MedicationStatement](medicationstatement.html): Return statements of this medication reference\r\n";
+const D_0429: &str = "Multiple Resources: \r\n\r\n* [MedicationDispense](medicationdispense.html): The identity of a prescription to list dispenses from\r\n";
+const D_0430: &str = "Multiple Resources: \r\n\r\n* [MedicationRequest](medicationrequest.html): Return prescriptions with this encounter identifier\r\n";
+const D_0431: &str = "Multiple Resources: \r\n\r\n* [MedicationRequest](medicationrequest.html): Returns medication request to be administered on a specific date\r\n";
+const D_0432: &str = "Multiple Resources: \r\n\r\n* [Patient](patient.html): A city specified in an address\r\n* [Person](person.html): A city specified in an address\r\n* [Practitioner](practitioner.html): A city specified in an address\r\n* [RelatedPerson](relatedperson.html): A city specified in an address\r\n";
+const D_0433: &str = "Multiple Resources: \r\n\r\n* [Patient](patient.html): A country specified in an address\r\n* [Person](person.html): A country specified in an address\r\n* [Practitioner](practitioner.html): A country specified in an address\r\n* [RelatedPerson](relatedperson.html): A country specified in an address\r\n";
+const D_0434: &str = "Multiple Resources: \r\n\r\n* [Patient](patient.html): A portion of either family or given name using some kind of phonetic matching algorithm\r\n* [Person](person.html): A portion of name using some kind of phonetic matching algorithm\r\n* [Practitioner](practitioner.html): A portion of either family or given name using some kind of phonetic matching algorithm\r\n* [RelatedPerson](relatedperson.html): A portion of name using some kind of phonetic matching algorithm\r\n";
+const D_0435: &str = "Multiple Resources: \r\n\r\n* [Patient](patient.html): A portion of the family name of the patient\r\n* [Practitioner](practitioner.html): A portion of the family name\r\n";
+const D_0436: &str = "Multiple Resources: \r\n\r\n* [Patient](patient.html): A portion of the given name of the patient\r\n* [Practitioner](practitioner.html): A portion of the given name\r\n";
+const D_0437: &str = "Multiple Resources: \r\n\r\n* [Patient](patient.html): A postalCode specified in an address\r\n* [Person](person.html): A postal code specified in an address\r\n* [Practitioner](practitioner.html): A postalCode specified in an address\r\n* [RelatedPerson](relatedperson.html): A postal code specified in an address\r\n";
+const D_0438: &str = "Multiple Resources: \r\n\r\n* [Patient](patient.html): A server defined search that may match any of the string fields in the Address, including line, city, district, state, country, postalCode, and/or text\r\n* [Person](person.html): A server defined search that may match any of the string fields in the Address, including line, city, district, state, country, postalCode, and/or text\r\n* [Practitioner](practitioner.html): A server defined search that may match any of the string fields in the Address, including line, city, district, state, country, postalCode, and/or text\r\n* [RelatedPerson](relatedperson.html): A server defined search that may match any of the string fields in the Address, including line, city, district, state, country, postalCode, and/or text\r\n";
+const D_0439: &str = "Multiple Resources: \r\n\r\n* [Patient](patient.html): A state specified in an address\r\n* [Person](person.html): A state specified in an address\r\n* [Practitioner](practitioner.html): A state specified in an address\r\n* [RelatedPerson](relatedperson.html): A state specified in an address\r\n";
+const D_0440: &str = "Multiple Resources: \r\n\r\n* [Patient](patient.html): A use code specified in an address\r\n* [Person](person.html): A use code specified in an address\r\n* [Practitioner](practitioner.html): A use code specified in an address\r\n* [RelatedPerson](relatedperson.html): A use code specified in an address\r\n";
+const D_0441: &str = "Multiple Resources: \r\n\r\n* [Patient](patient.html): A value in a phone contact\r\n* [Person](person.html): A value in a phone contact\r\n* [Practitioner](practitioner.html): A value in a phone contact\r\n* [PractitionerRole](practitionerrole.html): A value in a phone contact\r\n* [RelatedPerson](relatedperson.html): A value in a phone contact\r\n";
+const D_0442: &str = "Multiple Resources: \r\n\r\n* [Patient](patient.html): A value in an email contact\r\n* [Person](person.html): A value in an email contact\r\n* [Practitioner](practitioner.html): A value in an email contact\r\n* [PractitionerRole](practitionerrole.html): A value in an email contact\r\n* [RelatedPerson](relatedperson.html): A value in an email contact\r\n";
+const D_0443: &str = "Multiple Resources: \r\n\r\n* [Patient](patient.html): Gender of the patient\r\n* [Person](person.html): The gender of the person\r\n* [Practitioner](practitioner.html): Gender of the practitioner\r\n* [RelatedPerson](relatedperson.html): Gender of the related person\r\n";
+const D_0444: &str = "Multiple Resources: \r\n\r\n* [Patient](patient.html): The patient's date of birth\r\n* [Person](person.html): The person's date of birth\r\n* [RelatedPerson](relatedperson.html): The Related Person's date of birth\r\n";
+const D_0445: &str = "Multiple Resources: \r\n\r\n* [Patient](patient.html): The value in any kind of telecom details of the patient\r\n* [Person](person.html): The value in any kind of contact\r\n* [Practitioner](practitioner.html): The value in any kind of contact\r\n* [PractitionerRole](practitionerrole.html): The value in any kind of contact\r\n* [RelatedPerson](relatedperson.html): The value in any kind of contact\r\n";
+const D_0446: &str = "Name for this study";
+const D_0447: &str = "Name of a resource mentioned in a capability statement";
+const D_0448: &str = "Name of an individual to contact";
+const D_0449: &str = "Name of resource type";
+const D_0450: &str = "Name of system";
+const D_0451: &str = "Name of the publisher of the activity definition";
+const D_0452: &str = "Name of the publisher of the charge item definition";
+const D_0453: &str = "Name of the publisher of the effect evidence synthesis";
+const D_0454: &str = "Name of the publisher of the event definition";
+const D_0455: &str = "Name of the publisher of the evidence";
+const D_0456: &str = "Name of the publisher of the evidence variable";
+const D_0457: &str = "Name of the publisher of the example scenario";
+const D_0458: &str = "Name of the publisher of the library";
+const D_0459: &str = "Name of the publisher of the measure";
+const D_0460: &str = "Name of the publisher of the plan definition";
+const D_0461: &str = "Name of the publisher of the questionnaire";
+const D_0462: &str = "Name of the publisher of the research definition";
+const D_0463: &str = "Name of the publisher of the research element definition";
+const D_0464: &str = "Name of the publisher of the risk evidence synthesis";
+const D_0465: &str = "Name of the publisher of the test script";
+const D_0466: &str = "Name of the reviewing program";
+const D_0467: &str = "Name used to invoke the operation";
+const D_0468: &str = "Net total of this Invoice";
+const D_0469: &str = "Network address to contact device";
+const D_0470: &str = "OAuth | SMART-on-FHIR | NTLM | Basic | Kerberos | Certificates";
+const D_0471: &str = "Observed body part";
+const D_0472: &str = "Observing Device";
+const D_0473: &str = "One of the HealthcareService's characteristics";
+const D_0474: &str = "One of the Programs supported by this HealthcareService";
+const D_0475: &str = "One of the individuals of the appointment is this patient";
+const D_0476: &str = "One of the individuals of the appointment is this practitioner";
+const D_0477: &str = "One of the languages that the practitioner can communicate with";
+const D_0478: &str = "One of the locations at which this practitioner provides care";
+const D_0479: &str = "Onsets as a string";
+const D_0480: &str = "Onsets as age or age range";
+const D_0481: &str = "Organization providing the charged service";
+const D_0482: &str = "Organization requesting the charged service";
+const D_0483: &str = "Organization that initiates and is legally responsible for the study";
+const D_0484: &str = "Organization which maintains the document";
+const D_0485: &str = "Original definition for the search parameter";
+const D_0486: &str = "Part of larger study";
+const D_0487: &str = "Part of referenced CarePlan";
+const D_0488: &str = "Part of referenced event";
+const D_0489: &str = "Part of the name of a software application";
+const D_0490: &str = "Part of this action";
+const D_0491: &str = "Particular delivery destination within the destination";
+const D_0492: &str = "Past immunizations supporting recommendation";
+const D_0493: &str = "Path that identifies the base element";
+const D_0494: &str = "Patient information, if the resource is affixed to a person";
+const D_0495: &str = "Patient observations supporting recommendation";
+const D_0496: &str = "Patient or group assessed";
+const D_0497: &str = "Patient receiving the products or services";
+const D_0498: &str = "Patient | Encounter | RelatedPerson | Practitioner | Device";
+const D_0499: &str =
+    "Patient's nominated general practitioner, not the organization that manages the record";
+const D_0500: &str = "Performer role";
+const D_0501: &str = "Persistent identifier for the bundle";
+const D_0502: &str = "Person who asserts this condition";
+const D_0503: &str = "Persons involved in the encounter other than the patient";
+const D_0504: &str = "Plan/proposal/order fulfilled by this questionnaire response";
+const D_0505: &str = "Plan/proposal/order fulfilled by this request";
+const D_0506: &str = "Policy that authorized event";
+const D_0507: &str =
+    "Practitioner that is able to provide the defined services for the organization";
+const D_0508: &str = "Price overriding the associated rules";
+const D_0509: &str = "Problem resource";
+const D_0510: &str =
+    "Procedure or observation this questionnaire response was performed as a part of";
+const D_0511: &str = "Procedure that caused this media to be created";
+const D_0512: &str = "Processing priority requested";
+const D_0513: &str = "Product administrator";
+const D_0514: &str = "Profile that all resources must conform to";
+const D_0515: &str = "Profiles for use cases supported";
+const D_0516: &str = "Profiles this resource claims to conform to";
+const D_0517: &str = "Protocol/Profile/Standard to be used with this endpoint connection";
+const D_0518: &str = "Provider responsible for the Claim";
+const D_0519: &str = "Quantity of which the charge item has been serviced";
+const D_0520: &str = "Reach goal on or before";
+const D_0521: &str = "Real world sender of the message";
+const D_0522: &str = "Reason the appointment is to take place (resource)";
+const D_0523: &str = "Reason the encounter takes place (reference)";
+const D_0524: &str = "Reason why the vaccine was administered";
+const D_0525: &str = "Reason why the vaccine was not administered";
+const D_0526: &str = "Reasons for administering the medication";
+const D_0527: &str = "Reasons for not administering the medication";
+const D_0528: &str = "Recipient of this invoice";
+const D_0529: &str = "Recipient(s) of goods and services";
+const D_0530: &str = "Record of a specific investigation";
+const D_0531: &str = "Reference Sequence of the sequence";
+const D_0532: &str = "Reference to last assessment";
+const D_0533: &str = "Reference to property mapping depends on";
+const D_0534: &str = "Reference to resource that is being requested/ordered";
+const D_0535: &str = "Reference to the group member";
+const D_0536: &str = "Reference to the policyholder";
+const D_0537: &str = "Reference to the service request.";
+const D_0538: &str = "Reference to the subscriber";
+const D_0539: &str = "Refers to the specific entity that caused the adverse event";
+const D_0540: &str = "Related Resource";
+const D_0541: &str = "Related identifiers or resources";
+const D_0542: &str = "Related measurements the observation is made from";
+const D_0543: &str = "Related resource that belongs to the Observation group";
+const D_0544: &str = "Relevant impressions of patient state";
+const D_0545: &str = "Request fulfilled by this communication";
+const D_0546: &str = "Request takes the place of referenced completed or terminated requests";
+const D_0547: &str = "Request(s) replaced by this request";
+const D_0548: &str = "Requested performer";
+const D_0549: &str = "Researcher who oversees multiple aspects of the study";
+const D_0550: &str = "Resource for the actor (or group, by role)";
+const D_0551: &str = "Resource that can be subject of QuestionnaireResponse";
+const D_0552: &str = "Retrieve coverages for a patient";
+const D_0553: &str = "Return administrations that share this encounter or episode of care";
+const D_0554: &str = "Return administrations with this administration device identity";
+const D_0555: &str = "Return nutrition orders requested on this date";
+const D_0556: &str = "Return prescriptions written on this date";
+const D_0557: &str = "Returns dispenses handed over on this date";
+const D_0558: &str = "Returns dispenses of a specific type";
+const D_0559: &str = "Returns dispenses performed by a specific individual";
+const D_0560: &str = "Returns dispenses prepared on this date";
+const D_0561: &str = "Returns dispenses that should be sent to a specific destination";
+const D_0562: &str = "Returns dispenses with a specific context (episode or episode of care)";
+const D_0563: &str = "Returns dispenses with the specified responsible party";
+const D_0564: &str = "Returns medications for a specific dose form";
+const D_0565: &str = "Returns medications for this ingredient code";
+const D_0566: &str = "Returns medications for this ingredient reference";
+const D_0567: &str = "Returns medications for this status";
+const D_0568: &str = "Returns medications in a batch with this expiration date";
+const D_0569: &str = "Returns medications in a batch with this lot number";
+const D_0570: &str = "Returns medications made or sold for this manufacturer";
+const D_0571: &str = "Returns medications with this external identifier";
+const D_0572: &str = "Returns prescriptions intended to be dispensed by this Organization";
+const D_0573: &str = "Returns prescriptions prescribed by this prescriber";
+const D_0574: &str = "Returns prescriptions with different categories";
+const D_0575: &str = "Returns prescriptions with different intents";
+const D_0576: &str = "Returns prescriptions with different priorities";
+const D_0577: &str = "Returns requests for a specific type of performer";
+const D_0578: &str = "Returns statements for a specific context (episode or episode of Care).";
+const D_0579: &str = "Returns statements of this category of medicationstatement";
+const D_0580: &str = "Returns statements that are part of another event.";
+const D_0581: &str =
+    "Returns the intended performer of the administration of the medication request";
+const D_0582: &str = "Role of participant in encounter";
+const D_0583: &str = "SOP Instance UID for an instance";
+const D_0584: &str = "Search by business status";
+const D_0585: &str = "Search by creation date";
+const D_0586: &str = "Search by device";
+const D_0587: &str = "Search by encounter";
+const D_0588: &str = "Search by group identifier";
+const D_0589: &str = "Search by identifier";
+const D_0590: &str = "Search by last modification date";
+const D_0591: &str = "Search by patient";
+const D_0592: &str = "Search by period Task is/was underway";
+const D_0593: &str =
+    "Search by recommended type of performer (e.g., Requester, Performer, Scheduler).";
+const D_0594: &str =
+    "Search by reference to a Consent, DocumentReference, Contract  or QuestionnaireResponse";
+const D_0595: &str = "Search by requests this task is based on";
+const D_0596: &str = "Search by subject";
+const D_0597: &str = "Search by task code";
+const D_0598: &str = "Search by task focus";
+const D_0599: &str = "Search by task intent";
+const D_0600: &str = "Search by task owner";
+const D_0601: &str = "Search by task priority";
+const D_0602: &str = "Search by task requester";
+const D_0603: &str = "Search by task status";
+const D_0604: &str = "Search by task this task is part of";
+const D_0605: &str =
+    "Search for Schedule resources that have a period that contains this date specified";
+const D_0606: &str = "Search for a task instance by its business identifier";
+const D_0607: &str = "Search for locations where the location.position is near to, or within a specified distance of, the provided coordinates expressed as [latitude]|[longitude]|[distance]|[units] (using the WGS84 datum, see notes).\nIf the units are omitted, then kms should be assumed. If the distance is omitted, then the server can use its own discretion as to what distances should be considered near (and units are irrelevant)\n\nServers may search using various techniques that might have differing accuracies, depending on implementation efficiency.\n\nRequires the near-distance parameter to be provided also";
+const D_0608: &str = "Search on the entire content of the resource";
+const D_0609: &str = "Search on the narrative of the resource";
+const D_0610: &str = "Search parameter by chromosome and variant coordinate. This will refer to part of a locus or part of a gene where search region will be represented in 1-based system. Since the coordinateSystem can either be 0-based or 1-based, this search query will include the result of both coordinateSystem that contains the equivalent segment of the gene or whole genome sequence. For example, a search for sequence can be represented as `chromosome-variant-coordinate=1$lt345$gt123`, this means it will search for the MolecularSequence resource with variants on chromosome 1 and with position >123 and <345, where in 1-based system resource, all strings within region 1:124-344 will be revealed, while in 0-based system resource, all strings within region 1:123-344 will be revealed. You may want to check detail about 0-based v.s. 1-based above.";
+const D_0611: &str = "Search parameter by chromosome and window. This will refer to part of a locus or part of a gene where search region will be represented in 1-based system. Since the coordinateSystem can either be 0-based or 1-based, this search query will include the result of both coordinateSystem that contains the equivalent segment of the gene or whole genome sequence. For example, a search for sequence can be represented as `chromosome-window-coordinate=1$lt345$gt123`, this means it will search for the MolecularSequence resource with a window on chromosome 1 and with position >123 and <345, where in 1-based system resource, all strings within region 1:124-344 will be revealed, while in 0-based system resource, all strings within region 1:123-344 will be revealed. You may want to check detail about 0-based v.s. 1-based above.";
+const D_0612: &str = "Search parameter by reference sequence and variant coordinate. This will refer to part of a locus or part of a gene where search region will be represented in 1-based system. Since the coordinateSystem can either be 0-based or 1-based, this search query will include the result of both coordinateSystem that contains the equivalent segment of the gene or whole genome sequence. For example, a search for sequence can be represented as `referenceSeqId-variant-coordinate=NC_000001.11$lt345$gt123`, this means it will search for the MolecularSequence resource with variants on NC_000001.11 and with position >123 and <345, where in 1-based system resource, all strings within region NC_000001.11:124-344 will be revealed, while in 0-based system resource, all strings within region NC_000001.11:123-344 will be revealed. You may want to check detail about 0-based v.s. 1-based above.";
+const D_0613: &str = "Search parameter by reference sequence and window. This will refer to part of a locus or part of a gene where search region will be represented in 1-based system. Since the coordinateSystem can either be 0-based or 1-based, this search query will include the result of both coordinateSystem that contains the equivalent segment of the gene or whole genome sequence. For example, a search for sequence can be represented as `referenceSeqId-window-coordinate=NC_000001.11$lt345$gt123`, this means it will search for the MolecularSequence resource with a window on NC_000001.11 and with position >123 and <345, where in 1-based system resource, all strings within region NC_000001.11:124-344 will be revealed, while in 0-based system resource, all strings within region NC_000001.11:123-344 will be revealed. You may want to check detail about 0-based v.s. 1-based above.";
+const D_0614: &str = "Searches for locations (typically bed/room) that have an operational status (e.g. contaminated, housekeeping)";
+const D_0615: &str = "Searches for locations that are managed by the provided organization";
+const D_0616: &str = "Searches for locations with a specific kind of status";
+const D_0617: &str = "Security Labels applied to this resource";
+const D_0618: &str = "Security Labels that define affected resources";
+const D_0619: &str = "Seriousness of the event";
+const D_0620: &str = "Service Category of the Healthcare Service";
+const D_0621: &str = "Simple summary (disease specific)";
+const D_0622: &str = "Source of the information about the allergy";
+const D_0623: &str = "Source system where concepts to be mapped are defined";
+const D_0624: &str = "Specific category assigned to the medication";
+const D_0625: &str = "Specific instance of resource";
+const D_0626: &str =
+    "Specific specialty of the participatingOrganization in the context of the role";
+const D_0627: &str =
+    "Specified date occurs within period specified by CarePlan.activity.detail.scheduled[x]";
+const D_0628: &str = "Specimen to be tested";
+const D_0629: &str = "Specimen used for this observation";
+const D_0630: &str = "Start and end of participation";
+const D_0631: &str = "Start position (0-based inclusive, 1-based inclusive, that means the nucleic acid or amino acid at this position will be included) of the reference sequence.";
+const D_0632: &str = "Start position (0-based inclusive, 1-based inclusive, that means the nucleic acid or amino acid at this position will be included) of the variant.";
+const D_0633: &str = "Status of the instance";
+const D_0634: &str = "Status of the nutrition order.";
+const D_0635: &str = "Steps followed in executing study";
+const D_0636: &str = "Study subject is part of";
+const D_0637: &str = "Subject impacted by event";
+const D_0638: &str = "Supporting information found elsewhere";
+const D_0639: &str = "Tags applied to this resource";
+const D_0640: &str = "Target Reference(s) (usually version specific)";
+const D_0641: &str = "Target of the relationship";
+const D_0642: &str = "Target system that the concepts are to be mapped to";
+const D_0643: &str = "Technical endpoint";
+const D_0644: &str = "Technical endpoints providing access to electronic services operated for the healthcare service";
+const D_0645: &str = "Technical endpoints providing access to services operated for the location";
+const D_0646: &str =
+    "Technical endpoints providing access to services operated for the organization";
+const D_0647: &str =
+    "Technical endpoints providing access to services operated for the practitioner with this role";
+const D_0648: &str = "Technical endpoints providing access to services operated for this role";
+const D_0649: &str = "TestScript required and validated capability";
+const D_0650: &str = "The Claim";
+const D_0651: &str = "The ClaimResponse";
+const D_0652: &str = "The Device that generated the observation data.";
+const D_0653: &str = "The EligibilityRequest provider";
+const D_0654: &str = "The EligibilityRequest reference";
+const D_0655: &str = "The EligibilityRequest status";
+const D_0656: &str = "The FHIR-based definition from which the request group is realized";
+const D_0657: &str = "The Healthcare Service is currently marked as active";
+const D_0658: &str = "The Participation status of the subject, or other participant on the appointment. Can be used to locate participants that have not responded to meeting requests.";
+const D_0659: &str = "The Person links to this Patient";
+const D_0660: &str = "The Person links to this Practitioner";
+const D_0661: &str = "The Person links to this RelatedPerson";
+const D_0662: &str =
+    "The Person, Location/HealthcareService or Device that this appointment response replies for";
+const D_0663: &str = "The Provider of the claim";
+const D_0664: &str = "The Schedule Resource that we are seeking a slot within";
+const D_0665: &str = "The ServiceRequest that initiated this encounter";
+const D_0666: &str = "The accession number associated with the specimen";
+const D_0667: &str = "The activity definition publication date";
+const D_0668: &str = "The actual content of the message";
+const D_0669: &str = "The actual data reference";
+const D_0670: &str = "The annotation  - text content (as markdown)";
+const D_0671: &str = "The appointment that scheduled this encounter";
+const D_0672: &str = "The appointment that the response is attached to";
+const D_0673: &str = "The author of the questionnaire response";
+const D_0674: &str = "The author of the request group";
+const D_0675: &str = "The authority of the contract";
+const D_0676: &str = "The basal contract definition";
+const D_0677: &str = "The behavior associated with the message";
+const D_0678: &str = "The body site studied";
+const D_0679: &str = "The business identifier";
+const D_0680: &str = "The business identifier of the Eligibility";
+const D_0681: &str = "The business identifier of the Enrollment";
+const D_0682: &str = "The business identifier of the EnrollmentResponse";
+const D_0683: &str = "The business identifier of the Explanation of Benefit";
+const D_0684: &str = "The business identifier of the ExplanationOfBenefit";
+const D_0685: &str = "The business identifier of the notice";
+const D_0686: &str = "The business version of the activity definition";
+const D_0687: &str = "The business version of the charge item definition";
+const D_0688: &str = "The business version of the effect evidence synthesis";
+const D_0689: &str = "The business version of the event definition";
+const D_0690: &str = "The business version of the evidence";
+const D_0691: &str = "The business version of the evidence variable";
+const D_0692: &str = "The business version of the example scenario";
+const D_0693: &str = "The business version of the library";
+const D_0694: &str = "The business version of the measure";
+const D_0695: &str = "The business version of the plan definition";
+const D_0696: &str = "The business version of the questionnaire";
+const D_0697: &str = "The business version of the research definition";
+const D_0698: &str = "The business version of the research element definition";
+const D_0699: &str = "The business version of the risk evidence synthesis";
+const D_0700: &str = "The business version of the test script";
+const D_0701: &str = "The category of medication document";
+const D_0702: &str = "The category of the condition";
+const D_0703: &str = "The category of the metric";
+const D_0704: &str = "The category of the substance";
+const D_0705: &str = "The charge item definition publication date";
+const D_0706: &str = "The claim reference";
+const D_0707: &str = "The classification of the type of observation";
+const D_0708: &str = "The clinical status of the condition";
+const D_0709: &str = "The clinician performing the assessment";
+const D_0710: &str = "The code for the body site from where the specimen originated";
+const D_0711: &str = "The code of the observation type or component type";
+const D_0712: &str = "The code of the request group";
+const D_0713: &str = "The code of the substance or ingredient";
+const D_0714: &str = "The component code of the observation type";
+const D_0715: &str = "The component type";
+const D_0716: &str = "The contents of the disposition message";
+const D_0717: &str = "The context of the study";
+const D_0718: &str = "The country in which the marketing authorization has been granted";
+const D_0719: &str = "The creation date";
+const D_0720: &str = "The creation date for the Claim";
+const D_0721: &str = "The creation date for the EOB";
+const D_0722: &str = "The current state of the subscription";
+const D_0723: &str = "The current status of the Endpoint (usually expected to be active)";
+const D_0724: &str = "The current status of the Episode of Care as provided (does not check the status history collection)";
+const D_0725: &str = "The current status of the activity definition";
+const D_0726: &str = "The current status of the charge item definition";
+const D_0727: &str = "The current status of the effect evidence synthesis";
+const D_0728: &str = "The current status of the event definition";
+const D_0729: &str = "The current status of the evidence";
+const D_0730: &str = "The current status of the evidence variable";
+const D_0731: &str = "The current status of the example scenario";
+const D_0732: &str = "The current status of the library";
+const D_0733: &str = "The current status of the measure";
+const D_0734: &str = "The current status of the plan definition";
+const D_0735: &str = "The current status of the questionnaire";
+const D_0736: &str = "The current status of the research definition";
+const D_0737: &str = "The current status of the research element definition";
+const D_0738: &str = "The current status of the risk evidence synthesis";
+const D_0739: &str = "The current status of the test script";
+const D_0740: &str = "The date of death has been provided and satisfies this search value";
+const D_0741: &str = "The date of the measure report";
+const D_0742: &str = "The date the request group was authored";
+const D_0743: &str = "The date the specimen was collected";
+const D_0744: &str = "The date/time the contract was issued";
+const D_0745: &str = "The description of the activity definition";
+const D_0746: &str = "The description of the charge item definition";
+const D_0747: &str = "The description of the effect evidence synthesis";
+const D_0748: &str = "The description of the event definition";
+const D_0749: &str = "The description of the evidence";
+const D_0750: &str = "The description of the evidence variable";
+const D_0751: &str = "The description of the library";
+const D_0752: &str = "The description of the measure";
+const D_0753: &str = "The description of the plan definition";
+const D_0754: &str = "The description of the questionnaire";
+const D_0755: &str = "The description of the research definition";
+const D_0756: &str = "The description of the research element definition";
+const D_0757: &str = "The description of the risk evidence synthesis";
+const D_0758: &str = "The description of the test script";
+const D_0759: &str = "The destination of the supply";
+const D_0760: &str = "The device component type";
+const D_0761: &str = "The device resource";
+const D_0762: &str = "The diagnosis or procedure relevant to the encounter";
+const D_0763: &str = "The domain of the contract";
+const D_0764: &str = "The effect evidence synthesis publication date";
+const D_0765: &str = "The encounter the request group applies to";
+const D_0766: &str = "The endpoint for the study or series";
+const D_0767: &str = "The entity that caused the expenses";
+const D_0768: &str = "The event definition publication date";
+const D_0769: &str = "The event that triggers the message or link to the event definition.";
+const D_0770: &str = "The evidence publication date";
+const D_0771: &str = "The evidence variable publication date";
+const D_0772: &str = "The example scenario publication date";
+const D_0773: &str = "The expected payment date";
+const D_0774: &str = "The external definition from which the request group is realized";
+const D_0775: &str = "The first resource in the bundle, if the bundle type is \"document\" - this is a composition, and this parameter provides access to search its contents";
+const D_0776: &str = "The first resource in the bundle, if the bundle type is \"message\" - this is a message header, and this parameter provides access to search its contents";
+const D_0777: &str = "The focus of an observation when the focus is not the patient of record.";
+const D_0778: &str = "The free/busy status of the appointment";
+const D_0779: &str = "The full product name";
+const D_0780: &str = "The group identifier for the request group";
+const D_0781: &str = "The human-friendly name of the activity definition";
+const D_0782: &str = "The human-friendly name of the charge item definition";
+const D_0783: &str = "The human-friendly name of the effect evidence synthesis";
+const D_0784: &str = "The human-friendly name of the event definition";
+const D_0785: &str = "The human-friendly name of the evidence";
+const D_0786: &str = "The human-friendly name of the evidence variable";
+const D_0787: &str = "The human-friendly name of the library";
+const D_0788: &str = "The human-friendly name of the measure";
+const D_0789: &str = "The human-friendly name of the plan definition";
+const D_0790: &str = "The human-friendly name of the questionnaire";
+const D_0791: &str = "The human-friendly name of the research definition";
+const D_0792: &str = "The human-friendly name of the research element definition";
+const D_0793: &str = "The human-friendly name of the risk evidence synthesis";
+const D_0794: &str = "The human-friendly name of the test script";
+const D_0795: &str = "The identifier of the component";
+const D_0796: &str = "The identifier of the guidance response";
+const D_0797: &str = "The identifier of the metric";
+const D_0798: &str = "The identifier of the request associated with the response";
+const D_0799: &str = "The identity of a patient for whom to list dispenses";
+const D_0800: &str = "The identity of a patient to list orders  for";
+const D_0801: &str = "The identity of a patient to search for guidance response results";
+const D_0802: &str =
+    "The identity of a patient to search for individual measure report results for";
+const D_0803: &str = "The identity of a patient to search for request groups";
+const D_0804: &str = "The identity of a patient, animal or group to list statements for";
+const D_0805: &str = "The identity of a receiver to list dispenses for";
+const D_0806: &str = "The identity of a request to list administrations from";
+const D_0807: &str = "The identity of a subject to list flags for";
+const D_0808: &str =
+    "The identity of a subject to search for individual measure report results for";
+const D_0809: &str = "The identity of source detecting the event";
+const D_0810: &str = "The identity of the ClaimResponse";
+const D_0811: &str = "The identity of the contract";
+const D_0812: &str = "The identity of the individual or group to list administrations for";
+const D_0813: &str = "The identity of the individual who administered the medication";
+const D_0814: &str = "The identity of the insurer or party paying for services";
+const D_0815: &str =
+    "The identity of the organization the practitioner represents / acts on behalf of";
+const D_0816: &str = "The identity of the provider who placed the nutrition order";
+const D_0817: &str = "The identity of the subject of the contract";
+const D_0818: &str = "The identity of the subject of the contract (if a patient)";
+const D_0819: &str =
+    "The individual providing the information reflected in the questionnaire respose";
+const D_0820: &str =
+    "The individual(HealthcareService, Practitioner, Location, ...) to find a Schedule for";
+const D_0821: &str = "The intent of the request group";
+const D_0822: &str = "The justification that the procedure was performed";
+const D_0823: &str = "The kind of coverage (health plan, auto, Workers Compensation)";
+const D_0824: &str = "The kind of financial resource";
+const D_0825: &str = "The kind of resources contained";
+const D_0826: &str = "The kind of specimen container";
+const D_0827: &str = "The kind of supply (central, non-stock, etc.)";
+const D_0828: &str = "The library publication date";
+const D_0829: &str = "The list of healthcare services that this worker provides for this role's Organization/Location(s)";
+const D_0830: &str = "The location of the Healthcare Service";
+const D_0831: &str = "The location(s) at which the role occurs";
+const D_0832: &str = "The manufacturer of the device";
+const D_0833: &str = "The measure publication date";
+const D_0834: &str = "The measure to return measure report results for";
+const D_0835: &str = "The medication for which this is an contraindication";
+const D_0836: &str = "The medication for which this is an indication";
+const D_0837: &str = "The medication for which this is an interaction";
+const D_0838: &str = "The medication for which this is an undesirable effect";
+const D_0839: &str = "The medicinal product that is being authorized";
+const D_0840: &str = "The method used for the observation";
+const D_0841: &str = "The mime-type of the notification payload";
+const D_0842: &str = "The modality of the series";
+const D_0843: &str = "The model of the device";
+const D_0844: &str = "The name of the testing organization";
+const D_0845: &str = "The order for the image";
+const D_0846: &str = "The organization (facility) responsible for this encounter";
+const D_0847: &str = "The organization at which this person record is being managed";
+const D_0848: &str = "The organization responsible for the device";
+const D_0849: &str =
+    "The organization that has assumed the specific responsibilities of this EpisodeOfCare";
+const D_0850: &str = "The organization that is managing the endpoint";
+const D_0851: &str = "The organization that is the custodian of the patient record";
+const D_0852: &str = "The organization that provides services to the primary organization";
+const D_0853: &str = "The organization that provides this Healthcare Service";
+const D_0854: &str =
+    "The organization that receives the services from the participating organization";
+const D_0855: &str = "The organization which generated this resource";
+const D_0856: &str = "The overall status of the appointment";
+const D_0857: &str = "The parent DeviceDefinition resource";
+const D_0858: &str = "The parent DeviceMetric resource";
+const D_0859: &str = "The parent of the specimen";
+const D_0860: &str = "The participant in the requests in the group";
+const D_0861: &str = "The participants acceptance status for this appointment";
+const D_0862: &str = "The party receiving any payment for the Claim";
+const D_0863: &str = "The party responsible for the entry of the Claim";
+const D_0864: &str = "The party to be enrolled";
+const D_0865: &str = "The party who is responsible for the request";
+const D_0866: &str = "The patient being evaluated";
+const D_0867: &str = "The patient or group present at the encounter";
+const D_0868: &str = "The patient that is the subject of the questionnaire response";
+const D_0869: &str = "The patient the specimen comes from";
+const D_0870: &str = "The patient this related person is related to";
+const D_0871: &str = "The period covered by the documentation";
+const D_0872: &str = "The period during which the participatingOrganization is affiliated with the primary organization";
+const D_0873: &str =
+    "The period during which the practitioner is authorized to perform in these role(s)";
+const D_0874: &str = "The period of the measure report";
+const D_0875: &str = "The person who generated the image";
+const D_0876: &str = "The person who performed the study";
+const D_0877: &str = "The plan definition publication date";
+const D_0878: &str = "The plan under which the claim was adjudicated";
+const D_0879: &str = "The practitioner can perform this role at for the organization";
+const D_0880: &str = "The practitioner has this specialty at an organization";
+const D_0881: &str = "The practitioner or organization who played a role in the vaccination";
+const D_0882: &str = "The primary identifier of the financial resource";
+const D_0883: &str = "The primary identifier of the insured and the coverage";
+const D_0884: &str = "The priority of the request group";
+const D_0885: &str = "The processing outcome";
+const D_0886: &str = "The product with this is a pack for";
+const D_0887: &str = "The provider or device that identified the issue";
+const D_0888: &str = "The questionnaire publication date";
+const D_0889: &str = "The questionnaire the answers are provided for";
+const D_0890: &str = "The reason for the study";
+const D_0891: &str =
+    "The reason why the expected value in the element Observation.component.value[x] is missing.";
+const D_0892: &str =
+    "The reason why the expected value in the element Observation.value[x] is missing.";
+const D_0893: &str = "The reason why the expected value in the element Observation.value[x] or Observation.component.value[x] is missing.";
+const D_0894: &str = "The reference to a participant in the test execution";
+const D_0895: &str = "The reference to the claim";
+const D_0896: &str = "The reference to the patient";
+const D_0897: &str = "The reference to the practitioner";
+const D_0898: &str = "The reference to the provider";
+const D_0899: &str = "The reference to the provider who submitted the claim";
+const D_0900: &str = "The referring physician";
+const D_0901: &str = "The relationship between the patient and the relatedperson";
+const D_0902: &str = "The reporter to return measure report results for";
+const D_0903: &str = "The research definition publication date";
+const D_0904: &str = "The research element definition publication date";
+const D_0905: &str = "The resource type(s) this search parameter applies to";
+const D_0906: &str = "The result disposition of the test execution";
+const D_0907: &str = "The risk evidence synthesis publication date";
+const D_0908: &str = "The search rules used to determine when to send a notification";
+const D_0909: &str = "The series being followed by the provider";
+const D_0910: &str =
+    "The service delivery location or facility in which the vaccine was / was to be administered";
+const D_0911: &str = "The service request this appointment is allocated to assess";
+const D_0912: &str = "The set of accounts that may be used for billing for this Encounter";
+const D_0913: &str = "The severity of the condition";
+const D_0914: &str = "The slots that this appointment is filling";
+const D_0915: &str = "The source of the data entry";
+const D_0916: &str = "The source of the decision";
+const D_0917: &str = "The source or owner for the price information";
+const D_0918: &str = "The source system/application/software";
+const D_0919: &str = "The source value set that contains the concepts that are being mapped";
+const D_0920: &str = "The specialty of a practitioner that would be required to perform the service requested in this appointment";
+const D_0921: &str = "The specialty of the service provided by this healthcare service";
+const D_0922: &str = "The specific code";
+const D_0923: &str = "The specific service that is to be performed during this appointment";
+const D_0924: &str = "The specimen details";
+const D_0925: &str = "The specimen type";
+const D_0926: &str = "The status of the Claim instance.";
+const D_0927: &str = "The status of the ClaimResponse";
+const D_0928: &str = "The status of the Coverage";
+const D_0929: &str = "The status of the EligibilityRequest";
+const D_0930: &str = "The status of the contract";
+const D_0931: &str = "The status of the dose relative to published recommendations";
+const D_0932: &str = "The status of the enrollment";
+const D_0933: &str = "The status of the enrollment response";
+const D_0934: &str = "The status of the marketing authorization";
+const D_0935: &str = "The status of the measure report";
+const D_0936: &str = "The status of the observation";
+const D_0937: &str = "The status of the payment notice";
+const D_0938: &str = "The status of the payment reconciliation";
+const D_0939: &str = "The status of the questionnaire response";
+const D_0940: &str = "The status of the report";
+const D_0941: &str = "The status of the request group";
+const D_0942: &str = "The status of the study";
+const D_0943: &str = "The status of the vision prescription";
+const D_0944: &str =
+    "The style of appointment or patient that has been booked in the slot (not service type)";
+const D_0945: &str =
+    "The style of appointment or patient that may be booked in the slot (not service type)";
+const D_0946: &str = "The subject of care";
+const D_0947: &str = "The subject of the questionnaire response";
+const D_0948: &str = "The subject of the report";
+const D_0949: &str = "The subject of the set of documents";
+const D_0950: &str = "The subject of the specimen";
+const D_0951: &str = "The subject that the guidance response is about";
+const D_0952: &str = "The subject that the observation is about";
+const D_0953: &str = "The subject that the request group is about";
+const D_0954: &str = "The system for any codes defined by this code system (same as 'url')";
+const D_0955: &str = "The system is the URL for the context-type: e.g. http://hl7.org/fhir/extension-context-type#element|CodeableConcept.text";
+const D_0956: &str = "The target disease the dose is being administered against";
+const D_0957: &str = "The target payor/insurer for the Claim";
+const D_0958: &str = "The target value set which provides context for the mappings";
+const D_0959: &str = "The test report generation date";
+const D_0960: &str = "The test script executed to produce this report";
+const D_0961: &str = "The test script publication date";
+const D_0962: &str = "The time during which the activity definition is intended to be in use";
+const D_0963: &str = "The time during which the charge item definition is intended to be in use";
+const D_0964: &str = "The time during which the effect evidence synthesis is intended to be in use";
+const D_0965: &str = "The time during which the event definition is intended to be in use";
+const D_0966: &str = "The time during which the evidence is intended to be in use";
+const D_0967: &str = "The time during which the evidence variable is intended to be in use";
+const D_0968: &str = "The time during which the library is intended to be in use";
+const D_0969: &str = "The time during which the measure is intended to be in use";
+const D_0970: &str = "The time during which the plan definition is intended to be in use";
+const D_0971: &str = "The time during which the questionnaire is intended to be in use";
+const D_0972: &str = "The time during which the research definition is intended to be in use";
+const D_0973: &str =
+    "The time during which the research element definition is intended to be in use";
+const D_0974: &str = "The time during which the risk evidence synthesis is intended to be in use";
+const D_0975: &str = "The type of acquisition equipment/process";
+const D_0976: &str = "The type of appointments that can be booked into associated slot(s)";
+const D_0977: &str = "The type of appointments that can be booked into the slot";
+const D_0978: &str = "The type of artifact the plan (e.g. order-set, eca-rule, protocol)";
+const D_0979: &str = "The type of category for the medication (for example, therapeutic classification, therapeutic sub-classification)";
+const D_0980: &str = "The type of channel for the sent notifications";
+const D_0981: &str = "The type of claim";
+const D_0982: &str = "The type of collected specimen";
+const D_0983: &str = "The type of content in the library (e.g. text/cql)";
+const D_0984: &str =
+    "The type of content that may be used at this endpoint (e.g. XDS Discharge summaries)";
+const D_0985: &str = "The type of payment notice";
+const D_0986: &str = "The type of resources the group contains";
+const D_0987: &str = "The type of service provided by this healthcare service";
+const D_0988: &str = "The type of specimen conditioned in container expected by the lab";
+const D_0989: &str = "The type of the device";
+const D_0990: &str = "The type of the instance";
+const D_0991: &str = "The type of the library (e.g. logic-library, model-definition, asset-collection, module-definition)";
+const D_0992: &str = "The udi Device Identifier (DI)";
+const D_0993: &str = "The unique identifier";
+const D_0994: &str = "The unique identifier associated with the specimen";
+const D_0995: &str = "The unique identifier associated with the specimen container";
+const D_0996: &str = "The unique identifier for the questionnaire response";
+const D_0997: &str = "The unique identity for a particular sequence";
+const D_0998: &str = "The uri that identifies the activity definition";
+const D_0999: &str = "The uri that identifies the charge item definition";
+const D_1000: &str = "The uri that identifies the effect evidence synthesis";
+const D_1001: &str = "The uri that identifies the event definition";
+const D_1002: &str = "The uri that identifies the evidence";
+const D_1003: &str = "The uri that identifies the evidence variable";
+const D_1004: &str = "The uri that identifies the example scenario";
+const D_1005: &str = "The uri that identifies the library";
+const D_1006: &str = "The uri that identifies the measure";
+const D_1007: &str = "The uri that identifies the plan definition";
+const D_1008: &str = "The uri that identifies the questionnaire";
+const D_1009: &str = "The uri that identifies the research definition";
+const D_1010: &str = "The uri that identifies the research element definition";
+const D_1011: &str = "The uri that identifies the risk evidence synthesis";
+const D_1012: &str = "The uri that identifies the test script";
+const D_1013: &str = "The uri that will receive the notifications";
+const D_1014: &str = "The vaccine administration event being evaluated";
+const D_1015: &str = "The vaccine preventable disease being evaluated against";
+const D_1016: &str = "The value in any kind of contact";
+const D_1017: &str = "The value of the component observation, if the value is a CodeableConcept";
+const D_1018: &str = "The value of the component observation, if the value is a Quantity, or a SampledData (just search on the bounds of the values in sampled data)";
+const D_1019: &str = "The value of the observation, if the value is a CodeableConcept";
+const D_1020: &str = "The value of the observation, if the value is a Quantity, or a SampledData (just search on the bounds of the values in sampled data)";
+const D_1021: &str = "The value of the observation, if the value is a date or period of time";
+const D_1022: &str = "The value of the observation, if the value is a string, and also searches in CodeableConcept.text";
+const D_1023: &str =
+    "The value or component value of the observation, if the value is a CodeableConcept";
+const D_1024: &str = "The value or component value of the observation, if the value is a Quantity, or a SampledData (just search on the bounds of the values in sampled data)";
+const D_1025: &str = "The version of FHIR";
+const D_1026: &str = "This Response is for this Location";
+const D_1027: &str = "This Response is for this Patient";
+const D_1028: &str = "This Response is for this Practitioner";
+const D_1029: &str = "This location is listed in the participants of the appointment";
+const D_1030: &str = "This patient has been marked as deceased, or as a death date entered";
+const D_1031: &str = "This special parameter searches for codes in the value set. See additional notes on the ValueSet resource";
+const D_1032: &str = "Time of service that is being documented";
+const D_1033: &str = "Time period during which the patient was present at the location";
+const D_1034: &str = "Time when the event was recorded";
+const D_1035: &str = "Timeframe for this rule";
+const D_1036: &str = "Topics associated with the Evidence";
+const D_1037: &str = "Topics associated with the EvidenceVariable";
+const D_1038: &str = "Topics associated with the ResearchDefinition";
+const D_1039: &str = "Topics associated with the ResearchElementDefinition";
+const D_1040: &str = "Topics associated with the measure";
+const D_1041: &str = "Topics associated with the module";
+const D_1042: &str = "Transaction window";
+const D_1043: &str = "Type defined or constrained by this structure";
+const D_1044: &str = "Type of Invoice";
+const D_1045: &str = "Type of action performed during the event";
+const D_1046: &str = "Type of diet that can be consumed orally (i.e., take via the mouth).";
+const D_1047: &str = "Type of enteral or infant formula";
+const D_1048: &str = "Type of entity involved";
+const D_1049: &str = "Type of involvement in creation of this Invoice";
+const D_1050: &str = "Type of module component to add to the feeding";
+const D_1051: &str = "Type of plan";
+const D_1052: &str = "Type of program under which the medication is monitored";
+const D_1053: &str = "Type of resource at which the graph starts";
+const D_1054: &str = "Type of specialty needed";
+const D_1055: &str = "Type of supplement product requested";
+const D_1056: &str = "Type of team";
+const D_1057: &str = "Type of the event itself in relation to the subject";
+const D_1058: &str = "Type/identifier of event";
+const D_1059: &str = "Types of resource (if a resource reference)";
+const D_1060: &str = "UDI Barcode (RFID or other technology) string in *HRF* format.";
+const D_1061: &str = "UDI associated with a line item detail product or service";
+const D_1062: &str = "UDI associated with a line item detail subdetail product or service";
+const D_1063: &str = "UDI associated with a line item product or service";
+const D_1064: &str = "UDI associated with a line item, detail product or service";
+const D_1065: &str = "UDI associated with a line item, detail, subdetail product or service";
+const D_1066: &str = "UDI associated with a procedure";
+const D_1067: &str = "Unique id";
+const D_1068: &str = "Unique identifier";
+const D_1069: &str = "Unique identifier for the substance";
+const D_1070: &str = "Uri where the data can be found";
+const D_1071: &str = "Used to search for the study";
+const D_1072: &str = "Vaccine  or vaccine group recommendation applies to";
+const D_1073: &str = "Vaccine Lot Number";
+const D_1074: &str = "Vaccine Manufacturer";
+const D_1075: &str = "Vaccine Product Administered";
+const D_1076: &str = "Vaccine recommendation status";
+const D_1077: &str = "Validation information for in parameters";
+const D_1078: &str = "Validation information for out parameters";
+const D_1079: &str = "Value held by characteristic";
+const D_1080: &str = "Value of the class (eg. Plan number, group number)";
+const D_1081: &str = "What request fulfills";
+const D_1082: &str = "What request replaces";
+const D_1083: &str = "What resource is being referenced";
+const D_1084: &str = "What role the entity played";
+const D_1085: &str = "What the agents role was";
+const D_1086: &str = "What type of performance was done";
+const D_1087: &str = "What was found";
+const D_1088: &str = "Wheelchair, translator, stretcher, etc.";
+const D_1089: &str = "When Media was collected";
+const D_1090: &str = "When created";
+const D_1091: &str = "When goal pursuit begins";
+const D_1092: &str = "When identified";
+const D_1093: &str = "When is identifier valid?";
+const D_1094: &str = "When reaction started";
+const D_1095: &str = "When received";
+const D_1096: &str = "When request transitioned to being actionable";
+const D_1097: &str = "When scheduled";
+const D_1098: &str = "When sent";
+const D_1099: &str = "When service should occur";
+const D_1100: &str = "When the activity occurred";
+const D_1101: &str = "When the activity was recorded / updated";
+const D_1102: &str = "When the bundle was assembled";
+const D_1103: &str = "When the charged service was applied";
+const D_1104: &str = "When the event occurred";
+const D_1105: &str = "When the questionnaire response was last changed";
+const D_1106: &str = "When the report was issued";
+const D_1107: &str = "When the request transitioned to being actionable";
+const D_1108: &str = "When the resource version last changed";
+const D_1109: &str = "When the study began and ended";
+const D_1110: &str = "When the study was started";
+const D_1111: &str = "When this document manifest created";
+const D_1112: &str = "When this document reference was created";
+const D_1113: &str = "Where procedure is going to be done";
+const D_1114: &str = "Where the activity occurred, if relevant";
+const D_1115: &str = "Where the procedure happened";
+const D_1116: &str = "Whether the event succeeded or failed";
+const D_1117: &str = "Whether the patient record is active";
+const D_1118: &str = "Whether the practitioner record is active";
+const D_1119: &str = "Whether the structure is abstract";
+const D_1120: &str = "Whether this organization affiliation record is in active use";
+const D_1121: &str = "Whether this practitioner role record is in active use";
+const D_1122: &str = "Which diagnostic discipline/department created the report";
+const D_1123: &str = "Which of the four areas this resource covers (extensible)";
+const D_1124: &str = "Which rendered service is being charged?";
+const D_1125: &str = "Who and/or what authored the DocumentManifest";
+const D_1126: &str = "Who and/or what authored the composition";
+const D_1127: &str = "Who and/or what authored the document";
+const D_1128: &str = "Who and/or what defined the list contents (aka Author)";
+const D_1129: &str = "Who and/or what the composition is about";
+const D_1130: &str = "Who attested the composition";
+const D_1131: &str = "Who authorized the vision prescription";
+const D_1132: &str = "Who care team is for";
+const D_1133: &str = "Who collected the Supply";
+const D_1134: &str = "Who collected the specimen";
+const D_1135: &str = "Who created";
+const D_1136: &str = "Who did assessment?";
+const D_1137: &str = "Who has the condition?";
+const D_1138: &str = "Who interpreted the images";
+const D_1139: &str = "Who is agreeing to the policy and rules";
+const D_1140: &str = "Who is intended to fulfill the request";
+const D_1141: &str = "Who is involved";
+const D_1142: &str = "Who is part of study";
+const D_1143: &str = "Who is responsible for the report";
+const D_1144: &str = "Who maintains system namespace?";
+const D_1145: &str = "Who or where the information in the statement came from";
+const D_1146: &str = "Who participated";
+const D_1147: &str = "Who performed the observation";
+const D_1148: &str = "Who recorded the adverse event";
+const D_1149: &str = "Who recorded the sensitivity";
+const D_1150: &str = "Who the care plan is for";
+const D_1151: &str = "Who the study is about";
+const D_1152: &str = "Who this goal is intended for";
+const D_1153: &str = "Who this is about";
+const D_1154: &str = "Who this profile is for";
+const D_1155: &str = "Who was the source of the report";
+const D_1156: &str = "Who's involved in plan?";
+const D_1157: &str = "Who/What this Media is a record of";
+const D_1158: &str = "Who/what authenticated the document";
+const D_1159: &str = "Who/what does assessment apply to?";
+const D_1160: &str = "Who/what is requesting service";
+const D_1161: &str = "Who/what is the subject of the document";
+const D_1162: &str = "Why immunization occurred";
+const D_1163: &str = "Why list is empty";
+const D_1164: &str = "active | administratively-completed | approved | closed-to-accrual | closed-to-accrual-and-intervention | completed | disapproved | in-review | temporarily-closed-to-accrual | temporarily-closed-to-accrual-and-intervention | withdrawn";
+const D_1165: &str = "active | inactive | entered-in-error";
+const D_1166: &str = "active | inactive | entered-in-error | on-hold | unknown";
+const D_1167: &str = "active | inactive | entered-in-error | unknown";
+const D_1168: &str = "active | inactive | resolved";
+const D_1169: &str = "actual | potential";
+const D_1170: &str = "available | unavailable | unsatisfactory | entered-in-error";
+const D_1171: &str = "candidate | eligible | follow-up | ineligible | not-registered | off-study | on-study | on-study-intervention | on-study-observation | pending-on-study | potential-candidate | screening | withdrawn";
+const D_1172: &str = "canonical reference to an additional ConceptMap to use for mapping if the source concept is unmapped";
+const D_1173: &str = "codesystem | identifier | root";
+const D_1174: &str = "current | retired | entered-in-error";
+const D_1175: &str = "current | superseded | entered-in-error";
+const D_1176: &str = "document | message | transaction | transaction-response | batch | batch-response | history | searchset | collection";
+const D_1177: &str = "draft | active | on-hold | revoked | completed | entered-in-error | unknown";
+const D_1178: &str = "draft | active | suspended +";
+const D_1179: &str = "draft | issued | balanced | cancelled | entered-in-error";
+const D_1180: &str = "draft | proposed | active | rejected | inactive | entered-in-error";
+const D_1181: &str = "e.g. driver,  provider,  patient, bank etc.";
+const D_1182: &str = "entered-in-error | draft | active |suspended | completed";
+const D_1183: &str = "food | medication | environment | biologic";
+const D_1184: &str = "formats supported (xml | json | ttl | mime type)";
+const D_1185: &str = "in-progress | completed | abandoned | entered-in-error";
+const D_1186: &str = "in-progress | completed | entered-in-error";
+const D_1187: &str = "in-progress | improving | worsening | no-change | achieved | sustaining | not-achieved | no-progress | not-attainable";
+const D_1188: &str = "low | high | unable-to-assess";
+const D_1189: &str = "mild | moderate | severe";
+const D_1190: &str = "mild | moderate | severe (of event as a whole)";
+const D_1191: &str = "not-present | example | fragment | complete | supplement";
+const D_1192: &str =
+    "number | date | string | token | reference | composite | quantity | uri | special";
+const D_1193: &str = "oid | uuid | uri | other";
+const D_1194: &str = "ok | transient-error | fatal-error";
+const D_1195: &str = "operation | query";
+const D_1196: &str = "partial | completed | entered-in-error | health-unknown";
+const D_1197: &str = "planned | arrived | triaged | in-progress | onleave | finished | cancelled +";
+const D_1198: &str = "powder | tablets | capsule +";
+const D_1199: &str = "preliminary | final | amended | entered-in-error";
+const D_1200: &str = "preparation | in-progress | not-done | on-hold | stopped | completed | entered-in-error | unknown";
+const D_1201: &str = "primitive-type | complex-type | resource | logical";
+const D_1202: &str = "product-problem | product-quality | product-use-error | wrong-dose | incorrect-prescribing-information | wrong-technique | wrong-route-of-administration | wrong-rate | wrong-duration | wrong-time | expired-drug | medical-device-use-error | problem-different-manufacturer | \u{75}nsafe-physical-environment";
+const D_1203: &str = "proposal | plan | directive | order | original-order | reflex-order | filler-order | instance-order | option";
+const D_1204: &str = "proposal | plan | order | option";
+const D_1205: &str = "proposal | plan | original-order |reflex-order";
+const D_1206: &str = "proposed | active | suspended | inactive | entered-in-error";
+const D_1207: &str = "proposed | planned | accepted | active | on-hold | completed | cancelled | entered-in-error | rejected";
+const D_1208: &str = "replaces | transforms | signs | appends";
+const D_1209: &str = "routine | urgent | asap | stat";
+const D_1210: &str = "specialization | constraint - How relates to base definition";
+const D_1211: &str = "unconfirmed | confirmed | refuted | entered-in-error";
+const D_1212: &str =
+    "unconfirmed | provisional | differential | confirmed | refuted | entered-in-error";
+
 /// Every search-parameter row, in canonical-URL order and then in each
 /// parameter's own declared-base order. There are 1706.
 pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
@@ -3022,6 +4293,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "token",
         base: "Account",
         declared_bases: B_0000,
+        description: Some(D_0126),
         expression: Some(X_0060),
         components: &[],
         targets: &[],
@@ -3038,6 +4310,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "string",
         base: "Account",
         declared_bases: B_0000,
+        description: Some(D_0315),
         expression: Some(X_0061),
         components: &[],
         targets: &[],
@@ -3054,6 +4327,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "reference",
         base: "Account",
         declared_bases: B_0000,
+        description: Some(D_0266),
         expression: Some(X_0062),
         components: &[],
         targets: G_0071,
@@ -3070,6 +4344,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "reference",
         base: "Account",
         declared_bases: B_0000,
+        description: Some(D_0767),
         expression: Some(X_0066),
         components: &[],
         targets: G_0075,
@@ -3086,6 +4361,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "date",
         base: "Account",
         declared_bases: B_0000,
+        description: Some(D_1042),
         expression: Some(X_0063),
         components: &[],
         targets: &[],
@@ -3102,6 +4378,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "token",
         base: "Account",
         declared_bases: B_0000,
+        description: Some(D_1166),
         expression: Some(X_0064),
         components: &[],
         targets: &[],
@@ -3118,6 +4395,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "reference",
         base: "Account",
         declared_bases: B_0000,
+        description: Some(D_0767),
         expression: Some(X_0065),
         components: &[],
         targets: G_0097,
@@ -3134,6 +4412,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "token",
         base: "Account",
         declared_bases: B_0000,
+        description: Some(D_0256),
         expression: Some(X_0067),
         components: &[],
         targets: &[],
@@ -3150,6 +4429,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "reference",
         base: "ActivityDefinition",
         declared_bases: B_0001,
+        description: Some(D_1083),
         expression: Some(X_0075),
         components: &[],
         targets: G_0001,
@@ -3166,6 +4446,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "token",
         base: "ActivityDefinition",
         declared_bases: B_0001,
+        description: Some(D_0076),
         expression: Some(X_0000),
         components: &[],
         targets: &[],
@@ -3182,6 +4463,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "quantity",
         base: "ActivityDefinition",
         declared_bases: B_0001,
+        description: Some(D_0032),
         expression: Some(X_0001),
         components: &[],
         targets: &[],
@@ -3198,6 +4480,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "token",
         base: "ActivityDefinition",
         declared_bases: B_0001,
+        description: Some(D_0060),
         expression: Some(X_0085),
         components: &[],
         targets: &[],
@@ -3214,6 +4497,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "composite",
         base: "ActivityDefinition",
         declared_bases: B_0001,
+        description: Some(D_0091),
         expression: Some(X_0084),
         components: K_0000,
         targets: &[],
@@ -3230,6 +4514,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "composite",
         base: "ActivityDefinition",
         declared_bases: B_0001,
+        description: Some(D_0106),
         expression: Some(X_0084),
         components: K_0001,
         targets: &[],
@@ -3246,6 +4531,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "date",
         base: "ActivityDefinition",
         declared_bases: B_0001,
+        description: Some(D_0667),
         expression: Some(X_0068),
         components: &[],
         targets: &[],
@@ -3262,6 +4548,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "reference",
         base: "ActivityDefinition",
         declared_bases: B_0001,
+        description: Some(D_1083),
         expression: Some(X_0076),
         components: &[],
         targets: G_0051,
@@ -3278,6 +4565,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "reference",
         base: "ActivityDefinition",
         declared_bases: B_0001,
+        description: Some(D_1083),
         expression: Some(X_0077),
         components: &[],
         targets: G_0001,
@@ -3294,6 +4582,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "string",
         base: "ActivityDefinition",
         declared_bases: B_0001,
+        description: Some(D_0745),
         expression: Some(X_0069),
         components: &[],
         targets: &[],
@@ -3310,6 +4599,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "date",
         base: "ActivityDefinition",
         declared_bases: B_0001,
+        description: Some(D_0962),
         expression: Some(X_0070),
         components: &[],
         targets: &[],
@@ -3326,6 +4616,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "token",
         base: "ActivityDefinition",
         declared_bases: B_0001,
+        description: Some(D_0271),
         expression: Some(X_0071),
         components: &[],
         targets: &[],
@@ -3342,6 +4633,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "token",
         base: "ActivityDefinition",
         declared_bases: B_0001,
+        description: Some(D_0349),
         expression: Some(X_0072),
         components: &[],
         targets: &[],
@@ -3358,6 +4650,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "string",
         base: "ActivityDefinition",
         declared_bases: B_0001,
+        description: Some(D_0205),
         expression: Some(X_0073),
         components: &[],
         targets: &[],
@@ -3374,6 +4667,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "reference",
         base: "ActivityDefinition",
         declared_bases: B_0001,
+        description: Some(D_1083),
         expression: Some(X_0078),
         components: &[],
         targets: G_0001,
@@ -3390,6 +4684,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "string",
         base: "ActivityDefinition",
         declared_bases: B_0001,
+        description: Some(D_0451),
         expression: Some(X_0074),
         components: &[],
         targets: &[],
@@ -3406,6 +4701,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "token",
         base: "ActivityDefinition",
         declared_bases: B_0001,
+        description: Some(D_0725),
         expression: Some(X_0080),
         components: &[],
         targets: &[],
@@ -3422,6 +4718,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "reference",
         base: "ActivityDefinition",
         declared_bases: B_0001,
+        description: Some(D_1083),
         expression: Some(X_0079),
         components: &[],
         targets: G_0001,
@@ -3438,6 +4735,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "string",
         base: "ActivityDefinition",
         declared_bases: B_0001,
+        description: Some(D_0781),
         expression: Some(X_0081),
         components: &[],
         targets: &[],
@@ -3454,6 +4752,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "token",
         base: "ActivityDefinition",
         declared_bases: B_0001,
+        description: Some(D_1041),
         expression: Some(X_0082),
         components: &[],
         targets: &[],
@@ -3470,6 +4769,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "uri",
         base: "ActivityDefinition",
         declared_bases: B_0001,
+        description: Some(D_0998),
         expression: Some(X_0083),
         components: &[],
         targets: &[],
@@ -3486,6 +4786,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "token",
         base: "ActivityDefinition",
         declared_bases: B_0001,
+        description: Some(D_0686),
         expression: Some(X_0086),
         components: &[],
         targets: &[],
@@ -3502,6 +4803,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "token",
         base: "AdverseEvent",
         declared_bases: B_0002,
+        description: Some(D_1169),
         expression: Some(X_0087),
         components: &[],
         targets: &[],
@@ -3518,6 +4820,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "token",
         base: "AdverseEvent",
         declared_bases: B_0002,
+        description: Some(D_1202),
         expression: Some(X_0088),
         components: &[],
         targets: &[],
@@ -3534,6 +4837,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "date",
         base: "AdverseEvent",
         declared_bases: B_0002,
+        description: Some(D_1104),
         expression: Some(X_0089),
         components: &[],
         targets: &[],
@@ -3550,6 +4854,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "token",
         base: "AdverseEvent",
         declared_bases: B_0002,
+        description: Some(D_1057),
         expression: Some(X_0090),
         components: &[],
         targets: &[],
@@ -3566,6 +4871,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "reference",
         base: "AdverseEvent",
         declared_bases: B_0002,
+        description: Some(D_0386),
         expression: Some(X_0091),
         components: &[],
         targets: G_0052,
@@ -3582,6 +4888,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "reference",
         base: "AdverseEvent",
         declared_bases: B_0002,
+        description: Some(D_1148),
         expression: Some(X_0092),
         components: &[],
         targets: G_0108,
@@ -3598,6 +4905,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "reference",
         base: "AdverseEvent",
         declared_bases: B_0002,
+        description: Some(D_0257),
         expression: Some(X_0093),
         components: &[],
         targets: G_0018,
@@ -3614,6 +4922,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "token",
         base: "AdverseEvent",
         declared_bases: B_0002,
+        description: Some(D_0619),
         expression: Some(X_0094),
         components: &[],
         targets: &[],
@@ -3630,6 +4939,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "token",
         base: "AdverseEvent",
         declared_bases: B_0002,
+        description: Some(D_1189),
         expression: Some(X_0095),
         components: &[],
         targets: &[],
@@ -3646,6 +4956,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "reference",
         base: "AdverseEvent",
         declared_bases: B_0002,
+        description: Some(D_0138),
         expression: Some(X_0096),
         components: &[],
         targets: G_0115,
@@ -3662,6 +4973,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "reference",
         base: "AdverseEvent",
         declared_bases: B_0002,
+        description: Some(D_0637),
         expression: Some(X_0097),
         components: &[],
         targets: G_0091,
@@ -3678,6 +4990,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "reference",
         base: "AdverseEvent",
         declared_bases: B_0002,
+        description: Some(D_0539),
         expression: Some(X_0098),
         components: &[],
         targets: G_0046,
@@ -3694,6 +5007,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "reference",
         base: "AllergyIntolerance",
         declared_bases: B_0003,
+        description: Some(D_0622),
         expression: Some(X_0099),
         components: &[],
         targets: G_0108,
@@ -3710,6 +5024,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "token",
         base: "AllergyIntolerance",
         declared_bases: B_0003,
+        description: Some(D_1183),
         expression: Some(X_0100),
         components: &[],
         targets: &[],
@@ -3726,6 +5041,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "token",
         base: "AllergyIntolerance",
         declared_bases: B_0003,
+        description: Some(D_1168),
         expression: Some(X_0101),
         components: &[],
         targets: &[],
@@ -3742,6 +5058,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "token",
         base: "AllergyIntolerance",
         declared_bases: B_0003,
+        description: Some(D_1188),
         expression: Some(X_0103),
         components: &[],
         targets: &[],
@@ -3758,6 +5075,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "date",
         base: "AllergyIntolerance",
         declared_bases: B_0003,
+        description: Some(D_0238),
         expression: Some(X_0105),
         components: &[],
         targets: &[],
@@ -3774,6 +5092,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "token",
         base: "AllergyIntolerance",
         declared_bases: B_0003,
+        description: Some(D_0183),
         expression: Some(X_0108),
         components: &[],
         targets: &[],
@@ -3790,6 +5109,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "date",
         base: "AllergyIntolerance",
         declared_bases: B_0003,
+        description: Some(D_0239),
         expression: Some(X_0109),
         components: &[],
         targets: &[],
@@ -3806,6 +5126,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "reference",
         base: "AllergyIntolerance",
         declared_bases: B_0003,
+        description: Some(D_1149),
         expression: Some(X_0112),
         components: &[],
         targets: G_0108,
@@ -3822,6 +5143,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "token",
         base: "AllergyIntolerance",
         declared_bases: B_0003,
+        description: Some(D_0309),
         expression: Some(X_0107),
         components: &[],
         targets: &[],
@@ -3838,6 +5160,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "token",
         base: "AllergyIntolerance",
         declared_bases: B_0003,
+        description: Some(D_1190),
         expression: Some(X_0110),
         components: &[],
         targets: &[],
@@ -3854,6 +5177,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "token",
         base: "AllergyIntolerance",
         declared_bases: B_0003,
+        description: Some(D_1211),
         expression: Some(X_0114),
         components: &[],
         targets: &[],
@@ -3870,6 +5194,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "reference",
         base: "Appointment",
         declared_bases: B_0009,
+        description: Some(D_0157),
         expression: Some(X_0118),
         components: &[],
         targets: G_0081,
@@ -3886,6 +5211,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "token",
         base: "Appointment",
         declared_bases: B_0009,
+        description: Some(D_0944),
         expression: Some(X_0115),
         components: &[],
         targets: &[],
@@ -3902,6 +5228,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "reference",
         base: "Appointment",
         declared_bases: B_0009,
+        description: Some(D_0911),
         expression: Some(X_0116),
         components: &[],
         targets: G_0119,
@@ -3918,6 +5245,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "date",
         base: "Appointment",
         declared_bases: B_0009,
+        description: Some(D_0158),
         expression: Some(X_0129),
         components: &[],
         targets: &[],
@@ -3934,6 +5262,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "token",
         base: "Appointment",
         declared_bases: B_0009,
+        description: Some(D_0145),
         expression: Some(X_0117),
         components: &[],
         targets: &[],
@@ -3950,6 +5279,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "reference",
         base: "Appointment",
         declared_bases: B_0009,
+        description: Some(D_1029),
         expression: Some(X_0119),
         components: &[],
         targets: G_0052,
@@ -3966,6 +5296,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "token",
         base: "Appointment",
         declared_bases: B_0009,
+        description: Some(D_0658),
         expression: Some(X_0122),
         components: &[],
         targets: &[],
@@ -3982,6 +5313,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "reference",
         base: "Appointment",
         declared_bases: B_0009,
+        description: Some(D_0475),
         expression: Some(X_0120),
         components: &[],
         targets: G_0075,
@@ -3998,6 +5330,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "reference",
         base: "Appointment",
         declared_bases: B_0009,
+        description: Some(D_0476),
         expression: Some(X_0121),
         components: &[],
         targets: G_0080,
@@ -4014,6 +5347,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "token",
         base: "Appointment",
         declared_bases: B_0009,
+        description: Some(D_0199),
         expression: Some(X_0123),
         components: &[],
         targets: &[],
@@ -4030,6 +5364,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "reference",
         base: "Appointment",
         declared_bases: B_0009,
+        description: Some(D_0522),
         expression: Some(X_0124),
         components: &[],
         targets: G_0023,
@@ -4046,6 +5381,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "token",
         base: "Appointment",
         declared_bases: B_0009,
+        description: Some(D_0003),
         expression: Some(X_0125),
         components: &[],
         targets: &[],
@@ -4062,6 +5398,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "token",
         base: "Appointment",
         declared_bases: B_0009,
+        description: Some(D_0923),
         expression: Some(X_0126),
         components: &[],
         targets: &[],
@@ -4078,6 +5415,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "reference",
         base: "Appointment",
         declared_bases: B_0009,
+        description: Some(D_0914),
         expression: Some(X_0127),
         components: &[],
         targets: G_0120,
@@ -4094,6 +5432,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "token",
         base: "Appointment",
         declared_bases: B_0009,
+        description: Some(D_0920),
         expression: Some(X_0128),
         components: &[],
         targets: &[],
@@ -4110,6 +5449,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "token",
         base: "Appointment",
         declared_bases: B_0009,
+        description: Some(D_0856),
         expression: Some(X_0130),
         components: &[],
         targets: &[],
@@ -4126,6 +5466,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "reference",
         base: "Appointment",
         declared_bases: B_0009,
+        description: Some(D_0137),
         expression: Some(X_0131),
         components: &[],
         targets: G_0001,
@@ -4142,6 +5483,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "reference",
         base: "AppointmentResponse",
         declared_bases: B_0010,
+        description: Some(D_0662),
         expression: Some(X_0132),
         components: &[],
         targets: G_0081,
@@ -4158,6 +5500,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "reference",
         base: "AppointmentResponse",
         declared_bases: B_0010,
+        description: Some(D_0672),
         expression: Some(X_0136),
         components: &[],
         targets: G_0002,
@@ -4174,6 +5517,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "token",
         base: "AppointmentResponse",
         declared_bases: B_0010,
+        description: Some(D_0144),
         expression: Some(X_0137),
         components: &[],
         targets: &[],
@@ -4190,6 +5534,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "reference",
         base: "AppointmentResponse",
         declared_bases: B_0010,
+        description: Some(D_1026),
         expression: Some(X_0133),
         components: &[],
         targets: G_0052,
@@ -4206,6 +5551,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "token",
         base: "AppointmentResponse",
         declared_bases: B_0010,
+        description: Some(D_0861),
         expression: Some(X_0138),
         components: &[],
         targets: &[],
@@ -4222,6 +5568,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "reference",
         base: "AppointmentResponse",
         declared_bases: B_0010,
+        description: Some(D_1027),
         expression: Some(X_0134),
         components: &[],
         targets: G_0075,
@@ -4238,6 +5585,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "reference",
         base: "AppointmentResponse",
         declared_bases: B_0010,
+        description: Some(D_1028),
         expression: Some(X_0135),
         components: &[],
         targets: G_0080,
@@ -4254,6 +5602,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "token",
         base: "AuditEvent",
         declared_bases: B_0011,
+        description: Some(D_1045),
         expression: Some(X_0139),
         components: &[],
         targets: &[],
@@ -4270,6 +5619,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "string",
         base: "AuditEvent",
         declared_bases: B_0011,
+        description: Some(D_0318),
         expression: Some(X_0142),
         components: &[],
         targets: &[],
@@ -4286,6 +5636,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "reference",
         base: "AuditEvent",
         declared_bases: B_0011,
+        description: Some(D_0320),
         expression: Some(X_0145),
         components: &[],
         targets: G_0100,
@@ -4302,6 +5653,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "string",
         base: "AuditEvent",
         declared_bases: B_0011,
+        description: Some(D_0311),
         expression: Some(X_0141),
         components: &[],
         targets: &[],
@@ -4318,6 +5670,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "token",
         base: "AuditEvent",
         declared_bases: B_0011,
+        description: Some(D_0139),
         expression: Some(X_0144),
         components: &[],
         targets: &[],
@@ -4334,6 +5687,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "token",
         base: "AuditEvent",
         declared_bases: B_0011,
+        description: Some(D_0141),
         expression: Some(X_0140),
         components: &[],
         targets: &[],
@@ -4350,6 +5704,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "date",
         base: "AuditEvent",
         declared_bases: B_0011,
+        description: Some(D_1034),
         expression: Some(X_0152),
         components: &[],
         targets: &[],
@@ -4366,6 +5721,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "reference",
         base: "AuditEvent",
         declared_bases: B_0011,
+        description: Some(D_0625),
         expression: Some(X_0150),
         components: &[],
         targets: G_0001,
@@ -4382,6 +5738,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "string",
         base: "AuditEvent",
         declared_bases: B_0011,
+        description: Some(D_0247),
         expression: Some(X_0147),
         components: &[],
         targets: &[],
@@ -4398,6 +5755,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "token",
         base: "AuditEvent",
         declared_bases: B_0011,
+        description: Some(D_1084),
         expression: Some(X_0148),
         components: &[],
         targets: &[],
@@ -4414,6 +5772,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "token",
         base: "AuditEvent",
         declared_bases: B_0011,
+        description: Some(D_1048),
         expression: Some(X_0149),
         components: &[],
         targets: &[],
@@ -4430,6 +5789,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "token",
         base: "AuditEvent",
         declared_bases: B_0011,
+        description: Some(D_1116),
         expression: Some(X_0151),
         components: &[],
         targets: &[],
@@ -4446,6 +5806,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "reference",
         base: "AuditEvent",
         declared_bases: B_0011,
+        description: Some(D_0320),
         expression: Some(X_0146),
         components: &[],
         targets: G_0075,
@@ -4462,6 +5823,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "uri",
         base: "AuditEvent",
         declared_bases: B_0011,
+        description: Some(D_0506),
         expression: Some(X_0143),
         components: &[],
         targets: &[],
@@ -4478,6 +5840,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "token",
         base: "AuditEvent",
         declared_bases: B_0011,
+        description: Some(D_0389),
         expression: Some(X_0154),
         components: &[],
         targets: &[],
@@ -4494,6 +5857,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "reference",
         base: "AuditEvent",
         declared_bases: B_0011,
+        description: Some(D_0809),
         expression: Some(X_0153),
         components: &[],
         targets: G_0100,
@@ -4510,6 +5874,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "token",
         base: "AuditEvent",
         declared_bases: B_0011,
+        description: Some(D_0405),
         expression: Some(X_0155),
         components: &[],
         targets: &[],
@@ -4526,6 +5891,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "token",
         base: "AuditEvent",
         declared_bases: B_0011,
+        description: Some(D_1058),
         expression: Some(X_0156),
         components: &[],
         targets: &[],
@@ -4542,6 +5908,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "reference",
         base: "Basic",
         declared_bases: B_0012,
+        description: Some(D_1135),
         expression: Some(X_0157),
         components: &[],
         targets: G_0102,
@@ -4558,6 +5925,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "token",
         base: "Basic",
         declared_bases: B_0012,
+        description: Some(D_0374),
         expression: Some(X_0158),
         components: &[],
         targets: &[],
@@ -4574,6 +5942,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "date",
         base: "Basic",
         declared_bases: B_0012,
+        description: Some(D_1090),
         expression: Some(X_0159),
         components: &[],
         targets: &[],
@@ -4590,6 +5959,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "token",
         base: "Basic",
         declared_bases: B_0012,
+        description: Some(D_0168),
         expression: Some(X_0160),
         components: &[],
         targets: &[],
@@ -4606,6 +5976,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "reference",
         base: "Basic",
         declared_bases: B_0012,
+        description: Some(D_0324),
         expression: Some(X_0162),
         components: &[],
         targets: G_0075,
@@ -4622,6 +5993,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "reference",
         base: "Basic",
         declared_bases: B_0012,
+        description: Some(D_0324),
         expression: Some(X_0161),
         components: &[],
         targets: G_0001,
@@ -4638,6 +6010,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "token",
         base: "BodyStructure",
         declared_bases: B_0013,
+        description: Some(D_0164),
         expression: Some(X_0163),
         components: &[],
         targets: &[],
@@ -4654,6 +6027,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "token",
         base: "BodyStructure",
         declared_bases: B_0013,
+        description: Some(D_0163),
         expression: Some(X_0164),
         components: &[],
         targets: &[],
@@ -4670,6 +6044,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "token",
         base: "BodyStructure",
         declared_bases: B_0013,
+        description: Some(D_0375),
         expression: Some(X_0165),
         components: &[],
         targets: &[],
@@ -4686,6 +6061,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "reference",
         base: "BodyStructure",
         declared_bases: B_0013,
+        description: Some(D_1153),
         expression: Some(X_0166),
         components: &[],
         targets: G_0075,
@@ -4702,6 +6078,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "reference",
         base: "Bundle",
         declared_bases: B_0014,
+        description: Some(D_0775),
         expression: Some(X_0167),
         components: &[],
         targets: G_0016,
@@ -4718,6 +6095,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "token",
         base: "Bundle",
         declared_bases: B_0014,
+        description: Some(D_0501),
         expression: Some(X_0168),
         components: &[],
         targets: &[],
@@ -4734,6 +6112,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "reference",
         base: "Bundle",
         declared_bases: B_0014,
+        description: Some(D_0776),
         expression: Some(X_0167),
         components: &[],
         targets: G_0065,
@@ -4750,6 +6129,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "date",
         base: "Bundle",
         declared_bases: B_0014,
+        description: Some(D_1102),
         expression: Some(X_0169),
         components: &[],
         targets: &[],
@@ -4766,6 +6146,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "token",
         base: "Bundle",
         declared_bases: B_0014,
+        description: Some(D_1176),
         expression: Some(X_0170),
         components: &[],
         targets: &[],
@@ -4782,6 +6163,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "token",
         base: "CapabilityStatement",
         declared_bases: B_0015,
+        description: Some(D_1025),
         expression: Some(X_0189),
         components: &[],
         targets: &[],
@@ -4798,6 +6180,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "token",
         base: "CapabilityStatement",
         declared_bases: B_0015,
+        description: Some(D_1184),
         expression: Some(X_0173),
         components: &[],
         targets: &[],
@@ -4814,6 +6197,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "reference",
         base: "CapabilityStatement",
         declared_bases: B_0015,
+        description: Some(D_0334),
         expression: Some(X_0174),
         components: &[],
         targets: G_0050,
@@ -4830,6 +6214,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "token",
         base: "CapabilityStatement",
         declared_bases: B_0015,
+        description: Some(D_0404),
         expression: Some(X_0178),
         components: &[],
         targets: &[],
@@ -4846,6 +6231,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "token",
         base: "CapabilityStatement",
         declared_bases: B_0015,
+        description: Some(D_0447),
         expression: Some(X_0181),
         components: &[],
         targets: &[],
@@ -4862,6 +6248,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "reference",
         base: "CapabilityStatement",
         declared_bases: B_0015,
+        description: Some(D_0031),
         expression: Some(X_0179),
         components: &[],
         targets: G_0122,
@@ -4878,6 +6265,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "token",
         base: "CapabilityStatement",
         declared_bases: B_0015,
+        description: Some(D_0470),
         expression: Some(X_0182),
         components: &[],
         targets: &[],
@@ -4894,6 +6282,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "string",
         base: "CapabilityStatement",
         declared_bases: B_0015,
+        description: Some(D_0489),
         expression: Some(X_0183),
         components: &[],
         targets: &[],
@@ -4910,6 +6299,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "reference",
         base: "CapabilityStatement",
         declared_bases: B_0015,
+        description: Some(D_0515),
         expression: Some(X_0180),
         components: &[],
         targets: G_0122,
@@ -4926,6 +6316,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "token",
         base: "CarePlan",
         declared_bases: B_0020,
+        description: Some(D_0250),
         expression: Some(X_0191),
         components: &[],
         targets: &[],
@@ -4942,6 +6333,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "date",
         base: "CarePlan",
         declared_bases: B_0020,
+        description: Some(D_0627),
         expression: Some(X_0193),
         components: &[],
         targets: &[],
@@ -4958,6 +6350,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "reference",
         base: "CarePlan",
         declared_bases: B_0020,
+        description: Some(D_0130),
         expression: Some(X_0194),
         components: &[],
         targets: G_0004,
@@ -4974,6 +6367,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "reference",
         base: "CarePlan",
         declared_bases: B_0020,
+        description: Some(D_0299),
         expression: Some(X_0196),
         components: &[],
         targets: G_0005,
@@ -4990,6 +6384,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "reference",
         base: "CarePlan",
         declared_bases: B_0020,
+        description: Some(D_1156),
         expression: Some(X_0197),
         components: &[],
         targets: G_0010,
@@ -5006,6 +6401,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "token",
         base: "CarePlan",
         declared_bases: B_0020,
+        description: Some(D_1051),
         expression: Some(X_0198),
         components: &[],
         targets: &[],
@@ -5022,6 +6418,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "reference",
         base: "CarePlan",
         declared_bases: B_0020,
+        description: Some(D_0305),
         expression: Some(X_0195),
         components: &[],
         targets: G_0018,
@@ -5038,6 +6435,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "reference",
         base: "CarePlan",
         declared_bases: B_0020,
+        description: Some(D_0262),
         expression: Some(X_0199),
         components: &[],
         targets: G_0032,
@@ -5054,6 +6452,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "reference",
         base: "CarePlan",
         declared_bases: B_0020,
+        description: Some(D_0248),
         expression: Some(X_0200),
         components: &[],
         targets: G_0038,
@@ -5070,6 +6469,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "reference",
         base: "CarePlan",
         declared_bases: B_0020,
+        description: Some(D_0346),
         expression: Some(X_0201),
         components: &[],
         targets: G_0112,
@@ -5086,6 +6486,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "uri",
         base: "CarePlan",
         declared_bases: B_0020,
+        description: Some(D_0347),
         expression: Some(X_0202),
         components: &[],
         targets: &[],
@@ -5102,6 +6503,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "token",
         base: "CarePlan",
         declared_bases: B_0020,
+        description: Some(D_1204),
         expression: Some(X_0203),
         components: &[],
         targets: &[],
@@ -5118,6 +6520,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "reference",
         base: "CarePlan",
         declared_bases: B_0020,
+        description: Some(D_0487),
         expression: Some(X_0204),
         components: &[],
         targets: G_0005,
@@ -5134,6 +6537,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "reference",
         base: "CarePlan",
         declared_bases: B_0020,
+        description: Some(D_0395),
         expression: Some(X_0192),
         components: &[],
         targets: G_0093,
@@ -5150,6 +6554,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "reference",
         base: "CarePlan",
         declared_bases: B_0020,
+        description: Some(D_0172),
         expression: Some(X_0205),
         components: &[],
         targets: G_0005,
@@ -5166,6 +6571,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "token",
         base: "CarePlan",
         declared_bases: B_0020,
+        description: Some(D_1177),
         expression: Some(X_0206),
         components: &[],
         targets: &[],
@@ -5182,6 +6588,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "reference",
         base: "CarePlan",
         declared_bases: B_0020,
+        description: Some(D_1150),
         expression: Some(X_0207),
         components: &[],
         targets: G_0043,
@@ -5198,6 +6605,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "token",
         base: "CareTeam",
         declared_bases: B_0021,
+        description: Some(D_1056),
         expression: Some(X_0208),
         components: &[],
         targets: &[],
@@ -5214,6 +6622,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "reference",
         base: "CareTeam",
         declared_bases: B_0021,
+        description: Some(D_0262),
         expression: Some(X_0209),
         components: &[],
         targets: G_0032,
@@ -5230,6 +6639,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "reference",
         base: "CareTeam",
         declared_bases: B_0021,
+        description: Some(D_1141),
         expression: Some(X_0210),
         components: &[],
         targets: G_0095,
@@ -5246,6 +6656,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "token",
         base: "CareTeam",
         declared_bases: B_0021,
+        description: Some(D_1206),
         expression: Some(X_0211),
         components: &[],
         targets: &[],
@@ -5262,6 +6673,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "reference",
         base: "CareTeam",
         declared_bases: B_0021,
+        description: Some(D_1132),
         expression: Some(X_0212),
         components: &[],
         targets: G_0043,
@@ -5278,6 +6690,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "reference",
         base: "ChargeItem",
         declared_bases: B_0022,
+        description: Some(D_0128),
         expression: Some(X_0213),
         components: &[],
         targets: G_0000,
@@ -5294,6 +6707,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "token",
         base: "ChargeItem",
         declared_bases: B_0022,
+        description: Some(D_0012),
         expression: Some(X_0214),
         components: &[],
         targets: &[],
@@ -5310,6 +6724,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "reference",
         base: "ChargeItem",
         declared_bases: B_0022,
+        description: Some(D_0259),
         expression: Some(X_0215),
         components: &[],
         targets: G_0037,
@@ -5326,6 +6741,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "date",
         base: "ChargeItem",
         declared_bases: B_0022,
+        description: Some(D_0235),
         expression: Some(X_0216),
         components: &[],
         targets: &[],
@@ -5342,6 +6758,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "reference",
         base: "ChargeItem",
         declared_bases: B_0022,
+        description: Some(D_0341),
         expression: Some(X_0217),
         components: &[],
         targets: G_0100,
@@ -5358,6 +6775,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "number",
         base: "ChargeItem",
         declared_bases: B_0022,
+        description: Some(D_0292),
         expression: Some(X_0218),
         components: &[],
         targets: &[],
@@ -5374,6 +6792,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "token",
         base: "ChargeItem",
         declared_bases: B_0022,
+        description: Some(D_0165),
         expression: Some(X_0219),
         components: &[],
         targets: &[],
@@ -5390,6 +6809,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "date",
         base: "ChargeItem",
         declared_bases: B_0022,
+        description: Some(D_1103),
         expression: Some(X_0220),
         components: &[],
         targets: &[],
@@ -5406,6 +6826,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "reference",
         base: "ChargeItem",
         declared_bases: B_0022,
+        description: Some(D_0339),
         expression: Some(X_0229),
         components: &[],
         targets: G_0075,
@@ -5422,6 +6843,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "reference",
         base: "ChargeItem",
         declared_bases: B_0022,
+        description: Some(D_0343),
         expression: Some(X_0221),
         components: &[],
         targets: G_0094,
@@ -5438,6 +6860,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "token",
         base: "ChargeItem",
         declared_bases: B_0022,
+        description: Some(D_1086),
         expression: Some(X_0222),
         components: &[],
         targets: &[],
@@ -5454,6 +6877,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "reference",
         base: "ChargeItem",
         declared_bases: B_0022,
+        description: Some(D_0481),
         expression: Some(X_0223),
         components: &[],
         targets: G_0071,
@@ -5470,6 +6894,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "quantity",
         base: "ChargeItem",
         declared_bases: B_0022,
+        description: Some(D_0508),
         expression: Some(X_0224),
         components: &[],
         targets: &[],
@@ -5486,6 +6911,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "quantity",
         base: "ChargeItem",
         declared_bases: B_0022,
+        description: Some(D_0519),
         expression: Some(X_0225),
         components: &[],
         targets: &[],
@@ -5502,6 +6928,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "reference",
         base: "ChargeItem",
         declared_bases: B_0022,
+        description: Some(D_0482),
         expression: Some(X_0226),
         components: &[],
         targets: G_0071,
@@ -5518,6 +6945,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "reference",
         base: "ChargeItem",
         declared_bases: B_0022,
+        description: Some(D_1124),
         expression: Some(X_0227),
         components: &[],
         targets: G_0049,
@@ -5534,6 +6962,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "reference",
         base: "ChargeItem",
         declared_bases: B_0022,
+        description: Some(D_0339),
         expression: Some(X_0228),
         components: &[],
         targets: G_0043,
@@ -5550,6 +6979,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "token",
         base: "ChargeItemDefinition",
         declared_bases: B_0023,
+        description: Some(D_0077),
         expression: Some(X_0004),
         components: &[],
         targets: &[],
@@ -5566,6 +6996,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "quantity",
         base: "ChargeItemDefinition",
         declared_bases: B_0023,
+        description: Some(D_0033),
         expression: Some(X_0005),
         components: &[],
         targets: &[],
@@ -5582,6 +7013,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "token",
         base: "ChargeItemDefinition",
         declared_bases: B_0023,
+        description: Some(D_0061),
         expression: Some(X_0240),
         components: &[],
         targets: &[],
@@ -5598,6 +7030,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "composite",
         base: "ChargeItemDefinition",
         declared_bases: B_0023,
+        description: Some(D_0092),
         expression: Some(X_0239),
         components: K_0002,
         targets: &[],
@@ -5614,6 +7047,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "composite",
         base: "ChargeItemDefinition",
         declared_bases: B_0023,
+        description: Some(D_0107),
         expression: Some(X_0239),
         components: K_0003,
         targets: &[],
@@ -5630,6 +7064,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "date",
         base: "ChargeItemDefinition",
         declared_bases: B_0023,
+        description: Some(D_0705),
         expression: Some(X_0230),
         components: &[],
         targets: &[],
@@ -5646,6 +7081,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "string",
         base: "ChargeItemDefinition",
         declared_bases: B_0023,
+        description: Some(D_0746),
         expression: Some(X_0231),
         components: &[],
         targets: &[],
@@ -5662,6 +7098,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "date",
         base: "ChargeItemDefinition",
         declared_bases: B_0023,
+        description: Some(D_0963),
         expression: Some(X_0232),
         components: &[],
         targets: &[],
@@ -5678,6 +7115,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "token",
         base: "ChargeItemDefinition",
         declared_bases: B_0023,
+        description: Some(D_0272),
         expression: Some(X_0233),
         components: &[],
         targets: &[],
@@ -5694,6 +7132,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "token",
         base: "ChargeItemDefinition",
         declared_bases: B_0023,
+        description: Some(D_0350),
         expression: Some(X_0234),
         components: &[],
         targets: &[],
@@ -5710,6 +7149,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "string",
         base: "ChargeItemDefinition",
         declared_bases: B_0023,
+        description: Some(D_0452),
         expression: Some(X_0235),
         components: &[],
         targets: &[],
@@ -5726,6 +7166,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "token",
         base: "ChargeItemDefinition",
         declared_bases: B_0023,
+        description: Some(D_0726),
         expression: Some(X_0236),
         components: &[],
         targets: &[],
@@ -5742,6 +7183,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "string",
         base: "ChargeItemDefinition",
         declared_bases: B_0023,
+        description: Some(D_0782),
         expression: Some(X_0237),
         components: &[],
         targets: &[],
@@ -5758,6 +7200,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "uri",
         base: "ChargeItemDefinition",
         declared_bases: B_0023,
+        description: Some(D_0999),
         expression: Some(X_0238),
         components: &[],
         targets: &[],
@@ -5774,6 +7217,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "token",
         base: "ChargeItemDefinition",
         declared_bases: B_0023,
+        description: Some(D_0687),
         expression: Some(X_0241),
         components: &[],
         targets: &[],
@@ -5790,6 +7234,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "reference",
         base: "Claim",
         declared_bases: B_0024,
+        description: Some(D_0399),
         expression: Some(X_0242),
         components: &[],
         targets: G_0103,
@@ -5806,6 +7251,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "date",
         base: "Claim",
         declared_bases: B_0024,
+        description: Some(D_0720),
         expression: Some(X_0243),
         components: &[],
         targets: &[],
@@ -5822,6 +7268,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "reference",
         base: "Claim",
         declared_bases: B_0024,
+        description: Some(D_1064),
         expression: Some(X_0249),
         components: &[],
         targets: G_0028,
@@ -5838,6 +7285,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "reference",
         base: "Claim",
         declared_bases: B_0024,
+        description: Some(D_0263),
         expression: Some(X_0250),
         components: &[],
         targets: G_0032,
@@ -5854,6 +7302,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "reference",
         base: "Claim",
         declared_bases: B_0024,
+        description: Some(D_0863),
         expression: Some(X_0244),
         components: &[],
         targets: G_0109,
@@ -5870,6 +7319,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "reference",
         base: "Claim",
         declared_bases: B_0024,
+        description: Some(D_0291),
         expression: Some(X_0245),
         components: &[],
         targets: G_0052,
@@ -5886,6 +7336,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "token",
         base: "Claim",
         declared_bases: B_0024,
+        description: Some(D_0882),
         expression: Some(X_0246),
         components: &[],
         targets: &[],
@@ -5902,6 +7353,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "reference",
         base: "Claim",
         declared_bases: B_0024,
+        description: Some(D_0957),
         expression: Some(X_0247),
         components: &[],
         targets: G_0071,
@@ -5918,6 +7370,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "reference",
         base: "Claim",
         declared_bases: B_0024,
+        description: Some(D_1063),
         expression: Some(X_0251),
         components: &[],
         targets: G_0028,
@@ -5934,6 +7387,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "reference",
         base: "Claim",
         declared_bases: B_0024,
+        description: Some(D_0497),
         expression: Some(X_0252),
         components: &[],
         targets: G_0075,
@@ -5950,6 +7404,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "reference",
         base: "Claim",
         declared_bases: B_0024,
+        description: Some(D_0862),
         expression: Some(X_0253),
         components: &[],
         targets: G_0102,
@@ -5966,6 +7421,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "token",
         base: "Claim",
         declared_bases: B_0024,
+        description: Some(D_0512),
         expression: Some(X_0254),
         components: &[],
         targets: &[],
@@ -5982,6 +7438,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "reference",
         base: "Claim",
         declared_bases: B_0024,
+        description: Some(D_1066),
         expression: Some(X_0255),
         components: &[],
         targets: G_0028,
@@ -5998,6 +7455,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "reference",
         base: "Claim",
         declared_bases: B_0024,
+        description: Some(D_0518),
         expression: Some(X_0256),
         components: &[],
         targets: G_0103,
@@ -6014,6 +7472,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "token",
         base: "Claim",
         declared_bases: B_0024,
+        description: Some(D_0926),
         expression: Some(X_0257),
         components: &[],
         targets: &[],
@@ -6030,6 +7489,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "reference",
         base: "Claim",
         declared_bases: B_0024,
+        description: Some(D_1065),
         expression: Some(X_0248),
         components: &[],
         targets: G_0028,
@@ -6046,6 +7506,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "token",
         base: "Claim",
         declared_bases: B_0024,
+        description: Some(D_0824),
         expression: Some(X_0258),
         components: &[],
         targets: &[],
@@ -6062,6 +7523,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "date",
         base: "ClaimResponse",
         declared_bases: B_0025,
+        description: Some(D_0719),
         expression: Some(X_0259),
         components: &[],
         targets: &[],
@@ -6078,6 +7540,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "string",
         base: "ClaimResponse",
         declared_bases: B_0025,
+        description: Some(D_0716),
         expression: Some(X_0260),
         components: &[],
         targets: &[],
@@ -6094,6 +7557,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "token",
         base: "ClaimResponse",
         declared_bases: B_0025,
+        description: Some(D_0810),
         expression: Some(X_0261),
         components: &[],
         targets: &[],
@@ -6110,6 +7574,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "reference",
         base: "ClaimResponse",
         declared_bases: B_0025,
+        description: Some(D_0855),
         expression: Some(X_0262),
         components: &[],
         targets: G_0071,
@@ -6126,6 +7591,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "token",
         base: "ClaimResponse",
         declared_bases: B_0025,
+        description: Some(D_0885),
         expression: Some(X_0263),
         components: &[],
         targets: &[],
@@ -6142,6 +7608,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "reference",
         base: "ClaimResponse",
         declared_bases: B_0025,
+        description: Some(D_0946),
         expression: Some(X_0264),
         components: &[],
         targets: G_0075,
@@ -6158,6 +7625,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "date",
         base: "ClaimResponse",
         declared_bases: B_0025,
+        description: Some(D_0773),
         expression: Some(X_0265),
         components: &[],
         targets: &[],
@@ -6174,6 +7642,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "reference",
         base: "ClaimResponse",
         declared_bases: B_0025,
+        description: Some(D_0706),
         expression: Some(X_0266),
         components: &[],
         targets: G_0011,
@@ -6190,6 +7659,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "reference",
         base: "ClaimResponse",
         declared_bases: B_0025,
+        description: Some(D_0663),
         expression: Some(X_0267),
         components: &[],
         targets: G_0103,
@@ -6206,6 +7676,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "token",
         base: "ClaimResponse",
         declared_bases: B_0025,
+        description: Some(D_0927),
         expression: Some(X_0268),
         components: &[],
         targets: &[],
@@ -6222,6 +7693,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "token",
         base: "ClaimResponse",
         declared_bases: B_0025,
+        description: Some(D_0981),
         expression: Some(X_0269),
         components: &[],
         targets: &[],
@@ -6238,6 +7710,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "reference",
         base: "ClinicalImpression",
         declared_bases: B_0026,
+        description: Some(D_0709),
         expression: Some(X_0270),
         components: &[],
         targets: G_0109,
@@ -6254,6 +7727,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "reference",
         base: "ClinicalImpression",
         declared_bases: B_0026,
+        description: Some(D_0262),
         expression: Some(X_0271),
         components: &[],
         targets: G_0032,
@@ -6270,6 +7744,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "token",
         base: "ClinicalImpression",
         declared_bases: B_0026,
+        description: Some(D_1087),
         expression: Some(X_0272),
         components: &[],
         targets: &[],
@@ -6286,6 +7761,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "reference",
         base: "ClinicalImpression",
         declared_bases: B_0026,
+        description: Some(D_1087),
         expression: Some(X_0273),
         components: &[],
         targets: G_0021,
@@ -6302,6 +7778,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "token",
         base: "ClinicalImpression",
         declared_bases: B_0026,
+        description: Some(D_0168),
         expression: Some(X_0274),
         components: &[],
         targets: &[],
@@ -6318,6 +7795,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "reference",
         base: "ClinicalImpression",
         declared_bases: B_0026,
+        description: Some(D_0530),
         expression: Some(X_0275),
         components: &[],
         targets: G_0116,
@@ -6334,6 +7812,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "reference",
         base: "ClinicalImpression",
         declared_bases: B_0026,
+        description: Some(D_0532),
         expression: Some(X_0276),
         components: &[],
         targets: G_0013,
@@ -6350,6 +7829,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "reference",
         base: "ClinicalImpression",
         declared_bases: B_0026,
+        description: Some(D_0544),
         expression: Some(X_0277),
         components: &[],
         targets: G_0019,
@@ -6366,6 +7846,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "token",
         base: "ClinicalImpression",
         declared_bases: B_0026,
+        description: Some(D_1186),
         expression: Some(X_0278),
         components: &[],
         targets: &[],
@@ -6382,6 +7863,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "reference",
         base: "ClinicalImpression",
         declared_bases: B_0026,
+        description: Some(D_0496),
         expression: Some(X_0279),
         components: &[],
         targets: G_0043,
@@ -6398,6 +7880,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "reference",
         base: "ClinicalImpression",
         declared_bases: B_0026,
+        description: Some(D_0344),
         expression: Some(X_0280),
         components: &[],
         targets: G_0001,
@@ -6414,6 +7897,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "token",
         base: "CodeSystem",
         declared_bases: B_0027,
+        description: Some(D_0006),
         expression: Some(X_0281),
         components: &[],
         targets: &[],
@@ -6430,6 +7914,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "token",
         base: "CodeSystem",
         declared_bases: B_0027,
+        description: Some(D_1191),
         expression: Some(X_0283),
         components: &[],
         targets: &[],
@@ -6446,6 +7931,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "token",
         base: "CodeSystem",
         declared_bases: B_0027,
+        description: Some(D_0018),
         expression: Some(X_0282),
         components: &[],
         targets: &[],
@@ -6462,6 +7948,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "reference",
         base: "CodeSystem",
         declared_bases: B_0027,
+        description: Some(D_0294),
         expression: Some(X_0285),
         components: &[],
         targets: G_0014,
@@ -6478,6 +7965,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "uri",
         base: "CodeSystem",
         declared_bases: B_0027,
+        description: Some(D_0954),
         expression: Some(X_0286),
         components: &[],
         targets: &[],
@@ -6494,6 +7982,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "reference",
         base: "Communication",
         declared_bases: B_0029,
+        description: Some(D_0545),
         expression: Some(X_0287),
         components: &[],
         targets: G_0001,
@@ -6510,6 +7999,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "token",
         base: "Communication",
         declared_bases: B_0029,
+        description: Some(D_0400),
         expression: Some(X_0288),
         components: &[],
         targets: &[],
@@ -6526,6 +8016,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "reference",
         base: "Communication",
         declared_bases: B_0029,
+        description: Some(D_0262),
         expression: Some(X_0289),
         components: &[],
         targets: G_0032,
@@ -6542,6 +8033,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "token",
         base: "Communication",
         declared_bases: B_0029,
+        description: Some(D_1068),
         expression: Some(X_0290),
         components: &[],
         targets: &[],
@@ -6558,6 +8050,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "reference",
         base: "Communication",
         declared_bases: B_0029,
+        description: Some(D_0346),
         expression: Some(X_0291),
         components: &[],
         targets: G_0112,
@@ -6574,6 +8067,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "uri",
         base: "Communication",
         declared_bases: B_0029,
+        description: Some(D_0347),
         expression: Some(X_0292),
         components: &[],
         targets: &[],
@@ -6590,6 +8084,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "token",
         base: "Communication",
         declared_bases: B_0029,
+        description: Some(D_0004),
         expression: Some(X_0293),
         components: &[],
         targets: &[],
@@ -6606,6 +8101,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "reference",
         base: "Communication",
         declared_bases: B_0029,
+        description: Some(D_0490),
         expression: Some(X_0294),
         components: &[],
         targets: G_0001,
@@ -6622,6 +8118,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "reference",
         base: "Communication",
         declared_bases: B_0029,
+        description: Some(D_0296),
         expression: Some(X_0301),
         components: &[],
         targets: G_0075,
@@ -6638,6 +8135,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "date",
         base: "Communication",
         declared_bases: B_0029,
+        description: Some(D_1095),
         expression: Some(X_0295),
         components: &[],
         targets: &[],
@@ -6654,6 +8152,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "reference",
         base: "Communication",
         declared_bases: B_0029,
+        description: Some(D_0401),
         expression: Some(X_0296),
         components: &[],
         targets: G_0088,
@@ -6670,6 +8169,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "reference",
         base: "Communication",
         declared_bases: B_0029,
+        description: Some(D_0402),
         expression: Some(X_0297),
         components: &[],
         targets: G_0098,
@@ -6686,6 +8186,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "date",
         base: "Communication",
         declared_bases: B_0029,
+        description: Some(D_1098),
         expression: Some(X_0298),
         components: &[],
         targets: &[],
@@ -6702,6 +8203,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "token",
         base: "Communication",
         declared_bases: B_0029,
+        description: Some(D_1200),
         expression: Some(X_0299),
         components: &[],
         targets: &[],
@@ -6718,6 +8220,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "reference",
         base: "Communication",
         declared_bases: B_0029,
+        description: Some(D_0296),
         expression: Some(X_0300),
         components: &[],
         targets: G_0043,
@@ -6734,6 +8237,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "date",
         base: "CommunicationRequest",
         declared_bases: B_0030,
+        description: Some(D_1096),
         expression: Some(X_0302),
         components: &[],
         targets: &[],
@@ -6750,6 +8254,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "reference",
         base: "CommunicationRequest",
         declared_bases: B_0030,
+        description: Some(D_0300),
         expression: Some(X_0303),
         components: &[],
         targets: G_0001,
@@ -6766,6 +8271,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "token",
         base: "CommunicationRequest",
         declared_bases: B_0030,
+        description: Some(D_0400),
         expression: Some(X_0304),
         components: &[],
         targets: &[],
@@ -6782,6 +8288,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "reference",
         base: "CommunicationRequest",
         declared_bases: B_0030,
+        description: Some(D_0262),
         expression: Some(X_0305),
         components: &[],
         targets: G_0032,
@@ -6798,6 +8305,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "token",
         base: "CommunicationRequest",
         declared_bases: B_0030,
+        description: Some(D_0204),
         expression: Some(X_0306),
         components: &[],
         targets: &[],
@@ -6814,6 +8322,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "token",
         base: "CommunicationRequest",
         declared_bases: B_0030,
+        description: Some(D_1068),
         expression: Some(X_0307),
         components: &[],
         targets: &[],
@@ -6830,6 +8339,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "token",
         base: "CommunicationRequest",
         declared_bases: B_0030,
+        description: Some(D_0004),
         expression: Some(X_0308),
         components: &[],
         targets: &[],
@@ -6846,6 +8356,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "date",
         base: "CommunicationRequest",
         declared_bases: B_0030,
+        description: Some(D_1097),
         expression: Some(X_0006),
         components: &[],
         targets: &[],
@@ -6862,6 +8373,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "reference",
         base: "CommunicationRequest",
         declared_bases: B_0030,
+        description: Some(D_0296),
         expression: Some(X_0316),
         components: &[],
         targets: G_0075,
@@ -6878,6 +8390,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "token",
         base: "CommunicationRequest",
         declared_bases: B_0030,
+        description: Some(D_1209),
         expression: Some(X_0309),
         components: &[],
         targets: &[],
@@ -6894,6 +8407,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "reference",
         base: "CommunicationRequest",
         declared_bases: B_0030,
+        description: Some(D_0401),
         expression: Some(X_0310),
         components: &[],
         targets: G_0088,
@@ -6910,6 +8424,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "reference",
         base: "CommunicationRequest",
         declared_bases: B_0030,
+        description: Some(D_0547),
         expression: Some(X_0311),
         components: &[],
         targets: G_0015,
@@ -6926,6 +8441,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "reference",
         base: "CommunicationRequest",
         declared_bases: B_0030,
+        description: Some(D_1160),
         expression: Some(X_0312),
         components: &[],
         targets: G_0100,
@@ -6942,6 +8458,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "reference",
         base: "CommunicationRequest",
         declared_bases: B_0030,
+        description: Some(D_0402),
         expression: Some(X_0313),
         components: &[],
         targets: G_0098,
@@ -6958,6 +8475,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "token",
         base: "CommunicationRequest",
         declared_bases: B_0030,
+        description: Some(D_1177),
         expression: Some(X_0314),
         components: &[],
         targets: &[],
@@ -6974,6 +8492,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "reference",
         base: "CommunicationRequest",
         declared_bases: B_0030,
+        description: Some(D_0296),
         expression: Some(X_0315),
         components: &[],
         targets: G_0043,
@@ -6990,6 +8509,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "token",
         base: "CompartmentDefinition",
         declared_bases: B_0031,
+        description: Some(D_0498),
         expression: Some(X_0317),
         components: &[],
         targets: &[],
@@ -7006,6 +8526,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "token",
         base: "CompartmentDefinition",
         declared_bases: B_0031,
+        description: Some(D_0449),
         expression: Some(X_0318),
         components: &[],
         targets: &[],
@@ -7022,6 +8543,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "reference",
         base: "Composition",
         declared_bases: B_0032,
+        description: Some(D_1130),
         expression: Some(X_0319),
         components: &[],
         targets: G_0102,
@@ -7038,6 +8560,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "reference",
         base: "Composition",
         declared_bases: B_0032,
+        description: Some(D_1126),
         expression: Some(X_0320),
         components: &[],
         targets: G_0100,
@@ -7054,6 +8577,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "token",
         base: "Composition",
         declared_bases: B_0032,
+        description: Some(D_0173),
         expression: Some(X_0321),
         components: &[],
         targets: &[],
@@ -7070,6 +8594,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "token",
         base: "Composition",
         declared_bases: B_0032,
+        description: Some(D_0159),
         expression: Some(X_0322),
         components: &[],
         targets: &[],
@@ -7086,6 +8611,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "token",
         base: "Composition",
         declared_bases: B_0032,
+        description: Some(D_0194),
         expression: Some(X_0324),
         components: &[],
         targets: &[],
@@ -7102,6 +8628,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "reference",
         base: "Composition",
         declared_bases: B_0032,
+        description: Some(D_0047),
         expression: Some(X_0327),
         components: &[],
         targets: G_0001,
@@ -7118,6 +8645,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "date",
         base: "Composition",
         declared_bases: B_0032,
+        description: Some(D_0871),
         expression: Some(X_0325),
         components: &[],
         targets: &[],
@@ -7134,6 +8662,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "token",
         base: "Composition",
         declared_bases: B_0032,
+        description: Some(D_0641),
         expression: Some(X_0007),
         components: &[],
         targets: &[],
@@ -7150,6 +8679,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "reference",
         base: "Composition",
         declared_bases: B_0032,
+        description: Some(D_0641),
         expression: Some(X_0008),
         components: &[],
         targets: G_0016,
@@ -7166,6 +8696,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "token",
         base: "Composition",
         declared_bases: B_0032,
+        description: Some(D_0178),
         expression: Some(X_0326),
         components: &[],
         targets: &[],
@@ -7182,6 +8713,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "token",
         base: "Composition",
         declared_bases: B_0032,
+        description: Some(D_1199),
         expression: Some(X_0328),
         components: &[],
         targets: &[],
@@ -7198,6 +8730,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "reference",
         base: "Composition",
         declared_bases: B_0032,
+        description: Some(D_1129),
         expression: Some(X_0329),
         components: &[],
         targets: G_0001,
@@ -7214,6 +8747,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "string",
         base: "Composition",
         declared_bases: B_0032,
+        description: Some(D_0310),
         expression: Some(X_0330),
         components: &[],
         targets: &[],
@@ -7230,6 +8764,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "uri",
         base: "ConceptMap",
         declared_bases: B_0034,
+        description: Some(D_0533),
         expression: Some(X_0333),
         components: &[],
         targets: &[],
@@ -7246,6 +8781,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "reference",
         base: "ConceptMap",
         declared_bases: B_0034,
+        description: Some(D_1172),
         expression: Some(X_0337),
         components: &[],
         targets: G_0017,
@@ -7262,6 +8798,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "uri",
         base: "ConceptMap",
         declared_bases: B_0034,
+        description: Some(D_0533),
         expression: Some(X_0334),
         components: &[],
         targets: &[],
@@ -7278,6 +8815,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "reference",
         base: "ConceptMap",
         declared_bases: B_0034,
+        description: Some(D_0919),
         expression: Some(X_0009),
         components: &[],
         targets: G_0126,
@@ -7294,6 +8832,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "token",
         base: "ConceptMap",
         declared_bases: B_0034,
+        description: Some(D_0323),
         expression: Some(X_0331),
         components: &[],
         targets: &[],
@@ -7310,6 +8849,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "uri",
         base: "ConceptMap",
         declared_bases: B_0034,
+        description: Some(D_0623),
         expression: Some(X_0335),
         components: &[],
         targets: &[],
@@ -7326,6 +8866,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "reference",
         base: "ConceptMap",
         declared_bases: B_0034,
+        description: Some(D_0919),
         expression: Some(X_0010),
         components: &[],
         targets: G_0126,
@@ -7342,6 +8883,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "reference",
         base: "ConceptMap",
         declared_bases: B_0034,
+        description: Some(D_0958),
         expression: Some(X_0011),
         components: &[],
         targets: G_0126,
@@ -7358,6 +8900,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "token",
         base: "ConceptMap",
         declared_bases: B_0034,
+        description: Some(D_0191),
         expression: Some(X_0332),
         components: &[],
         targets: &[],
@@ -7374,6 +8917,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "uri",
         base: "ConceptMap",
         declared_bases: B_0034,
+        description: Some(D_0642),
         expression: Some(X_0336),
         components: &[],
         targets: &[],
@@ -7390,6 +8934,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "reference",
         base: "ConceptMap",
         declared_bases: B_0034,
+        description: Some(D_0958),
         expression: Some(X_0012),
         components: &[],
         targets: G_0126,
@@ -7406,6 +8951,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "quantity",
         base: "Condition",
         declared_bases: B_0035,
+        description: Some(D_0125),
         expression: Some(X_0338),
         components: &[],
         targets: &[],
@@ -7422,6 +8968,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "date",
         base: "Condition",
         declared_bases: B_0035,
+        description: Some(D_0240),
         expression: Some(X_0339),
         components: &[],
         targets: &[],
@@ -7438,6 +8985,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "string",
         base: "Condition",
         declared_bases: B_0035,
+        description: Some(D_0124),
         expression: Some(X_0340),
         components: &[],
         targets: &[],
@@ -7454,6 +9002,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "reference",
         base: "Condition",
         declared_bases: B_0035,
+        description: Some(D_0502),
         expression: Some(X_0341),
         components: &[],
         targets: G_0108,
@@ -7470,6 +9019,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "token",
         base: "Condition",
         declared_bases: B_0035,
+        description: Some(D_0153),
         expression: Some(X_0342),
         components: &[],
         targets: &[],
@@ -7486,6 +9036,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "token",
         base: "Condition",
         declared_bases: B_0035,
+        description: Some(D_0702),
         expression: Some(X_0343),
         components: &[],
         targets: &[],
@@ -7502,6 +9053,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "token",
         base: "Condition",
         declared_bases: B_0035,
+        description: Some(D_0708),
         expression: Some(X_0344),
         components: &[],
         targets: &[],
@@ -7518,6 +9070,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "reference",
         base: "Condition",
         declared_bases: B_0035,
+        description: Some(D_0262),
         expression: Some(X_0345),
         components: &[],
         targets: G_0032,
@@ -7534,6 +9087,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "token",
         base: "Condition",
         declared_bases: B_0035,
+        description: Some(D_0391),
         expression: Some(X_0346),
         components: &[],
         targets: &[],
@@ -7550,6 +9104,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "reference",
         base: "Condition",
         declared_bases: B_0035,
+        description: Some(D_0638),
         expression: Some(X_0347),
         components: &[],
         targets: G_0001,
@@ -7566,6 +9121,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "quantity",
         base: "Condition",
         declared_bases: B_0035,
+        description: Some(D_0480),
         expression: Some(X_0348),
         components: &[],
         targets: &[],
@@ -7582,6 +9138,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "date",
         base: "Condition",
         declared_bases: B_0035,
+        description: Some(D_0233),
         expression: Some(X_0349),
         components: &[],
         targets: &[],
@@ -7598,6 +9155,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "string",
         base: "Condition",
         declared_bases: B_0035,
+        description: Some(D_0479),
         expression: Some(X_0350),
         components: &[],
         targets: &[],
@@ -7614,6 +9172,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "date",
         base: "Condition",
         declared_bases: B_0035,
+        description: Some(D_0232),
         expression: Some(X_0351),
         components: &[],
         targets: &[],
@@ -7630,6 +9189,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "token",
         base: "Condition",
         declared_bases: B_0035,
+        description: Some(D_0913),
         expression: Some(X_0352),
         components: &[],
         targets: &[],
@@ -7646,6 +9206,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "token",
         base: "Condition",
         declared_bases: B_0035,
+        description: Some(D_0621),
         expression: Some(X_0353),
         components: &[],
         targets: &[],
@@ -7662,6 +9223,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "reference",
         base: "Condition",
         declared_bases: B_0035,
+        description: Some(D_1137),
         expression: Some(X_0354),
         components: &[],
         targets: G_0043,
@@ -7678,6 +9240,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "token",
         base: "Condition",
         declared_bases: B_0035,
+        description: Some(D_1212),
         expression: Some(X_0355),
         components: &[],
         targets: &[],
@@ -7694,6 +9257,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "token",
         base: "Consent",
         declared_bases: B_0036,
+        description: Some(D_0129),
         expression: Some(X_0359),
         components: &[],
         targets: &[],
@@ -7710,6 +9274,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "reference",
         base: "Consent",
         declared_bases: B_0036,
+        description: Some(D_0550),
         expression: Some(X_0360),
         components: &[],
         targets: G_0089,
@@ -7726,6 +9291,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "token",
         base: "Consent",
         declared_bases: B_0036,
+        description: Some(D_0180),
         expression: Some(X_0356),
         components: &[],
         targets: &[],
@@ -7742,6 +9308,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "reference",
         base: "Consent",
         declared_bases: B_0036,
+        description: Some(D_1139),
         expression: Some(X_0358),
         components: &[],
         targets: G_0102,
@@ -7758,6 +9325,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "reference",
         base: "Consent",
         declared_bases: B_0036,
+        description: Some(D_0669),
         expression: Some(X_0361),
         components: &[],
         targets: G_0001,
@@ -7774,6 +9342,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "reference",
         base: "Consent",
         declared_bases: B_0036,
+        description: Some(D_0228),
         expression: Some(X_0357),
         components: &[],
         targets: G_0071,
@@ -7790,6 +9359,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "date",
         base: "Consent",
         declared_bases: B_0036,
+        description: Some(D_1035),
         expression: Some(X_0362),
         components: &[],
         targets: &[],
@@ -7806,6 +9376,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "token",
         base: "Consent",
         declared_bases: B_0036,
+        description: Some(D_0223),
         expression: Some(X_0363),
         components: &[],
         targets: &[],
@@ -7822,6 +9393,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "token",
         base: "Consent",
         declared_bases: B_0036,
+        description: Some(D_1123),
         expression: Some(X_0365),
         components: &[],
         targets: &[],
@@ -7838,6 +9410,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "token",
         base: "Consent",
         declared_bases: B_0036,
+        description: Some(D_0618),
         expression: Some(X_0364),
         components: &[],
         targets: &[],
@@ -7854,6 +9427,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "reference",
         base: "Consent",
         declared_bases: B_0036,
+        description: Some(D_0594),
         expression: Some(X_0366),
         components: &[],
         targets: G_0025,
@@ -7870,6 +9444,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "token",
         base: "Consent",
         declared_bases: B_0036,
+        description: Some(D_1180),
         expression: Some(X_0367),
         components: &[],
         targets: &[],
@@ -7886,6 +9461,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "reference",
         base: "Contract",
         declared_bases: B_0037,
+        description: Some(D_0675),
         expression: Some(X_0368),
         components: &[],
         targets: G_0071,
@@ -7902,6 +9478,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "reference",
         base: "Contract",
         declared_bases: B_0037,
+        description: Some(D_0763),
         expression: Some(X_0369),
         components: &[],
         targets: G_0052,
@@ -7918,6 +9495,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "token",
         base: "Contract",
         declared_bases: B_0037,
+        description: Some(D_0811),
         expression: Some(X_0370),
         components: &[],
         targets: &[],
@@ -7934,6 +9512,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "uri",
         base: "Contract",
         declared_bases: B_0037,
+        description: Some(D_0058),
         expression: Some(X_0371),
         components: &[],
         targets: &[],
@@ -7950,6 +9529,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "date",
         base: "Contract",
         declared_bases: B_0037,
+        description: Some(D_0744),
         expression: Some(X_0372),
         components: &[],
         targets: &[],
@@ -7966,6 +9546,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "reference",
         base: "Contract",
         declared_bases: B_0037,
+        description: Some(D_0818),
         expression: Some(X_0376),
         components: &[],
         targets: G_0075,
@@ -7982,6 +9563,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "reference",
         base: "Contract",
         declared_bases: B_0037,
+        description: Some(D_0224),
         expression: Some(X_0373),
         components: &[],
         targets: G_0102,
@@ -7998,6 +9580,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "token",
         base: "Contract",
         declared_bases: B_0037,
+        description: Some(D_0930),
         expression: Some(X_0374),
         components: &[],
         targets: &[],
@@ -8014,6 +9597,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "reference",
         base: "Contract",
         declared_bases: B_0037,
+        description: Some(D_0817),
         expression: Some(X_0375),
         components: &[],
         targets: G_0001,
@@ -8030,6 +9614,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "uri",
         base: "Contract",
         declared_bases: B_0037,
+        description: Some(D_0676),
         expression: Some(X_0377),
         components: &[],
         targets: &[],
@@ -8046,6 +9631,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "reference",
         base: "Coverage",
         declared_bases: B_0038,
+        description: Some(D_0226),
         expression: Some(X_0378),
         components: &[],
         targets: G_0075,
@@ -8062,6 +9648,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "token",
         base: "Coverage",
         declared_bases: B_0038,
+        description: Some(D_0225),
         expression: Some(X_0379),
         components: &[],
         targets: &[],
@@ -8078,6 +9665,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "string",
         base: "Coverage",
         declared_bases: B_0038,
+        description: Some(D_1080),
         expression: Some(X_0380),
         components: &[],
         targets: &[],
@@ -8094,6 +9682,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "string",
         base: "Coverage",
         declared_bases: B_0038,
+        description: Some(D_0244),
         expression: Some(X_0381),
         components: &[],
         targets: &[],
@@ -8110,6 +9699,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "token",
         base: "Coverage",
         declared_bases: B_0038,
+        description: Some(D_0883),
         expression: Some(X_0382),
         components: &[],
         targets: &[],
@@ -8126,6 +9716,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "reference",
         base: "Coverage",
         declared_bases: B_0038,
+        description: Some(D_0552),
         expression: Some(X_0378),
         components: &[],
         targets: G_0075,
@@ -8142,6 +9733,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "reference",
         base: "Coverage",
         declared_bases: B_0038,
+        description: Some(D_0814),
         expression: Some(X_0383),
         components: &[],
         targets: G_0074,
@@ -8158,6 +9750,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "reference",
         base: "Coverage",
         declared_bases: B_0038,
+        description: Some(D_0536),
         expression: Some(X_0384),
         components: &[],
         targets: G_0074,
@@ -8174,6 +9767,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "token",
         base: "Coverage",
         declared_bases: B_0038,
+        description: Some(D_0928),
         expression: Some(X_0385),
         components: &[],
         targets: &[],
@@ -8190,6 +9784,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "reference",
         base: "Coverage",
         declared_bases: B_0038,
+        description: Some(D_0538),
         expression: Some(X_0386),
         components: &[],
         targets: G_0077,
@@ -8206,6 +9801,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "token",
         base: "Coverage",
         declared_bases: B_0038,
+        description: Some(D_0823),
         expression: Some(X_0387),
         components: &[],
         targets: &[],
@@ -8222,6 +9818,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "date",
         base: "CoverageEligibilityRequest",
         declared_bases: B_0039,
+        description: Some(D_0721),
         expression: Some(X_0388),
         components: &[],
         targets: &[],
@@ -8238,6 +9835,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "reference",
         base: "CoverageEligibilityRequest",
         declared_bases: B_0039,
+        description: Some(D_0865),
         expression: Some(X_0389),
         components: &[],
         targets: G_0109,
@@ -8254,6 +9852,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "reference",
         base: "CoverageEligibilityRequest",
         declared_bases: B_0039,
+        description: Some(D_0289),
         expression: Some(X_0390),
         components: &[],
         targets: G_0052,
@@ -8270,6 +9869,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "token",
         base: "CoverageEligibilityRequest",
         declared_bases: B_0039,
+        description: Some(D_0680),
         expression: Some(X_0391),
         components: &[],
         targets: &[],
@@ -8286,6 +9886,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "reference",
         base: "CoverageEligibilityRequest",
         declared_bases: B_0039,
+        description: Some(D_0896),
         expression: Some(X_0392),
         components: &[],
         targets: G_0075,
@@ -8302,6 +9903,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "reference",
         base: "CoverageEligibilityRequest",
         declared_bases: B_0039,
+        description: Some(D_0898),
         expression: Some(X_0393),
         components: &[],
         targets: G_0103,
@@ -8318,6 +9920,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "token",
         base: "CoverageEligibilityRequest",
         declared_bases: B_0039,
+        description: Some(D_0929),
         expression: Some(X_0394),
         components: &[],
         targets: &[],
@@ -8334,6 +9937,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "date",
         base: "CoverageEligibilityResponse",
         declared_bases: B_0040,
+        description: Some(D_0719),
         expression: Some(X_0395),
         components: &[],
         targets: &[],
@@ -8350,6 +9954,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "string",
         base: "CoverageEligibilityResponse",
         declared_bases: B_0040,
+        description: Some(D_0716),
         expression: Some(X_0396),
         components: &[],
         targets: &[],
@@ -8366,6 +9971,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "token",
         base: "CoverageEligibilityResponse",
         declared_bases: B_0040,
+        description: Some(D_0679),
         expression: Some(X_0397),
         components: &[],
         targets: &[],
@@ -8382,6 +9988,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "reference",
         base: "CoverageEligibilityResponse",
         declared_bases: B_0040,
+        description: Some(D_0855),
         expression: Some(X_0398),
         components: &[],
         targets: G_0071,
@@ -8398,6 +10005,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "token",
         base: "CoverageEligibilityResponse",
         declared_bases: B_0040,
+        description: Some(D_0885),
         expression: Some(X_0399),
         components: &[],
         targets: &[],
@@ -8414,6 +10022,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "reference",
         base: "CoverageEligibilityResponse",
         declared_bases: B_0040,
+        description: Some(D_0896),
         expression: Some(X_0400),
         components: &[],
         targets: G_0075,
@@ -8430,6 +10039,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "reference",
         base: "CoverageEligibilityResponse",
         declared_bases: B_0040,
+        description: Some(D_0654),
         expression: Some(X_0401),
         components: &[],
         targets: G_0027,
@@ -8446,6 +10056,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "reference",
         base: "CoverageEligibilityResponse",
         declared_bases: B_0040,
+        description: Some(D_0653),
         expression: Some(X_0402),
         components: &[],
         targets: G_0103,
@@ -8462,6 +10073,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "token",
         base: "CoverageEligibilityResponse",
         declared_bases: B_0040,
+        description: Some(D_0655),
         expression: Some(X_0403),
         components: &[],
         targets: &[],
@@ -8478,6 +10090,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "reference",
         base: "DetectedIssue",
         declared_bases: B_0041,
+        description: Some(D_0887),
         expression: Some(X_0404),
         components: &[],
         targets: G_0084,
@@ -8494,6 +10107,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "token",
         base: "DetectedIssue",
         declared_bases: B_0041,
+        description: Some(D_0371),
         expression: Some(X_0405),
         components: &[],
         targets: &[],
@@ -8510,6 +10124,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "date",
         base: "DetectedIssue",
         declared_bases: B_0041,
+        description: Some(D_1092),
         expression: Some(X_0406),
         components: &[],
         targets: &[],
@@ -8526,6 +10141,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "reference",
         base: "DetectedIssue",
         declared_bases: B_0041,
+        description: Some(D_0509),
         expression: Some(X_0407),
         components: &[],
         targets: G_0001,
@@ -8542,6 +10158,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "string",
         base: "Device",
         declared_bases: B_0042,
+        description: Some(D_0055),
         expression: Some(X_0408),
         components: &[],
         targets: &[],
@@ -8558,6 +10175,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "token",
         base: "Device",
         declared_bases: B_0042,
+        description: Some(D_0345),
         expression: Some(X_0409),
         components: &[],
         targets: &[],
@@ -8574,6 +10192,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "reference",
         base: "Device",
         declared_bases: B_0042,
+        description: Some(D_0020),
         expression: Some(X_0410),
         components: &[],
         targets: G_0052,
@@ -8590,6 +10209,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "string",
         base: "Device",
         declared_bases: B_0042,
+        description: Some(D_0832),
         expression: Some(X_0411),
         components: &[],
         targets: &[],
@@ -8606,6 +10226,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "string",
         base: "Device",
         declared_bases: B_0042,
+        description: Some(D_0843),
         expression: Some(X_0412),
         components: &[],
         targets: &[],
@@ -8622,6 +10243,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "reference",
         base: "Device",
         declared_bases: B_0042,
+        description: Some(D_0848),
         expression: Some(X_0413),
         components: &[],
         targets: G_0071,
@@ -8638,6 +10260,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "reference",
         base: "Device",
         declared_bases: B_0042,
+        description: Some(D_0494),
         expression: Some(X_0414),
         components: &[],
         targets: G_0075,
@@ -8654,6 +10277,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "token",
         base: "Device",
         declared_bases: B_0042,
+        description: Some(D_1167),
         expression: Some(X_0415),
         components: &[],
         targets: &[],
@@ -8670,6 +10294,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "token",
         base: "Device",
         declared_bases: B_0042,
+        description: Some(D_0989),
         expression: Some(X_0416),
         components: &[],
         targets: &[],
@@ -8686,6 +10311,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "string",
         base: "Device",
         declared_bases: B_0042,
+        description: Some(D_1060),
         expression: Some(X_0417),
         components: &[],
         targets: &[],
@@ -8702,6 +10328,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "string",
         base: "Device",
         declared_bases: B_0042,
+        description: Some(D_0992),
         expression: Some(X_0418),
         components: &[],
         targets: &[],
@@ -8718,6 +10345,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "uri",
         base: "Device",
         declared_bases: B_0042,
+        description: Some(D_0469),
         expression: Some(X_0419),
         components: &[],
         targets: &[],
@@ -8734,6 +10362,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "token",
         base: "DeviceDefinition",
         declared_bases: B_0043,
+        description: Some(D_0795),
         expression: Some(X_0420),
         components: &[],
         targets: &[],
@@ -8750,6 +10379,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "reference",
         base: "DeviceDefinition",
         declared_bases: B_0043,
+        description: Some(D_0857),
         expression: Some(X_0421),
         components: &[],
         targets: G_0030,
@@ -8766,6 +10396,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "token",
         base: "DeviceDefinition",
         declared_bases: B_0043,
+        description: Some(D_0760),
         expression: Some(X_0422),
         components: &[],
         targets: &[],
@@ -8782,6 +10413,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "token",
         base: "DeviceMetric",
         declared_bases: B_0044,
+        description: Some(D_0703),
         expression: Some(X_0423),
         components: &[],
         targets: &[],
@@ -8798,6 +10430,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "token",
         base: "DeviceMetric",
         declared_bases: B_0044,
+        description: Some(D_0797),
         expression: Some(X_0424),
         components: &[],
         targets: &[],
@@ -8814,6 +10447,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "reference",
         base: "DeviceMetric",
         declared_bases: B_0044,
+        description: Some(D_0858),
         expression: Some(X_0425),
         components: &[],
         targets: G_0028,
@@ -8830,6 +10464,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "reference",
         base: "DeviceMetric",
         declared_bases: B_0044,
+        description: Some(D_0761),
         expression: Some(X_0426),
         components: &[],
         targets: G_0028,
@@ -8846,6 +10481,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "token",
         base: "DeviceMetric",
         declared_bases: B_0044,
+        description: Some(D_0715),
         expression: Some(X_0427),
         components: &[],
         targets: &[],
@@ -8862,6 +10498,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "date",
         base: "DeviceRequest",
         declared_bases: B_0045,
+        description: Some(D_1107),
         expression: Some(X_0428),
         components: &[],
         targets: &[],
@@ -8878,6 +10515,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "reference",
         base: "DeviceRequest",
         declared_bases: B_0045,
+        description: Some(D_0505),
         expression: Some(X_0429),
         components: &[],
         targets: G_0001,
@@ -8894,6 +10532,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "reference",
         base: "DeviceRequest",
         declared_bases: B_0045,
+        description: Some(D_0534),
         expression: Some(X_0013),
         components: &[],
         targets: G_0028,
@@ -8910,6 +10549,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "date",
         base: "DeviceRequest",
         declared_bases: B_0045,
+        description: Some(D_1099),
         expression: Some(X_0014),
         components: &[],
         targets: &[],
@@ -8926,6 +10566,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "token",
         base: "DeviceRequest",
         declared_bases: B_0045,
+        description: Some(D_0204),
         expression: Some(X_0430),
         components: &[],
         targets: &[],
@@ -8942,6 +10583,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "reference",
         base: "DeviceRequest",
         declared_bases: B_0045,
+        description: Some(D_0346),
         expression: Some(X_0431),
         components: &[],
         targets: G_0079,
@@ -8958,6 +10600,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "uri",
         base: "DeviceRequest",
         declared_bases: B_0045,
+        description: Some(D_0347),
         expression: Some(X_0432),
         components: &[],
         targets: &[],
@@ -8974,6 +10617,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "reference",
         base: "DeviceRequest",
         declared_bases: B_0045,
+        description: Some(D_0161),
         expression: Some(X_0433),
         components: &[],
         targets: G_0012,
@@ -8990,6 +10634,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "token",
         base: "DeviceRequest",
         declared_bases: B_0045,
+        description: Some(D_1205),
         expression: Some(X_0434),
         components: &[],
         targets: &[],
@@ -9006,6 +10651,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "reference",
         base: "DeviceRequest",
         declared_bases: B_0045,
+        description: Some(D_0249),
         expression: Some(X_0435),
         components: &[],
         targets: G_0093,
@@ -9022,6 +10668,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "reference",
         base: "DeviceRequest",
         declared_bases: B_0045,
+        description: Some(D_0546),
         expression: Some(X_0436),
         components: &[],
         targets: G_0001,
@@ -9038,6 +10685,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "reference",
         base: "DeviceRequest",
         declared_bases: B_0045,
+        description: Some(D_1160),
         expression: Some(X_0437),
         components: &[],
         targets: G_0101,
@@ -9054,6 +10702,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "token",
         base: "DeviceRequest",
         declared_bases: B_0045,
+        description: Some(D_1182),
         expression: Some(X_0438),
         components: &[],
         targets: &[],
@@ -9070,6 +10719,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "reference",
         base: "DeviceRequest",
         declared_bases: B_0045,
+        description: Some(D_0340),
         expression: Some(X_0439),
         components: &[],
         targets: G_0040,
@@ -9086,6 +10736,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "reference",
         base: "DeviceUseStatement",
         declared_bases: B_0046,
+        description: Some(D_0586),
         expression: Some(X_0440),
         components: &[],
         targets: G_0028,
@@ -9102,6 +10753,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "token",
         base: "DeviceUseStatement",
         declared_bases: B_0046,
+        description: Some(D_0589),
         expression: Some(X_0441),
         components: &[],
         targets: &[],
@@ -9118,6 +10770,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "reference",
         base: "DeviceUseStatement",
         declared_bases: B_0046,
+        description: Some(D_0596),
         expression: Some(X_0442),
         components: &[],
         targets: G_0043,
@@ -9134,6 +10787,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "reference",
         base: "DiagnosticReport",
         declared_bases: B_0047,
+        description: Some(D_0537),
         expression: Some(X_0443),
         components: &[],
         targets: G_0007,
@@ -9150,6 +10804,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "token",
         base: "DiagnosticReport",
         declared_bases: B_0047,
+        description: Some(D_1122),
         expression: Some(X_0444),
         components: &[],
         targets: &[],
@@ -9166,6 +10821,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "token",
         base: "DiagnosticReport",
         declared_bases: B_0047,
+        description: Some(D_0013),
         expression: Some(X_0445),
         components: &[],
         targets: &[],
@@ -9182,6 +10838,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "date",
         base: "DiagnosticReport",
         declared_bases: B_0047,
+        description: Some(D_1106),
         expression: Some(X_0446),
         components: &[],
         targets: &[],
@@ -9198,6 +10855,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "reference",
         base: "DiagnosticReport",
         declared_bases: B_0047,
+        description: Some(D_0048),
         expression: Some(X_0447),
         components: &[],
         targets: G_0054,
@@ -9214,6 +10872,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "reference",
         base: "DiagnosticReport",
         declared_bases: B_0047,
+        description: Some(D_1143),
         expression: Some(X_0448),
         components: &[],
         targets: G_0096,
@@ -9230,6 +10889,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "reference",
         base: "DiagnosticReport",
         declared_bases: B_0047,
+        description: Some(D_0383),
         expression: Some(X_0449),
         components: &[],
         targets: G_0066,
@@ -9246,6 +10906,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "reference",
         base: "DiagnosticReport",
         declared_bases: B_0047,
+        description: Some(D_1155),
         expression: Some(X_0450),
         components: &[],
         targets: G_0096,
@@ -9262,6 +10923,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "reference",
         base: "DiagnosticReport",
         declared_bases: B_0047,
+        description: Some(D_0924),
         expression: Some(X_0451),
         components: &[],
         targets: G_0121,
@@ -9278,6 +10940,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "token",
         base: "DiagnosticReport",
         declared_bases: B_0047,
+        description: Some(D_0940),
         expression: Some(X_0452),
         components: &[],
         targets: &[],
@@ -9294,6 +10957,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "reference",
         base: "DiagnosticReport",
         declared_bases: B_0047,
+        description: Some(D_0948),
         expression: Some(X_0453),
         components: &[],
         targets: G_0040,
@@ -9310,6 +10974,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "reference",
         base: "DocumentManifest",
         declared_bases: B_0048,
+        description: Some(D_1125),
         expression: Some(X_0454),
         components: &[],
         targets: G_0100,
@@ -9326,6 +10991,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "date",
         base: "DocumentManifest",
         declared_bases: B_0048,
+        description: Some(D_1111),
         expression: Some(X_0456),
         components: &[],
         targets: &[],
@@ -9342,6 +11008,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "string",
         base: "DocumentManifest",
         declared_bases: B_0048,
+        description: Some(D_0314),
         expression: Some(X_0457),
         components: &[],
         targets: &[],
@@ -9358,6 +11025,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "reference",
         base: "DocumentManifest",
         declared_bases: B_0048,
+        description: Some(D_0373),
         expression: Some(X_0455),
         components: &[],
         targets: G_0001,
@@ -9374,6 +11042,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "reference",
         base: "DocumentManifest",
         declared_bases: B_0048,
+        description: Some(D_0364),
         expression: Some(X_0458),
         components: &[],
         targets: G_0102,
@@ -9390,6 +11059,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "token",
         base: "DocumentManifest",
         declared_bases: B_0048,
+        description: Some(D_0322),
         expression: Some(X_0459),
         components: &[],
         targets: &[],
@@ -9406,6 +11076,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "reference",
         base: "DocumentManifest",
         declared_bases: B_0048,
+        description: Some(D_0540),
         expression: Some(X_0460),
         components: &[],
         targets: G_0001,
@@ -9422,6 +11093,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "uri",
         base: "DocumentManifest",
         declared_bases: B_0048,
+        description: Some(D_0918),
         expression: Some(X_0461),
         components: &[],
         targets: &[],
@@ -9438,6 +11110,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "token",
         base: "DocumentManifest",
         declared_bases: B_0048,
+        description: Some(D_1175),
         expression: Some(X_0462),
         components: &[],
         targets: &[],
@@ -9454,6 +11127,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "reference",
         base: "DocumentManifest",
         declared_bases: B_0048,
+        description: Some(D_0949),
         expression: Some(X_0463),
         components: &[],
         targets: G_0086,
@@ -9470,6 +11144,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "reference",
         base: "DocumentReference",
         declared_bases: B_0049,
+        description: Some(D_1158),
         expression: Some(X_0464),
         components: &[],
         targets: G_0103,
@@ -9486,6 +11161,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "reference",
         base: "DocumentReference",
         declared_bases: B_0049,
+        description: Some(D_1127),
         expression: Some(X_0465),
         components: &[],
         targets: G_0100,
@@ -9502,6 +11178,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "token",
         base: "DocumentReference",
         declared_bases: B_0049,
+        description: Some(D_0174),
         expression: Some(X_0466),
         components: &[],
         targets: &[],
@@ -9518,6 +11195,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "token",
         base: "DocumentReference",
         declared_bases: B_0049,
+        description: Some(D_0403),
         expression: Some(X_0467),
         components: &[],
         targets: &[],
@@ -9534,6 +11212,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "reference",
         base: "DocumentReference",
         declared_bases: B_0049,
+        description: Some(D_0484),
         expression: Some(X_0476),
         components: &[],
         targets: G_0071,
@@ -9550,6 +11229,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "date",
         base: "DocumentReference",
         declared_bases: B_0049,
+        description: Some(D_1112),
         expression: Some(X_0477),
         components: &[],
         targets: &[],
@@ -9566,6 +11246,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "string",
         base: "DocumentReference",
         declared_bases: B_0049,
+        description: Some(D_0313),
         expression: Some(X_0478),
         components: &[],
         targets: &[],
@@ -9582,6 +11263,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "token",
         base: "DocumentReference",
         declared_bases: B_0049,
+        description: Some(D_0390),
         expression: Some(X_0471),
         components: &[],
         targets: &[],
@@ -9598,6 +11280,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "token",
         base: "DocumentReference",
         declared_bases: B_0049,
+        description: Some(D_0377),
         expression: Some(X_0472),
         components: &[],
         targets: &[],
@@ -9614,6 +11297,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "token",
         base: "DocumentReference",
         declared_bases: B_0049,
+        description: Some(D_0298),
         expression: Some(X_0470),
         components: &[],
         targets: &[],
@@ -9630,6 +11314,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "token",
         base: "DocumentReference",
         declared_bases: B_0049,
+        description: Some(D_0312),
         expression: Some(X_0468),
         components: &[],
         targets: &[],
@@ -9646,6 +11331,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "uri",
         base: "DocumentReference",
         declared_bases: B_0049,
+        description: Some(D_1070),
         expression: Some(X_0469),
         components: &[],
         targets: &[],
@@ -9662,6 +11348,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "date",
         base: "DocumentReference",
         declared_bases: B_0049,
+        description: Some(D_1032),
         expression: Some(X_0473),
         components: &[],
         targets: &[],
@@ -9678,6 +11365,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "reference",
         base: "DocumentReference",
         declared_bases: B_0049,
+        description: Some(D_0541),
         expression: Some(X_0475),
         components: &[],
         targets: G_0001,
@@ -9694,6 +11382,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "reference",
         base: "DocumentReference",
         declared_bases: B_0049,
+        description: Some(D_0641),
         expression: Some(X_0481),
         components: &[],
         targets: G_0031,
@@ -9710,6 +11399,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "token",
         base: "DocumentReference",
         declared_bases: B_0049,
+        description: Some(D_1208),
         expression: Some(X_0480),
         components: &[],
         targets: &[],
@@ -9726,6 +11416,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "composite",
         base: "DocumentReference",
         declared_bases: B_0049,
+        description: Some(D_0200),
         expression: Some(X_0479),
         components: K_0004,
         targets: &[],
@@ -9742,6 +11433,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "token",
         base: "DocumentReference",
         declared_bases: B_0049,
+        description: Some(D_0253),
         expression: Some(X_0482),
         components: &[],
         targets: &[],
@@ -9758,6 +11450,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "token",
         base: "DocumentReference",
         declared_bases: B_0049,
+        description: Some(D_0135),
         expression: Some(X_0474),
         components: &[],
         targets: &[],
@@ -9774,6 +11467,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "token",
         base: "DocumentReference",
         declared_bases: B_0049,
+        description: Some(D_1175),
         expression: Some(X_0483),
         components: &[],
         targets: &[],
@@ -9790,6 +11484,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "reference",
         base: "DocumentReference",
         declared_bases: B_0049,
+        description: Some(D_1161),
         expression: Some(X_0484),
         components: &[],
         targets: G_0086,
@@ -9806,6 +11501,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "string",
         base: "DomainResource",
         declared_bases: B_0050,
+        description: Some(D_0609),
         expression: None,
         components: &[],
         targets: &[],
@@ -9822,6 +11518,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "token",
         base: "EffectEvidenceSynthesis",
         declared_bases: B_0051,
+        description: Some(D_0078),
         expression: Some(X_0015),
         components: &[],
         targets: &[],
@@ -9838,6 +11535,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "quantity",
         base: "EffectEvidenceSynthesis",
         declared_bases: B_0051,
+        description: Some(D_0034),
         expression: Some(X_0016),
         components: &[],
         targets: &[],
@@ -9854,6 +11552,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "token",
         base: "EffectEvidenceSynthesis",
         declared_bases: B_0051,
+        description: Some(D_0062),
         expression: Some(X_0496),
         components: &[],
         targets: &[],
@@ -9870,6 +11569,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "composite",
         base: "EffectEvidenceSynthesis",
         declared_bases: B_0051,
+        description: Some(D_0093),
         expression: Some(X_0495),
         components: K_0005,
         targets: &[],
@@ -9886,6 +11586,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "composite",
         base: "EffectEvidenceSynthesis",
         declared_bases: B_0051,
+        description: Some(D_0108),
         expression: Some(X_0495),
         components: K_0006,
         targets: &[],
@@ -9902,6 +11603,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "date",
         base: "EffectEvidenceSynthesis",
         declared_bases: B_0051,
+        description: Some(D_0764),
         expression: Some(X_0485),
         components: &[],
         targets: &[],
@@ -9918,6 +11620,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "string",
         base: "EffectEvidenceSynthesis",
         declared_bases: B_0051,
+        description: Some(D_0747),
         expression: Some(X_0486),
         components: &[],
         targets: &[],
@@ -9934,6 +11637,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "date",
         base: "EffectEvidenceSynthesis",
         declared_bases: B_0051,
+        description: Some(D_0964),
         expression: Some(X_0487),
         components: &[],
         targets: &[],
@@ -9950,6 +11654,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "token",
         base: "EffectEvidenceSynthesis",
         declared_bases: B_0051,
+        description: Some(D_0273),
         expression: Some(X_0488),
         components: &[],
         targets: &[],
@@ -9966,6 +11671,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "token",
         base: "EffectEvidenceSynthesis",
         declared_bases: B_0051,
+        description: Some(D_0351),
         expression: Some(X_0489),
         components: &[],
         targets: &[],
@@ -9982,6 +11688,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "string",
         base: "EffectEvidenceSynthesis",
         declared_bases: B_0051,
+        description: Some(D_0206),
         expression: Some(X_0490),
         components: &[],
         targets: &[],
@@ -9998,6 +11705,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "string",
         base: "EffectEvidenceSynthesis",
         declared_bases: B_0051,
+        description: Some(D_0453),
         expression: Some(X_0491),
         components: &[],
         targets: &[],
@@ -10014,6 +11722,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "token",
         base: "EffectEvidenceSynthesis",
         declared_bases: B_0051,
+        description: Some(D_0727),
         expression: Some(X_0492),
         components: &[],
         targets: &[],
@@ -10030,6 +11739,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "string",
         base: "EffectEvidenceSynthesis",
         declared_bases: B_0051,
+        description: Some(D_0783),
         expression: Some(X_0493),
         components: &[],
         targets: &[],
@@ -10046,6 +11756,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "uri",
         base: "EffectEvidenceSynthesis",
         declared_bases: B_0051,
+        description: Some(D_1000),
         expression: Some(X_0494),
         components: &[],
         targets: &[],
@@ -10062,6 +11773,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "token",
         base: "EffectEvidenceSynthesis",
         declared_bases: B_0051,
+        description: Some(D_0688),
         expression: Some(X_0497),
         components: &[],
         targets: &[],
@@ -10078,6 +11790,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "reference",
         base: "Encounter",
         declared_bases: B_0052,
+        description: Some(D_0912),
         expression: Some(X_0498),
         components: &[],
         targets: G_0000,
@@ -10094,6 +11807,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "reference",
         base: "Encounter",
         declared_bases: B_0052,
+        description: Some(D_0671),
         expression: Some(X_0499),
         components: &[],
         targets: G_0002,
@@ -10110,6 +11824,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "reference",
         base: "Encounter",
         declared_bases: B_0052,
+        description: Some(D_0665),
         expression: Some(X_0500),
         components: &[],
         targets: G_0119,
@@ -10126,6 +11841,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "token",
         base: "Encounter",
         declared_bases: B_0052,
+        description: Some(D_0177),
         expression: Some(X_0501),
         components: &[],
         targets: &[],
@@ -10142,6 +11858,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "reference",
         base: "Encounter",
         declared_bases: B_0052,
+        description: Some(D_0762),
         expression: Some(X_0502),
         components: &[],
         targets: G_0024,
@@ -10158,6 +11875,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "reference",
         base: "Encounter",
         declared_bases: B_0052,
+        description: Some(D_0268),
         expression: Some(X_0503),
         components: &[],
         targets: G_0036,
@@ -10174,6 +11892,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "quantity",
         base: "Encounter",
         declared_bases: B_0052,
+        description: Some(D_0380),
         expression: Some(X_0505),
         components: &[],
         targets: &[],
@@ -10190,6 +11909,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "reference",
         base: "Encounter",
         declared_bases: B_0052,
+        description: Some(D_0385),
         expression: Some(X_0506),
         components: &[],
         targets: G_0052,
@@ -10206,6 +11926,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "date",
         base: "Encounter",
         declared_bases: B_0052,
+        description: Some(D_1033),
         expression: Some(X_0507),
         components: &[],
         targets: &[],
@@ -10222,6 +11943,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "reference",
         base: "Encounter",
         declared_bases: B_0052,
+        description: Some(D_0154),
         expression: Some(X_0508),
         components: &[],
         targets: G_0032,
@@ -10238,6 +11960,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "reference",
         base: "Encounter",
         declared_bases: B_0052,
+        description: Some(D_0503),
         expression: Some(X_0509),
         components: &[],
         targets: G_0110,
@@ -10254,6 +11977,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "token",
         base: "Encounter",
         declared_bases: B_0052,
+        description: Some(D_0582),
         expression: Some(X_0511),
         components: &[],
         targets: &[],
@@ -10270,6 +11994,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "reference",
         base: "Encounter",
         declared_bases: B_0052,
+        description: Some(D_0503),
         expression: Some(X_0510),
         components: &[],
         targets: G_0080,
@@ -10286,6 +12011,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "token",
         base: "Encounter",
         declared_bases: B_0052,
+        description: Some(D_0198),
         expression: Some(X_0512),
         components: &[],
         targets: &[],
@@ -10302,6 +12028,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "reference",
         base: "Encounter",
         declared_bases: B_0052,
+        description: Some(D_0523),
         expression: Some(X_0513),
         components: &[],
         targets: G_0023,
@@ -10318,6 +12045,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "reference",
         base: "Encounter",
         declared_bases: B_0052,
+        description: Some(D_0846),
         expression: Some(X_0514),
         components: &[],
         targets: G_0071,
@@ -10334,6 +12062,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "token",
         base: "Encounter",
         declared_bases: B_0052,
+        description: Some(D_1088),
         expression: Some(X_0504),
         components: &[],
         targets: &[],
@@ -10350,6 +12079,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "token",
         base: "Encounter",
         declared_bases: B_0052,
+        description: Some(D_1197),
         expression: Some(X_0515),
         components: &[],
         targets: &[],
@@ -10366,6 +12096,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "reference",
         base: "Encounter",
         declared_bases: B_0052,
+        description: Some(D_0867),
         expression: Some(X_0516),
         components: &[],
         targets: G_0043,
@@ -10382,6 +12113,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "token",
         base: "Endpoint",
         declared_bases: B_0053,
+        description: Some(D_0517),
         expression: Some(X_0517),
         components: &[],
         targets: &[],
@@ -10398,6 +12130,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "token",
         base: "Endpoint",
         declared_bases: B_0053,
+        description: Some(D_0326),
         expression: Some(X_0518),
         components: &[],
         targets: &[],
@@ -10414,6 +12147,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "string",
         base: "Endpoint",
         declared_bases: B_0053,
+        description: Some(D_0021),
         expression: Some(X_0520),
         components: &[],
         targets: &[],
@@ -10430,6 +12164,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "reference",
         base: "Endpoint",
         declared_bases: B_0053,
+        description: Some(D_0850),
         expression: Some(X_0519),
         components: &[],
         targets: G_0071,
@@ -10446,6 +12181,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "token",
         base: "Endpoint",
         declared_bases: B_0053,
+        description: Some(D_0984),
         expression: Some(X_0521),
         components: &[],
         targets: &[],
@@ -10462,6 +12198,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "token",
         base: "Endpoint",
         declared_bases: B_0053,
+        description: Some(D_0723),
         expression: Some(X_0522),
         components: &[],
         targets: &[],
@@ -10478,6 +12215,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "token",
         base: "EnrollmentRequest",
         declared_bases: B_0054,
+        description: Some(D_0681),
         expression: Some(X_0524),
         components: &[],
         targets: &[],
@@ -10494,6 +12232,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "reference",
         base: "EnrollmentRequest",
         declared_bases: B_0054,
+        description: Some(D_0864),
         expression: Some(X_0523),
         components: &[],
         targets: G_0075,
@@ -10510,6 +12249,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "token",
         base: "EnrollmentRequest",
         declared_bases: B_0054,
+        description: Some(D_0932),
         expression: Some(X_0525),
         components: &[],
         targets: &[],
@@ -10526,6 +12266,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "reference",
         base: "EnrollmentRequest",
         declared_bases: B_0054,
+        description: Some(D_0864),
         expression: Some(X_0523),
         components: &[],
         targets: G_0075,
@@ -10542,6 +12283,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "token",
         base: "EnrollmentResponse",
         declared_bases: B_0055,
+        description: Some(D_0682),
         expression: Some(X_0526),
         components: &[],
         targets: &[],
@@ -10558,6 +12300,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "reference",
         base: "EnrollmentResponse",
         declared_bases: B_0055,
+        description: Some(D_0895),
         expression: Some(X_0527),
         components: &[],
         targets: G_0035,
@@ -10574,6 +12317,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "token",
         base: "EnrollmentResponse",
         declared_bases: B_0055,
+        description: Some(D_0933),
         expression: Some(X_0528),
         components: &[],
         targets: &[],
@@ -10590,6 +12334,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "reference",
         base: "EpisodeOfCare",
         declared_bases: B_0056,
+        description: Some(D_0171),
         expression: Some(X_0529),
         components: &[],
         targets: G_0080,
@@ -10606,6 +12351,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "reference",
         base: "EpisodeOfCare",
         declared_bases: B_0056,
+        description: Some(D_0220),
         expression: Some(X_0530),
         components: &[],
         targets: G_0018,
@@ -10622,6 +12368,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "reference",
         base: "EpisodeOfCare",
         declared_bases: B_0056,
+        description: Some(D_0335),
         expression: Some(X_0532),
         components: &[],
         targets: G_0119,
@@ -10638,6 +12385,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "reference",
         base: "EpisodeOfCare",
         declared_bases: B_0056,
+        description: Some(D_0849),
         expression: Some(X_0531),
         components: &[],
         targets: G_0071,
@@ -10654,6 +12402,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "token",
         base: "EpisodeOfCare",
         declared_bases: B_0056,
+        description: Some(D_0724),
         expression: Some(X_0533),
         components: &[],
         targets: &[],
@@ -10670,6 +12419,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "reference",
         base: "EventDefinition",
         declared_bases: B_0057,
+        description: Some(D_1083),
         expression: Some(X_0541),
         components: &[],
         targets: G_0001,
@@ -10686,6 +12436,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "token",
         base: "EventDefinition",
         declared_bases: B_0057,
+        description: Some(D_0079),
         expression: Some(X_0017),
         components: &[],
         targets: &[],
@@ -10702,6 +12453,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "quantity",
         base: "EventDefinition",
         declared_bases: B_0057,
+        description: Some(D_0035),
         expression: Some(X_0018),
         components: &[],
         targets: &[],
@@ -10718,6 +12470,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "token",
         base: "EventDefinition",
         declared_bases: B_0057,
+        description: Some(D_0063),
         expression: Some(X_0551),
         components: &[],
         targets: &[],
@@ -10734,6 +12487,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "composite",
         base: "EventDefinition",
         declared_bases: B_0057,
+        description: Some(D_0094),
         expression: Some(X_0550),
         components: K_0007,
         targets: &[],
@@ -10750,6 +12504,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "composite",
         base: "EventDefinition",
         declared_bases: B_0057,
+        description: Some(D_0109),
         expression: Some(X_0550),
         components: K_0008,
         targets: &[],
@@ -10766,6 +12521,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "date",
         base: "EventDefinition",
         declared_bases: B_0057,
+        description: Some(D_0768),
         expression: Some(X_0534),
         components: &[],
         targets: &[],
@@ -10782,6 +12538,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "reference",
         base: "EventDefinition",
         declared_bases: B_0057,
+        description: Some(D_1083),
         expression: Some(X_0542),
         components: &[],
         targets: G_0001,
@@ -10798,6 +12555,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "reference",
         base: "EventDefinition",
         declared_bases: B_0057,
+        description: Some(D_1083),
         expression: Some(X_0543),
         components: &[],
         targets: G_0001,
@@ -10814,6 +12572,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "string",
         base: "EventDefinition",
         declared_bases: B_0057,
+        description: Some(D_0748),
         expression: Some(X_0535),
         components: &[],
         targets: &[],
@@ -10830,6 +12589,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "date",
         base: "EventDefinition",
         declared_bases: B_0057,
+        description: Some(D_0965),
         expression: Some(X_0536),
         components: &[],
         targets: &[],
@@ -10846,6 +12606,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "token",
         base: "EventDefinition",
         declared_bases: B_0057,
+        description: Some(D_0274),
         expression: Some(X_0537),
         components: &[],
         targets: &[],
@@ -10862,6 +12623,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "token",
         base: "EventDefinition",
         declared_bases: B_0057,
+        description: Some(D_0352),
         expression: Some(X_0538),
         components: &[],
         targets: &[],
@@ -10878,6 +12640,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "string",
         base: "EventDefinition",
         declared_bases: B_0057,
+        description: Some(D_0207),
         expression: Some(X_0539),
         components: &[],
         targets: &[],
@@ -10894,6 +12657,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "reference",
         base: "EventDefinition",
         declared_bases: B_0057,
+        description: Some(D_1083),
         expression: Some(X_0544),
         components: &[],
         targets: G_0001,
@@ -10910,6 +12674,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "string",
         base: "EventDefinition",
         declared_bases: B_0057,
+        description: Some(D_0454),
         expression: Some(X_0540),
         components: &[],
         targets: &[],
@@ -10926,6 +12691,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "token",
         base: "EventDefinition",
         declared_bases: B_0057,
+        description: Some(D_0728),
         expression: Some(X_0546),
         components: &[],
         targets: &[],
@@ -10942,6 +12708,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "reference",
         base: "EventDefinition",
         declared_bases: B_0057,
+        description: Some(D_1083),
         expression: Some(X_0545),
         components: &[],
         targets: G_0001,
@@ -10958,6 +12725,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "string",
         base: "EventDefinition",
         declared_bases: B_0057,
+        description: Some(D_0784),
         expression: Some(X_0547),
         components: &[],
         targets: &[],
@@ -10974,6 +12742,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "token",
         base: "EventDefinition",
         declared_bases: B_0057,
+        description: Some(D_1041),
         expression: Some(X_0548),
         components: &[],
         targets: &[],
@@ -10990,6 +12759,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "uri",
         base: "EventDefinition",
         declared_bases: B_0057,
+        description: Some(D_1001),
         expression: Some(X_0549),
         components: &[],
         targets: &[],
@@ -11006,6 +12776,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "token",
         base: "EventDefinition",
         declared_bases: B_0057,
+        description: Some(D_0689),
         expression: Some(X_0552),
         components: &[],
         targets: &[],
@@ -11022,6 +12793,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "reference",
         base: "Evidence",
         declared_bases: B_0058,
+        description: Some(D_1083),
         expression: Some(X_0560),
         components: &[],
         targets: G_0001,
@@ -11038,6 +12810,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "token",
         base: "Evidence",
         declared_bases: B_0058,
+        description: Some(D_0080),
         expression: Some(X_0019),
         components: &[],
         targets: &[],
@@ -11054,6 +12827,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "quantity",
         base: "Evidence",
         declared_bases: B_0058,
+        description: Some(D_0036),
         expression: Some(X_0020),
         components: &[],
         targets: &[],
@@ -11070,6 +12844,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "token",
         base: "Evidence",
         declared_bases: B_0058,
+        description: Some(D_0064),
         expression: Some(X_0570),
         components: &[],
         targets: &[],
@@ -11086,6 +12861,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "composite",
         base: "Evidence",
         declared_bases: B_0058,
+        description: Some(D_0095),
         expression: Some(X_0569),
         components: K_0009,
         targets: &[],
@@ -11102,6 +12878,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "composite",
         base: "Evidence",
         declared_bases: B_0058,
+        description: Some(D_0110),
         expression: Some(X_0569),
         components: K_0010,
         targets: &[],
@@ -11118,6 +12895,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "date",
         base: "Evidence",
         declared_bases: B_0058,
+        description: Some(D_0770),
         expression: Some(X_0553),
         components: &[],
         targets: &[],
@@ -11134,6 +12912,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "reference",
         base: "Evidence",
         declared_bases: B_0058,
+        description: Some(D_1083),
         expression: Some(X_0561),
         components: &[],
         targets: G_0001,
@@ -11150,6 +12929,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "reference",
         base: "Evidence",
         declared_bases: B_0058,
+        description: Some(D_1083),
         expression: Some(X_0562),
         components: &[],
         targets: G_0001,
@@ -11166,6 +12946,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "string",
         base: "Evidence",
         declared_bases: B_0058,
+        description: Some(D_0749),
         expression: Some(X_0554),
         components: &[],
         targets: &[],
@@ -11182,6 +12963,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "date",
         base: "Evidence",
         declared_bases: B_0058,
+        description: Some(D_0966),
         expression: Some(X_0555),
         components: &[],
         targets: &[],
@@ -11198,6 +12980,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "token",
         base: "Evidence",
         declared_bases: B_0058,
+        description: Some(D_0275),
         expression: Some(X_0556),
         components: &[],
         targets: &[],
@@ -11214,6 +12997,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "token",
         base: "Evidence",
         declared_bases: B_0058,
+        description: Some(D_0353),
         expression: Some(X_0557),
         components: &[],
         targets: &[],
@@ -11230,6 +13014,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "string",
         base: "Evidence",
         declared_bases: B_0058,
+        description: Some(D_0208),
         expression: Some(X_0558),
         components: &[],
         targets: &[],
@@ -11246,6 +13031,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "reference",
         base: "Evidence",
         declared_bases: B_0058,
+        description: Some(D_1083),
         expression: Some(X_0563),
         components: &[],
         targets: G_0001,
@@ -11262,6 +13048,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "string",
         base: "Evidence",
         declared_bases: B_0058,
+        description: Some(D_0455),
         expression: Some(X_0559),
         components: &[],
         targets: &[],
@@ -11278,6 +13065,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "token",
         base: "Evidence",
         declared_bases: B_0058,
+        description: Some(D_0729),
         expression: Some(X_0565),
         components: &[],
         targets: &[],
@@ -11294,6 +13082,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "reference",
         base: "Evidence",
         declared_bases: B_0058,
+        description: Some(D_1083),
         expression: Some(X_0564),
         components: &[],
         targets: G_0001,
@@ -11310,6 +13099,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "string",
         base: "Evidence",
         declared_bases: B_0058,
+        description: Some(D_0785),
         expression: Some(X_0566),
         components: &[],
         targets: &[],
@@ -11326,6 +13116,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "token",
         base: "Evidence",
         declared_bases: B_0058,
+        description: Some(D_1036),
         expression: Some(X_0567),
         components: &[],
         targets: &[],
@@ -11342,6 +13133,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "uri",
         base: "Evidence",
         declared_bases: B_0058,
+        description: Some(D_1002),
         expression: Some(X_0568),
         components: &[],
         targets: &[],
@@ -11358,6 +13150,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "token",
         base: "Evidence",
         declared_bases: B_0058,
+        description: Some(D_0690),
         expression: Some(X_0571),
         components: &[],
         targets: &[],
@@ -11374,6 +13167,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "reference",
         base: "EvidenceVariable",
         declared_bases: B_0059,
+        description: Some(D_1083),
         expression: Some(X_0579),
         components: &[],
         targets: G_0001,
@@ -11390,6 +13184,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "token",
         base: "EvidenceVariable",
         declared_bases: B_0059,
+        description: Some(D_0081),
         expression: Some(X_0021),
         components: &[],
         targets: &[],
@@ -11406,6 +13201,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "quantity",
         base: "EvidenceVariable",
         declared_bases: B_0059,
+        description: Some(D_0037),
         expression: Some(X_0022),
         components: &[],
         targets: &[],
@@ -11422,6 +13218,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "token",
         base: "EvidenceVariable",
         declared_bases: B_0059,
+        description: Some(D_0065),
         expression: Some(X_0589),
         components: &[],
         targets: &[],
@@ -11438,6 +13235,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "composite",
         base: "EvidenceVariable",
         declared_bases: B_0059,
+        description: Some(D_0096),
         expression: Some(X_0588),
         components: K_0011,
         targets: &[],
@@ -11454,6 +13252,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "composite",
         base: "EvidenceVariable",
         declared_bases: B_0059,
+        description: Some(D_0111),
         expression: Some(X_0588),
         components: K_0012,
         targets: &[],
@@ -11470,6 +13269,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "date",
         base: "EvidenceVariable",
         declared_bases: B_0059,
+        description: Some(D_0771),
         expression: Some(X_0572),
         components: &[],
         targets: &[],
@@ -11486,6 +13286,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "reference",
         base: "EvidenceVariable",
         declared_bases: B_0059,
+        description: Some(D_1083),
         expression: Some(X_0580),
         components: &[],
         targets: G_0001,
@@ -11502,6 +13303,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "reference",
         base: "EvidenceVariable",
         declared_bases: B_0059,
+        description: Some(D_1083),
         expression: Some(X_0581),
         components: &[],
         targets: G_0001,
@@ -11518,6 +13320,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "string",
         base: "EvidenceVariable",
         declared_bases: B_0059,
+        description: Some(D_0750),
         expression: Some(X_0573),
         components: &[],
         targets: &[],
@@ -11534,6 +13337,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "date",
         base: "EvidenceVariable",
         declared_bases: B_0059,
+        description: Some(D_0967),
         expression: Some(X_0574),
         components: &[],
         targets: &[],
@@ -11550,6 +13354,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "token",
         base: "EvidenceVariable",
         declared_bases: B_0059,
+        description: Some(D_0276),
         expression: Some(X_0575),
         components: &[],
         targets: &[],
@@ -11566,6 +13371,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "token",
         base: "EvidenceVariable",
         declared_bases: B_0059,
+        description: Some(D_0354),
         expression: Some(X_0576),
         components: &[],
         targets: &[],
@@ -11582,6 +13388,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "string",
         base: "EvidenceVariable",
         declared_bases: B_0059,
+        description: Some(D_0209),
         expression: Some(X_0577),
         components: &[],
         targets: &[],
@@ -11598,6 +13405,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "reference",
         base: "EvidenceVariable",
         declared_bases: B_0059,
+        description: Some(D_1083),
         expression: Some(X_0582),
         components: &[],
         targets: G_0001,
@@ -11614,6 +13422,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "string",
         base: "EvidenceVariable",
         declared_bases: B_0059,
+        description: Some(D_0456),
         expression: Some(X_0578),
         components: &[],
         targets: &[],
@@ -11630,6 +13439,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "token",
         base: "EvidenceVariable",
         declared_bases: B_0059,
+        description: Some(D_0730),
         expression: Some(X_0584),
         components: &[],
         targets: &[],
@@ -11646,6 +13456,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "reference",
         base: "EvidenceVariable",
         declared_bases: B_0059,
+        description: Some(D_1083),
         expression: Some(X_0583),
         components: &[],
         targets: G_0001,
@@ -11662,6 +13473,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "string",
         base: "EvidenceVariable",
         declared_bases: B_0059,
+        description: Some(D_0786),
         expression: Some(X_0585),
         components: &[],
         targets: &[],
@@ -11678,6 +13490,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "token",
         base: "EvidenceVariable",
         declared_bases: B_0059,
+        description: Some(D_1037),
         expression: Some(X_0586),
         components: &[],
         targets: &[],
@@ -11694,6 +13507,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "uri",
         base: "EvidenceVariable",
         declared_bases: B_0059,
+        description: Some(D_1003),
         expression: Some(X_0587),
         components: &[],
         targets: &[],
@@ -11710,6 +13524,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "token",
         base: "EvidenceVariable",
         declared_bases: B_0059,
+        description: Some(D_0691),
         expression: Some(X_0590),
         components: &[],
         targets: &[],
@@ -11726,6 +13541,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "token",
         base: "ExampleScenario",
         declared_bases: B_0060,
+        description: Some(D_0082),
         expression: Some(X_0023),
         components: &[],
         targets: &[],
@@ -11742,6 +13558,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "quantity",
         base: "ExampleScenario",
         declared_bases: B_0060,
+        description: Some(D_0038),
         expression: Some(X_0024),
         components: &[],
         targets: &[],
@@ -11758,6 +13575,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "token",
         base: "ExampleScenario",
         declared_bases: B_0060,
+        description: Some(D_0066),
         expression: Some(X_0599),
         components: &[],
         targets: &[],
@@ -11774,6 +13592,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "composite",
         base: "ExampleScenario",
         declared_bases: B_0060,
+        description: Some(D_0097),
         expression: Some(X_0598),
         components: K_0013,
         targets: &[],
@@ -11790,6 +13609,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "composite",
         base: "ExampleScenario",
         declared_bases: B_0060,
+        description: Some(D_0112),
         expression: Some(X_0598),
         components: K_0014,
         targets: &[],
@@ -11806,6 +13626,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "date",
         base: "ExampleScenario",
         declared_bases: B_0060,
+        description: Some(D_0772),
         expression: Some(X_0591),
         components: &[],
         targets: &[],
@@ -11822,6 +13643,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "token",
         base: "ExampleScenario",
         declared_bases: B_0060,
+        description: Some(D_0277),
         expression: Some(X_0592),
         components: &[],
         targets: &[],
@@ -11838,6 +13660,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "token",
         base: "ExampleScenario",
         declared_bases: B_0060,
+        description: Some(D_0355),
         expression: Some(X_0593),
         components: &[],
         targets: &[],
@@ -11854,6 +13677,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "string",
         base: "ExampleScenario",
         declared_bases: B_0060,
+        description: Some(D_0210),
         expression: Some(X_0594),
         components: &[],
         targets: &[],
@@ -11870,6 +13694,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "string",
         base: "ExampleScenario",
         declared_bases: B_0060,
+        description: Some(D_0457),
         expression: Some(X_0595),
         components: &[],
         targets: &[],
@@ -11886,6 +13711,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "token",
         base: "ExampleScenario",
         declared_bases: B_0060,
+        description: Some(D_0731),
         expression: Some(X_0596),
         components: &[],
         targets: &[],
@@ -11902,6 +13728,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "uri",
         base: "ExampleScenario",
         declared_bases: B_0060,
+        description: Some(D_1004),
         expression: Some(X_0597),
         components: &[],
         targets: &[],
@@ -11918,6 +13745,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "token",
         base: "ExampleScenario",
         declared_bases: B_0060,
+        description: Some(D_0692),
         expression: Some(X_0600),
         components: &[],
         targets: &[],
@@ -11934,6 +13762,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "reference",
         base: "ExplanationOfBenefit",
         declared_bases: B_0061,
+        description: Some(D_0399),
         expression: Some(X_0601),
         components: &[],
         targets: G_0103,
@@ -11950,6 +13779,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "reference",
         base: "ExplanationOfBenefit",
         declared_bases: B_0061,
+        description: Some(D_0895),
         expression: Some(X_0602),
         components: &[],
         targets: G_0011,
@@ -11966,6 +13796,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "reference",
         base: "ExplanationOfBenefit",
         declared_bases: B_0061,
+        description: Some(D_0878),
         expression: Some(X_0608),
         components: &[],
         targets: G_0026,
@@ -11982,6 +13813,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "date",
         base: "ExplanationOfBenefit",
         declared_bases: B_0061,
+        description: Some(D_0721),
         expression: Some(X_0603),
         components: &[],
         targets: &[],
@@ -11998,6 +13830,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "reference",
         base: "ExplanationOfBenefit",
         declared_bases: B_0061,
+        description: Some(D_1061),
         expression: Some(X_0610),
         components: &[],
         targets: G_0028,
@@ -12014,6 +13847,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "string",
         base: "ExplanationOfBenefit",
         declared_bases: B_0061,
+        description: Some(D_0716),
         expression: Some(X_0604),
         components: &[],
         targets: &[],
@@ -12030,6 +13864,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "reference",
         base: "ExplanationOfBenefit",
         declared_bases: B_0061,
+        description: Some(D_0263),
         expression: Some(X_0611),
         components: &[],
         targets: G_0032,
@@ -12046,6 +13881,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "reference",
         base: "ExplanationOfBenefit",
         declared_bases: B_0061,
+        description: Some(D_0863),
         expression: Some(X_0605),
         components: &[],
         targets: G_0109,
@@ -12062,6 +13898,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "reference",
         base: "ExplanationOfBenefit",
         declared_bases: B_0061,
+        description: Some(D_0289),
         expression: Some(X_0606),
         components: &[],
         targets: G_0052,
@@ -12078,6 +13915,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "token",
         base: "ExplanationOfBenefit",
         declared_bases: B_0061,
+        description: Some(D_0683),
         expression: Some(X_0607),
         components: &[],
         targets: &[],
@@ -12094,6 +13932,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "reference",
         base: "ExplanationOfBenefit",
         declared_bases: B_0061,
+        description: Some(D_1063),
         expression: Some(X_0612),
         components: &[],
         targets: G_0028,
@@ -12110,6 +13949,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "reference",
         base: "ExplanationOfBenefit",
         declared_bases: B_0061,
+        description: Some(D_0896),
         expression: Some(X_0613),
         components: &[],
         targets: G_0075,
@@ -12126,6 +13966,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "reference",
         base: "ExplanationOfBenefit",
         declared_bases: B_0061,
+        description: Some(D_0862),
         expression: Some(X_0614),
         components: &[],
         targets: G_0102,
@@ -12142,6 +13983,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "reference",
         base: "ExplanationOfBenefit",
         declared_bases: B_0061,
+        description: Some(D_1066),
         expression: Some(X_0615),
         components: &[],
         targets: G_0028,
@@ -12158,6 +14000,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "reference",
         base: "ExplanationOfBenefit",
         declared_bases: B_0061,
+        description: Some(D_0898),
         expression: Some(X_0616),
         components: &[],
         targets: G_0103,
@@ -12174,6 +14017,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "token",
         base: "ExplanationOfBenefit",
         declared_bases: B_0061,
+        description: Some(D_0633),
         expression: Some(X_0617),
         components: &[],
         targets: &[],
@@ -12190,6 +14034,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "reference",
         base: "ExplanationOfBenefit",
         declared_bases: B_0061,
+        description: Some(D_1062),
         expression: Some(X_0609),
         components: &[],
         targets: G_0028,
@@ -12206,6 +14051,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "reference",
         base: "FamilyMemberHistory",
         declared_bases: B_0062,
+        description: Some(D_0346),
         expression: Some(X_0618),
         components: &[],
         targets: G_0112,
@@ -12222,6 +14068,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "uri",
         base: "FamilyMemberHistory",
         declared_bases: B_0062,
+        description: Some(D_0347),
         expression: Some(X_0619),
         components: &[],
         targets: &[],
@@ -12238,6 +14085,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "token",
         base: "FamilyMemberHistory",
         declared_bases: B_0062,
+        description: Some(D_0053),
         expression: Some(X_0620),
         components: &[],
         targets: &[],
@@ -12254,6 +14102,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "token",
         base: "FamilyMemberHistory",
         declared_bases: B_0062,
+        description: Some(D_0054),
         expression: Some(X_0621),
         components: &[],
         targets: &[],
@@ -12270,6 +14119,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "token",
         base: "FamilyMemberHistory",
         declared_bases: B_0062,
+        description: Some(D_1196),
         expression: Some(X_0622),
         components: &[],
         targets: &[],
@@ -12286,6 +14136,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "reference",
         base: "Flag",
         declared_bases: B_0063,
+        description: Some(D_0295),
         expression: Some(X_0623),
         components: &[],
         targets: G_0099,
@@ -12302,6 +14153,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "token",
         base: "Flag",
         declared_bases: B_0063,
+        description: Some(D_0168),
         expression: Some(X_0624),
         components: &[],
         targets: &[],
@@ -12318,6 +14170,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "reference",
         base: "Flag",
         declared_bases: B_0063,
+        description: Some(D_0807),
         expression: Some(X_0625),
         components: &[],
         targets: G_0090,
@@ -12334,6 +14187,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "token",
         base: "Goal",
         declared_bases: B_0064,
+        description: Some(D_1187),
         expression: Some(X_0626),
         components: &[],
         targets: &[],
@@ -12350,6 +14204,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "token",
         base: "Goal",
         declared_bases: B_0064,
+        description: Some(D_0255),
         expression: Some(X_0627),
         components: &[],
         targets: &[],
@@ -12366,6 +14221,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "token",
         base: "Goal",
         declared_bases: B_0064,
+        description: Some(D_1207),
         expression: Some(X_0628),
         components: &[],
         targets: &[],
@@ -12382,6 +14238,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "date",
         base: "Goal",
         declared_bases: B_0064,
+        description: Some(D_1091),
         expression: Some(X_0025),
         components: &[],
         targets: &[],
@@ -12398,6 +14255,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "reference",
         base: "Goal",
         declared_bases: B_0064,
+        description: Some(D_1152),
         expression: Some(X_0629),
         components: &[],
         targets: G_0042,
@@ -12414,6 +14272,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "date",
         base: "Goal",
         declared_bases: B_0064,
+        description: Some(D_0520),
         expression: Some(X_0026),
         components: &[],
         targets: &[],
@@ -12430,6 +14289,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "token",
         base: "GraphDefinition",
         declared_bases: B_0065,
+        description: Some(D_1053),
         expression: Some(X_0630),
         components: &[],
         targets: &[],
@@ -12446,6 +14306,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "token",
         base: "Group",
         declared_bases: B_0066,
+        description: Some(D_0246),
         expression: Some(X_0631),
         components: &[],
         targets: &[],
@@ -12462,6 +14323,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "token",
         base: "Group",
         declared_bases: B_0066,
+        description: Some(D_0376),
         expression: Some(X_0633),
         components: &[],
         targets: &[],
@@ -12478,6 +14340,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "composite",
         base: "Group",
         declared_bases: B_0066,
+        description: Some(D_0015),
         expression: Some(X_0632),
         components: K_0015,
         targets: &[],
@@ -12494,6 +14357,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "token",
         base: "Group",
         declared_bases: B_0066,
+        description: Some(D_0825),
         expression: Some(X_0635),
         components: &[],
         targets: &[],
@@ -12510,6 +14374,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "token",
         base: "Group",
         declared_bases: B_0066,
+        description: Some(D_0303),
         expression: Some(X_0634),
         components: &[],
         targets: &[],
@@ -12526,6 +14391,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "token",
         base: "Group",
         declared_bases: B_0066,
+        description: Some(D_1067),
         expression: Some(X_0636),
         components: &[],
         targets: &[],
@@ -12542,6 +14408,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "reference",
         base: "Group",
         declared_bases: B_0066,
+        description: Some(D_0267),
         expression: Some(X_0637),
         components: &[],
         targets: G_0105,
@@ -12558,6 +14425,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "reference",
         base: "Group",
         declared_bases: B_0066,
+        description: Some(D_0535),
         expression: Some(X_0638),
         components: &[],
         targets: G_0085,
@@ -12574,6 +14442,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "token",
         base: "Group",
         declared_bases: B_0066,
+        description: Some(D_0986),
         expression: Some(X_0639),
         components: &[],
         targets: &[],
@@ -12590,6 +14459,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "token",
         base: "Group",
         declared_bases: B_0066,
+        description: Some(D_1079),
         expression: Some(X_0027),
         components: &[],
         targets: &[],
@@ -12606,6 +14476,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "token",
         base: "GuidanceResponse",
         declared_bases: B_0067,
+        description: Some(D_0796),
         expression: Some(X_0640),
         components: &[],
         targets: &[],
@@ -12622,6 +14493,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "reference",
         base: "GuidanceResponse",
         declared_bases: B_0067,
+        description: Some(D_0801),
         expression: Some(X_0643),
         components: &[],
         targets: G_0075,
@@ -12638,6 +14510,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "token",
         base: "GuidanceResponse",
         declared_bases: B_0067,
+        description: Some(D_0798),
         expression: Some(X_0641),
         components: &[],
         targets: &[],
@@ -12654,6 +14527,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "reference",
         base: "GuidanceResponse",
         declared_bases: B_0067,
+        description: Some(D_0951),
         expression: Some(X_0642),
         components: &[],
         targets: G_0043,
@@ -12670,6 +14544,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "token",
         base: "HealthcareService",
         declared_bases: B_0068,
+        description: Some(D_0657),
         expression: Some(X_0644),
         components: &[],
         targets: &[],
@@ -12686,6 +14561,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "token",
         base: "HealthcareService",
         declared_bases: B_0068,
+        description: Some(D_0473),
         expression: Some(X_0646),
         components: &[],
         targets: &[],
@@ -12702,6 +14578,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "reference",
         base: "HealthcareService",
         declared_bases: B_0068,
+        description: Some(D_0387),
         expression: Some(X_0647),
         components: &[],
         targets: G_0052,
@@ -12718,6 +14595,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "reference",
         base: "HealthcareService",
         declared_bases: B_0068,
+        description: Some(D_0644),
         expression: Some(X_0648),
         components: &[],
         targets: G_0034,
@@ -12734,6 +14612,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "token",
         base: "HealthcareService",
         declared_bases: B_0068,
+        description: Some(D_0288),
         expression: Some(X_0649),
         components: &[],
         targets: &[],
@@ -12750,6 +14629,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "reference",
         base: "HealthcareService",
         declared_bases: B_0068,
+        description: Some(D_0830),
         expression: Some(X_0650),
         components: &[],
         targets: G_0052,
@@ -12766,6 +14646,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "string",
         base: "HealthcareService",
         declared_bases: B_0068,
+        description: Some(D_0025),
         expression: Some(X_0651),
         components: &[],
         targets: &[],
@@ -12782,6 +14663,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "reference",
         base: "HealthcareService",
         declared_bases: B_0068,
+        description: Some(D_0853),
         expression: Some(X_0653),
         components: &[],
         targets: G_0071,
@@ -12798,6 +14680,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "token",
         base: "HealthcareService",
         declared_bases: B_0068,
+        description: Some(D_0474),
         expression: Some(X_0652),
         components: &[],
         targets: &[],
@@ -12814,6 +14697,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "token",
         base: "HealthcareService",
         declared_bases: B_0068,
+        description: Some(D_0620),
         expression: Some(X_0645),
         components: &[],
         targets: &[],
@@ -12830,6 +14714,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "token",
         base: "HealthcareService",
         declared_bases: B_0068,
+        description: Some(D_0987),
         expression: Some(X_0655),
         components: &[],
         targets: &[],
@@ -12846,6 +14731,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "token",
         base: "HealthcareService",
         declared_bases: B_0068,
+        description: Some(D_0921),
         expression: Some(X_0654),
         components: &[],
         targets: &[],
@@ -12862,6 +14748,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "reference",
         base: "ImagingStudy",
         declared_bases: B_0069,
+        description: Some(D_0845),
         expression: Some(X_0656),
         components: &[],
         targets: G_0003,
@@ -12878,6 +14765,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "token",
         base: "ImagingStudy",
         declared_bases: B_0069,
+        description: Some(D_0678),
         expression: Some(X_0662),
         components: &[],
         targets: &[],
@@ -12894,6 +14782,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "token",
         base: "ImagingStudy",
         declared_bases: B_0069,
+        description: Some(D_0990),
         expression: Some(X_0663),
         components: &[],
         targets: &[],
@@ -12910,6 +14799,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "reference",
         base: "ImagingStudy",
         declared_bases: B_0069,
+        description: Some(D_0717),
         expression: Some(X_0657),
         components: &[],
         targets: G_0032,
@@ -12926,6 +14816,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "reference",
         base: "ImagingStudy",
         declared_bases: B_0069,
+        description: Some(D_0766),
         expression: Some(X_0658),
         components: &[],
         targets: G_0034,
@@ -12942,6 +14833,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "token",
         base: "ImagingStudy",
         declared_bases: B_0069,
+        description: Some(D_0583),
         expression: Some(X_0664),
         components: &[],
         targets: &[],
@@ -12958,6 +14850,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "reference",
         base: "ImagingStudy",
         declared_bases: B_0069,
+        description: Some(D_1138),
         expression: Some(X_0659),
         components: &[],
         targets: G_0109,
@@ -12974,6 +14867,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "token",
         base: "ImagingStudy",
         declared_bases: B_0069,
+        description: Some(D_0842),
         expression: Some(X_0665),
         components: &[],
         targets: &[],
@@ -12990,6 +14884,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "reference",
         base: "ImagingStudy",
         declared_bases: B_0069,
+        description: Some(D_0876),
         expression: Some(X_0666),
         components: &[],
         targets: G_0094,
@@ -13006,6 +14901,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "token",
         base: "ImagingStudy",
         declared_bases: B_0069,
+        description: Some(D_0890),
         expression: Some(X_0660),
         components: &[],
         targets: &[],
@@ -13022,6 +14918,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "reference",
         base: "ImagingStudy",
         declared_bases: B_0069,
+        description: Some(D_0900),
         expression: Some(X_0661),
         components: &[],
         targets: G_0109,
@@ -13038,6 +14935,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "token",
         base: "ImagingStudy",
         declared_bases: B_0069,
+        description: Some(D_0229),
         expression: Some(X_0667),
         components: &[],
         targets: &[],
@@ -13054,6 +14952,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "date",
         base: "ImagingStudy",
         declared_bases: B_0069,
+        description: Some(D_1110),
         expression: Some(X_0668),
         components: &[],
         targets: &[],
@@ -13070,6 +14969,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "token",
         base: "ImagingStudy",
         declared_bases: B_0069,
+        description: Some(D_0942),
         expression: Some(X_0669),
         components: &[],
         targets: &[],
@@ -13086,6 +14986,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "reference",
         base: "ImagingStudy",
         declared_bases: B_0069,
+        description: Some(D_1151),
         expression: Some(X_0670),
         components: &[],
         targets: G_0039,
@@ -13102,6 +15003,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "reference",
         base: "Immunization",
         declared_bases: B_0070,
+        description: Some(D_0910),
         expression: Some(X_0671),
         components: &[],
         targets: G_0052,
@@ -13118,6 +15020,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "string",
         base: "Immunization",
         declared_bases: B_0070,
+        description: Some(D_1073),
         expression: Some(X_0672),
         components: &[],
         targets: &[],
@@ -13134,6 +15037,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "reference",
         base: "Immunization",
         declared_bases: B_0070,
+        description: Some(D_1074),
         expression: Some(X_0673),
         components: &[],
         targets: G_0071,
@@ -13150,6 +15054,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "reference",
         base: "Immunization",
         declared_bases: B_0070,
+        description: Some(D_0881),
         expression: Some(X_0674),
         components: &[],
         targets: G_0103,
@@ -13166,6 +15071,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "reference",
         base: "Immunization",
         declared_bases: B_0070,
+        description: Some(D_0136),
         expression: Some(X_0678),
         components: &[],
         targets: G_0066,
@@ -13182,6 +15088,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "date",
         base: "Immunization",
         declared_bases: B_0070,
+        description: Some(D_1094),
         expression: Some(X_0677),
         components: &[],
         targets: &[],
@@ -13198,6 +15105,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "token",
         base: "Immunization",
         declared_bases: B_0070,
+        description: Some(D_0524),
         expression: Some(X_0679),
         components: &[],
         targets: &[],
@@ -13214,6 +15122,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "reference",
         base: "Immunization",
         declared_bases: B_0070,
+        description: Some(D_1162),
         expression: Some(X_0680),
         components: &[],
         targets: G_0020,
@@ -13230,6 +15139,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "string",
         base: "Immunization",
         declared_bases: B_0070,
+        description: Some(D_0909),
         expression: Some(X_0675),
         components: &[],
         targets: &[],
@@ -13246,6 +15156,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "token",
         base: "Immunization",
         declared_bases: B_0070,
+        description: Some(D_0333),
         expression: Some(X_0681),
         components: &[],
         targets: &[],
@@ -13262,6 +15173,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "token",
         base: "Immunization",
         declared_bases: B_0070,
+        description: Some(D_0525),
         expression: Some(X_0682),
         components: &[],
         targets: &[],
@@ -13278,6 +15190,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "token",
         base: "Immunization",
         declared_bases: B_0070,
+        description: Some(D_0956),
         expression: Some(X_0676),
         components: &[],
         targets: &[],
@@ -13294,6 +15207,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "token",
         base: "Immunization",
         declared_bases: B_0070,
+        description: Some(D_1075),
         expression: Some(X_0683),
         components: &[],
         targets: &[],
@@ -13310,6 +15224,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "date",
         base: "ImmunizationEvaluation",
         declared_bases: B_0071,
+        description: Some(D_0236),
         expression: Some(X_0684),
         components: &[],
         targets: &[],
@@ -13326,6 +15241,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "token",
         base: "ImmunizationEvaluation",
         declared_bases: B_0071,
+        description: Some(D_0931),
         expression: Some(X_0685),
         components: &[],
         targets: &[],
@@ -13342,6 +15258,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "token",
         base: "ImmunizationEvaluation",
         declared_bases: B_0071,
+        description: Some(D_0316),
         expression: Some(X_0686),
         components: &[],
         targets: &[],
@@ -13358,6 +15275,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "reference",
         base: "ImmunizationEvaluation",
         declared_bases: B_0071,
+        description: Some(D_1014),
         expression: Some(X_0687),
         components: &[],
         targets: G_0045,
@@ -13374,6 +15292,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "reference",
         base: "ImmunizationEvaluation",
         declared_bases: B_0071,
+        description: Some(D_0866),
         expression: Some(X_0688),
         components: &[],
         targets: G_0075,
@@ -13390,6 +15309,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "token",
         base: "ImmunizationEvaluation",
         declared_bases: B_0071,
+        description: Some(D_0332),
         expression: Some(X_0689),
         components: &[],
         targets: &[],
@@ -13406,6 +15326,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "token",
         base: "ImmunizationEvaluation",
         declared_bases: B_0071,
+        description: Some(D_1015),
         expression: Some(X_0690),
         components: &[],
         targets: &[],
@@ -13422,6 +15343,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "date",
         base: "ImmunizationRecommendation",
         declared_bases: B_0072,
+        description: Some(D_0231),
         expression: Some(X_0691),
         components: &[],
         targets: &[],
@@ -13438,6 +15360,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "token",
         base: "ImmunizationRecommendation",
         declared_bases: B_0072,
+        description: Some(D_0168),
         expression: Some(X_0692),
         components: &[],
         targets: &[],
@@ -13454,6 +15377,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "reference",
         base: "ImmunizationRecommendation",
         declared_bases: B_0072,
+        description: Some(D_0495),
         expression: Some(X_0696),
         components: &[],
         targets: G_0001,
@@ -13470,6 +15394,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "reference",
         base: "ImmunizationRecommendation",
         declared_bases: B_0072,
+        description: Some(D_1154),
         expression: Some(X_0693),
         components: &[],
         targets: G_0075,
@@ -13486,6 +15411,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "token",
         base: "ImmunizationRecommendation",
         declared_bases: B_0072,
+        description: Some(D_1076),
         expression: Some(X_0694),
         components: &[],
         targets: &[],
@@ -13502,6 +15428,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "reference",
         base: "ImmunizationRecommendation",
         declared_bases: B_0072,
+        description: Some(D_0492),
         expression: Some(X_0695),
         components: &[],
         targets: G_0047,
@@ -13518,6 +15445,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "token",
         base: "ImmunizationRecommendation",
         declared_bases: B_0072,
+        description: Some(D_0251),
         expression: Some(X_0697),
         components: &[],
         targets: &[],
@@ -13534,6 +15462,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "token",
         base: "ImmunizationRecommendation",
         declared_bases: B_0072,
+        description: Some(D_1072),
         expression: Some(X_0698),
         components: &[],
         targets: &[],
@@ -13550,6 +15479,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "reference",
         base: "ImplementationGuide",
         declared_bases: B_0073,
+        description: Some(D_0329),
         expression: Some(X_0700),
         components: &[],
         targets: G_0050,
@@ -13566,6 +15496,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "token",
         base: "ImplementationGuide",
         declared_bases: B_0073,
+        description: Some(D_0297),
         expression: Some(X_0701),
         components: &[],
         targets: &[],
@@ -13582,6 +15513,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "reference",
         base: "ImplementationGuide",
         declared_bases: B_0073,
+        description: Some(D_0514),
         expression: Some(X_0702),
         components: &[],
         targets: G_0122,
@@ -13598,6 +15530,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "reference",
         base: "ImplementationGuide",
         declared_bases: B_0073,
+        description: Some(D_0384),
         expression: Some(X_0699),
         components: &[],
         targets: G_0001,
@@ -13614,6 +15547,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "string",
         base: "InsurancePlan",
         declared_bases: B_0074,
+        description: Some(D_0056),
         expression: Some(X_0704),
         components: &[],
         targets: &[],
@@ -13630,6 +15564,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "string",
         base: "InsurancePlan",
         declared_bases: B_0074,
+        description: Some(D_0005),
         expression: Some(X_0705),
         components: &[],
         targets: &[],
@@ -13646,6 +15581,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "string",
         base: "InsurancePlan",
         declared_bases: B_0074,
+        description: Some(D_0016),
         expression: Some(X_0706),
         components: &[],
         targets: &[],
@@ -13662,6 +15598,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "string",
         base: "InsurancePlan",
         declared_bases: B_0074,
+        description: Some(D_0029),
         expression: Some(X_0707),
         components: &[],
         targets: &[],
@@ -13678,6 +15615,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "string",
         base: "InsurancePlan",
         declared_bases: B_0074,
+        description: Some(D_0059),
         expression: Some(X_0708),
         components: &[],
         targets: &[],
@@ -13694,6 +15632,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "token",
         base: "InsurancePlan",
         declared_bases: B_0074,
+        description: Some(D_0075),
         expression: Some(X_0709),
         components: &[],
         targets: &[],
@@ -13710,6 +15649,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "reference",
         base: "InsurancePlan",
         declared_bases: B_0074,
+        description: Some(D_0513),
         expression: Some(X_0703),
         components: &[],
         targets: G_0071,
@@ -13726,6 +15666,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "reference",
         base: "InsurancePlan",
         declared_bases: B_0074,
+        description: Some(D_0643),
         expression: Some(X_0710),
         components: &[],
         targets: G_0034,
@@ -13742,6 +15683,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "token",
         base: "InsurancePlan",
         declared_bases: B_0074,
+        description: Some(D_0155),
         expression: Some(X_0711),
         components: &[],
         targets: &[],
@@ -13758,6 +15700,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "string",
         base: "InsurancePlan",
         declared_bases: B_0074,
+        description: Some(D_0027),
         expression: Some(X_1343),
         components: &[],
         targets: &[],
@@ -13774,6 +15717,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "reference",
         base: "InsurancePlan",
         declared_bases: B_0074,
+        description: Some(D_0152),
         expression: Some(X_0713),
         components: &[],
         targets: G_0071,
@@ -13790,6 +15734,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "string",
         base: "InsurancePlan",
         declared_bases: B_0074,
+        description: Some(D_0028),
         expression: Some(X_0712),
         components: &[],
         targets: &[],
@@ -13806,6 +15751,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "token",
         base: "InsurancePlan",
         declared_bases: B_0074,
+        description: Some(D_0369),
         expression: Some(X_0714),
         components: &[],
         targets: &[],
@@ -13822,6 +15768,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "token",
         base: "InsurancePlan",
         declared_bases: B_0074,
+        description: Some(D_0009),
         expression: Some(X_0715),
         components: &[],
         targets: &[],
@@ -13838,6 +15785,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "reference",
         base: "Invoice",
         declared_bases: B_0075,
+        description: Some(D_0127),
         expression: Some(X_0716),
         components: &[],
         targets: G_0000,
@@ -13854,6 +15802,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "date",
         base: "Invoice",
         declared_bases: B_0075,
+        description: Some(D_0365),
         expression: Some(X_0717),
         components: &[],
         targets: &[],
@@ -13870,6 +15819,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "token",
         base: "Invoice",
         declared_bases: B_0075,
+        description: Some(D_0165),
         expression: Some(X_0718),
         components: &[],
         targets: &[],
@@ -13886,6 +15836,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "reference",
         base: "Invoice",
         declared_bases: B_0075,
+        description: Some(D_0372),
         expression: Some(X_0719),
         components: &[],
         targets: G_0071,
@@ -13902,6 +15853,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "reference",
         base: "Invoice",
         declared_bases: B_0075,
+        description: Some(D_0342),
         expression: Some(X_0720),
         components: &[],
         targets: G_0100,
@@ -13918,6 +15870,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "token",
         base: "Invoice",
         declared_bases: B_0075,
+        description: Some(D_1049),
         expression: Some(X_0721),
         components: &[],
         targets: &[],
@@ -13934,6 +15887,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "reference",
         base: "Invoice",
         declared_bases: B_0075,
+        description: Some(D_0529),
         expression: Some(X_0725),
         components: &[],
         targets: G_0075,
@@ -13950,6 +15904,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "reference",
         base: "Invoice",
         declared_bases: B_0075,
+        description: Some(D_0528),
         expression: Some(X_0722),
         components: &[],
         targets: G_0074,
@@ -13966,6 +15921,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "token",
         base: "Invoice",
         declared_bases: B_0075,
+        description: Some(D_1179),
         expression: Some(X_0723),
         components: &[],
         targets: &[],
@@ -13982,6 +15938,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "reference",
         base: "Invoice",
         declared_bases: B_0075,
+        description: Some(D_0529),
         expression: Some(X_0724),
         components: &[],
         targets: G_0043,
@@ -13998,6 +15955,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "quantity",
         base: "Invoice",
         declared_bases: B_0075,
+        description: Some(D_0302),
         expression: Some(X_0726),
         components: &[],
         targets: &[],
@@ -14014,6 +15972,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "quantity",
         base: "Invoice",
         declared_bases: B_0075,
+        description: Some(D_0468),
         expression: Some(X_0727),
         components: &[],
         targets: &[],
@@ -14030,6 +15989,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "token",
         base: "Invoice",
         declared_bases: B_0075,
+        description: Some(D_1044),
         expression: Some(X_0728),
         components: &[],
         targets: &[],
@@ -14046,6 +16006,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "reference",
         base: "Library",
         declared_bases: B_0076,
+        description: Some(D_1083),
         expression: Some(X_0737),
         components: &[],
         targets: G_0001,
@@ -14062,6 +16023,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "token",
         base: "Library",
         declared_bases: B_0076,
+        description: Some(D_0983),
         expression: Some(X_0729),
         components: &[],
         targets: &[],
@@ -14078,6 +16040,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "token",
         base: "Library",
         declared_bases: B_0076,
+        description: Some(D_0083),
         expression: Some(X_0028),
         components: &[],
         targets: &[],
@@ -14094,6 +16057,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "quantity",
         base: "Library",
         declared_bases: B_0076,
+        description: Some(D_0039),
         expression: Some(X_0029),
         components: &[],
         targets: &[],
@@ -14110,6 +16074,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "token",
         base: "Library",
         declared_bases: B_0076,
+        description: Some(D_0067),
         expression: Some(X_0748),
         components: &[],
         targets: &[],
@@ -14126,6 +16091,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "composite",
         base: "Library",
         declared_bases: B_0076,
+        description: Some(D_0098),
         expression: Some(X_0747),
         components: K_0016,
         targets: &[],
@@ -14142,6 +16108,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "composite",
         base: "Library",
         declared_bases: B_0076,
+        description: Some(D_0113),
         expression: Some(X_0747),
         components: K_0017,
         targets: &[],
@@ -14158,6 +16125,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "date",
         base: "Library",
         declared_bases: B_0076,
+        description: Some(D_0828),
         expression: Some(X_0730),
         components: &[],
         targets: &[],
@@ -14174,6 +16142,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "reference",
         base: "Library",
         declared_bases: B_0076,
+        description: Some(D_1083),
         expression: Some(X_0738),
         components: &[],
         targets: G_0001,
@@ -14190,6 +16159,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "reference",
         base: "Library",
         declared_bases: B_0076,
+        description: Some(D_1083),
         expression: Some(X_0739),
         components: &[],
         targets: G_0001,
@@ -14206,6 +16176,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "string",
         base: "Library",
         declared_bases: B_0076,
+        description: Some(D_0751),
         expression: Some(X_0731),
         components: &[],
         targets: &[],
@@ -14222,6 +16193,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "date",
         base: "Library",
         declared_bases: B_0076,
+        description: Some(D_0968),
         expression: Some(X_0732),
         components: &[],
         targets: &[],
@@ -14238,6 +16210,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "token",
         base: "Library",
         declared_bases: B_0076,
+        description: Some(D_0278),
         expression: Some(X_0733),
         components: &[],
         targets: &[],
@@ -14254,6 +16227,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "token",
         base: "Library",
         declared_bases: B_0076,
+        description: Some(D_0356),
         expression: Some(X_0734),
         components: &[],
         targets: &[],
@@ -14270,6 +16244,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "string",
         base: "Library",
         declared_bases: B_0076,
+        description: Some(D_0211),
         expression: Some(X_0735),
         components: &[],
         targets: &[],
@@ -14286,6 +16261,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "reference",
         base: "Library",
         declared_bases: B_0076,
+        description: Some(D_1083),
         expression: Some(X_0740),
         components: &[],
         targets: G_0001,
@@ -14302,6 +16278,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "string",
         base: "Library",
         declared_bases: B_0076,
+        description: Some(D_0458),
         expression: Some(X_0736),
         components: &[],
         targets: &[],
@@ -14318,6 +16295,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "token",
         base: "Library",
         declared_bases: B_0076,
+        description: Some(D_0732),
         expression: Some(X_0742),
         components: &[],
         targets: &[],
@@ -14334,6 +16312,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "reference",
         base: "Library",
         declared_bases: B_0076,
+        description: Some(D_1083),
         expression: Some(X_0741),
         components: &[],
         targets: G_0001,
@@ -14350,6 +16329,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "string",
         base: "Library",
         declared_bases: B_0076,
+        description: Some(D_0787),
         expression: Some(X_0743),
         components: &[],
         targets: &[],
@@ -14366,6 +16346,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "token",
         base: "Library",
         declared_bases: B_0076,
+        description: Some(D_1041),
         expression: Some(X_0744),
         components: &[],
         targets: &[],
@@ -14382,6 +16363,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "token",
         base: "Library",
         declared_bases: B_0076,
+        description: Some(D_0991),
         expression: Some(X_0745),
         components: &[],
         targets: &[],
@@ -14398,6 +16380,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "uri",
         base: "Library",
         declared_bases: B_0076,
+        description: Some(D_1005),
         expression: Some(X_0746),
         components: &[],
         targets: &[],
@@ -14414,6 +16397,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "token",
         base: "Library",
         declared_bases: B_0076,
+        description: Some(D_0693),
         expression: Some(X_0749),
         components: &[],
         targets: &[],
@@ -14430,6 +16414,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "reference",
         base: "Linkage",
         declared_bases: B_0077,
+        description: Some(D_0162),
         expression: Some(X_0750),
         components: &[],
         targets: G_0103,
@@ -14446,6 +16431,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "reference",
         base: "Linkage",
         declared_bases: B_0077,
+        description: Some(D_0396),
         expression: Some(X_0751),
         components: &[],
         targets: G_0001,
@@ -14462,6 +16448,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "reference",
         base: "Linkage",
         declared_bases: B_0077,
+        description: Some(D_0397),
         expression: Some(X_0751),
         components: &[],
         targets: G_0001,
@@ -14478,6 +16465,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "token",
         base: "List",
         declared_bases: B_0078,
+        description: Some(D_1163),
         expression: Some(X_0752),
         components: &[],
         targets: &[],
@@ -14494,6 +16482,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "reference",
         base: "List",
         declared_bases: B_0078,
+        description: Some(D_0133),
         expression: Some(X_0753),
         components: &[],
         targets: G_0001,
@@ -14510,6 +16499,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "string",
         base: "List",
         declared_bases: B_0078,
+        description: Some(D_0670),
         expression: Some(X_0754),
         components: &[],
         targets: &[],
@@ -14526,6 +16516,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "reference",
         base: "List",
         declared_bases: B_0078,
+        description: Some(D_1128),
         expression: Some(X_0755),
         components: &[],
         targets: G_0082,
@@ -14542,6 +16533,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "token",
         base: "List",
         declared_bases: B_0078,
+        description: Some(D_1174),
         expression: Some(X_0756),
         components: &[],
         targets: &[],
@@ -14558,6 +16550,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "reference",
         base: "List",
         declared_bases: B_0078,
+        description: Some(D_0330),
         expression: Some(X_0757),
         components: &[],
         targets: G_0040,
@@ -14574,6 +16567,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "string",
         base: "List",
         declared_bases: B_0078,
+        description: Some(D_0245),
         expression: Some(X_0758),
         components: &[],
         targets: &[],
@@ -14590,6 +16584,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "string",
         base: "Location",
         declared_bases: B_0079,
+        description: Some(D_0000),
         expression: Some(X_0759),
         components: &[],
         targets: &[],
@@ -14606,6 +16601,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "string",
         base: "Location",
         declared_bases: B_0079,
+        description: Some(D_0005),
         expression: Some(X_0760),
         components: &[],
         targets: &[],
@@ -14622,6 +16618,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "string",
         base: "Location",
         declared_bases: B_0079,
+        description: Some(D_0016),
         expression: Some(X_0761),
         components: &[],
         targets: &[],
@@ -14638,6 +16635,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "string",
         base: "Location",
         declared_bases: B_0079,
+        description: Some(D_0029),
         expression: Some(X_0762),
         components: &[],
         targets: &[],
@@ -14654,6 +16652,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "string",
         base: "Location",
         declared_bases: B_0079,
+        description: Some(D_0059),
         expression: Some(X_0763),
         components: &[],
         targets: &[],
@@ -14670,6 +16669,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "token",
         base: "Location",
         declared_bases: B_0079,
+        description: Some(D_0075),
         expression: Some(X_0764),
         components: &[],
         targets: &[],
@@ -14686,6 +16686,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "reference",
         base: "Location",
         declared_bases: B_0079,
+        description: Some(D_0645),
         expression: Some(X_0765),
         components: &[],
         targets: G_0034,
@@ -14702,6 +16703,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "token",
         base: "Location",
         declared_bases: B_0079,
+        description: Some(D_0149),
         expression: Some(X_0766),
         components: &[],
         targets: &[],
@@ -14718,6 +16720,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "string",
         base: "Location",
         declared_bases: B_0079,
+        description: Some(D_0026),
         expression: Some(X_0768),
         components: &[],
         targets: &[],
@@ -14734,6 +16737,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "special",
         base: "Location",
         declared_bases: B_0079,
+        description: Some(D_0607),
         expression: Some(X_0771),
         components: &[],
         targets: &[],
@@ -14750,6 +16754,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "token",
         base: "Location",
         declared_bases: B_0079,
+        description: Some(D_0614),
         expression: Some(X_0769),
         components: &[],
         targets: &[],
@@ -14766,6 +16771,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "reference",
         base: "Location",
         declared_bases: B_0079,
+        description: Some(D_0615),
         expression: Some(X_0767),
         components: &[],
         targets: G_0071,
@@ -14782,6 +16788,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "reference",
         base: "Location",
         declared_bases: B_0079,
+        description: Some(D_0019),
         expression: Some(X_0770),
         components: &[],
         targets: G_0052,
@@ -14798,6 +16805,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "token",
         base: "Location",
         declared_bases: B_0079,
+        description: Some(D_0616),
         expression: Some(X_0772),
         components: &[],
         targets: &[],
@@ -14814,6 +16822,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "token",
         base: "Location",
         declared_bases: B_0079,
+        description: Some(D_0008),
         expression: Some(X_0773),
         components: &[],
         targets: &[],
@@ -14830,6 +16839,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "reference",
         base: "Measure",
         declared_bases: B_0080,
+        description: Some(D_1083),
         expression: Some(X_0781),
         components: &[],
         targets: G_0001,
@@ -14846,6 +16856,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "token",
         base: "Measure",
         declared_bases: B_0080,
+        description: Some(D_0084),
         expression: Some(X_0030),
         components: &[],
         targets: &[],
@@ -14862,6 +16873,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "quantity",
         base: "Measure",
         declared_bases: B_0080,
+        description: Some(D_0040),
         expression: Some(X_0031),
         components: &[],
         targets: &[],
@@ -14878,6 +16890,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "token",
         base: "Measure",
         declared_bases: B_0080,
+        description: Some(D_0068),
         expression: Some(X_0791),
         components: &[],
         targets: &[],
@@ -14894,6 +16907,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "composite",
         base: "Measure",
         declared_bases: B_0080,
+        description: Some(D_0099),
         expression: Some(X_0790),
         components: K_0018,
         targets: &[],
@@ -14910,6 +16924,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "composite",
         base: "Measure",
         declared_bases: B_0080,
+        description: Some(D_0114),
         expression: Some(X_0790),
         components: K_0019,
         targets: &[],
@@ -14926,6 +16941,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "date",
         base: "Measure",
         declared_bases: B_0080,
+        description: Some(D_0833),
         expression: Some(X_0774),
         components: &[],
         targets: &[],
@@ -14942,6 +16958,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "reference",
         base: "Measure",
         declared_bases: B_0080,
+        description: Some(D_1083),
         expression: Some(X_0782),
         components: &[],
         targets: G_0051,
@@ -14958,6 +16975,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "reference",
         base: "Measure",
         declared_bases: B_0080,
+        description: Some(D_1083),
         expression: Some(X_0783),
         components: &[],
         targets: G_0001,
@@ -14974,6 +16992,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "string",
         base: "Measure",
         declared_bases: B_0080,
+        description: Some(D_0752),
         expression: Some(X_0775),
         components: &[],
         targets: &[],
@@ -14990,6 +17009,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "date",
         base: "Measure",
         declared_bases: B_0080,
+        description: Some(D_0969),
         expression: Some(X_0776),
         components: &[],
         targets: &[],
@@ -15006,6 +17026,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "token",
         base: "Measure",
         declared_bases: B_0080,
+        description: Some(D_0279),
         expression: Some(X_0777),
         components: &[],
         targets: &[],
@@ -15022,6 +17043,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "token",
         base: "Measure",
         declared_bases: B_0080,
+        description: Some(D_0357),
         expression: Some(X_0778),
         components: &[],
         targets: &[],
@@ -15038,6 +17060,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "string",
         base: "Measure",
         declared_bases: B_0080,
+        description: Some(D_0212),
         expression: Some(X_0779),
         components: &[],
         targets: &[],
@@ -15054,6 +17077,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "reference",
         base: "Measure",
         declared_bases: B_0080,
+        description: Some(D_1083),
         expression: Some(X_0784),
         components: &[],
         targets: G_0001,
@@ -15070,6 +17094,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "string",
         base: "Measure",
         declared_bases: B_0080,
+        description: Some(D_0459),
         expression: Some(X_0780),
         components: &[],
         targets: &[],
@@ -15086,6 +17111,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "token",
         base: "Measure",
         declared_bases: B_0080,
+        description: Some(D_0733),
         expression: Some(X_0786),
         components: &[],
         targets: &[],
@@ -15102,6 +17128,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "reference",
         base: "Measure",
         declared_bases: B_0080,
+        description: Some(D_1083),
         expression: Some(X_0785),
         components: &[],
         targets: G_0001,
@@ -15118,6 +17145,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "string",
         base: "Measure",
         declared_bases: B_0080,
+        description: Some(D_0788),
         expression: Some(X_0787),
         components: &[],
         targets: &[],
@@ -15134,6 +17162,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "token",
         base: "Measure",
         declared_bases: B_0080,
+        description: Some(D_1040),
         expression: Some(X_0788),
         components: &[],
         targets: &[],
@@ -15150,6 +17179,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "uri",
         base: "Measure",
         declared_bases: B_0080,
+        description: Some(D_1006),
         expression: Some(X_0789),
         components: &[],
         targets: &[],
@@ -15166,6 +17196,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "token",
         base: "Measure",
         declared_bases: B_0080,
+        description: Some(D_0694),
         expression: Some(X_0792),
         components: &[],
         targets: &[],
@@ -15182,6 +17213,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "date",
         base: "MeasureReport",
         declared_bases: B_0081,
+        description: Some(D_0741),
         expression: Some(X_0793),
         components: &[],
         targets: &[],
@@ -15198,6 +17230,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "reference",
         base: "MeasureReport",
         declared_bases: B_0081,
+        description: Some(D_0147),
         expression: Some(X_0794),
         components: &[],
         targets: G_0001,
@@ -15214,6 +17247,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "token",
         base: "MeasureReport",
         declared_bases: B_0081,
+        description: Some(D_0286),
         expression: Some(X_0795),
         components: &[],
         targets: &[],
@@ -15230,6 +17264,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "reference",
         base: "MeasureReport",
         declared_bases: B_0081,
+        description: Some(D_0834),
         expression: Some(X_0796),
         components: &[],
         targets: G_0053,
@@ -15246,6 +17281,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "reference",
         base: "MeasureReport",
         declared_bases: B_0081,
+        description: Some(D_0802),
         expression: Some(X_0801),
         components: &[],
         targets: G_0075,
@@ -15262,6 +17298,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "date",
         base: "MeasureReport",
         declared_bases: B_0081,
+        description: Some(D_0874),
         expression: Some(X_0797),
         components: &[],
         targets: &[],
@@ -15278,6 +17315,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "reference",
         base: "MeasureReport",
         declared_bases: B_0081,
+        description: Some(D_0902),
         expression: Some(X_0798),
         components: &[],
         targets: G_0104,
@@ -15294,6 +17332,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "token",
         base: "MeasureReport",
         declared_bases: B_0081,
+        description: Some(D_0935),
         expression: Some(X_0799),
         components: &[],
         targets: &[],
@@ -15310,6 +17349,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "reference",
         base: "MeasureReport",
         declared_bases: B_0081,
+        description: Some(D_0808),
         expression: Some(X_0800),
         components: &[],
         targets: G_0087,
@@ -15326,6 +17366,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "reference",
         base: "Media",
         declared_bases: B_0082,
+        description: Some(D_0511),
         expression: Some(X_0802),
         components: &[],
         targets: G_0009,
@@ -15342,6 +17383,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "date",
         base: "Media",
         declared_bases: B_0082,
+        description: Some(D_1089),
         expression: Some(X_0804),
         components: &[],
         targets: &[],
@@ -15358,6 +17400,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "reference",
         base: "Media",
         declared_bases: B_0082,
+        description: Some(D_0472),
         expression: Some(X_0805),
         components: &[],
         targets: G_0029,
@@ -15374,6 +17417,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "reference",
         base: "Media",
         declared_bases: B_0082,
+        description: Some(D_0260),
         expression: Some(X_0806),
         components: &[],
         targets: G_0032,
@@ -15390,6 +17434,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "token",
         base: "Media",
         declared_bases: B_0082,
+        description: Some(D_0321),
         expression: Some(X_0807),
         components: &[],
         targets: &[],
@@ -15406,6 +17451,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "token",
         base: "Media",
         declared_bases: B_0082,
+        description: Some(D_0975),
         expression: Some(X_0808),
         components: &[],
         targets: &[],
@@ -15422,6 +17468,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "reference",
         base: "Media",
         declared_bases: B_0082,
+        description: Some(D_0875),
         expression: Some(X_0809),
         components: &[],
         targets: G_0094,
@@ -15438,6 +17485,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "reference",
         base: "Media",
         declared_bases: B_0082,
+        description: Some(D_1157),
         expression: Some(X_0812),
         components: &[],
         targets: G_0075,
@@ -15454,6 +17502,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "token",
         base: "Media",
         declared_bases: B_0082,
+        description: Some(D_0471),
         expression: Some(X_0803),
         components: &[],
         targets: &[],
@@ -15470,6 +17519,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "token",
         base: "Media",
         declared_bases: B_0082,
+        description: Some(D_1200),
         expression: Some(X_0810),
         components: &[],
         targets: &[],
@@ -15486,6 +17536,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "reference",
         base: "Media",
         declared_bases: B_0082,
+        description: Some(D_1157),
         expression: Some(X_0811),
         components: &[],
         targets: G_0092,
@@ -15502,6 +17553,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "token",
         base: "Media",
         declared_bases: B_0082,
+        description: Some(D_0176),
         expression: Some(X_0813),
         components: &[],
         targets: &[],
@@ -15518,6 +17570,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "token",
         base: "Media",
         declared_bases: B_0082,
+        description: Some(D_0331),
         expression: Some(X_0814),
         components: &[],
         targets: &[],
@@ -15534,6 +17587,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "date",
         base: "Medication",
         declared_bases: B_0083,
+        description: Some(D_0568),
         expression: Some(X_0815),
         components: &[],
         targets: &[],
@@ -15550,6 +17604,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "token",
         base: "Medication",
         declared_bases: B_0083,
+        description: Some(D_0564),
         expression: Some(X_0817),
         components: &[],
         targets: &[],
@@ -15566,6 +17621,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "token",
         base: "Medication",
         declared_bases: B_0083,
+        description: Some(D_0571),
         expression: Some(X_0818),
         components: &[],
         targets: &[],
@@ -15582,6 +17638,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "reference",
         base: "Medication",
         declared_bases: B_0083,
+        description: Some(D_0566),
         expression: Some(X_0033),
         components: &[],
         targets: G_0059,
@@ -15598,6 +17655,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "token",
         base: "Medication",
         declared_bases: B_0083,
+        description: Some(D_0565),
         expression: Some(X_0032),
         components: &[],
         targets: &[],
@@ -15614,6 +17672,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "token",
         base: "Medication",
         declared_bases: B_0083,
+        description: Some(D_0569),
         expression: Some(X_0816),
         components: &[],
         targets: &[],
@@ -15630,6 +17689,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "reference",
         base: "Medication",
         declared_bases: B_0083,
+        description: Some(D_0570),
         expression: Some(X_0819),
         components: &[],
         targets: G_0071,
@@ -15646,6 +17706,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "token",
         base: "Medication",
         declared_bases: B_0083,
+        description: Some(D_0567),
         expression: Some(X_0820),
         components: &[],
         targets: &[],
@@ -15662,6 +17723,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "reference",
         base: "MedicationAdministration",
         declared_bases: B_0084,
+        description: Some(D_0553),
         expression: Some(X_0821),
         components: &[],
         targets: G_0037,
@@ -15678,6 +17740,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "reference",
         base: "MedicationAdministration",
         declared_bases: B_0084,
+        description: Some(D_0554),
         expression: Some(X_0822),
         components: &[],
         targets: G_0028,
@@ -15694,6 +17757,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "date",
         base: "MedicationAdministration",
         declared_bases: B_0084,
+        description: Some(D_0230),
         expression: Some(X_0823),
         components: &[],
         targets: &[],
@@ -15710,6 +17774,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "reference",
         base: "MedicationAdministration",
         declared_bases: B_0084,
+        description: Some(D_0813),
         expression: Some(X_0824),
         components: &[],
         targets: G_0083,
@@ -15726,6 +17791,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "token",
         base: "MedicationAdministration",
         declared_bases: B_0084,
+        description: Some(D_0526),
         expression: Some(X_0825),
         components: &[],
         targets: &[],
@@ -15742,6 +17808,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "token",
         base: "MedicationAdministration",
         declared_bases: B_0084,
+        description: Some(D_0527),
         expression: Some(X_0828),
         components: &[],
         targets: &[],
@@ -15758,6 +17825,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "reference",
         base: "MedicationAdministration",
         declared_bases: B_0084,
+        description: Some(D_0806),
         expression: Some(X_0826),
         components: &[],
         targets: G_0062,
@@ -15774,6 +17842,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "reference",
         base: "MedicationAdministration",
         declared_bases: B_0084,
+        description: Some(D_0812),
         expression: Some(X_0829),
         components: &[],
         targets: G_0043,
@@ -15790,6 +17859,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "reference",
         base: "MedicationDispense",
         declared_bases: B_0086,
+        description: Some(D_0562),
         expression: Some(X_0831),
         components: &[],
         targets: G_0037,
@@ -15806,6 +17876,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "reference",
         base: "MedicationDispense",
         declared_bases: B_0086,
+        description: Some(D_0561),
         expression: Some(X_0832),
         components: &[],
         targets: G_0052,
@@ -15822,6 +17893,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "reference",
         base: "MedicationDispense",
         declared_bases: B_0086,
+        description: Some(D_0559),
         expression: Some(X_0833),
         components: &[],
         targets: G_0100,
@@ -15838,6 +17910,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "reference",
         base: "MedicationDispense",
         declared_bases: B_0086,
+        description: Some(D_0805),
         expression: Some(X_0834),
         components: &[],
         targets: G_0106,
@@ -15854,6 +17927,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "reference",
         base: "MedicationDispense",
         declared_bases: B_0086,
+        description: Some(D_0563),
         expression: Some(X_0836),
         components: &[],
         targets: G_0109,
@@ -15870,6 +17944,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "reference",
         base: "MedicationDispense",
         declared_bases: B_0086,
+        description: Some(D_0799),
         expression: Some(X_0835),
         components: &[],
         targets: G_0043,
@@ -15886,6 +17961,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "token",
         base: "MedicationDispense",
         declared_bases: B_0086,
+        description: Some(D_0558),
         expression: Some(X_0837),
         components: &[],
         targets: &[],
@@ -15902,6 +17978,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "date",
         base: "MedicationDispense",
         declared_bases: B_0086,
+        description: Some(D_0557),
         expression: Some(X_0838),
         components: &[],
         targets: &[],
@@ -15918,6 +17995,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "date",
         base: "MedicationDispense",
         declared_bases: B_0086,
+        description: Some(D_0560),
         expression: Some(X_0839),
         components: &[],
         targets: &[],
@@ -15934,6 +18012,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "token",
         base: "MedicationKnowledge",
         declared_bases: B_0087,
+        description: Some(D_0624),
         expression: Some(X_0844),
         components: &[],
         targets: &[],
@@ -15950,6 +18029,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "token",
         base: "MedicationKnowledge",
         declared_bases: B_0087,
+        description: Some(D_0979),
         expression: Some(X_0845),
         components: &[],
         targets: &[],
@@ -15966,6 +18046,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "token",
         base: "MedicationKnowledge",
         declared_bases: B_0087,
+        description: Some(D_0192),
         expression: Some(X_0840),
         components: &[],
         targets: &[],
@@ -15982,6 +18063,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "token",
         base: "MedicationKnowledge",
         declared_bases: B_0087,
+        description: Some(D_1198),
         expression: Some(X_0842),
         components: &[],
         targets: &[],
@@ -15998,6 +18080,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "reference",
         base: "MedicationKnowledge",
         declared_bases: B_0087,
+        description: Some(D_0398),
         expression: Some(X_0036),
         components: &[],
         targets: G_0123,
@@ -16014,6 +18097,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "token",
         base: "MedicationKnowledge",
         declared_bases: B_0087,
+        description: Some(D_0398),
         expression: Some(X_0035),
         components: &[],
         targets: &[],
@@ -16030,6 +18114,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "reference",
         base: "MedicationKnowledge",
         declared_bases: B_0087,
+        description: Some(D_0392),
         expression: Some(X_0843),
         components: &[],
         targets: G_0071,
@@ -16046,6 +18131,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "token",
         base: "MedicationKnowledge",
         declared_bases: B_0087,
+        description: Some(D_0466),
         expression: Some(X_0846),
         components: &[],
         targets: &[],
@@ -16062,6 +18148,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "token",
         base: "MedicationKnowledge",
         declared_bases: B_0087,
+        description: Some(D_1052),
         expression: Some(X_0847),
         components: &[],
         targets: &[],
@@ -16078,6 +18165,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "reference",
         base: "MedicationKnowledge",
         declared_bases: B_0087,
+        description: Some(D_0160),
         expression: Some(X_0848),
         components: &[],
         targets: G_0055,
@@ -16094,6 +18182,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "token",
         base: "MedicationKnowledge",
         declared_bases: B_0087,
+        description: Some(D_0701),
         expression: Some(X_0849),
         components: &[],
         targets: &[],
@@ -16110,6 +18199,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "token",
         base: "MedicationKnowledge",
         declared_bases: B_0087,
+        description: Some(D_0917),
         expression: Some(X_0841),
         components: &[],
         targets: &[],
@@ -16126,6 +18216,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "token",
         base: "MedicationKnowledge",
         declared_bases: B_0087,
+        description: Some(D_1165),
         expression: Some(X_0850),
         components: &[],
         targets: &[],
@@ -16142,6 +18233,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "date",
         base: "MedicationRequest",
         declared_bases: B_0088,
+        description: Some(D_0556),
         expression: Some(X_0851),
         components: &[],
         targets: &[],
@@ -16158,6 +18250,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "token",
         base: "MedicationRequest",
         declared_bases: B_0088,
+        description: Some(D_0574),
         expression: Some(X_0852),
         components: &[],
         targets: &[],
@@ -16174,6 +18267,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "reference",
         base: "MedicationRequest",
         declared_bases: B_0088,
+        description: Some(D_0572),
         expression: Some(X_0853),
         components: &[],
         targets: G_0071,
@@ -16190,6 +18284,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "reference",
         base: "MedicationRequest",
         declared_bases: B_0088,
+        description: Some(D_0581),
         expression: Some(X_0857),
         components: &[],
         targets: G_0094,
@@ -16206,6 +18301,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "token",
         base: "MedicationRequest",
         declared_bases: B_0088,
+        description: Some(D_0577),
         expression: Some(X_0858),
         components: &[],
         targets: &[],
@@ -16222,6 +18318,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "token",
         base: "MedicationRequest",
         declared_bases: B_0088,
+        description: Some(D_0575),
         expression: Some(X_0856),
         components: &[],
         targets: &[],
@@ -16238,6 +18335,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "token",
         base: "MedicationRequest",
         declared_bases: B_0088,
+        description: Some(D_0576),
         expression: Some(X_0859),
         components: &[],
         targets: &[],
@@ -16254,6 +18352,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "reference",
         base: "MedicationRequest",
         declared_bases: B_0088,
+        description: Some(D_0573),
         expression: Some(X_0860),
         components: &[],
         targets: G_0100,
@@ -16270,6 +18369,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "reference",
         base: "MedicationRequest",
         declared_bases: B_0088,
+        description: Some(D_0800),
         expression: Some(X_0861),
         components: &[],
         targets: G_0043,
@@ -16286,6 +18386,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "token",
         base: "MedicationStatement",
         declared_bases: B_0089,
+        description: Some(D_0579),
         expression: Some(X_0862),
         components: &[],
         targets: &[],
@@ -16302,6 +18403,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "reference",
         base: "MedicationStatement",
         declared_bases: B_0089,
+        description: Some(D_0578),
         expression: Some(X_0863),
         components: &[],
         targets: G_0037,
@@ -16318,6 +18420,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "date",
         base: "MedicationStatement",
         declared_bases: B_0089,
+        description: Some(D_0237),
         expression: Some(X_0864),
         components: &[],
         targets: &[],
@@ -16334,6 +18437,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "reference",
         base: "MedicationStatement",
         declared_bases: B_0089,
+        description: Some(D_0580),
         expression: Some(X_0866),
         components: &[],
         targets: G_0061,
@@ -16350,6 +18454,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "reference",
         base: "MedicationStatement",
         declared_bases: B_0089,
+        description: Some(D_1145),
         expression: Some(X_0865),
         components: &[],
         targets: G_0102,
@@ -16366,6 +18471,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "reference",
         base: "MedicationStatement",
         declared_bases: B_0089,
+        description: Some(D_0804),
         expression: Some(X_0867),
         components: &[],
         targets: G_0043,
@@ -16382,6 +18488,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "token",
         base: "MedicinalProduct",
         declared_bases: B_0090,
+        description: Some(D_0170),
         expression: Some(X_0868),
         components: &[],
         targets: &[],
@@ -16398,6 +18505,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "string",
         base: "MedicinalProduct",
         declared_bases: B_0090,
+        description: Some(D_0779),
         expression: Some(X_0870),
         components: &[],
         targets: &[],
@@ -16414,6 +18522,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "token",
         base: "MedicinalProduct",
         declared_bases: B_0090,
+        description: Some(D_0379),
         expression: Some(X_0869),
         components: &[],
         targets: &[],
@@ -16430,6 +18539,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "token",
         base: "MedicinalProductAuthorization",
         declared_bases: B_0091,
+        description: Some(D_0718),
         expression: Some(X_0871),
         components: &[],
         targets: &[],
@@ -16446,6 +18556,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "reference",
         base: "MedicinalProductAuthorization",
         declared_bases: B_0091,
+        description: Some(D_0393),
         expression: Some(X_0872),
         components: &[],
         targets: G_0071,
@@ -16462,6 +18573,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "token",
         base: "MedicinalProductAuthorization",
         declared_bases: B_0091,
+        description: Some(D_0169),
         expression: Some(X_0873),
         components: &[],
         targets: &[],
@@ -16478,6 +18590,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "token",
         base: "MedicinalProductAuthorization",
         declared_bases: B_0091,
+        description: Some(D_0934),
         expression: Some(X_0874),
         components: &[],
         targets: &[],
@@ -16494,6 +18607,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "reference",
         base: "MedicinalProductAuthorization",
         declared_bases: B_0091,
+        description: Some(D_0839),
         expression: Some(X_0875),
         components: &[],
         targets: G_0064,
@@ -16510,6 +18624,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "reference",
         base: "MedicinalProductContraindication",
         declared_bases: B_0092,
+        description: Some(D_0835),
         expression: Some(X_0876),
         components: &[],
         targets: G_0058,
@@ -16526,6 +18641,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "reference",
         base: "MedicinalProductIndication",
         declared_bases: B_0093,
+        description: Some(D_0836),
         expression: Some(X_0877),
         components: &[],
         targets: G_0058,
@@ -16542,6 +18658,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "reference",
         base: "MedicinalProductInteraction",
         declared_bases: B_0094,
+        description: Some(D_0837),
         expression: Some(X_0878),
         components: &[],
         targets: G_0060,
@@ -16558,6 +18675,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "token",
         base: "MedicinalProductPackaged",
         declared_bases: B_0095,
+        description: Some(D_1068),
         expression: Some(X_0879),
         components: &[],
         targets: &[],
@@ -16574,6 +18692,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "reference",
         base: "MedicinalProductPackaged",
         declared_bases: B_0095,
+        description: Some(D_0886),
         expression: Some(X_0880),
         components: &[],
         targets: G_0063,
@@ -16590,6 +18709,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "token",
         base: "MedicinalProductPharmaceutical",
         declared_bases: B_0096,
+        description: Some(D_0150),
         expression: Some(X_0881),
         components: &[],
         targets: &[],
@@ -16606,6 +18726,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "token",
         base: "MedicinalProductPharmaceutical",
         declared_bases: B_0096,
+        description: Some(D_0195),
         expression: Some(X_0882),
         components: &[],
         targets: &[],
@@ -16622,6 +18743,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "token",
         base: "MedicinalProductPharmaceutical",
         declared_bases: B_0096,
+        description: Some(D_0196),
         expression: Some(X_0883),
         components: &[],
         targets: &[],
@@ -16638,6 +18760,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "reference",
         base: "MedicinalProductUndesirableEffect",
         declared_bases: B_0097,
+        description: Some(D_0838),
         expression: Some(X_0884),
         components: &[],
         targets: G_0058,
@@ -16654,6 +18777,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "token",
         base: "MessageDefinition",
         declared_bases: B_0098,
+        description: Some(D_0677),
         expression: Some(X_0885),
         components: &[],
         targets: &[],
@@ -16670,6 +18794,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "token",
         base: "MessageDefinition",
         declared_bases: B_0098,
+        description: Some(D_0769),
         expression: Some(X_0886),
         components: &[],
         targets: &[],
@@ -16686,6 +18811,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "token",
         base: "MessageDefinition",
         declared_bases: B_0098,
+        description: Some(D_0050),
         expression: Some(X_0887),
         components: &[],
         targets: &[],
@@ -16702,6 +18828,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "reference",
         base: "MessageDefinition",
         declared_bases: B_0098,
+        description: Some(D_0051),
         expression: Some(X_0888),
         components: &[],
         targets: G_0079,
@@ -16718,6 +18845,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "reference",
         base: "MessageHeader",
         declared_bases: B_0099,
+        description: Some(D_0916),
         expression: Some(X_0889),
         components: &[],
         targets: G_0109,
@@ -16734,6 +18862,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "token",
         base: "MessageHeader",
         declared_bases: B_0099,
+        description: Some(D_1194),
         expression: Some(X_0897),
         components: &[],
         targets: &[],
@@ -16750,6 +18879,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "string",
         base: "MessageHeader",
         declared_bases: B_0099,
+        description: Some(D_0450),
         expression: Some(X_0891),
         components: &[],
         targets: &[],
@@ -16766,6 +18896,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "uri",
         base: "MessageHeader",
         declared_bases: B_0099,
+        description: Some(D_0132),
         expression: Some(X_0890),
         components: &[],
         targets: &[],
@@ -16782,6 +18913,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "reference",
         base: "MessageHeader",
         declared_bases: B_0099,
+        description: Some(D_0915),
         expression: Some(X_0894),
         components: &[],
         targets: G_0109,
@@ -16798,6 +18930,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "token",
         base: "MessageHeader",
         declared_bases: B_0099,
+        description: Some(D_0190),
         expression: Some(X_0895),
         components: &[],
         targets: &[],
@@ -16814,6 +18947,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "reference",
         base: "MessageHeader",
         declared_bases: B_0099,
+        description: Some(D_0668),
         expression: Some(X_0896),
         components: &[],
         targets: G_0001,
@@ -16830,6 +18964,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "reference",
         base: "MessageHeader",
         declared_bases: B_0099,
+        description: Some(D_0348),
         expression: Some(X_0892),
         components: &[],
         targets: G_0103,
@@ -16846,6 +18981,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "token",
         base: "MessageHeader",
         declared_bases: B_0099,
+        description: Some(D_0317),
         expression: Some(X_0898),
         components: &[],
         targets: &[],
@@ -16862,6 +18998,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "reference",
         base: "MessageHeader",
         declared_bases: B_0099,
+        description: Some(D_0293),
         expression: Some(X_0899),
         components: &[],
         targets: G_0103,
@@ -16878,6 +19015,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "reference",
         base: "MessageHeader",
         declared_bases: B_0099,
+        description: Some(D_0521),
         expression: Some(X_0900),
         components: &[],
         targets: G_0103,
@@ -16894,6 +19032,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "string",
         base: "MessageHeader",
         declared_bases: B_0099,
+        description: Some(D_0450),
         expression: Some(X_0902),
         components: &[],
         targets: &[],
@@ -16910,6 +19049,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "uri",
         base: "MessageHeader",
         declared_bases: B_0099,
+        description: Some(D_0134),
         expression: Some(X_0901),
         components: &[],
         targets: &[],
@@ -16926,6 +19066,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "reference",
         base: "MessageHeader",
         declared_bases: B_0099,
+        description: Some(D_0491),
         expression: Some(X_0893),
         components: &[],
         targets: G_0028,
@@ -16942,6 +19083,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "token",
         base: "MolecularSequence",
         declared_bases: B_0100,
+        description: Some(D_0175),
         expression: Some(X_0906),
         components: &[],
         targets: &[],
@@ -16958,6 +19100,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "composite",
         base: "MolecularSequence",
         declared_bases: B_0100,
+        description: Some(D_0610),
         expression: Some(X_0911),
         components: K_0020,
         targets: &[],
@@ -16974,6 +19117,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "composite",
         base: "MolecularSequence",
         declared_bases: B_0100,
+        description: Some(D_0611),
         expression: Some(X_0905),
         components: K_0021,
         targets: &[],
@@ -16990,6 +19134,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "token",
         base: "MolecularSequence",
         declared_bases: B_0100,
+        description: Some(D_0997),
         expression: Some(X_0903),
         components: &[],
         targets: &[],
@@ -17006,6 +19151,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "reference",
         base: "MolecularSequence",
         declared_bases: B_0100,
+        description: Some(D_0952),
         expression: Some(X_0904),
         components: &[],
         targets: G_0075,
@@ -17022,6 +19168,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "token",
         base: "MolecularSequence",
         declared_bases: B_0100,
+        description: Some(D_0531),
         expression: Some(X_0907),
         components: &[],
         targets: &[],
@@ -17038,6 +19185,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "composite",
         base: "MolecularSequence",
         declared_bases: B_0100,
+        description: Some(D_0612),
         expression: Some(X_0911),
         components: K_0022,
         targets: &[],
@@ -17054,6 +19202,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "composite",
         base: "MolecularSequence",
         declared_bases: B_0100,
+        description: Some(D_0613),
         expression: Some(X_0905),
         components: K_0023,
         targets: &[],
@@ -17070,6 +19219,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "token",
         base: "MolecularSequence",
         declared_bases: B_0100,
+        description: Some(D_0142),
         expression: Some(X_0910),
         components: &[],
         targets: &[],
@@ -17086,6 +19236,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "number",
         base: "MolecularSequence",
         declared_bases: B_0100,
+        description: Some(D_0265),
         expression: Some(X_0912),
         components: &[],
         targets: &[],
@@ -17102,6 +19253,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "number",
         base: "MolecularSequence",
         declared_bases: B_0100,
+        description: Some(D_0632),
         expression: Some(X_0913),
         components: &[],
         targets: &[],
@@ -17118,6 +19270,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "number",
         base: "MolecularSequence",
         declared_bases: B_0100,
+        description: Some(D_0264),
         expression: Some(X_0908),
         components: &[],
         targets: &[],
@@ -17134,6 +19287,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "number",
         base: "MolecularSequence",
         declared_bases: B_0100,
+        description: Some(D_0631),
         expression: Some(X_0909),
         components: &[],
         targets: &[],
@@ -17150,6 +19304,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "string",
         base: "NamingSystem",
         declared_bases: B_0101,
+        description: Some(D_0448),
         expression: Some(X_0914),
         components: &[],
         targets: &[],
@@ -17166,6 +19321,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "token",
         base: "NamingSystem",
         declared_bases: B_0101,
+        description: Some(D_1193),
         expression: Some(X_0920),
         components: &[],
         targets: &[],
@@ -17182,6 +19338,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "token",
         base: "NamingSystem",
         declared_bases: B_0101,
+        description: Some(D_1173),
         expression: Some(X_0916),
         components: &[],
         targets: &[],
@@ -17198,6 +19355,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "date",
         base: "NamingSystem",
         declared_bases: B_0101,
+        description: Some(D_1093),
         expression: Some(X_0919),
         components: &[],
         targets: &[],
@@ -17214,6 +19372,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "string",
         base: "NamingSystem",
         declared_bases: B_0101,
+        description: Some(D_1144),
         expression: Some(X_0917),
         components: &[],
         targets: &[],
@@ -17230,6 +19389,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "token",
         base: "NamingSystem",
         declared_bases: B_0101,
+        description: Some(D_0221),
         expression: Some(X_0915),
         components: &[],
         targets: &[],
@@ -17246,6 +19406,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "token",
         base: "NamingSystem",
         declared_bases: B_0101,
+        description: Some(D_1181),
         expression: Some(X_0918),
         components: &[],
         targets: &[],
@@ -17262,6 +19423,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "string",
         base: "NamingSystem",
         declared_bases: B_0101,
+        description: Some(D_0993),
         expression: Some(X_0921),
         components: &[],
         targets: &[],
@@ -17278,6 +19440,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "token",
         base: "NutritionOrder",
         declared_bases: B_0102,
+        description: Some(D_1050),
         expression: Some(X_0923),
         components: &[],
         targets: &[],
@@ -17294,6 +19457,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "date",
         base: "NutritionOrder",
         declared_bases: B_0102,
+        description: Some(D_0555),
         expression: Some(X_0922),
         components: &[],
         targets: &[],
@@ -17310,6 +19474,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "token",
         base: "NutritionOrder",
         declared_bases: B_0102,
+        description: Some(D_1047),
         expression: Some(X_0924),
         components: &[],
         targets: &[],
@@ -17326,6 +19491,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "reference",
         base: "NutritionOrder",
         declared_bases: B_0102,
+        description: Some(D_0346),
         expression: Some(X_0925),
         components: &[],
         targets: G_0079,
@@ -17342,6 +19508,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "uri",
         base: "NutritionOrder",
         declared_bases: B_0102,
+        description: Some(D_0347),
         expression: Some(X_0926),
         components: &[],
         targets: &[],
@@ -17358,6 +19525,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "token",
         base: "NutritionOrder",
         declared_bases: B_0102,
+        description: Some(D_1046),
         expression: Some(X_0927),
         components: &[],
         targets: &[],
@@ -17374,6 +19542,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "reference",
         base: "NutritionOrder",
         declared_bases: B_0102,
+        description: Some(D_0816),
         expression: Some(X_0928),
         components: &[],
         targets: G_0109,
@@ -17390,6 +19559,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "token",
         base: "NutritionOrder",
         declared_bases: B_0102,
+        description: Some(D_0634),
         expression: Some(X_0929),
         components: &[],
         targets: &[],
@@ -17406,6 +19576,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "token",
         base: "NutritionOrder",
         declared_bases: B_0102,
+        description: Some(D_1055),
         expression: Some(X_0930),
         components: &[],
         targets: &[],
@@ -17422,6 +19593,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "reference",
         base: "Observation",
         declared_bases: B_0103,
+        description: Some(D_0537),
         expression: Some(X_0933),
         components: &[],
         targets: G_0006,
@@ -17438,6 +19610,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "token",
         base: "Observation",
         declared_bases: B_0103,
+        description: Some(D_0707),
         expression: Some(X_0934),
         components: &[],
         targets: &[],
@@ -17454,6 +19627,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "composite",
         base: "Observation",
         declared_bases: B_0103,
+        description: Some(D_0184),
         expression: Some(X_0931),
         components: K_0024,
         targets: &[],
@@ -17470,6 +19644,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "composite",
         base: "Observation",
         declared_bases: B_0103,
+        description: Some(D_0186),
         expression: Some(X_0931),
         components: K_0025,
         targets: &[],
@@ -17486,6 +19661,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "composite",
         base: "Observation",
         declared_bases: B_0103,
+        description: Some(D_0187),
         expression: Some(X_0931),
         components: K_0026,
         targets: &[],
@@ -17502,6 +19678,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "composite",
         base: "Observation",
         declared_bases: B_0103,
+        description: Some(D_0189),
         expression: Some(X_0931),
         components: K_0027,
         targets: &[],
@@ -17518,6 +19695,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "token",
         base: "Observation",
         declared_bases: B_0103,
+        description: Some(D_0711),
         expression: Some(X_0935),
         components: &[],
         targets: &[],
@@ -17534,6 +19712,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "composite",
         base: "Observation",
         declared_bases: B_0103,
+        description: Some(D_0185),
         expression: Some(X_0932),
         components: K_0028,
         targets: &[],
@@ -17550,6 +19729,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "composite",
         base: "Observation",
         declared_bases: B_0103,
+        description: Some(D_0188),
         expression: Some(X_0932),
         components: K_0029,
         targets: &[],
@@ -17566,6 +19746,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "token",
         base: "Observation",
         declared_bases: B_0103,
+        description: Some(D_0893),
         expression: Some(X_0940),
         components: &[],
         targets: &[],
@@ -17582,6 +19763,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "token",
         base: "Observation",
         declared_bases: B_0103,
+        description: Some(D_1023),
         expression: Some(X_0040),
         components: &[],
         targets: &[],
@@ -17598,6 +19780,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "quantity",
         base: "Observation",
         declared_bases: B_0103,
+        description: Some(D_1024),
         expression: Some(X_0042),
         components: &[],
         targets: &[],
@@ -17614,6 +19797,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "token",
         base: "Observation",
         declared_bases: B_0103,
+        description: Some(D_0714),
         expression: Some(X_0937),
         components: &[],
         targets: &[],
@@ -17630,6 +19814,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "composite",
         base: "Observation",
         declared_bases: B_0103,
+        description: Some(D_0201),
         expression: Some(X_0936),
         components: K_0030,
         targets: &[],
@@ -17646,6 +19831,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "composite",
         base: "Observation",
         declared_bases: B_0103,
+        description: Some(D_0202),
         expression: Some(X_0936),
         components: K_0031,
         targets: &[],
@@ -17662,6 +19848,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "token",
         base: "Observation",
         declared_bases: B_0103,
+        description: Some(D_0891),
         expression: Some(X_0938),
         components: &[],
         targets: &[],
@@ -17678,6 +19865,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "token",
         base: "Observation",
         declared_bases: B_0103,
+        description: Some(D_1017),
         expression: Some(X_0037),
         components: &[],
         targets: &[],
@@ -17694,6 +19882,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "quantity",
         base: "Observation",
         declared_bases: B_0103,
+        description: Some(D_1018),
         expression: Some(X_0038),
         components: &[],
         targets: &[],
@@ -17710,6 +19899,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "token",
         base: "Observation",
         declared_bases: B_0103,
+        description: Some(D_0892),
         expression: Some(X_0939),
         components: &[],
         targets: &[],
@@ -17726,6 +19916,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "reference",
         base: "Observation",
         declared_bases: B_0103,
+        description: Some(D_0542),
         expression: Some(X_0941),
         components: &[],
         targets: G_0056,
@@ -17742,6 +19933,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "reference",
         base: "Observation",
         declared_bases: B_0103,
+        description: Some(D_0652),
         expression: Some(X_0942),
         components: &[],
         targets: G_0029,
@@ -17758,6 +19950,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "reference",
         base: "Observation",
         declared_bases: B_0103,
+        description: Some(D_0777),
         expression: Some(X_0943),
         components: &[],
         targets: G_0001,
@@ -17774,6 +19967,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "reference",
         base: "Observation",
         declared_bases: B_0103,
+        description: Some(D_0543),
         expression: Some(X_0944),
         components: &[],
         targets: G_0067,
@@ -17790,6 +19984,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "token",
         base: "Observation",
         declared_bases: B_0103,
+        description: Some(D_0840),
         expression: Some(X_0945),
         components: &[],
         targets: &[],
@@ -17806,6 +20001,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "reference",
         base: "Observation",
         declared_bases: B_0103,
+        description: Some(D_0488),
         expression: Some(X_0946),
         components: &[],
         targets: G_0048,
@@ -17822,6 +20018,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "reference",
         base: "Observation",
         declared_bases: B_0103,
+        description: Some(D_1147),
         expression: Some(X_0947),
         components: &[],
         targets: G_0095,
@@ -17838,6 +20035,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "reference",
         base: "Observation",
         declared_bases: B_0103,
+        description: Some(D_0629),
         expression: Some(X_0948),
         components: &[],
         targets: G_0121,
@@ -17854,6 +20052,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "token",
         base: "Observation",
         declared_bases: B_0103,
+        description: Some(D_0936),
         expression: Some(X_0949),
         components: &[],
         targets: &[],
@@ -17870,6 +20069,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "reference",
         base: "Observation",
         declared_bases: B_0103,
+        description: Some(D_0952),
         expression: Some(X_0950),
         components: &[],
         targets: G_0040,
@@ -17886,6 +20086,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "token",
         base: "Observation",
         declared_bases: B_0103,
+        description: Some(D_1019),
         expression: Some(X_0039),
         components: &[],
         targets: &[],
@@ -17902,6 +20103,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "date",
         base: "Observation",
         declared_bases: B_0103,
+        description: Some(D_1021),
         expression: Some(X_0043),
         components: &[],
         targets: &[],
@@ -17918,6 +20120,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "quantity",
         base: "Observation",
         declared_bases: B_0103,
+        description: Some(D_1020),
         expression: Some(X_0041),
         components: &[],
         targets: &[],
@@ -17934,6 +20137,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "string",
         base: "Observation",
         declared_bases: B_0103,
+        description: Some(D_1022),
         expression: Some(X_0044),
         components: &[],
         targets: &[],
@@ -17950,6 +20154,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "reference",
         base: "OperationDefinition",
         declared_bases: B_0104,
+        description: Some(D_0394),
         expression: Some(X_0951),
         components: &[],
         targets: G_0070,
@@ -17966,6 +20171,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "token",
         base: "OperationDefinition",
         declared_bases: B_0104,
+        description: Some(D_0467),
         expression: Some(X_0952),
         components: &[],
         targets: &[],
@@ -17982,6 +20188,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "reference",
         base: "OperationDefinition",
         declared_bases: B_0104,
+        description: Some(D_1077),
         expression: Some(X_0953),
         components: &[],
         targets: G_0122,
@@ -17998,6 +20205,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "token",
         base: "OperationDefinition",
         declared_bases: B_0104,
+        description: Some(D_0368),
         expression: Some(X_0954),
         components: &[],
         targets: &[],
@@ -18014,6 +20222,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "token",
         base: "OperationDefinition",
         declared_bases: B_0104,
+        description: Some(D_1195),
         expression: Some(X_0955),
         components: &[],
         targets: &[],
@@ -18030,6 +20239,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "reference",
         base: "OperationDefinition",
         declared_bases: B_0104,
+        description: Some(D_1078),
         expression: Some(X_0956),
         components: &[],
         targets: G_0122,
@@ -18046,6 +20256,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "token",
         base: "OperationDefinition",
         declared_bases: B_0104,
+        description: Some(D_0366),
         expression: Some(X_0957),
         components: &[],
         targets: &[],
@@ -18062,6 +20273,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "token",
         base: "OperationDefinition",
         declared_bases: B_0104,
+        description: Some(D_0367),
         expression: Some(X_0958),
         components: &[],
         targets: &[],
@@ -18078,6 +20290,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "token",
         base: "Organization",
         declared_bases: B_0105,
+        description: Some(D_0369),
         expression: Some(X_0959),
         components: &[],
         targets: &[],
@@ -18094,6 +20307,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "string",
         base: "Organization",
         declared_bases: B_0105,
+        description: Some(D_0056),
         expression: Some(X_0960),
         components: &[],
         targets: &[],
@@ -18110,6 +20324,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "string",
         base: "Organization",
         declared_bases: B_0105,
+        description: Some(D_0005),
         expression: Some(X_0961),
         components: &[],
         targets: &[],
@@ -18126,6 +20341,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "string",
         base: "Organization",
         declared_bases: B_0105,
+        description: Some(D_0016),
         expression: Some(X_0962),
         components: &[],
         targets: &[],
@@ -18142,6 +20358,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "string",
         base: "Organization",
         declared_bases: B_0105,
+        description: Some(D_0029),
         expression: Some(X_0963),
         components: &[],
         targets: &[],
@@ -18158,6 +20375,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "string",
         base: "Organization",
         declared_bases: B_0105,
+        description: Some(D_0059),
         expression: Some(X_0964),
         components: &[],
         targets: &[],
@@ -18174,6 +20392,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "token",
         base: "Organization",
         declared_bases: B_0105,
+        description: Some(D_0075),
         expression: Some(X_0965),
         components: &[],
         targets: &[],
@@ -18190,6 +20409,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "reference",
         base: "Organization",
         declared_bases: B_0105,
+        description: Some(D_0646),
         expression: Some(X_0966),
         components: &[],
         targets: G_0034,
@@ -18206,6 +20426,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "token",
         base: "Organization",
         declared_bases: B_0105,
+        description: Some(D_0155),
         expression: Some(X_0967),
         components: &[],
         targets: &[],
@@ -18222,6 +20443,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "string",
         base: "Organization",
         declared_bases: B_0105,
+        description: Some(D_0027),
         expression: Some(X_0969),
         components: &[],
         targets: &[],
@@ -18238,6 +20460,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "reference",
         base: "Organization",
         declared_bases: B_0105,
+        description: Some(D_0152),
         expression: Some(X_0970),
         components: &[],
         targets: G_0071,
@@ -18254,6 +20477,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "string",
         base: "Organization",
         declared_bases: B_0105,
+        description: Some(D_0028),
         expression: Some(X_0968),
         components: &[],
         targets: &[],
@@ -18270,6 +20494,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "token",
         base: "Organization",
         declared_bases: B_0105,
+        description: Some(D_0009),
         expression: Some(X_0971),
         components: &[],
         targets: &[],
@@ -18286,6 +20511,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "token",
         base: "OrganizationAffiliation",
         declared_bases: B_0106,
+        description: Some(D_1120),
         expression: Some(X_0972),
         components: &[],
         targets: &[],
@@ -18302,6 +20528,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "date",
         base: "OrganizationAffiliation",
         declared_bases: B_0106,
+        description: Some(D_0872),
         expression: Some(X_0981),
         components: &[],
         targets: &[],
@@ -18318,6 +20545,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "token",
         base: "OrganizationAffiliation",
         declared_bases: B_0106,
+        description: Some(D_0122),
         expression: Some(X_0984),
         components: &[],
         targets: &[],
@@ -18334,6 +20562,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "reference",
         base: "OrganizationAffiliation",
         declared_bases: B_0106,
+        description: Some(D_0648),
         expression: Some(X_0974),
         components: &[],
         targets: G_0034,
@@ -18350,6 +20579,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "token",
         base: "OrganizationAffiliation",
         declared_bases: B_0106,
+        description: Some(D_0151),
         expression: Some(X_0976),
         components: &[],
         targets: &[],
@@ -18366,6 +20596,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "reference",
         base: "OrganizationAffiliation",
         declared_bases: B_0106,
+        description: Some(D_0831),
         expression: Some(X_0977),
         components: &[],
         targets: G_0052,
@@ -18382,6 +20613,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "reference",
         base: "OrganizationAffiliation",
         declared_bases: B_0106,
+        description: Some(D_0304),
         expression: Some(X_0978),
         components: &[],
         targets: G_0071,
@@ -18398,6 +20630,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "reference",
         base: "OrganizationAffiliation",
         declared_bases: B_0106,
+        description: Some(D_0852),
         expression: Some(X_0980),
         components: &[],
         targets: G_0071,
@@ -18414,6 +20647,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "token",
         base: "OrganizationAffiliation",
         declared_bases: B_0106,
+        description: Some(D_0121),
         expression: Some(X_0985),
         components: &[],
         targets: &[],
@@ -18430,6 +20664,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "reference",
         base: "OrganizationAffiliation",
         declared_bases: B_0106,
+        description: Some(D_0854),
         expression: Some(X_0979),
         components: &[],
         targets: G_0071,
@@ -18446,6 +20681,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "token",
         base: "OrganizationAffiliation",
         declared_bases: B_0106,
+        description: Some(D_0242),
         expression: Some(X_0973),
         components: &[],
         targets: &[],
@@ -18462,6 +20698,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "reference",
         base: "OrganizationAffiliation",
         declared_bases: B_0106,
+        description: Some(D_0306),
         expression: Some(X_0975),
         components: &[],
         targets: G_0044,
@@ -18478,6 +20715,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "token",
         base: "OrganizationAffiliation",
         declared_bases: B_0106,
+        description: Some(D_0626),
         expression: Some(X_0982),
         components: &[],
         targets: &[],
@@ -18494,6 +20732,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "token",
         base: "OrganizationAffiliation",
         declared_bases: B_0106,
+        description: Some(D_1016),
         expression: Some(X_0983),
         components: &[],
         targets: &[],
@@ -18510,6 +20749,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "token",
         base: "Patient",
         declared_bases: B_0107,
+        description: Some(D_1117),
         expression: Some(X_0986),
         components: &[],
         targets: &[],
@@ -18526,6 +20766,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "date",
         base: "Patient",
         declared_bases: B_0107,
+        description: Some(D_0740),
         expression: Some(X_0045),
         components: &[],
         targets: &[],
@@ -18542,6 +20783,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "token",
         base: "Patient",
         declared_bases: B_0107,
+        description: Some(D_1030),
         expression: Some(X_0995),
         components: &[],
         targets: &[],
@@ -18558,6 +20800,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "reference",
         base: "Patient",
         declared_bases: B_0107,
+        description: Some(D_0499),
         expression: Some(X_0997),
         components: &[],
         targets: G_0103,
@@ -18574,6 +20817,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "token",
         base: "Patient",
         declared_bases: B_0107,
+        description: Some(D_0023),
         expression: Some(X_0998),
         components: &[],
         targets: &[],
@@ -18590,6 +20834,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "token",
         base: "Patient",
         declared_bases: B_0107,
+        description: Some(D_0378),
         expression: Some(X_0994),
         components: &[],
         targets: &[],
@@ -18606,6 +20851,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "reference",
         base: "Patient",
         declared_bases: B_0107,
+        description: Some(D_0140),
         expression: Some(X_0999),
         components: &[],
         targets: G_0077,
@@ -18622,6 +20868,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "string",
         base: "Patient",
         declared_bases: B_0107,
+        description: Some(D_0057),
         expression: Some(X_1001),
         components: &[],
         targets: &[],
@@ -18638,6 +20885,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "reference",
         base: "Patient",
         declared_bases: B_0107,
+        description: Some(D_0851),
         expression: Some(X_1000),
         components: &[],
         targets: G_0071,
@@ -18654,6 +20902,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "date",
         base: "PaymentNotice",
         declared_bases: B_0112,
+        description: Some(D_0227),
         expression: Some(X_1008),
         components: &[],
         targets: &[],
@@ -18670,6 +20919,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "token",
         base: "PaymentNotice",
         declared_bases: B_0112,
+        description: Some(D_0685),
         expression: Some(X_1009),
         components: &[],
         targets: &[],
@@ -18686,6 +20936,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "token",
         base: "PaymentNotice",
         declared_bases: B_0112,
+        description: Some(D_0985),
         expression: Some(X_1010),
         components: &[],
         targets: &[],
@@ -18702,6 +20953,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "reference",
         base: "PaymentNotice",
         declared_bases: B_0112,
+        description: Some(D_0898),
         expression: Some(X_1011),
         components: &[],
         targets: G_0103,
@@ -18718,6 +20970,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "reference",
         base: "PaymentNotice",
         declared_bases: B_0112,
+        description: Some(D_0650),
         expression: Some(X_1012),
         components: &[],
         targets: G_0001,
@@ -18734,6 +20987,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "reference",
         base: "PaymentNotice",
         declared_bases: B_0112,
+        description: Some(D_0651),
         expression: Some(X_1013),
         components: &[],
         targets: G_0001,
@@ -18750,6 +21004,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "token",
         base: "PaymentNotice",
         declared_bases: B_0112,
+        description: Some(D_0937),
         expression: Some(X_1014),
         components: &[],
         targets: &[],
@@ -18766,6 +21021,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "date",
         base: "PaymentReconciliation",
         declared_bases: B_0113,
+        description: Some(D_0719),
         expression: Some(X_1015),
         components: &[],
         targets: &[],
@@ -18782,6 +21038,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "string",
         base: "PaymentReconciliation",
         declared_bases: B_0113,
+        description: Some(D_0716),
         expression: Some(X_1016),
         components: &[],
         targets: &[],
@@ -18798,6 +21055,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "token",
         base: "PaymentReconciliation",
         declared_bases: B_0113,
+        description: Some(D_0684),
         expression: Some(X_1017),
         components: &[],
         targets: &[],
@@ -18814,6 +21072,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "token",
         base: "PaymentReconciliation",
         declared_bases: B_0113,
+        description: Some(D_0885),
         expression: Some(X_1018),
         components: &[],
         targets: &[],
@@ -18830,6 +21089,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "reference",
         base: "PaymentReconciliation",
         declared_bases: B_0113,
+        description: Some(D_0855),
         expression: Some(X_1019),
         components: &[],
         targets: G_0071,
@@ -18846,6 +21106,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "reference",
         base: "PaymentReconciliation",
         declared_bases: B_0113,
+        description: Some(D_0895),
         expression: Some(X_1020),
         components: &[],
         targets: G_0124,
@@ -18862,6 +21123,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "reference",
         base: "PaymentReconciliation",
         declared_bases: B_0113,
+        description: Some(D_0899),
         expression: Some(X_1021),
         components: &[],
         targets: G_0103,
@@ -18878,6 +21140,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "token",
         base: "PaymentReconciliation",
         declared_bases: B_0113,
+        description: Some(D_0938),
         expression: Some(X_1022),
         components: &[],
         targets: &[],
@@ -18894,6 +21157,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "token",
         base: "Person",
         declared_bases: B_0114,
+        description: Some(D_0024),
         expression: Some(X_1023),
         components: &[],
         targets: &[],
@@ -18910,6 +21174,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "reference",
         base: "Person",
         declared_bases: B_0114,
+        description: Some(D_0156),
         expression: Some(X_1024),
         components: &[],
         targets: G_0107,
@@ -18926,6 +21191,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "string",
         base: "Person",
         declared_bases: B_0114,
+        description: Some(D_0057),
         expression: Some(X_1029),
         components: &[],
         targets: &[],
@@ -18942,6 +21208,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "reference",
         base: "Person",
         declared_bases: B_0114,
+        description: Some(D_0847),
         expression: Some(X_1028),
         components: &[],
         targets: G_0071,
@@ -18958,6 +21225,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "reference",
         base: "Person",
         declared_bases: B_0114,
+        description: Some(D_0659),
         expression: Some(X_1025),
         components: &[],
         targets: G_0075,
@@ -18974,6 +21242,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "reference",
         base: "Person",
         declared_bases: B_0114,
+        description: Some(D_0660),
         expression: Some(X_1026),
         components: &[],
         targets: G_0080,
@@ -18990,6 +21259,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "reference",
         base: "Person",
         declared_bases: B_0114,
+        description: Some(D_0661),
         expression: Some(X_1027),
         components: &[],
         targets: G_0114,
@@ -19006,6 +21276,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "reference",
         base: "PlanDefinition",
         declared_bases: B_0115,
+        description: Some(D_1083),
         expression: Some(X_1038),
         components: &[],
         targets: G_0001,
@@ -19022,6 +21293,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "token",
         base: "PlanDefinition",
         declared_bases: B_0115,
+        description: Some(D_0085),
         expression: Some(X_0046),
         components: &[],
         targets: &[],
@@ -19038,6 +21310,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "quantity",
         base: "PlanDefinition",
         declared_bases: B_0115,
+        description: Some(D_0041),
         expression: Some(X_0047),
         components: &[],
         targets: &[],
@@ -19054,6 +21327,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "token",
         base: "PlanDefinition",
         declared_bases: B_0115,
+        description: Some(D_0069),
         expression: Some(X_1049),
         components: &[],
         targets: &[],
@@ -19070,6 +21344,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "composite",
         base: "PlanDefinition",
         declared_bases: B_0115,
+        description: Some(D_0100),
         expression: Some(X_1048),
         components: K_0032,
         targets: &[],
@@ -19086,6 +21361,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "composite",
         base: "PlanDefinition",
         declared_bases: B_0115,
+        description: Some(D_0115),
         expression: Some(X_1048),
         components: K_0033,
         targets: &[],
@@ -19102,6 +21378,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "date",
         base: "PlanDefinition",
         declared_bases: B_0115,
+        description: Some(D_0877),
         expression: Some(X_1031),
         components: &[],
         targets: &[],
@@ -19118,6 +21395,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "reference",
         base: "PlanDefinition",
         declared_bases: B_0115,
+        description: Some(D_0131),
         expression: Some(X_1030),
         components: &[],
         targets: G_0113,
@@ -19134,6 +21412,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "reference",
         base: "PlanDefinition",
         declared_bases: B_0115,
+        description: Some(D_1083),
         expression: Some(X_1039),
         components: &[],
         targets: G_0051,
@@ -19150,6 +21429,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "reference",
         base: "PlanDefinition",
         declared_bases: B_0115,
+        description: Some(D_1083),
         expression: Some(X_1040),
         components: &[],
         targets: G_0001,
@@ -19166,6 +21446,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "string",
         base: "PlanDefinition",
         declared_bases: B_0115,
+        description: Some(D_0753),
         expression: Some(X_1032),
         components: &[],
         targets: &[],
@@ -19182,6 +21463,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "date",
         base: "PlanDefinition",
         declared_bases: B_0115,
+        description: Some(D_0970),
         expression: Some(X_1033),
         components: &[],
         targets: &[],
@@ -19198,6 +21480,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "token",
         base: "PlanDefinition",
         declared_bases: B_0115,
+        description: Some(D_0280),
         expression: Some(X_1034),
         components: &[],
         targets: &[],
@@ -19214,6 +21497,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "token",
         base: "PlanDefinition",
         declared_bases: B_0115,
+        description: Some(D_0358),
         expression: Some(X_1035),
         components: &[],
         targets: &[],
@@ -19230,6 +21514,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "string",
         base: "PlanDefinition",
         declared_bases: B_0115,
+        description: Some(D_0213),
         expression: Some(X_1036),
         components: &[],
         targets: &[],
@@ -19246,6 +21531,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "reference",
         base: "PlanDefinition",
         declared_bases: B_0115,
+        description: Some(D_1083),
         expression: Some(X_1041),
         components: &[],
         targets: G_0001,
@@ -19262,6 +21548,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "string",
         base: "PlanDefinition",
         declared_bases: B_0115,
+        description: Some(D_0460),
         expression: Some(X_1037),
         components: &[],
         targets: &[],
@@ -19278,6 +21565,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "token",
         base: "PlanDefinition",
         declared_bases: B_0115,
+        description: Some(D_0734),
         expression: Some(X_1043),
         components: &[],
         targets: &[],
@@ -19294,6 +21582,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "reference",
         base: "PlanDefinition",
         declared_bases: B_0115,
+        description: Some(D_1083),
         expression: Some(X_1042),
         components: &[],
         targets: G_0001,
@@ -19310,6 +21599,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "string",
         base: "PlanDefinition",
         declared_bases: B_0115,
+        description: Some(D_0789),
         expression: Some(X_1044),
         components: &[],
         targets: &[],
@@ -19326,6 +21616,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "token",
         base: "PlanDefinition",
         declared_bases: B_0115,
+        description: Some(D_1041),
         expression: Some(X_1045),
         components: &[],
         targets: &[],
@@ -19342,6 +21633,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "token",
         base: "PlanDefinition",
         declared_bases: B_0115,
+        description: Some(D_0978),
         expression: Some(X_1046),
         components: &[],
         targets: &[],
@@ -19358,6 +21650,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "uri",
         base: "PlanDefinition",
         declared_bases: B_0115,
+        description: Some(D_1007),
         expression: Some(X_1047),
         components: &[],
         targets: &[],
@@ -19374,6 +21667,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "token",
         base: "PlanDefinition",
         declared_bases: B_0115,
+        description: Some(D_0695),
         expression: Some(X_1050),
         components: &[],
         targets: &[],
@@ -19390,6 +21684,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "token",
         base: "Practitioner",
         declared_bases: B_0116,
+        description: Some(D_1118),
         expression: Some(X_1051),
         components: &[],
         targets: &[],
@@ -19406,6 +21701,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "token",
         base: "Practitioner",
         declared_bases: B_0116,
+        description: Some(D_0477),
         expression: Some(X_1052),
         components: &[],
         targets: &[],
@@ -19422,6 +21718,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "token",
         base: "Practitioner",
         declared_bases: B_0116,
+        description: Some(D_0030),
         expression: Some(X_1053),
         components: &[],
         targets: &[],
@@ -19438,6 +21735,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "string",
         base: "Practitioner",
         declared_bases: B_0116,
+        description: Some(D_0057),
         expression: Some(X_1054),
         components: &[],
         targets: &[],
@@ -19454,6 +21752,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "token",
         base: "PractitionerRole",
         declared_bases: B_0117,
+        description: Some(D_1121),
         expression: Some(X_1055),
         components: &[],
         targets: &[],
@@ -19470,6 +21769,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "date",
         base: "PractitionerRole",
         declared_bases: B_0117,
+        description: Some(D_0873),
         expression: Some(X_1062),
         components: &[],
         targets: &[],
@@ -19486,6 +21786,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "reference",
         base: "PractitionerRole",
         declared_bases: B_0117,
+        description: Some(D_0647),
         expression: Some(X_1057),
         components: &[],
         targets: G_0034,
@@ -19502,6 +21803,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "token",
         base: "PractitionerRole",
         declared_bases: B_0117,
+        description: Some(D_0030),
         expression: Some(X_1059),
         components: &[],
         targets: &[],
@@ -19518,6 +21820,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "reference",
         base: "PractitionerRole",
         declared_bases: B_0117,
+        description: Some(D_0478),
         expression: Some(X_1060),
         components: &[],
         targets: G_0052,
@@ -19534,6 +21837,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "reference",
         base: "PractitionerRole",
         declared_bases: B_0117,
+        description: Some(D_0815),
         expression: Some(X_1061),
         components: &[],
         targets: G_0071,
@@ -19550,6 +21854,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "reference",
         base: "PractitionerRole",
         declared_bases: B_0117,
+        description: Some(D_0507),
         expression: Some(X_1063),
         components: &[],
         targets: G_0080,
@@ -19566,6 +21871,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "token",
         base: "PractitionerRole",
         declared_bases: B_0117,
+        description: Some(D_0879),
         expression: Some(X_1056),
         components: &[],
         targets: &[],
@@ -19582,6 +21888,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "reference",
         base: "PractitionerRole",
         declared_bases: B_0117,
+        description: Some(D_0829),
         expression: Some(X_1058),
         components: &[],
         targets: G_0044,
@@ -19598,6 +21905,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "token",
         base: "PractitionerRole",
         declared_bases: B_0117,
+        description: Some(D_0880),
         expression: Some(X_1064),
         components: &[],
         targets: &[],
@@ -19614,6 +21922,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "reference",
         base: "Procedure",
         declared_bases: B_0118,
+        description: Some(D_0049),
         expression: Some(X_1065),
         components: &[],
         targets: G_0009,
@@ -19630,6 +21939,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "token",
         base: "Procedure",
         declared_bases: B_0118,
+        description: Some(D_0181),
         expression: Some(X_1066),
         components: &[],
         targets: &[],
@@ -19646,6 +21956,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "reference",
         base: "Procedure",
         declared_bases: B_0118,
+        description: Some(D_0346),
         expression: Some(X_1067),
         components: &[],
         targets: G_0112,
@@ -19662,6 +21973,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "uri",
         base: "Procedure",
         declared_bases: B_0118,
+        description: Some(D_0347),
         expression: Some(X_1068),
         components: &[],
         targets: &[],
@@ -19678,6 +21990,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "reference",
         base: "Procedure",
         declared_bases: B_0118,
+        description: Some(D_1115),
         expression: Some(X_1069),
         components: &[],
         targets: G_0052,
@@ -19694,6 +22007,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "reference",
         base: "Procedure",
         declared_bases: B_0118,
+        description: Some(D_0488),
         expression: Some(X_1070),
         components: &[],
         targets: G_0069,
@@ -19710,6 +22024,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "reference",
         base: "Procedure",
         declared_bases: B_0118,
+        description: Some(D_0897),
         expression: Some(X_1071),
         components: &[],
         targets: G_0100,
@@ -19726,6 +22041,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "token",
         base: "Procedure",
         declared_bases: B_0118,
+        description: Some(D_0197),
         expression: Some(X_1072),
         components: &[],
         targets: &[],
@@ -19742,6 +22058,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "reference",
         base: "Procedure",
         declared_bases: B_0118,
+        description: Some(D_0822),
         expression: Some(X_1073),
         components: &[],
         targets: G_0022,
@@ -19758,6 +22075,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "token",
         base: "Procedure",
         declared_bases: B_0118,
+        description: Some(D_1200),
         expression: Some(X_1074),
         components: &[],
         targets: &[],
@@ -19774,6 +22092,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "reference",
         base: "Procedure",
         declared_bases: B_0118,
+        description: Some(D_0596),
         expression: Some(X_1075),
         components: &[],
         targets: G_0043,
@@ -19790,6 +22109,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "reference",
         base: "Provenance",
         declared_bases: B_0119,
+        description: Some(D_1146),
         expression: Some(X_1078),
         components: &[],
         targets: G_0100,
@@ -19806,6 +22126,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "token",
         base: "Provenance",
         declared_bases: B_0119,
+        description: Some(D_1085),
         expression: Some(X_1076),
         components: &[],
         targets: &[],
@@ -19822,6 +22143,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "token",
         base: "Provenance",
         declared_bases: B_0119,
+        description: Some(D_0308),
         expression: Some(X_1077),
         components: &[],
         targets: &[],
@@ -19838,6 +22160,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "reference",
         base: "Provenance",
         declared_bases: B_0119,
+        description: Some(D_0328),
         expression: Some(X_1079),
         components: &[],
         targets: G_0001,
@@ -19854,6 +22177,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "reference",
         base: "Provenance",
         declared_bases: B_0119,
+        description: Some(D_1114),
         expression: Some(X_1080),
         components: &[],
         targets: G_0052,
@@ -19870,6 +22194,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "reference",
         base: "Provenance",
         declared_bases: B_0119,
+        description: Some(D_0640),
         expression: Some(X_1084),
         components: &[],
         targets: G_0075,
@@ -19886,6 +22211,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "date",
         base: "Provenance",
         declared_bases: B_0119,
+        description: Some(D_1101),
         expression: Some(X_1081),
         components: &[],
         targets: &[],
@@ -19902,6 +22228,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "token",
         base: "Provenance",
         declared_bases: B_0119,
+        description: Some(D_0337),
         expression: Some(X_1082),
         components: &[],
         targets: &[],
@@ -19918,6 +22245,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "reference",
         base: "Provenance",
         declared_bases: B_0119,
+        description: Some(D_0640),
         expression: Some(X_1083),
         components: &[],
         targets: G_0001,
@@ -19934,6 +22262,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "date",
         base: "Provenance",
         declared_bases: B_0119,
+        description: Some(D_1100),
         expression: Some(X_0048),
         components: &[],
         targets: &[],
@@ -19950,6 +22279,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "token",
         base: "Questionnaire",
         declared_bases: B_0120,
+        description: Some(D_0011),
         expression: Some(X_1089),
         components: &[],
         targets: &[],
@@ -19966,6 +22296,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "token",
         base: "Questionnaire",
         declared_bases: B_0120,
+        description: Some(D_0086),
         expression: Some(X_0049),
         components: &[],
         targets: &[],
@@ -19982,6 +22313,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "quantity",
         base: "Questionnaire",
         declared_bases: B_0120,
+        description: Some(D_0042),
         expression: Some(X_0050),
         components: &[],
         targets: &[],
@@ -19998,6 +22330,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "token",
         base: "Questionnaire",
         declared_bases: B_0120,
+        description: Some(D_0070),
         expression: Some(X_1099),
         components: &[],
         targets: &[],
@@ -20014,6 +22347,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "composite",
         base: "Questionnaire",
         declared_bases: B_0120,
+        description: Some(D_0101),
         expression: Some(X_1098),
         components: K_0034,
         targets: &[],
@@ -20030,6 +22364,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "composite",
         base: "Questionnaire",
         declared_bases: B_0120,
+        description: Some(D_0116),
         expression: Some(X_1098),
         components: K_0035,
         targets: &[],
@@ -20046,6 +22381,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "date",
         base: "Questionnaire",
         declared_bases: B_0120,
+        description: Some(D_0888),
         expression: Some(X_1085),
         components: &[],
         targets: &[],
@@ -20062,6 +22398,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "uri",
         base: "Questionnaire",
         declared_bases: B_0120,
+        description: Some(D_0258),
         expression: Some(X_1090),
         components: &[],
         targets: &[],
@@ -20078,6 +22415,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "string",
         base: "Questionnaire",
         declared_bases: B_0120,
+        description: Some(D_0754),
         expression: Some(X_1086),
         components: &[],
         targets: &[],
@@ -20094,6 +22432,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "date",
         base: "Questionnaire",
         declared_bases: B_0120,
+        description: Some(D_0971),
         expression: Some(X_1087),
         components: &[],
         targets: &[],
@@ -20110,6 +22449,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "token",
         base: "Questionnaire",
         declared_bases: B_0120,
+        description: Some(D_0281),
         expression: Some(X_1088),
         components: &[],
         targets: &[],
@@ -20126,6 +22466,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "token",
         base: "Questionnaire",
         declared_bases: B_0120,
+        description: Some(D_0359),
         expression: Some(X_1091),
         components: &[],
         targets: &[],
@@ -20142,6 +22483,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "string",
         base: "Questionnaire",
         declared_bases: B_0120,
+        description: Some(D_0214),
         expression: Some(X_1092),
         components: &[],
         targets: &[],
@@ -20158,6 +22500,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "string",
         base: "Questionnaire",
         declared_bases: B_0120,
+        description: Some(D_0461),
         expression: Some(X_1093),
         components: &[],
         targets: &[],
@@ -20174,6 +22517,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "token",
         base: "Questionnaire",
         declared_bases: B_0120,
+        description: Some(D_0735),
         expression: Some(X_1094),
         components: &[],
         targets: &[],
@@ -20190,6 +22534,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "token",
         base: "Questionnaire",
         declared_bases: B_0120,
+        description: Some(D_0551),
         expression: Some(X_1095),
         components: &[],
         targets: &[],
@@ -20206,6 +22551,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "string",
         base: "Questionnaire",
         declared_bases: B_0120,
+        description: Some(D_0790),
         expression: Some(X_1096),
         components: &[],
         targets: &[],
@@ -20222,6 +22568,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "uri",
         base: "Questionnaire",
         declared_bases: B_0120,
+        description: Some(D_1008),
         expression: Some(X_1097),
         components: &[],
         targets: &[],
@@ -20238,6 +22585,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "token",
         base: "Questionnaire",
         declared_bases: B_0120,
+        description: Some(D_0696),
         expression: Some(X_1100),
         components: &[],
         targets: &[],
@@ -20254,6 +22602,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "reference",
         base: "QuestionnaireResponse",
         declared_bases: B_0121,
+        description: Some(D_0673),
         expression: Some(X_1101),
         components: &[],
         targets: G_0100,
@@ -20270,6 +22619,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "date",
         base: "QuestionnaireResponse",
         declared_bases: B_0121,
+        description: Some(D_1105),
         expression: Some(X_1102),
         components: &[],
         targets: &[],
@@ -20286,6 +22636,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "reference",
         base: "QuestionnaireResponse",
         declared_bases: B_0121,
+        description: Some(D_0504),
         expression: Some(X_1103),
         components: &[],
         targets: G_0009,
@@ -20302,6 +22653,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "reference",
         base: "QuestionnaireResponse",
         declared_bases: B_0121,
+        description: Some(D_0261),
         expression: Some(X_1104),
         components: &[],
         targets: G_0032,
@@ -20318,6 +22670,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "token",
         base: "QuestionnaireResponse",
         declared_bases: B_0121,
+        description: Some(D_0996),
         expression: Some(X_1105),
         components: &[],
         targets: &[],
@@ -20334,6 +22687,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "reference",
         base: "QuestionnaireResponse",
         declared_bases: B_0121,
+        description: Some(D_0510),
         expression: Some(X_1106),
         components: &[],
         targets: G_0068,
@@ -20350,6 +22704,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "reference",
         base: "QuestionnaireResponse",
         declared_bases: B_0121,
+        description: Some(D_0868),
         expression: Some(X_1111),
         components: &[],
         targets: G_0075,
@@ -20366,6 +22721,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "reference",
         base: "QuestionnaireResponse",
         declared_bases: B_0121,
+        description: Some(D_0889),
         expression: Some(X_1107),
         components: &[],
         targets: G_0111,
@@ -20382,6 +22738,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "reference",
         base: "QuestionnaireResponse",
         declared_bases: B_0121,
+        description: Some(D_0819),
         expression: Some(X_1108),
         components: &[],
         targets: G_0108,
@@ -20398,6 +22755,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "token",
         base: "QuestionnaireResponse",
         declared_bases: B_0121,
+        description: Some(D_0939),
         expression: Some(X_1109),
         components: &[],
         targets: &[],
@@ -20414,6 +22772,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "reference",
         base: "QuestionnaireResponse",
         declared_bases: B_0121,
+        description: Some(D_0947),
         expression: Some(X_1110),
         components: &[],
         targets: G_0001,
@@ -20430,6 +22789,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "token",
         base: "RelatedPerson",
         declared_bases: B_0122,
+        description: Some(D_0336),
         expression: Some(X_1112),
         components: &[],
         targets: &[],
@@ -20446,6 +22806,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "token",
         base: "RelatedPerson",
         declared_bases: B_0122,
+        description: Some(D_0146),
         expression: Some(X_1113),
         components: &[],
         targets: &[],
@@ -20462,6 +22823,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "string",
         base: "RelatedPerson",
         declared_bases: B_0122,
+        description: Some(D_0057),
         expression: Some(X_1114),
         components: &[],
         targets: &[],
@@ -20478,6 +22840,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "reference",
         base: "RelatedPerson",
         declared_bases: B_0122,
+        description: Some(D_0870),
         expression: Some(X_1115),
         components: &[],
         targets: G_0075,
@@ -20494,6 +22857,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "token",
         base: "RelatedPerson",
         declared_bases: B_0122,
+        description: Some(D_0901),
         expression: Some(X_1116),
         components: &[],
         targets: &[],
@@ -20510,6 +22874,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "reference",
         base: "RequestGroup",
         declared_bases: B_0123,
+        description: Some(D_0674),
         expression: Some(X_1118),
         components: &[],
         targets: G_0084,
@@ -20526,6 +22891,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "date",
         base: "RequestGroup",
         declared_bases: B_0123,
+        description: Some(D_0742),
         expression: Some(X_1119),
         components: &[],
         targets: &[],
@@ -20542,6 +22908,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "token",
         base: "RequestGroup",
         declared_bases: B_0123,
+        description: Some(D_0712),
         expression: Some(X_1120),
         components: &[],
         targets: &[],
@@ -20558,6 +22925,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "reference",
         base: "RequestGroup",
         declared_bases: B_0123,
+        description: Some(D_0765),
         expression: Some(X_1121),
         components: &[],
         targets: G_0032,
@@ -20574,6 +22942,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "token",
         base: "RequestGroup",
         declared_bases: B_0123,
+        description: Some(D_0780),
         expression: Some(X_1122),
         components: &[],
         targets: &[],
@@ -20590,6 +22959,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "token",
         base: "RequestGroup",
         declared_bases: B_0123,
+        description: Some(D_0287),
         expression: Some(X_1123),
         components: &[],
         targets: &[],
@@ -20606,6 +22976,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "reference",
         base: "RequestGroup",
         declared_bases: B_0123,
+        description: Some(D_0656),
         expression: Some(X_1124),
         components: &[],
         targets: &[],
@@ -20622,6 +22993,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "uri",
         base: "RequestGroup",
         declared_bases: B_0123,
+        description: Some(D_0774),
         expression: Some(X_1125),
         components: &[],
         targets: &[],
@@ -20638,6 +23010,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "token",
         base: "RequestGroup",
         declared_bases: B_0123,
+        description: Some(D_0821),
         expression: Some(X_1126),
         components: &[],
         targets: &[],
@@ -20654,6 +23027,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "reference",
         base: "RequestGroup",
         declared_bases: B_0123,
+        description: Some(D_0860),
         expression: Some(X_1117),
         components: &[],
         targets: G_0083,
@@ -20670,6 +23044,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "reference",
         base: "RequestGroup",
         declared_bases: B_0123,
+        description: Some(D_0803),
         expression: Some(X_1130),
         components: &[],
         targets: G_0075,
@@ -20686,6 +23061,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "token",
         base: "RequestGroup",
         declared_bases: B_0123,
+        description: Some(D_0884),
         expression: Some(X_1127),
         components: &[],
         targets: &[],
@@ -20702,6 +23078,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "token",
         base: "RequestGroup",
         declared_bases: B_0123,
+        description: Some(D_0941),
         expression: Some(X_1128),
         components: &[],
         targets: &[],
@@ -20718,6 +23095,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "reference",
         base: "RequestGroup",
         declared_bases: B_0123,
+        description: Some(D_0953),
         expression: Some(X_1129),
         components: &[],
         targets: G_0043,
@@ -20734,6 +23112,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "reference",
         base: "ResearchDefinition",
         declared_bases: B_0124,
+        description: Some(D_1083),
         expression: Some(X_1138),
         components: &[],
         targets: G_0001,
@@ -20750,6 +23129,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "token",
         base: "ResearchDefinition",
         declared_bases: B_0124,
+        description: Some(D_0087),
         expression: Some(X_0051),
         components: &[],
         targets: &[],
@@ -20766,6 +23146,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "quantity",
         base: "ResearchDefinition",
         declared_bases: B_0124,
+        description: Some(D_0043),
         expression: Some(X_0052),
         components: &[],
         targets: &[],
@@ -20782,6 +23163,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "token",
         base: "ResearchDefinition",
         declared_bases: B_0124,
+        description: Some(D_0071),
         expression: Some(X_1148),
         components: &[],
         targets: &[],
@@ -20798,6 +23180,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "composite",
         base: "ResearchDefinition",
         declared_bases: B_0124,
+        description: Some(D_0102),
         expression: Some(X_1147),
         components: K_0036,
         targets: &[],
@@ -20814,6 +23197,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "composite",
         base: "ResearchDefinition",
         declared_bases: B_0124,
+        description: Some(D_0117),
         expression: Some(X_1147),
         components: K_0037,
         targets: &[],
@@ -20830,6 +23214,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "date",
         base: "ResearchDefinition",
         declared_bases: B_0124,
+        description: Some(D_0903),
         expression: Some(X_1131),
         components: &[],
         targets: &[],
@@ -20846,6 +23231,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "reference",
         base: "ResearchDefinition",
         declared_bases: B_0124,
+        description: Some(D_1083),
         expression: Some(X_1139),
         components: &[],
         targets: G_0051,
@@ -20862,6 +23248,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "reference",
         base: "ResearchDefinition",
         declared_bases: B_0124,
+        description: Some(D_1083),
         expression: Some(X_1140),
         components: &[],
         targets: G_0001,
@@ -20878,6 +23265,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "string",
         base: "ResearchDefinition",
         declared_bases: B_0124,
+        description: Some(D_0755),
         expression: Some(X_1132),
         components: &[],
         targets: &[],
@@ -20894,6 +23282,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "date",
         base: "ResearchDefinition",
         declared_bases: B_0124,
+        description: Some(D_0972),
         expression: Some(X_1133),
         components: &[],
         targets: &[],
@@ -20910,6 +23299,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "token",
         base: "ResearchDefinition",
         declared_bases: B_0124,
+        description: Some(D_0282),
         expression: Some(X_1134),
         components: &[],
         targets: &[],
@@ -20926,6 +23316,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "token",
         base: "ResearchDefinition",
         declared_bases: B_0124,
+        description: Some(D_0360),
         expression: Some(X_1135),
         components: &[],
         targets: &[],
@@ -20942,6 +23333,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "string",
         base: "ResearchDefinition",
         declared_bases: B_0124,
+        description: Some(D_0215),
         expression: Some(X_1136),
         components: &[],
         targets: &[],
@@ -20958,6 +23350,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "reference",
         base: "ResearchDefinition",
         declared_bases: B_0124,
+        description: Some(D_1083),
         expression: Some(X_1141),
         components: &[],
         targets: G_0001,
@@ -20974,6 +23367,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "string",
         base: "ResearchDefinition",
         declared_bases: B_0124,
+        description: Some(D_0462),
         expression: Some(X_1137),
         components: &[],
         targets: &[],
@@ -20990,6 +23384,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "token",
         base: "ResearchDefinition",
         declared_bases: B_0124,
+        description: Some(D_0736),
         expression: Some(X_1143),
         components: &[],
         targets: &[],
@@ -21006,6 +23401,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "reference",
         base: "ResearchDefinition",
         declared_bases: B_0124,
+        description: Some(D_1083),
         expression: Some(X_1142),
         components: &[],
         targets: G_0001,
@@ -21022,6 +23418,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "string",
         base: "ResearchDefinition",
         declared_bases: B_0124,
+        description: Some(D_0791),
         expression: Some(X_1144),
         components: &[],
         targets: &[],
@@ -21038,6 +23435,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "token",
         base: "ResearchDefinition",
         declared_bases: B_0124,
+        description: Some(D_1038),
         expression: Some(X_1145),
         components: &[],
         targets: &[],
@@ -21054,6 +23452,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "uri",
         base: "ResearchDefinition",
         declared_bases: B_0124,
+        description: Some(D_1009),
         expression: Some(X_1146),
         components: &[],
         targets: &[],
@@ -21070,6 +23469,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "token",
         base: "ResearchDefinition",
         declared_bases: B_0124,
+        description: Some(D_0697),
         expression: Some(X_1149),
         components: &[],
         targets: &[],
@@ -21086,6 +23486,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "reference",
         base: "ResearchElementDefinition",
         declared_bases: B_0125,
+        description: Some(D_1083),
         expression: Some(X_1157),
         components: &[],
         targets: G_0001,
@@ -21102,6 +23503,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "token",
         base: "ResearchElementDefinition",
         declared_bases: B_0125,
+        description: Some(D_0088),
         expression: Some(X_0053),
         components: &[],
         targets: &[],
@@ -21118,6 +23520,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "quantity",
         base: "ResearchElementDefinition",
         declared_bases: B_0125,
+        description: Some(D_0044),
         expression: Some(X_0054),
         components: &[],
         targets: &[],
@@ -21134,6 +23537,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "token",
         base: "ResearchElementDefinition",
         declared_bases: B_0125,
+        description: Some(D_0072),
         expression: Some(X_1167),
         components: &[],
         targets: &[],
@@ -21150,6 +23554,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "composite",
         base: "ResearchElementDefinition",
         declared_bases: B_0125,
+        description: Some(D_0103),
         expression: Some(X_1166),
         components: K_0038,
         targets: &[],
@@ -21166,6 +23571,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "composite",
         base: "ResearchElementDefinition",
         declared_bases: B_0125,
+        description: Some(D_0118),
         expression: Some(X_1166),
         components: K_0039,
         targets: &[],
@@ -21182,6 +23588,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "date",
         base: "ResearchElementDefinition",
         declared_bases: B_0125,
+        description: Some(D_0904),
         expression: Some(X_1150),
         components: &[],
         targets: &[],
@@ -21198,6 +23605,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "reference",
         base: "ResearchElementDefinition",
         declared_bases: B_0125,
+        description: Some(D_1083),
         expression: Some(X_1158),
         components: &[],
         targets: G_0051,
@@ -21214,6 +23622,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "reference",
         base: "ResearchElementDefinition",
         declared_bases: B_0125,
+        description: Some(D_1083),
         expression: Some(X_1159),
         components: &[],
         targets: G_0001,
@@ -21230,6 +23639,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "string",
         base: "ResearchElementDefinition",
         declared_bases: B_0125,
+        description: Some(D_0756),
         expression: Some(X_1151),
         components: &[],
         targets: &[],
@@ -21246,6 +23656,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "date",
         base: "ResearchElementDefinition",
         declared_bases: B_0125,
+        description: Some(D_0973),
         expression: Some(X_1152),
         components: &[],
         targets: &[],
@@ -21262,6 +23673,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "token",
         base: "ResearchElementDefinition",
         declared_bases: B_0125,
+        description: Some(D_0283),
         expression: Some(X_1153),
         components: &[],
         targets: &[],
@@ -21278,6 +23690,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "token",
         base: "ResearchElementDefinition",
         declared_bases: B_0125,
+        description: Some(D_0361),
         expression: Some(X_1154),
         components: &[],
         targets: &[],
@@ -21294,6 +23707,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "string",
         base: "ResearchElementDefinition",
         declared_bases: B_0125,
+        description: Some(D_0216),
         expression: Some(X_1155),
         components: &[],
         targets: &[],
@@ -21310,6 +23724,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "reference",
         base: "ResearchElementDefinition",
         declared_bases: B_0125,
+        description: Some(D_1083),
         expression: Some(X_1160),
         components: &[],
         targets: G_0001,
@@ -21326,6 +23741,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "string",
         base: "ResearchElementDefinition",
         declared_bases: B_0125,
+        description: Some(D_0463),
         expression: Some(X_1156),
         components: &[],
         targets: &[],
@@ -21342,6 +23758,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "token",
         base: "ResearchElementDefinition",
         declared_bases: B_0125,
+        description: Some(D_0737),
         expression: Some(X_1162),
         components: &[],
         targets: &[],
@@ -21358,6 +23775,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "reference",
         base: "ResearchElementDefinition",
         declared_bases: B_0125,
+        description: Some(D_1083),
         expression: Some(X_1161),
         components: &[],
         targets: G_0001,
@@ -21374,6 +23792,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "string",
         base: "ResearchElementDefinition",
         declared_bases: B_0125,
+        description: Some(D_0792),
         expression: Some(X_1163),
         components: &[],
         targets: &[],
@@ -21390,6 +23809,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "token",
         base: "ResearchElementDefinition",
         declared_bases: B_0125,
+        description: Some(D_1039),
         expression: Some(X_1164),
         components: &[],
         targets: &[],
@@ -21406,6 +23826,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "uri",
         base: "ResearchElementDefinition",
         declared_bases: B_0125,
+        description: Some(D_1010),
         expression: Some(X_1165),
         components: &[],
         targets: &[],
@@ -21422,6 +23843,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "token",
         base: "ResearchElementDefinition",
         declared_bases: B_0125,
+        description: Some(D_0698),
         expression: Some(X_1168),
         components: &[],
         targets: &[],
@@ -21438,6 +23860,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "token",
         base: "ResearchStudy",
         declared_bases: B_0126,
+        description: Some(D_0182),
         expression: Some(X_1169),
         components: &[],
         targets: &[],
@@ -21454,6 +23877,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "date",
         base: "ResearchStudy",
         declared_bases: B_0126,
+        description: Some(D_1109),
         expression: Some(X_1175),
         components: &[],
         targets: &[],
@@ -21470,6 +23894,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "token",
         base: "ResearchStudy",
         declared_bases: B_0126,
+        description: Some(D_0254),
         expression: Some(X_1170),
         components: &[],
         targets: &[],
@@ -21486,6 +23911,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "token",
         base: "ResearchStudy",
         declared_bases: B_0126,
+        description: Some(D_0167),
         expression: Some(X_1171),
         components: &[],
         targets: &[],
@@ -21502,6 +23928,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "token",
         base: "ResearchStudy",
         declared_bases: B_0126,
+        description: Some(D_1071),
         expression: Some(X_1172),
         components: &[],
         targets: &[],
@@ -21518,6 +23945,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "token",
         base: "ResearchStudy",
         declared_bases: B_0126,
+        description: Some(D_0301),
         expression: Some(X_1173),
         components: &[],
         targets: &[],
@@ -21534,6 +23962,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "reference",
         base: "ResearchStudy",
         declared_bases: B_0126,
+        description: Some(D_0486),
         expression: Some(X_1174),
         components: &[],
         targets: G_0115,
@@ -21550,6 +23979,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "reference",
         base: "ResearchStudy",
         declared_bases: B_0126,
+        description: Some(D_0549),
         expression: Some(X_1176),
         components: &[],
         targets: G_0109,
@@ -21566,6 +23996,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "reference",
         base: "ResearchStudy",
         declared_bases: B_0126,
+        description: Some(D_0635),
         expression: Some(X_1177),
         components: &[],
         targets: G_0078,
@@ -21582,6 +24013,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "reference",
         base: "ResearchStudy",
         declared_bases: B_0126,
+        description: Some(D_0290),
         expression: Some(X_1178),
         components: &[],
         targets: G_0052,
@@ -21598,6 +24030,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "reference",
         base: "ResearchStudy",
         declared_bases: B_0126,
+        description: Some(D_0483),
         expression: Some(X_1179),
         components: &[],
         targets: G_0071,
@@ -21614,6 +24047,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "token",
         base: "ResearchStudy",
         declared_bases: B_0126,
+        description: Some(D_1164),
         expression: Some(X_1180),
         components: &[],
         targets: &[],
@@ -21630,6 +24064,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "string",
         base: "ResearchStudy",
         declared_bases: B_0126,
+        description: Some(D_0446),
         expression: Some(X_1181),
         components: &[],
         targets: &[],
@@ -21646,6 +24081,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "date",
         base: "ResearchSubject",
         declared_bases: B_0127,
+        description: Some(D_0630),
         expression: Some(X_1184),
         components: &[],
         targets: &[],
@@ -21662,6 +24098,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "token",
         base: "ResearchSubject",
         declared_bases: B_0127,
+        description: Some(D_0166),
         expression: Some(X_1182),
         components: &[],
         targets: &[],
@@ -21678,6 +24115,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "reference",
         base: "ResearchSubject",
         declared_bases: B_0127,
+        description: Some(D_1142),
         expression: Some(X_1183),
         components: &[],
         targets: G_0075,
@@ -21694,6 +24132,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "reference",
         base: "ResearchSubject",
         declared_bases: B_0127,
+        description: Some(D_1142),
         expression: Some(X_1183),
         components: &[],
         targets: G_0075,
@@ -21710,6 +24149,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "token",
         base: "ResearchSubject",
         declared_bases: B_0127,
+        description: Some(D_1171),
         expression: Some(X_1185),
         components: &[],
         targets: &[],
@@ -21726,6 +24166,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "reference",
         base: "ResearchSubject",
         declared_bases: B_0127,
+        description: Some(D_0636),
         expression: Some(X_1186),
         components: &[],
         targets: G_0115,
@@ -21742,6 +24183,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "string",
         base: "Resource",
         declared_bases: B_0128,
+        description: Some(D_0608),
         expression: None,
         components: &[],
         targets: &[],
@@ -21758,6 +24200,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "token",
         base: "Resource",
         declared_bases: B_0128,
+        description: Some(D_0388),
         expression: Some(X_1187),
         components: &[],
         targets: &[],
@@ -21774,6 +24217,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "date",
         base: "Resource",
         declared_bases: B_0128,
+        description: Some(D_1108),
         expression: Some(X_1188),
         components: &[],
         targets: &[],
@@ -21790,6 +24234,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "uri",
         base: "Resource",
         declared_bases: B_0128,
+        description: Some(D_0516),
         expression: Some(X_1189),
         components: &[],
         targets: &[],
@@ -21806,6 +24251,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "token",
         base: "Resource",
         declared_bases: B_0128,
+        description: Some(D_0017),
         expression: None,
         components: &[],
         targets: &[],
@@ -21822,6 +24268,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "token",
         base: "Resource",
         declared_bases: B_0128,
+        description: Some(D_0617),
         expression: Some(X_1190),
         components: &[],
         targets: &[],
@@ -21838,6 +24285,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "uri",
         base: "Resource",
         declared_bases: B_0128,
+        description: Some(D_0327),
         expression: Some(X_1191),
         components: &[],
         targets: &[],
@@ -21854,6 +24302,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "token",
         base: "Resource",
         declared_bases: B_0128,
+        description: Some(D_0639),
         expression: Some(X_1192),
         components: &[],
         targets: &[],
@@ -21870,6 +24319,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "reference",
         base: "RiskAssessment",
         declared_bases: B_0129,
+        description: Some(D_0219),
         expression: Some(X_1193),
         components: &[],
         targets: G_0018,
@@ -21886,6 +24336,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "token",
         base: "RiskAssessment",
         declared_bases: B_0129,
+        description: Some(D_0269),
         expression: Some(X_1194),
         components: &[],
         targets: &[],
@@ -21902,6 +24353,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "reference",
         base: "RiskAssessment",
         declared_bases: B_0129,
+        description: Some(D_1136),
         expression: Some(X_1195),
         components: &[],
         targets: G_0084,
@@ -21918,6 +24370,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "number",
         base: "RiskAssessment",
         declared_bases: B_0129,
+        description: Some(D_0381),
         expression: Some(X_1196),
         components: &[],
         targets: &[],
@@ -21934,6 +24387,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "token",
         base: "RiskAssessment",
         declared_bases: B_0129,
+        description: Some(D_0382),
         expression: Some(X_1197),
         components: &[],
         targets: &[],
@@ -21950,6 +24404,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "reference",
         base: "RiskAssessment",
         declared_bases: B_0129,
+        description: Some(D_1159),
         expression: Some(X_1198),
         components: &[],
         targets: G_0043,
@@ -21966,6 +24421,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "token",
         base: "RiskEvidenceSynthesis",
         declared_bases: B_0130,
+        description: Some(D_0089),
         expression: Some(X_0055),
         components: &[],
         targets: &[],
@@ -21982,6 +24438,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "quantity",
         base: "RiskEvidenceSynthesis",
         declared_bases: B_0130,
+        description: Some(D_0045),
         expression: Some(X_0056),
         components: &[],
         targets: &[],
@@ -21998,6 +24455,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "token",
         base: "RiskEvidenceSynthesis",
         declared_bases: B_0130,
+        description: Some(D_0073),
         expression: Some(X_1210),
         components: &[],
         targets: &[],
@@ -22014,6 +24472,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "composite",
         base: "RiskEvidenceSynthesis",
         declared_bases: B_0130,
+        description: Some(D_0104),
         expression: Some(X_1209),
         components: K_0040,
         targets: &[],
@@ -22030,6 +24489,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "composite",
         base: "RiskEvidenceSynthesis",
         declared_bases: B_0130,
+        description: Some(D_0119),
         expression: Some(X_1209),
         components: K_0041,
         targets: &[],
@@ -22046,6 +24506,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "date",
         base: "RiskEvidenceSynthesis",
         declared_bases: B_0130,
+        description: Some(D_0907),
         expression: Some(X_1199),
         components: &[],
         targets: &[],
@@ -22062,6 +24523,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "string",
         base: "RiskEvidenceSynthesis",
         declared_bases: B_0130,
+        description: Some(D_0757),
         expression: Some(X_1200),
         components: &[],
         targets: &[],
@@ -22078,6 +24540,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "date",
         base: "RiskEvidenceSynthesis",
         declared_bases: B_0130,
+        description: Some(D_0974),
         expression: Some(X_1201),
         components: &[],
         targets: &[],
@@ -22094,6 +24557,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "token",
         base: "RiskEvidenceSynthesis",
         declared_bases: B_0130,
+        description: Some(D_0284),
         expression: Some(X_1202),
         components: &[],
         targets: &[],
@@ -22110,6 +24574,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "token",
         base: "RiskEvidenceSynthesis",
         declared_bases: B_0130,
+        description: Some(D_0362),
         expression: Some(X_1203),
         components: &[],
         targets: &[],
@@ -22126,6 +24591,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "string",
         base: "RiskEvidenceSynthesis",
         declared_bases: B_0130,
+        description: Some(D_0217),
         expression: Some(X_1204),
         components: &[],
         targets: &[],
@@ -22142,6 +24608,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "string",
         base: "RiskEvidenceSynthesis",
         declared_bases: B_0130,
+        description: Some(D_0464),
         expression: Some(X_1205),
         components: &[],
         targets: &[],
@@ -22158,6 +24625,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "token",
         base: "RiskEvidenceSynthesis",
         declared_bases: B_0130,
+        description: Some(D_0738),
         expression: Some(X_1206),
         components: &[],
         targets: &[],
@@ -22174,6 +24642,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "string",
         base: "RiskEvidenceSynthesis",
         declared_bases: B_0130,
+        description: Some(D_0793),
         expression: Some(X_1207),
         components: &[],
         targets: &[],
@@ -22190,6 +24659,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "uri",
         base: "RiskEvidenceSynthesis",
         declared_bases: B_0130,
+        description: Some(D_1011),
         expression: Some(X_1208),
         components: &[],
         targets: &[],
@@ -22206,6 +24676,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "token",
         base: "RiskEvidenceSynthesis",
         declared_bases: B_0130,
+        description: Some(D_0699),
         expression: Some(X_1211),
         components: &[],
         targets: &[],
@@ -22222,6 +24693,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "token",
         base: "Schedule",
         declared_bases: B_0131,
+        description: Some(D_0370),
         expression: Some(X_1212),
         components: &[],
         targets: &[],
@@ -22238,6 +24710,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "reference",
         base: "Schedule",
         declared_bases: B_0131,
+        description: Some(D_0820),
         expression: Some(X_1213),
         components: &[],
         targets: G_0081,
@@ -22254,6 +24727,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "date",
         base: "Schedule",
         declared_bases: B_0131,
+        description: Some(D_0605),
         expression: Some(X_1215),
         components: &[],
         targets: &[],
@@ -22270,6 +24744,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "token",
         base: "Schedule",
         declared_bases: B_0131,
+        description: Some(D_0001),
         expression: Some(X_1214),
         components: &[],
         targets: &[],
@@ -22286,6 +24761,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "token",
         base: "Schedule",
         declared_bases: B_0131,
+        description: Some(D_0307),
         expression: Some(X_1216),
         components: &[],
         targets: &[],
@@ -22302,6 +24778,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "token",
         base: "Schedule",
         declared_bases: B_0131,
+        description: Some(D_0976),
         expression: Some(X_1217),
         components: &[],
         targets: &[],
@@ -22318,6 +24795,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "token",
         base: "Schedule",
         declared_bases: B_0131,
+        description: Some(D_1054),
         expression: Some(X_1218),
         components: &[],
         targets: &[],
@@ -22334,6 +24812,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "token",
         base: "SearchParameter",
         declared_bases: B_0132,
+        description: Some(D_0905),
         expression: Some(X_1219),
         components: &[],
         targets: &[],
@@ -22350,6 +24829,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "token",
         base: "SearchParameter",
         declared_bases: B_0132,
+        description: Some(D_0193),
         expression: Some(X_1220),
         components: &[],
         targets: &[],
@@ -22366,6 +24846,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "reference",
         base: "SearchParameter",
         declared_bases: B_0132,
+        description: Some(D_0241),
         expression: Some(X_1221),
         components: &[],
         targets: G_0118,
@@ -22382,6 +24863,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "reference",
         base: "SearchParameter",
         declared_bases: B_0132,
+        description: Some(D_0485),
         expression: Some(X_1222),
         components: &[],
         targets: G_0118,
@@ -22398,6 +24880,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "token",
         base: "SearchParameter",
         declared_bases: B_0132,
+        description: Some(D_1059),
         expression: Some(X_1223),
         components: &[],
         targets: &[],
@@ -22414,6 +24897,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "token",
         base: "SearchParameter",
         declared_bases: B_0132,
+        description: Some(D_1192),
         expression: Some(X_1224),
         components: &[],
         targets: &[],
@@ -22430,6 +24914,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "date",
         base: "ServiceRequest",
         declared_bases: B_0133,
+        description: Some(D_0234),
         expression: Some(X_1225),
         components: &[],
         targets: &[],
@@ -22446,6 +24931,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "reference",
         base: "ServiceRequest",
         declared_bases: B_0133,
+        description: Some(D_1081),
         expression: Some(X_1226),
         components: &[],
         targets: G_0008,
@@ -22462,6 +24948,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "token",
         base: "ServiceRequest",
         declared_bases: B_0133,
+        description: Some(D_1113),
         expression: Some(X_1227),
         components: &[],
         targets: &[],
@@ -22478,6 +24965,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "token",
         base: "ServiceRequest",
         declared_bases: B_0133,
+        description: Some(D_0179),
         expression: Some(X_1228),
         components: &[],
         targets: &[],
@@ -22494,6 +24982,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "reference",
         base: "ServiceRequest",
         declared_bases: B_0133,
+        description: Some(D_0346),
         expression: Some(X_1229),
         components: &[],
         targets: G_0079,
@@ -22510,6 +24999,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "uri",
         base: "ServiceRequest",
         declared_bases: B_0133,
+        description: Some(D_0347),
         expression: Some(X_1230),
         components: &[],
         targets: &[],
@@ -22526,6 +25016,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "token",
         base: "ServiceRequest",
         declared_bases: B_0133,
+        description: Some(D_1203),
         expression: Some(X_1231),
         components: &[],
         targets: &[],
@@ -22542,6 +25033,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "date",
         base: "ServiceRequest",
         declared_bases: B_0133,
+        description: Some(D_1099),
         expression: Some(X_1232),
         components: &[],
         targets: &[],
@@ -22558,6 +25050,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "reference",
         base: "ServiceRequest",
         declared_bases: B_0133,
+        description: Some(D_0548),
         expression: Some(X_1233),
         components: &[],
         targets: G_0093,
@@ -22574,6 +25067,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "token",
         base: "ServiceRequest",
         declared_bases: B_0133,
+        description: Some(D_0500),
         expression: Some(X_1234),
         components: &[],
         targets: &[],
@@ -22590,6 +25084,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "token",
         base: "ServiceRequest",
         declared_bases: B_0133,
+        description: Some(D_1209),
         expression: Some(X_1235),
         components: &[],
         targets: &[],
@@ -22606,6 +25101,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "reference",
         base: "ServiceRequest",
         declared_bases: B_0133,
+        description: Some(D_1082),
         expression: Some(X_1236),
         components: &[],
         targets: G_0119,
@@ -22622,6 +25118,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "reference",
         base: "ServiceRequest",
         declared_bases: B_0133,
+        description: Some(D_1160),
         expression: Some(X_1237),
         components: &[],
         targets: G_0100,
@@ -22638,6 +25135,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "token",
         base: "ServiceRequest",
         declared_bases: B_0133,
+        description: Some(D_0203),
         expression: Some(X_1238),
         components: &[],
         targets: &[],
@@ -22654,6 +25152,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "reference",
         base: "ServiceRequest",
         declared_bases: B_0133,
+        description: Some(D_0628),
         expression: Some(X_1239),
         components: &[],
         targets: G_0121,
@@ -22670,6 +25169,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "token",
         base: "ServiceRequest",
         declared_bases: B_0133,
+        description: Some(D_1177),
         expression: Some(X_1240),
         components: &[],
         targets: &[],
@@ -22686,6 +25186,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "reference",
         base: "ServiceRequest",
         declared_bases: B_0133,
+        description: Some(D_0596),
         expression: Some(X_1241),
         components: &[],
         targets: G_0040,
@@ -22702,6 +25203,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "token",
         base: "Slot",
         declared_bases: B_0134,
+        description: Some(D_0945),
         expression: Some(X_1242),
         components: &[],
         targets: &[],
@@ -22718,6 +25220,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "token",
         base: "Slot",
         declared_bases: B_0134,
+        description: Some(D_0002),
         expression: Some(X_1243),
         components: &[],
         targets: &[],
@@ -22734,6 +25237,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "reference",
         base: "Slot",
         declared_bases: B_0134,
+        description: Some(D_0664),
         expression: Some(X_1244),
         components: &[],
         targets: G_0117,
@@ -22750,6 +25254,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "token",
         base: "Slot",
         declared_bases: B_0134,
+        description: Some(D_0003),
         expression: Some(X_1245),
         components: &[],
         targets: &[],
@@ -22766,6 +25271,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "token",
         base: "Slot",
         declared_bases: B_0134,
+        description: Some(D_0977),
         expression: Some(X_1246),
         components: &[],
         targets: &[],
@@ -22782,6 +25288,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "token",
         base: "Slot",
         declared_bases: B_0134,
+        description: Some(D_0920),
         expression: Some(X_1247),
         components: &[],
         targets: &[],
@@ -22798,6 +25305,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "date",
         base: "Slot",
         declared_bases: B_0134,
+        description: Some(D_0158),
         expression: Some(X_1248),
         components: &[],
         targets: &[],
@@ -22814,6 +25322,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "token",
         base: "Slot",
         declared_bases: B_0134,
+        description: Some(D_0778),
         expression: Some(X_1249),
         components: &[],
         targets: &[],
@@ -22830,6 +25339,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "token",
         base: "Specimen",
         declared_bases: B_0135,
+        description: Some(D_0666),
         expression: Some(X_1250),
         components: &[],
         targets: &[],
@@ -22846,6 +25356,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "token",
         base: "Specimen",
         declared_bases: B_0135,
+        description: Some(D_0710),
         expression: Some(X_1251),
         components: &[],
         targets: &[],
@@ -22862,6 +25373,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "date",
         base: "Specimen",
         declared_bases: B_0135,
+        description: Some(D_0743),
         expression: Some(X_1252),
         components: &[],
         targets: &[],
@@ -22878,6 +25390,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "reference",
         base: "Specimen",
         declared_bases: B_0135,
+        description: Some(D_1134),
         expression: Some(X_1253),
         components: &[],
         targets: G_0109,
@@ -22894,6 +25407,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "token",
         base: "Specimen",
         declared_bases: B_0135,
+        description: Some(D_0826),
         expression: Some(X_1255),
         components: &[],
         targets: &[],
@@ -22910,6 +25424,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "token",
         base: "Specimen",
         declared_bases: B_0135,
+        description: Some(D_0995),
         expression: Some(X_1254),
         components: &[],
         targets: &[],
@@ -22926,6 +25441,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "token",
         base: "Specimen",
         declared_bases: B_0135,
+        description: Some(D_0994),
         expression: Some(X_1256),
         components: &[],
         targets: &[],
@@ -22942,6 +25458,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "reference",
         base: "Specimen",
         declared_bases: B_0135,
+        description: Some(D_0859),
         expression: Some(X_1257),
         components: &[],
         targets: G_0121,
@@ -22958,6 +25475,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "reference",
         base: "Specimen",
         declared_bases: B_0135,
+        description: Some(D_0869),
         expression: Some(X_1260),
         components: &[],
         targets: G_0075,
@@ -22974,6 +25492,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "token",
         base: "Specimen",
         declared_bases: B_0135,
+        description: Some(D_1170),
         expression: Some(X_1258),
         components: &[],
         targets: &[],
@@ -22990,6 +25509,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "reference",
         base: "Specimen",
         declared_bases: B_0135,
+        description: Some(D_0950),
         expression: Some(X_1259),
         components: &[],
         targets: G_0041,
@@ -23006,6 +25526,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "token",
         base: "Specimen",
         declared_bases: B_0135,
+        description: Some(D_0925),
         expression: Some(X_1261),
         components: &[],
         targets: &[],
@@ -23022,6 +25543,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "token",
         base: "SpecimenDefinition",
         declared_bases: B_0136,
+        description: Some(D_0988),
         expression: Some(X_1264),
         components: &[],
         targets: &[],
@@ -23038,6 +25560,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "token",
         base: "SpecimenDefinition",
         declared_bases: B_0136,
+        description: Some(D_0994),
         expression: Some(X_1262),
         components: &[],
         targets: &[],
@@ -23054,6 +25577,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "token",
         base: "SpecimenDefinition",
         declared_bases: B_0136,
+        description: Some(D_0982),
         expression: Some(X_1263),
         components: &[],
         targets: &[],
@@ -23070,6 +25594,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "token",
         base: "StructureDefinition",
         declared_bases: B_0137,
+        description: Some(D_1119),
         expression: Some(X_1265),
         components: &[],
         targets: &[],
@@ -23086,6 +25611,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "reference",
         base: "StructureDefinition",
         declared_bases: B_0137,
+        description: Some(D_0243),
         expression: Some(X_1266),
         components: &[],
         targets: G_0122,
@@ -23102,6 +25628,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "token",
         base: "StructureDefinition",
         declared_bases: B_0137,
+        description: Some(D_0493),
         expression: Some(X_1272),
         components: &[],
         targets: &[],
@@ -23118,6 +25645,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "token",
         base: "StructureDefinition",
         declared_bases: B_0137,
+        description: Some(D_1210),
         expression: Some(X_1268),
         components: &[],
         targets: &[],
@@ -23134,6 +25662,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "token",
         base: "StructureDefinition",
         declared_bases: B_0137,
+        description: Some(D_0297),
         expression: Some(X_1269),
         components: &[],
         targets: &[],
@@ -23150,6 +25679,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "token",
         base: "StructureDefinition",
         declared_bases: B_0137,
+        description: Some(D_0955),
         expression: Some(X_1267),
         components: &[],
         targets: &[],
@@ -23166,6 +25696,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "token",
         base: "StructureDefinition",
         declared_bases: B_0137,
+        description: Some(D_0007),
         expression: Some(X_1270),
         components: &[],
         targets: &[],
@@ -23182,6 +25713,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "token",
         base: "StructureDefinition",
         declared_bases: B_0137,
+        description: Some(D_1201),
         expression: Some(X_1271),
         components: &[],
         targets: &[],
@@ -23198,6 +25730,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "token",
         base: "StructureDefinition",
         declared_bases: B_0137,
+        description: Some(D_0022),
         expression: Some(X_1274),
         components: &[],
         targets: &[],
@@ -23214,6 +25747,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "uri",
         base: "StructureDefinition",
         declared_bases: B_0137,
+        description: Some(D_1043),
         expression: Some(X_1275),
         components: &[],
         targets: &[],
@@ -23230,6 +25764,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "reference",
         base: "StructureDefinition",
         declared_bases: B_0137,
+        description: Some(D_0123),
         expression: Some(X_1273),
         components: &[],
         targets: G_0126,
@@ -23246,6 +25781,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "token",
         base: "Subscription",
         declared_bases: B_0138,
+        description: Some(D_0222),
         expression: Some(X_1279),
         components: &[],
         targets: &[],
@@ -23262,6 +25798,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "string",
         base: "Subscription",
         declared_bases: B_0138,
+        description: Some(D_0908),
         expression: Some(X_1280),
         components: &[],
         targets: &[],
@@ -23278,6 +25815,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "token",
         base: "Subscription",
         declared_bases: B_0138,
+        description: Some(D_0841),
         expression: Some(X_1277),
         components: &[],
         targets: &[],
@@ -23294,6 +25832,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "token",
         base: "Subscription",
         declared_bases: B_0138,
+        description: Some(D_0722),
         expression: Some(X_1281),
         components: &[],
         targets: &[],
@@ -23310,6 +25849,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "token",
         base: "Subscription",
         declared_bases: B_0138,
+        description: Some(D_0980),
         expression: Some(X_1278),
         components: &[],
         targets: &[],
@@ -23326,6 +25866,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "uri",
         base: "Subscription",
         declared_bases: B_0138,
+        description: Some(D_1013),
         expression: Some(X_1276),
         components: &[],
         targets: &[],
@@ -23342,6 +25883,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "token",
         base: "Substance",
         declared_bases: B_0139,
+        description: Some(D_0704),
         expression: Some(X_1282),
         components: &[],
         targets: &[],
@@ -23358,6 +25900,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "token",
         base: "Substance",
         declared_bases: B_0139,
+        description: Some(D_0713),
         expression: Some(X_1283),
         components: &[],
         targets: &[],
@@ -23374,6 +25917,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "token",
         base: "Substance",
         declared_bases: B_0139,
+        description: Some(D_0319),
         expression: Some(X_1286),
         components: &[],
         targets: &[],
@@ -23390,6 +25934,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "date",
         base: "Substance",
         declared_bases: B_0139,
+        description: Some(D_0270),
         expression: Some(X_1285),
         components: &[],
         targets: &[],
@@ -23406,6 +25951,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "token",
         base: "Substance",
         declared_bases: B_0139,
+        description: Some(D_1069),
         expression: Some(X_1284),
         components: &[],
         targets: &[],
@@ -23422,6 +25968,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "quantity",
         base: "Substance",
         declared_bases: B_0139,
+        description: Some(D_0143),
         expression: Some(X_1287),
         components: &[],
         targets: &[],
@@ -23438,6 +25985,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "token",
         base: "Substance",
         declared_bases: B_0139,
+        description: Some(D_1165),
         expression: Some(X_1288),
         components: &[],
         targets: &[],
@@ -23454,6 +26002,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "reference",
         base: "Substance",
         declared_bases: B_0139,
+        description: Some(D_0014),
         expression: Some(X_0057),
         components: &[],
         targets: G_0123,
@@ -23470,6 +26019,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "token",
         base: "SubstanceSpecification",
         declared_bases: B_0140,
+        description: Some(D_0922),
         expression: Some(X_1289),
         components: &[],
         targets: &[],
@@ -23486,6 +26036,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "reference",
         base: "SupplyDelivery",
         declared_bases: B_0141,
+        description: Some(D_1133),
         expression: Some(X_1290),
         components: &[],
         targets: G_0109,
@@ -23502,6 +26053,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "token",
         base: "SupplyDelivery",
         declared_bases: B_0141,
+        description: Some(D_1185),
         expression: Some(X_1291),
         components: &[],
         targets: &[],
@@ -23518,6 +26070,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "reference",
         base: "SupplyDelivery",
         declared_bases: B_0141,
+        description: Some(D_0252),
         expression: Some(X_1292),
         components: &[],
         targets: G_0103,
@@ -23534,6 +26087,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "token",
         base: "SupplyRequest",
         declared_bases: B_0142,
+        description: Some(D_0827),
         expression: Some(X_1293),
         components: &[],
         targets: &[],
@@ -23550,6 +26104,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "reference",
         base: "SupplyRequest",
         declared_bases: B_0142,
+        description: Some(D_0338),
         expression: Some(X_1295),
         components: &[],
         targets: G_0100,
@@ -23566,6 +26121,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "token",
         base: "SupplyRequest",
         declared_bases: B_0142,
+        description: Some(D_1178),
         expression: Some(X_1296),
         components: &[],
         targets: &[],
@@ -23582,6 +26138,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "reference",
         base: "SupplyRequest",
         declared_bases: B_0142,
+        description: Some(D_0759),
         expression: Some(X_1294),
         components: &[],
         targets: G_0073,
@@ -23598,6 +26155,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "reference",
         base: "SupplyRequest",
         declared_bases: B_0142,
+        description: Some(D_1140),
         expression: Some(X_1297),
         components: &[],
         targets: G_0072,
@@ -23614,6 +26172,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "date",
         base: "Task",
         declared_bases: B_0143,
+        description: Some(D_0585),
         expression: Some(X_1298),
         components: &[],
         targets: &[],
@@ -23630,6 +26189,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "reference",
         base: "Task",
         declared_bases: B_0143,
+        description: Some(D_0595),
         expression: Some(X_1299),
         components: &[],
         targets: G_0001,
@@ -23646,6 +26206,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "token",
         base: "Task",
         declared_bases: B_0143,
+        description: Some(D_0584),
         expression: Some(X_1300),
         components: &[],
         targets: &[],
@@ -23662,6 +26223,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "token",
         base: "Task",
         declared_bases: B_0143,
+        description: Some(D_0597),
         expression: Some(X_1301),
         components: &[],
         targets: &[],
@@ -23678,6 +26240,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "reference",
         base: "Task",
         declared_bases: B_0143,
+        description: Some(D_0587),
         expression: Some(X_1302),
         components: &[],
         targets: G_0032,
@@ -23694,6 +26257,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "reference",
         base: "Task",
         declared_bases: B_0143,
+        description: Some(D_0598),
         expression: Some(X_1304),
         components: &[],
         targets: G_0001,
@@ -23710,6 +26274,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "token",
         base: "Task",
         declared_bases: B_0143,
+        description: Some(D_0588),
         expression: Some(X_1307),
         components: &[],
         targets: &[],
@@ -23726,6 +26291,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "token",
         base: "Task",
         declared_bases: B_0143,
+        description: Some(D_0606),
         expression: Some(X_1308),
         components: &[],
         targets: &[],
@@ -23742,6 +26308,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "token",
         base: "Task",
         declared_bases: B_0143,
+        description: Some(D_0599),
         expression: Some(X_1309),
         components: &[],
         targets: &[],
@@ -23758,6 +26325,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "date",
         base: "Task",
         declared_bases: B_0143,
+        description: Some(D_0590),
         expression: Some(X_1310),
         components: &[],
         targets: &[],
@@ -23774,6 +26342,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "reference",
         base: "Task",
         declared_bases: B_0143,
+        description: Some(D_0600),
         expression: Some(X_1311),
         components: &[],
         targets: G_0093,
@@ -23790,6 +26359,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "reference",
         base: "Task",
         declared_bases: B_0143,
+        description: Some(D_0604),
         expression: Some(X_1312),
         components: &[],
         targets: G_0124,
@@ -23806,6 +26376,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "reference",
         base: "Task",
         declared_bases: B_0143,
+        description: Some(D_0591),
         expression: Some(X_1306),
         components: &[],
         targets: G_0075,
@@ -23822,6 +26393,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "token",
         base: "Task",
         declared_bases: B_0143,
+        description: Some(D_0593),
         expression: Some(X_1313),
         components: &[],
         targets: &[],
@@ -23838,6 +26410,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "date",
         base: "Task",
         declared_bases: B_0143,
+        description: Some(D_0592),
         expression: Some(X_1303),
         components: &[],
         targets: &[],
@@ -23854,6 +26427,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "token",
         base: "Task",
         declared_bases: B_0143,
+        description: Some(D_0601),
         expression: Some(X_1314),
         components: &[],
         targets: &[],
@@ -23870,6 +26444,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "reference",
         base: "Task",
         declared_bases: B_0143,
+        description: Some(D_0602),
         expression: Some(X_1315),
         components: &[],
         targets: G_0100,
@@ -23886,6 +26461,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "token",
         base: "Task",
         declared_bases: B_0143,
+        description: Some(D_0603),
         expression: Some(X_1316),
         components: &[],
         targets: &[],
@@ -23902,6 +26478,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "reference",
         base: "Task",
         declared_bases: B_0143,
+        description: Some(D_0596),
         expression: Some(X_1305),
         components: &[],
         targets: G_0001,
@@ -23918,6 +26495,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "token",
         base: "TestReport",
         declared_bases: B_0144,
+        description: Some(D_0148),
         expression: Some(X_1317),
         components: &[],
         targets: &[],
@@ -23934,6 +26512,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "date",
         base: "TestReport",
         declared_bases: B_0144,
+        description: Some(D_0959),
         expression: Some(X_1318),
         components: &[],
         targets: &[],
@@ -23950,6 +26529,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "uri",
         base: "TestReport",
         declared_bases: B_0144,
+        description: Some(D_0894),
         expression: Some(X_1319),
         components: &[],
         targets: &[],
@@ -23966,6 +26546,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "token",
         base: "TestReport",
         declared_bases: B_0144,
+        description: Some(D_0906),
         expression: Some(X_1320),
         components: &[],
         targets: &[],
@@ -23982,6 +26563,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "string",
         base: "TestReport",
         declared_bases: B_0144,
+        description: Some(D_0844),
         expression: Some(X_1322),
         components: &[],
         targets: &[],
@@ -23998,6 +26580,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "reference",
         base: "TestReport",
         declared_bases: B_0144,
+        description: Some(D_0960),
         expression: Some(X_1321),
         components: &[],
         targets: G_0125,
@@ -24014,6 +26597,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "token",
         base: "TestScript",
         declared_bases: B_0145,
+        description: Some(D_0090),
         expression: Some(X_0058),
         components: &[],
         targets: &[],
@@ -24030,6 +26614,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "quantity",
         base: "TestScript",
         declared_bases: B_0145,
+        description: Some(D_0046),
         expression: Some(X_0059),
         components: &[],
         targets: &[],
@@ -24046,6 +26631,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "token",
         base: "TestScript",
         declared_bases: B_0145,
+        description: Some(D_0074),
         expression: Some(X_1334),
         components: &[],
         targets: &[],
@@ -24062,6 +26648,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "composite",
         base: "TestScript",
         declared_bases: B_0145,
+        description: Some(D_0105),
         expression: Some(X_1333),
         components: K_0042,
         targets: &[],
@@ -24078,6 +26665,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "composite",
         base: "TestScript",
         declared_bases: B_0145,
+        description: Some(D_0120),
         expression: Some(X_1333),
         components: K_0043,
         targets: &[],
@@ -24094,6 +26682,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "date",
         base: "TestScript",
         declared_bases: B_0145,
+        description: Some(D_0961),
         expression: Some(X_1323),
         components: &[],
         targets: &[],
@@ -24110,6 +26699,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "string",
         base: "TestScript",
         declared_bases: B_0145,
+        description: Some(D_0758),
         expression: Some(X_1324),
         components: &[],
         targets: &[],
@@ -24126,6 +26716,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "token",
         base: "TestScript",
         declared_bases: B_0145,
+        description: Some(D_0285),
         expression: Some(X_1325),
         components: &[],
         targets: &[],
@@ -24142,6 +26733,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "token",
         base: "TestScript",
         declared_bases: B_0145,
+        description: Some(D_0363),
         expression: Some(X_1326),
         components: &[],
         targets: &[],
@@ -24158,6 +26750,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "string",
         base: "TestScript",
         declared_bases: B_0145,
+        description: Some(D_0218),
         expression: Some(X_1328),
         components: &[],
         targets: &[],
@@ -24174,6 +26767,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "string",
         base: "TestScript",
         declared_bases: B_0145,
+        description: Some(D_0465),
         expression: Some(X_1329),
         components: &[],
         targets: &[],
@@ -24190,6 +26784,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "token",
         base: "TestScript",
         declared_bases: B_0145,
+        description: Some(D_0739),
         expression: Some(X_1330),
         components: &[],
         targets: &[],
@@ -24206,6 +26801,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "string",
         base: "TestScript",
         declared_bases: B_0145,
+        description: Some(D_0649),
         expression: Some(X_1327),
         components: &[],
         targets: &[],
@@ -24222,6 +26818,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "string",
         base: "TestScript",
         declared_bases: B_0145,
+        description: Some(D_0794),
         expression: Some(X_1331),
         components: &[],
         targets: &[],
@@ -24238,6 +26835,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "uri",
         base: "TestScript",
         declared_bases: B_0145,
+        description: Some(D_1012),
         expression: Some(X_1332),
         components: &[],
         targets: &[],
@@ -24254,6 +26852,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "token",
         base: "TestScript",
         declared_bases: B_0145,
+        description: Some(D_0700),
         expression: Some(X_1335),
         components: &[],
         targets: &[],
@@ -24270,6 +26869,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "token",
         base: "ValueSet",
         declared_bases: B_0146,
+        description: Some(D_1031),
         expression: Some(X_1337),
         components: &[],
         targets: &[],
@@ -24286,6 +26886,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "uri",
         base: "ValueSet",
         declared_bases: B_0146,
+        description: Some(D_0325),
         expression: Some(X_1338),
         components: &[],
         targets: &[],
@@ -24302,6 +26903,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "uri",
         base: "ValueSet",
         declared_bases: B_0146,
+        description: Some(D_0010),
         expression: Some(X_1336),
         components: &[],
         targets: &[],
@@ -24318,6 +26920,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "reference",
         base: "VerificationResult",
         declared_bases: B_0147,
+        description: Some(D_0052),
         expression: Some(X_1339),
         components: &[],
         targets: G_0001,
@@ -24334,6 +26937,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "date",
         base: "VisionPrescription",
         declared_bases: B_0148,
+        description: Some(D_0556),
         expression: Some(X_1340),
         components: &[],
         targets: &[],
@@ -24350,6 +26954,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "reference",
         base: "VisionPrescription",
         declared_bases: B_0148,
+        description: Some(D_1131),
         expression: Some(X_1341),
         components: &[],
         targets: G_0109,
@@ -24366,6 +26971,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "token",
         base: "VisionPrescription",
         declared_bases: B_0148,
+        description: Some(D_0943),
         expression: Some(X_1342),
         components: &[],
         targets: &[],
@@ -24382,6 +26988,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "token",
         base: "AllergyIntolerance",
         declared_bases: B_0008,
+        description: Some(D_0406),
         expression: Some(X_0102),
         components: &[],
         targets: &[],
@@ -24398,6 +27005,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "token",
         base: "Condition",
         declared_bases: B_0008,
+        description: Some(D_0406),
         expression: Some(X_0102),
         components: &[],
         targets: &[],
@@ -24414,6 +27022,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "token",
         base: "DeviceRequest",
         declared_bases: B_0008,
+        description: Some(D_0406),
         expression: Some(X_0102),
         components: &[],
         targets: &[],
@@ -24430,6 +27039,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "token",
         base: "DiagnosticReport",
         declared_bases: B_0008,
+        description: Some(D_0406),
         expression: Some(X_0102),
         components: &[],
         targets: &[],
@@ -24446,6 +27056,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "token",
         base: "FamilyMemberHistory",
         declared_bases: B_0008,
+        description: Some(D_0406),
         expression: Some(X_0102),
         components: &[],
         targets: &[],
@@ -24462,6 +27073,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "token",
         base: "List",
         declared_bases: B_0008,
+        description: Some(D_0406),
         expression: Some(X_0102),
         components: &[],
         targets: &[],
@@ -24478,6 +27090,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "token",
         base: "Medication",
         declared_bases: B_0008,
+        description: Some(D_0406),
         expression: Some(X_0102),
         components: &[],
         targets: &[],
@@ -24494,6 +27107,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "token",
         base: "MedicationAdministration",
         declared_bases: B_0008,
+        description: Some(D_0406),
         expression: Some(X_0102),
         components: &[],
         targets: &[],
@@ -24510,6 +27124,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "token",
         base: "MedicationDispense",
         declared_bases: B_0008,
+        description: Some(D_0406),
         expression: Some(X_0102),
         components: &[],
         targets: &[],
@@ -24526,6 +27141,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "token",
         base: "MedicationRequest",
         declared_bases: B_0008,
+        description: Some(D_0406),
         expression: Some(X_0102),
         components: &[],
         targets: &[],
@@ -24542,6 +27158,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "token",
         base: "MedicationStatement",
         declared_bases: B_0008,
+        description: Some(D_0406),
         expression: Some(X_0102),
         components: &[],
         targets: &[],
@@ -24558,6 +27175,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "token",
         base: "Observation",
         declared_bases: B_0008,
+        description: Some(D_0406),
         expression: Some(X_0102),
         components: &[],
         targets: &[],
@@ -24574,6 +27192,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "token",
         base: "Procedure",
         declared_bases: B_0008,
+        description: Some(D_0406),
         expression: Some(X_0102),
         components: &[],
         targets: &[],
@@ -24590,6 +27209,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "token",
         base: "ServiceRequest",
         declared_bases: B_0008,
+        description: Some(D_0406),
         expression: Some(X_0102),
         components: &[],
         targets: &[],
@@ -24606,6 +27226,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "date",
         base: "AllergyIntolerance",
         declared_bases: B_0005,
+        description: Some(D_0407),
         expression: Some(X_0111),
         components: &[],
         targets: &[],
@@ -24622,6 +27243,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "date",
         base: "CarePlan",
         declared_bases: B_0005,
+        description: Some(D_0407),
         expression: Some(X_0111),
         components: &[],
         targets: &[],
@@ -24638,6 +27260,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "date",
         base: "CareTeam",
         declared_bases: B_0005,
+        description: Some(D_0407),
         expression: Some(X_0111),
         components: &[],
         targets: &[],
@@ -24654,6 +27277,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "date",
         base: "ClinicalImpression",
         declared_bases: B_0005,
+        description: Some(D_0407),
         expression: Some(X_0111),
         components: &[],
         targets: &[],
@@ -24670,6 +27294,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "date",
         base: "Composition",
         declared_bases: B_0005,
+        description: Some(D_0407),
         expression: Some(X_0111),
         components: &[],
         targets: &[],
@@ -24686,6 +27311,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "date",
         base: "Consent",
         declared_bases: B_0005,
+        description: Some(D_0407),
         expression: Some(X_0111),
         components: &[],
         targets: &[],
@@ -24702,6 +27328,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "date",
         base: "DiagnosticReport",
         declared_bases: B_0005,
+        description: Some(D_0407),
         expression: Some(X_0111),
         components: &[],
         targets: &[],
@@ -24718,6 +27345,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "date",
         base: "Encounter",
         declared_bases: B_0005,
+        description: Some(D_0407),
         expression: Some(X_0111),
         components: &[],
         targets: &[],
@@ -24734,6 +27362,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "date",
         base: "EpisodeOfCare",
         declared_bases: B_0005,
+        description: Some(D_0407),
         expression: Some(X_0111),
         components: &[],
         targets: &[],
@@ -24750,6 +27379,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "date",
         base: "FamilyMemberHistory",
         declared_bases: B_0005,
+        description: Some(D_0407),
         expression: Some(X_0111),
         components: &[],
         targets: &[],
@@ -24766,6 +27396,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "date",
         base: "Flag",
         declared_bases: B_0005,
+        description: Some(D_0407),
         expression: Some(X_0111),
         components: &[],
         targets: &[],
@@ -24782,6 +27413,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "date",
         base: "Immunization",
         declared_bases: B_0005,
+        description: Some(D_0407),
         expression: Some(X_0111),
         components: &[],
         targets: &[],
@@ -24798,6 +27430,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "date",
         base: "List",
         declared_bases: B_0005,
+        description: Some(D_0407),
         expression: Some(X_0111),
         components: &[],
         targets: &[],
@@ -24814,6 +27447,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "date",
         base: "Observation",
         declared_bases: B_0005,
+        description: Some(D_0407),
         expression: Some(X_0111),
         components: &[],
         targets: &[],
@@ -24830,6 +27464,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "date",
         base: "Procedure",
         declared_bases: B_0005,
+        description: Some(D_0407),
         expression: Some(X_0111),
         components: &[],
         targets: &[],
@@ -24846,6 +27481,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "date",
         base: "RiskAssessment",
         declared_bases: B_0005,
+        description: Some(D_0407),
         expression: Some(X_0111),
         components: &[],
         targets: &[],
@@ -24862,6 +27498,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "date",
         base: "SupplyRequest",
         declared_bases: B_0005,
+        description: Some(D_0407),
         expression: Some(X_0111),
         components: &[],
         targets: &[],
@@ -24878,6 +27515,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "reference",
         base: "Composition",
         declared_bases: B_0033,
+        description: Some(D_0426),
         expression: Some(X_0323),
         components: &[],
         targets: G_0033,
@@ -24894,6 +27532,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "reference",
         base: "DeviceRequest",
         declared_bases: B_0033,
+        description: Some(D_0426),
         expression: Some(X_0323),
         components: &[],
         targets: G_0033,
@@ -24910,6 +27549,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "reference",
         base: "DiagnosticReport",
         declared_bases: B_0033,
+        description: Some(D_0426),
         expression: Some(X_0323),
         components: &[],
         targets: G_0033,
@@ -24926,6 +27566,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "reference",
         base: "DocumentReference",
         declared_bases: B_0033,
+        description: Some(D_0426),
         expression: Some(X_0323),
         components: &[],
         targets: G_0033,
@@ -24942,6 +27583,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "reference",
         base: "Flag",
         declared_bases: B_0033,
+        description: Some(D_0426),
         expression: Some(X_0323),
         components: &[],
         targets: G_0033,
@@ -24958,6 +27600,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "reference",
         base: "List",
         declared_bases: B_0033,
+        description: Some(D_0426),
         expression: Some(X_0323),
         components: &[],
         targets: G_0033,
@@ -24974,6 +27617,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "reference",
         base: "NutritionOrder",
         declared_bases: B_0033,
+        description: Some(D_0426),
         expression: Some(X_0323),
         components: &[],
         targets: G_0033,
@@ -24990,6 +27634,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "reference",
         base: "Observation",
         declared_bases: B_0033,
+        description: Some(D_0426),
         expression: Some(X_0323),
         components: &[],
         targets: G_0033,
@@ -25006,6 +27651,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "reference",
         base: "Procedure",
         declared_bases: B_0033,
+        description: Some(D_0426),
         expression: Some(X_0323),
         components: &[],
         targets: G_0033,
@@ -25022,6 +27668,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "reference",
         base: "RiskAssessment",
         declared_bases: B_0033,
+        description: Some(D_0426),
         expression: Some(X_0323),
         components: &[],
         targets: G_0033,
@@ -25038,6 +27685,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "reference",
         base: "ServiceRequest",
         declared_bases: B_0033,
+        description: Some(D_0426),
         expression: Some(X_0323),
         components: &[],
         targets: G_0033,
@@ -25054,6 +27702,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "reference",
         base: "VisionPrescription",
         declared_bases: B_0033,
+        description: Some(D_0426),
         expression: Some(X_0323),
         components: &[],
         targets: G_0033,
@@ -25070,6 +27719,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "token",
         base: "AllergyIntolerance",
         declared_bases: B_0006,
+        description: Some(D_0408),
         expression: Some(X_0104),
         components: &[],
         targets: &[],
@@ -25086,6 +27736,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "token",
         base: "CarePlan",
         declared_bases: B_0006,
+        description: Some(D_0408),
         expression: Some(X_0104),
         components: &[],
         targets: &[],
@@ -25102,6 +27753,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "token",
         base: "CareTeam",
         declared_bases: B_0006,
+        description: Some(D_0408),
         expression: Some(X_0104),
         components: &[],
         targets: &[],
@@ -25118,6 +27770,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "token",
         base: "Composition",
         declared_bases: B_0006,
+        description: Some(D_0408),
         expression: Some(X_0104),
         components: &[],
         targets: &[],
@@ -25134,6 +27787,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "token",
         base: "Condition",
         declared_bases: B_0006,
+        description: Some(D_0408),
         expression: Some(X_0104),
         components: &[],
         targets: &[],
@@ -25150,6 +27804,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "token",
         base: "Consent",
         declared_bases: B_0006,
+        description: Some(D_0408),
         expression: Some(X_0104),
         components: &[],
         targets: &[],
@@ -25166,6 +27821,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "token",
         base: "DetectedIssue",
         declared_bases: B_0006,
+        description: Some(D_0408),
         expression: Some(X_0104),
         components: &[],
         targets: &[],
@@ -25182,6 +27838,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "token",
         base: "DeviceRequest",
         declared_bases: B_0006,
+        description: Some(D_0408),
         expression: Some(X_0104),
         components: &[],
         targets: &[],
@@ -25198,6 +27855,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "token",
         base: "DiagnosticReport",
         declared_bases: B_0006,
+        description: Some(D_0408),
         expression: Some(X_0104),
         components: &[],
         targets: &[],
@@ -25214,6 +27872,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "token",
         base: "DocumentManifest",
         declared_bases: B_0006,
+        description: Some(D_0408),
         expression: Some(X_0104),
         components: &[],
         targets: &[],
@@ -25230,6 +27889,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "token",
         base: "DocumentReference",
         declared_bases: B_0006,
+        description: Some(D_0408),
         expression: Some(X_0104),
         components: &[],
         targets: &[],
@@ -25246,6 +27906,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "token",
         base: "Encounter",
         declared_bases: B_0006,
+        description: Some(D_0408),
         expression: Some(X_0104),
         components: &[],
         targets: &[],
@@ -25262,6 +27923,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "token",
         base: "EpisodeOfCare",
         declared_bases: B_0006,
+        description: Some(D_0408),
         expression: Some(X_0104),
         components: &[],
         targets: &[],
@@ -25278,6 +27940,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "token",
         base: "FamilyMemberHistory",
         declared_bases: B_0006,
+        description: Some(D_0408),
         expression: Some(X_0104),
         components: &[],
         targets: &[],
@@ -25294,6 +27957,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "token",
         base: "Goal",
         declared_bases: B_0006,
+        description: Some(D_0408),
         expression: Some(X_0104),
         components: &[],
         targets: &[],
@@ -25310,6 +27974,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "token",
         base: "ImagingStudy",
         declared_bases: B_0006,
+        description: Some(D_0408),
         expression: Some(X_0104),
         components: &[],
         targets: &[],
@@ -25326,6 +27991,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "token",
         base: "Immunization",
         declared_bases: B_0006,
+        description: Some(D_0408),
         expression: Some(X_0104),
         components: &[],
         targets: &[],
@@ -25342,6 +28008,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "token",
         base: "List",
         declared_bases: B_0006,
+        description: Some(D_0408),
         expression: Some(X_0104),
         components: &[],
         targets: &[],
@@ -25358,6 +28025,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "token",
         base: "MedicationAdministration",
         declared_bases: B_0006,
+        description: Some(D_0408),
         expression: Some(X_0104),
         components: &[],
         targets: &[],
@@ -25374,6 +28042,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "token",
         base: "MedicationDispense",
         declared_bases: B_0006,
+        description: Some(D_0408),
         expression: Some(X_0104),
         components: &[],
         targets: &[],
@@ -25390,6 +28059,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "token",
         base: "MedicationRequest",
         declared_bases: B_0006,
+        description: Some(D_0408),
         expression: Some(X_0104),
         components: &[],
         targets: &[],
@@ -25406,6 +28076,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "token",
         base: "MedicationStatement",
         declared_bases: B_0006,
+        description: Some(D_0408),
         expression: Some(X_0104),
         components: &[],
         targets: &[],
@@ -25422,6 +28093,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "token",
         base: "NutritionOrder",
         declared_bases: B_0006,
+        description: Some(D_0408),
         expression: Some(X_0104),
         components: &[],
         targets: &[],
@@ -25438,6 +28110,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "token",
         base: "Observation",
         declared_bases: B_0006,
+        description: Some(D_0408),
         expression: Some(X_0104),
         components: &[],
         targets: &[],
@@ -25454,6 +28127,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "token",
         base: "Procedure",
         declared_bases: B_0006,
+        description: Some(D_0408),
         expression: Some(X_0104),
         components: &[],
         targets: &[],
@@ -25470,6 +28144,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "token",
         base: "RiskAssessment",
         declared_bases: B_0006,
+        description: Some(D_0408),
         expression: Some(X_0104),
         components: &[],
         targets: &[],
@@ -25486,6 +28161,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "token",
         base: "ServiceRequest",
         declared_bases: B_0006,
+        description: Some(D_0408),
         expression: Some(X_0104),
         components: &[],
         targets: &[],
@@ -25502,6 +28178,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "token",
         base: "SupplyDelivery",
         declared_bases: B_0006,
+        description: Some(D_0408),
         expression: Some(X_0104),
         components: &[],
         targets: &[],
@@ -25518,6 +28195,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "token",
         base: "SupplyRequest",
         declared_bases: B_0006,
+        description: Some(D_0408),
         expression: Some(X_0104),
         components: &[],
         targets: &[],
@@ -25534,6 +28212,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "token",
         base: "VisionPrescription",
         declared_bases: B_0006,
+        description: Some(D_0408),
         expression: Some(X_0104),
         components: &[],
         targets: &[],
@@ -25550,6 +28229,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "reference",
         base: "AllergyIntolerance",
         declared_bases: B_0004,
+        description: Some(D_0409),
         expression: Some(X_0106),
         components: &[],
         targets: G_0076,
@@ -25566,6 +28246,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "reference",
         base: "CarePlan",
         declared_bases: B_0004,
+        description: Some(D_0409),
         expression: Some(X_0106),
         components: &[],
         targets: G_0076,
@@ -25582,6 +28263,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "reference",
         base: "CareTeam",
         declared_bases: B_0004,
+        description: Some(D_0409),
         expression: Some(X_0106),
         components: &[],
         targets: G_0076,
@@ -25598,6 +28280,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "reference",
         base: "ClinicalImpression",
         declared_bases: B_0004,
+        description: Some(D_0409),
         expression: Some(X_0106),
         components: &[],
         targets: G_0076,
@@ -25614,6 +28297,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "reference",
         base: "Composition",
         declared_bases: B_0004,
+        description: Some(D_0409),
         expression: Some(X_0106),
         components: &[],
         targets: G_0076,
@@ -25630,6 +28314,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "reference",
         base: "Condition",
         declared_bases: B_0004,
+        description: Some(D_0409),
         expression: Some(X_0106),
         components: &[],
         targets: G_0076,
@@ -25646,6 +28331,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "reference",
         base: "Consent",
         declared_bases: B_0004,
+        description: Some(D_0409),
         expression: Some(X_0106),
         components: &[],
         targets: G_0076,
@@ -25662,6 +28348,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "reference",
         base: "DetectedIssue",
         declared_bases: B_0004,
+        description: Some(D_0409),
         expression: Some(X_0106),
         components: &[],
         targets: G_0076,
@@ -25678,6 +28365,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "reference",
         base: "DeviceRequest",
         declared_bases: B_0004,
+        description: Some(D_0409),
         expression: Some(X_0106),
         components: &[],
         targets: G_0076,
@@ -25694,6 +28382,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "reference",
         base: "DeviceUseStatement",
         declared_bases: B_0004,
+        description: Some(D_0409),
         expression: Some(X_0106),
         components: &[],
         targets: G_0076,
@@ -25710,6 +28399,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "reference",
         base: "DiagnosticReport",
         declared_bases: B_0004,
+        description: Some(D_0409),
         expression: Some(X_0106),
         components: &[],
         targets: G_0076,
@@ -25726,6 +28416,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "reference",
         base: "DocumentManifest",
         declared_bases: B_0004,
+        description: Some(D_0409),
         expression: Some(X_0106),
         components: &[],
         targets: G_0076,
@@ -25742,6 +28433,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "reference",
         base: "DocumentReference",
         declared_bases: B_0004,
+        description: Some(D_0409),
         expression: Some(X_0106),
         components: &[],
         targets: G_0076,
@@ -25758,6 +28450,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "reference",
         base: "Encounter",
         declared_bases: B_0004,
+        description: Some(D_0409),
         expression: Some(X_0106),
         components: &[],
         targets: G_0076,
@@ -25774,6 +28467,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "reference",
         base: "EpisodeOfCare",
         declared_bases: B_0004,
+        description: Some(D_0409),
         expression: Some(X_0106),
         components: &[],
         targets: G_0076,
@@ -25790,6 +28484,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "reference",
         base: "FamilyMemberHistory",
         declared_bases: B_0004,
+        description: Some(D_0409),
         expression: Some(X_0106),
         components: &[],
         targets: G_0076,
@@ -25806,6 +28501,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "reference",
         base: "Flag",
         declared_bases: B_0004,
+        description: Some(D_0409),
         expression: Some(X_0106),
         components: &[],
         targets: G_0076,
@@ -25822,6 +28518,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "reference",
         base: "Goal",
         declared_bases: B_0004,
+        description: Some(D_0409),
         expression: Some(X_0106),
         components: &[],
         targets: G_0076,
@@ -25838,6 +28535,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "reference",
         base: "ImagingStudy",
         declared_bases: B_0004,
+        description: Some(D_0409),
         expression: Some(X_0106),
         components: &[],
         targets: G_0076,
@@ -25854,6 +28552,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "reference",
         base: "Immunization",
         declared_bases: B_0004,
+        description: Some(D_0409),
         expression: Some(X_0106),
         components: &[],
         targets: G_0076,
@@ -25870,6 +28569,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "reference",
         base: "List",
         declared_bases: B_0004,
+        description: Some(D_0409),
         expression: Some(X_0106),
         components: &[],
         targets: G_0076,
@@ -25886,6 +28586,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "reference",
         base: "MedicationAdministration",
         declared_bases: B_0004,
+        description: Some(D_0409),
         expression: Some(X_0106),
         components: &[],
         targets: G_0076,
@@ -25902,6 +28603,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "reference",
         base: "MedicationDispense",
         declared_bases: B_0004,
+        description: Some(D_0409),
         expression: Some(X_0106),
         components: &[],
         targets: G_0076,
@@ -25918,6 +28620,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "reference",
         base: "MedicationRequest",
         declared_bases: B_0004,
+        description: Some(D_0409),
         expression: Some(X_0106),
         components: &[],
         targets: G_0076,
@@ -25934,6 +28637,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "reference",
         base: "MedicationStatement",
         declared_bases: B_0004,
+        description: Some(D_0409),
         expression: Some(X_0106),
         components: &[],
         targets: G_0076,
@@ -25950,6 +28654,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "reference",
         base: "NutritionOrder",
         declared_bases: B_0004,
+        description: Some(D_0409),
         expression: Some(X_0106),
         components: &[],
         targets: G_0076,
@@ -25966,6 +28671,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "reference",
         base: "Observation",
         declared_bases: B_0004,
+        description: Some(D_0409),
         expression: Some(X_0106),
         components: &[],
         targets: G_0076,
@@ -25982,6 +28688,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "reference",
         base: "Procedure",
         declared_bases: B_0004,
+        description: Some(D_0409),
         expression: Some(X_0106),
         components: &[],
         targets: G_0076,
@@ -25998,6 +28705,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "reference",
         base: "RiskAssessment",
         declared_bases: B_0004,
+        description: Some(D_0409),
         expression: Some(X_0106),
         components: &[],
         targets: G_0076,
@@ -26014,6 +28722,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "reference",
         base: "ServiceRequest",
         declared_bases: B_0004,
+        description: Some(D_0409),
         expression: Some(X_0106),
         components: &[],
         targets: G_0076,
@@ -26030,6 +28739,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "reference",
         base: "SupplyDelivery",
         declared_bases: B_0004,
+        description: Some(D_0409),
         expression: Some(X_0106),
         components: &[],
         targets: G_0076,
@@ -26046,6 +28756,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "reference",
         base: "VisionPrescription",
         declared_bases: B_0004,
+        description: Some(D_0409),
         expression: Some(X_0106),
         components: &[],
         targets: G_0076,
@@ -26062,6 +28773,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "token",
         base: "AllergyIntolerance",
         declared_bases: B_0007,
+        description: Some(D_0410),
         expression: Some(X_0113),
         components: &[],
         targets: &[],
@@ -26078,6 +28790,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "token",
         base: "Composition",
         declared_bases: B_0007,
+        description: Some(D_0410),
         expression: Some(X_0113),
         components: &[],
         targets: &[],
@@ -26094,6 +28807,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "token",
         base: "DocumentManifest",
         declared_bases: B_0007,
+        description: Some(D_0410),
         expression: Some(X_0113),
         components: &[],
         targets: &[],
@@ -26110,6 +28824,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "token",
         base: "DocumentReference",
         declared_bases: B_0007,
+        description: Some(D_0410),
         expression: Some(X_0113),
         components: &[],
         targets: &[],
@@ -26126,6 +28841,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "token",
         base: "Encounter",
         declared_bases: B_0007,
+        description: Some(D_0410),
         expression: Some(X_0113),
         components: &[],
         targets: &[],
@@ -26142,6 +28858,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "token",
         base: "EpisodeOfCare",
         declared_bases: B_0007,
+        description: Some(D_0410),
         expression: Some(X_0113),
         components: &[],
         targets: &[],
@@ -26158,6 +28875,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "token",
         base: "CapabilityStatement",
         declared_bases: B_0016,
+        description: Some(D_0413),
         expression: Some(X_0002),
         components: &[],
         targets: &[],
@@ -26174,6 +28892,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "token",
         base: "CodeSystem",
         declared_bases: B_0016,
+        description: Some(D_0413),
         expression: Some(X_0002),
         components: &[],
         targets: &[],
@@ -26190,6 +28909,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "token",
         base: "CompartmentDefinition",
         declared_bases: B_0016,
+        description: Some(D_0413),
         expression: Some(X_0002),
         components: &[],
         targets: &[],
@@ -26206,6 +28926,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "token",
         base: "ConceptMap",
         declared_bases: B_0016,
+        description: Some(D_0413),
         expression: Some(X_0002),
         components: &[],
         targets: &[],
@@ -26222,6 +28943,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "token",
         base: "GraphDefinition",
         declared_bases: B_0016,
+        description: Some(D_0413),
         expression: Some(X_0002),
         components: &[],
         targets: &[],
@@ -26238,6 +28960,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "token",
         base: "ImplementationGuide",
         declared_bases: B_0016,
+        description: Some(D_0413),
         expression: Some(X_0002),
         components: &[],
         targets: &[],
@@ -26254,6 +28977,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "token",
         base: "MessageDefinition",
         declared_bases: B_0016,
+        description: Some(D_0413),
         expression: Some(X_0002),
         components: &[],
         targets: &[],
@@ -26270,6 +28994,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "token",
         base: "NamingSystem",
         declared_bases: B_0016,
+        description: Some(D_0413),
         expression: Some(X_0002),
         components: &[],
         targets: &[],
@@ -26286,6 +29011,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "token",
         base: "OperationDefinition",
         declared_bases: B_0016,
+        description: Some(D_0413),
         expression: Some(X_0002),
         components: &[],
         targets: &[],
@@ -26302,6 +29028,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "token",
         base: "SearchParameter",
         declared_bases: B_0016,
+        description: Some(D_0413),
         expression: Some(X_0002),
         components: &[],
         targets: &[],
@@ -26318,6 +29045,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "token",
         base: "StructureDefinition",
         declared_bases: B_0016,
+        description: Some(D_0413),
         expression: Some(X_0002),
         components: &[],
         targets: &[],
@@ -26334,6 +29062,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "token",
         base: "StructureMap",
         declared_bases: B_0016,
+        description: Some(D_0413),
         expression: Some(X_0002),
         components: &[],
         targets: &[],
@@ -26350,6 +29079,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "token",
         base: "TerminologyCapabilities",
         declared_bases: B_0016,
+        description: Some(D_0413),
         expression: Some(X_0002),
         components: &[],
         targets: &[],
@@ -26366,6 +29096,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "token",
         base: "ValueSet",
         declared_bases: B_0016,
+        description: Some(D_0413),
         expression: Some(X_0002),
         components: &[],
         targets: &[],
@@ -26382,6 +29113,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "quantity",
         base: "CapabilityStatement",
         declared_bases: B_0016,
+        description: Some(D_0411),
         expression: Some(X_0003),
         components: &[],
         targets: &[],
@@ -26398,6 +29130,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "quantity",
         base: "CodeSystem",
         declared_bases: B_0016,
+        description: Some(D_0411),
         expression: Some(X_0003),
         components: &[],
         targets: &[],
@@ -26414,6 +29147,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "quantity",
         base: "CompartmentDefinition",
         declared_bases: B_0016,
+        description: Some(D_0411),
         expression: Some(X_0003),
         components: &[],
         targets: &[],
@@ -26430,6 +29164,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "quantity",
         base: "ConceptMap",
         declared_bases: B_0016,
+        description: Some(D_0411),
         expression: Some(X_0003),
         components: &[],
         targets: &[],
@@ -26446,6 +29181,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "quantity",
         base: "GraphDefinition",
         declared_bases: B_0016,
+        description: Some(D_0411),
         expression: Some(X_0003),
         components: &[],
         targets: &[],
@@ -26462,6 +29198,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "quantity",
         base: "ImplementationGuide",
         declared_bases: B_0016,
+        description: Some(D_0411),
         expression: Some(X_0003),
         components: &[],
         targets: &[],
@@ -26478,6 +29215,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "quantity",
         base: "MessageDefinition",
         declared_bases: B_0016,
+        description: Some(D_0411),
         expression: Some(X_0003),
         components: &[],
         targets: &[],
@@ -26494,6 +29232,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "quantity",
         base: "NamingSystem",
         declared_bases: B_0016,
+        description: Some(D_0411),
         expression: Some(X_0003),
         components: &[],
         targets: &[],
@@ -26510,6 +29249,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "quantity",
         base: "OperationDefinition",
         declared_bases: B_0016,
+        description: Some(D_0411),
         expression: Some(X_0003),
         components: &[],
         targets: &[],
@@ -26526,6 +29266,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "quantity",
         base: "SearchParameter",
         declared_bases: B_0016,
+        description: Some(D_0411),
         expression: Some(X_0003),
         components: &[],
         targets: &[],
@@ -26542,6 +29283,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "quantity",
         base: "StructureDefinition",
         declared_bases: B_0016,
+        description: Some(D_0411),
         expression: Some(X_0003),
         components: &[],
         targets: &[],
@@ -26558,6 +29300,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "quantity",
         base: "StructureMap",
         declared_bases: B_0016,
+        description: Some(D_0411),
         expression: Some(X_0003),
         components: &[],
         targets: &[],
@@ -26574,6 +29317,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "quantity",
         base: "TerminologyCapabilities",
         declared_bases: B_0016,
+        description: Some(D_0411),
         expression: Some(X_0003),
         components: &[],
         targets: &[],
@@ -26590,6 +29334,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "quantity",
         base: "ValueSet",
         declared_bases: B_0016,
+        description: Some(D_0411),
         expression: Some(X_0003),
         components: &[],
         targets: &[],
@@ -26606,6 +29351,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "token",
         base: "CapabilityStatement",
         declared_bases: B_0016,
+        description: Some(D_0412),
         expression: Some(X_0188),
         components: &[],
         targets: &[],
@@ -26622,6 +29368,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "token",
         base: "CodeSystem",
         declared_bases: B_0016,
+        description: Some(D_0412),
         expression: Some(X_0188),
         components: &[],
         targets: &[],
@@ -26638,6 +29385,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "token",
         base: "CompartmentDefinition",
         declared_bases: B_0016,
+        description: Some(D_0412),
         expression: Some(X_0188),
         components: &[],
         targets: &[],
@@ -26654,6 +29402,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "token",
         base: "ConceptMap",
         declared_bases: B_0016,
+        description: Some(D_0412),
         expression: Some(X_0188),
         components: &[],
         targets: &[],
@@ -26670,6 +29419,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "token",
         base: "GraphDefinition",
         declared_bases: B_0016,
+        description: Some(D_0412),
         expression: Some(X_0188),
         components: &[],
         targets: &[],
@@ -26686,6 +29436,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "token",
         base: "ImplementationGuide",
         declared_bases: B_0016,
+        description: Some(D_0412),
         expression: Some(X_0188),
         components: &[],
         targets: &[],
@@ -26702,6 +29453,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "token",
         base: "MessageDefinition",
         declared_bases: B_0016,
+        description: Some(D_0412),
         expression: Some(X_0188),
         components: &[],
         targets: &[],
@@ -26718,6 +29470,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "token",
         base: "NamingSystem",
         declared_bases: B_0016,
+        description: Some(D_0412),
         expression: Some(X_0188),
         components: &[],
         targets: &[],
@@ -26734,6 +29487,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "token",
         base: "OperationDefinition",
         declared_bases: B_0016,
+        description: Some(D_0412),
         expression: Some(X_0188),
         components: &[],
         targets: &[],
@@ -26750,6 +29504,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "token",
         base: "SearchParameter",
         declared_bases: B_0016,
+        description: Some(D_0412),
         expression: Some(X_0188),
         components: &[],
         targets: &[],
@@ -26766,6 +29521,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "token",
         base: "StructureDefinition",
         declared_bases: B_0016,
+        description: Some(D_0412),
         expression: Some(X_0188),
         components: &[],
         targets: &[],
@@ -26782,6 +29538,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "token",
         base: "StructureMap",
         declared_bases: B_0016,
+        description: Some(D_0412),
         expression: Some(X_0188),
         components: &[],
         targets: &[],
@@ -26798,6 +29555,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "token",
         base: "TerminologyCapabilities",
         declared_bases: B_0016,
+        description: Some(D_0412),
         expression: Some(X_0188),
         components: &[],
         targets: &[],
@@ -26814,6 +29572,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "token",
         base: "ValueSet",
         declared_bases: B_0016,
+        description: Some(D_0412),
         expression: Some(X_0188),
         components: &[],
         targets: &[],
@@ -26830,6 +29589,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "composite",
         base: "CapabilityStatement",
         declared_bases: B_0016,
+        description: Some(D_0414),
         expression: Some(X_0187),
         components: K_0044,
         targets: &[],
@@ -26846,6 +29606,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "composite",
         base: "CodeSystem",
         declared_bases: B_0016,
+        description: Some(D_0414),
         expression: Some(X_0187),
         components: K_0044,
         targets: &[],
@@ -26862,6 +29623,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "composite",
         base: "CompartmentDefinition",
         declared_bases: B_0016,
+        description: Some(D_0414),
         expression: Some(X_0187),
         components: K_0044,
         targets: &[],
@@ -26878,6 +29640,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "composite",
         base: "ConceptMap",
         declared_bases: B_0016,
+        description: Some(D_0414),
         expression: Some(X_0187),
         components: K_0044,
         targets: &[],
@@ -26894,6 +29657,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "composite",
         base: "GraphDefinition",
         declared_bases: B_0016,
+        description: Some(D_0414),
         expression: Some(X_0187),
         components: K_0044,
         targets: &[],
@@ -26910,6 +29674,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "composite",
         base: "ImplementationGuide",
         declared_bases: B_0016,
+        description: Some(D_0414),
         expression: Some(X_0187),
         components: K_0044,
         targets: &[],
@@ -26926,6 +29691,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "composite",
         base: "MessageDefinition",
         declared_bases: B_0016,
+        description: Some(D_0414),
         expression: Some(X_0187),
         components: K_0044,
         targets: &[],
@@ -26942,6 +29708,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "composite",
         base: "NamingSystem",
         declared_bases: B_0016,
+        description: Some(D_0414),
         expression: Some(X_0187),
         components: K_0044,
         targets: &[],
@@ -26958,6 +29725,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "composite",
         base: "OperationDefinition",
         declared_bases: B_0016,
+        description: Some(D_0414),
         expression: Some(X_0187),
         components: K_0044,
         targets: &[],
@@ -26974,6 +29742,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "composite",
         base: "SearchParameter",
         declared_bases: B_0016,
+        description: Some(D_0414),
         expression: Some(X_0187),
         components: K_0044,
         targets: &[],
@@ -26990,6 +29759,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "composite",
         base: "StructureDefinition",
         declared_bases: B_0016,
+        description: Some(D_0414),
         expression: Some(X_0187),
         components: K_0044,
         targets: &[],
@@ -27006,6 +29776,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "composite",
         base: "StructureMap",
         declared_bases: B_0016,
+        description: Some(D_0414),
         expression: Some(X_0187),
         components: K_0044,
         targets: &[],
@@ -27022,6 +29793,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "composite",
         base: "TerminologyCapabilities",
         declared_bases: B_0016,
+        description: Some(D_0414),
         expression: Some(X_0187),
         components: K_0044,
         targets: &[],
@@ -27038,6 +29810,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "composite",
         base: "ValueSet",
         declared_bases: B_0016,
+        description: Some(D_0414),
         expression: Some(X_0187),
         components: K_0044,
         targets: &[],
@@ -27054,6 +29827,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "composite",
         base: "CapabilityStatement",
         declared_bases: B_0016,
+        description: Some(D_0415),
         expression: Some(X_0187),
         components: K_0045,
         targets: &[],
@@ -27070,6 +29844,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "composite",
         base: "CodeSystem",
         declared_bases: B_0016,
+        description: Some(D_0415),
         expression: Some(X_0187),
         components: K_0045,
         targets: &[],
@@ -27086,6 +29861,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "composite",
         base: "CompartmentDefinition",
         declared_bases: B_0016,
+        description: Some(D_0415),
         expression: Some(X_0187),
         components: K_0045,
         targets: &[],
@@ -27102,6 +29878,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "composite",
         base: "ConceptMap",
         declared_bases: B_0016,
+        description: Some(D_0415),
         expression: Some(X_0187),
         components: K_0045,
         targets: &[],
@@ -27118,6 +29895,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "composite",
         base: "GraphDefinition",
         declared_bases: B_0016,
+        description: Some(D_0415),
         expression: Some(X_0187),
         components: K_0045,
         targets: &[],
@@ -27134,6 +29912,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "composite",
         base: "ImplementationGuide",
         declared_bases: B_0016,
+        description: Some(D_0415),
         expression: Some(X_0187),
         components: K_0045,
         targets: &[],
@@ -27150,6 +29929,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "composite",
         base: "MessageDefinition",
         declared_bases: B_0016,
+        description: Some(D_0415),
         expression: Some(X_0187),
         components: K_0045,
         targets: &[],
@@ -27166,6 +29946,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "composite",
         base: "NamingSystem",
         declared_bases: B_0016,
+        description: Some(D_0415),
         expression: Some(X_0187),
         components: K_0045,
         targets: &[],
@@ -27182,6 +29963,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "composite",
         base: "OperationDefinition",
         declared_bases: B_0016,
+        description: Some(D_0415),
         expression: Some(X_0187),
         components: K_0045,
         targets: &[],
@@ -27198,6 +29980,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "composite",
         base: "SearchParameter",
         declared_bases: B_0016,
+        description: Some(D_0415),
         expression: Some(X_0187),
         components: K_0045,
         targets: &[],
@@ -27214,6 +29997,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "composite",
         base: "StructureDefinition",
         declared_bases: B_0016,
+        description: Some(D_0415),
         expression: Some(X_0187),
         components: K_0045,
         targets: &[],
@@ -27230,6 +30014,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "composite",
         base: "StructureMap",
         declared_bases: B_0016,
+        description: Some(D_0415),
         expression: Some(X_0187),
         components: K_0045,
         targets: &[],
@@ -27246,6 +30031,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "composite",
         base: "TerminologyCapabilities",
         declared_bases: B_0016,
+        description: Some(D_0415),
         expression: Some(X_0187),
         components: K_0045,
         targets: &[],
@@ -27262,6 +30048,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "composite",
         base: "ValueSet",
         declared_bases: B_0016,
+        description: Some(D_0415),
         expression: Some(X_0187),
         components: K_0045,
         targets: &[],
@@ -27278,6 +30065,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "date",
         base: "CapabilityStatement",
         declared_bases: B_0016,
+        description: Some(D_0420),
         expression: Some(X_0171),
         components: &[],
         targets: &[],
@@ -27294,6 +30082,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "date",
         base: "CodeSystem",
         declared_bases: B_0016,
+        description: Some(D_0420),
         expression: Some(X_0171),
         components: &[],
         targets: &[],
@@ -27310,6 +30099,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "date",
         base: "CompartmentDefinition",
         declared_bases: B_0016,
+        description: Some(D_0420),
         expression: Some(X_0171),
         components: &[],
         targets: &[],
@@ -27326,6 +30116,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "date",
         base: "ConceptMap",
         declared_bases: B_0016,
+        description: Some(D_0420),
         expression: Some(X_0171),
         components: &[],
         targets: &[],
@@ -27342,6 +30133,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "date",
         base: "GraphDefinition",
         declared_bases: B_0016,
+        description: Some(D_0420),
         expression: Some(X_0171),
         components: &[],
         targets: &[],
@@ -27358,6 +30150,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "date",
         base: "ImplementationGuide",
         declared_bases: B_0016,
+        description: Some(D_0420),
         expression: Some(X_0171),
         components: &[],
         targets: &[],
@@ -27374,6 +30167,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "date",
         base: "MessageDefinition",
         declared_bases: B_0016,
+        description: Some(D_0420),
         expression: Some(X_0171),
         components: &[],
         targets: &[],
@@ -27390,6 +30184,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "date",
         base: "NamingSystem",
         declared_bases: B_0016,
+        description: Some(D_0420),
         expression: Some(X_0171),
         components: &[],
         targets: &[],
@@ -27406,6 +30201,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "date",
         base: "OperationDefinition",
         declared_bases: B_0016,
+        description: Some(D_0420),
         expression: Some(X_0171),
         components: &[],
         targets: &[],
@@ -27422,6 +30218,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "date",
         base: "SearchParameter",
         declared_bases: B_0016,
+        description: Some(D_0420),
         expression: Some(X_0171),
         components: &[],
         targets: &[],
@@ -27438,6 +30235,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "date",
         base: "StructureDefinition",
         declared_bases: B_0016,
+        description: Some(D_0420),
         expression: Some(X_0171),
         components: &[],
         targets: &[],
@@ -27454,6 +30252,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "date",
         base: "StructureMap",
         declared_bases: B_0016,
+        description: Some(D_0420),
         expression: Some(X_0171),
         components: &[],
         targets: &[],
@@ -27470,6 +30269,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "date",
         base: "TerminologyCapabilities",
         declared_bases: B_0016,
+        description: Some(D_0420),
         expression: Some(X_0171),
         components: &[],
         targets: &[],
@@ -27486,6 +30286,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "date",
         base: "ValueSet",
         declared_bases: B_0016,
+        description: Some(D_0420),
         expression: Some(X_0171),
         components: &[],
         targets: &[],
@@ -27502,6 +30303,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "string",
         base: "CapabilityStatement",
         declared_bases: B_0016,
+        description: Some(D_0422),
         expression: Some(X_0172),
         components: &[],
         targets: &[],
@@ -27518,6 +30320,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "string",
         base: "CodeSystem",
         declared_bases: B_0016,
+        description: Some(D_0422),
         expression: Some(X_0172),
         components: &[],
         targets: &[],
@@ -27534,6 +30337,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "string",
         base: "CompartmentDefinition",
         declared_bases: B_0016,
+        description: Some(D_0422),
         expression: Some(X_0172),
         components: &[],
         targets: &[],
@@ -27550,6 +30354,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "string",
         base: "ConceptMap",
         declared_bases: B_0016,
+        description: Some(D_0422),
         expression: Some(X_0172),
         components: &[],
         targets: &[],
@@ -27566,6 +30371,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "string",
         base: "GraphDefinition",
         declared_bases: B_0016,
+        description: Some(D_0422),
         expression: Some(X_0172),
         components: &[],
         targets: &[],
@@ -27582,6 +30388,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "string",
         base: "ImplementationGuide",
         declared_bases: B_0016,
+        description: Some(D_0422),
         expression: Some(X_0172),
         components: &[],
         targets: &[],
@@ -27598,6 +30405,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "string",
         base: "MessageDefinition",
         declared_bases: B_0016,
+        description: Some(D_0422),
         expression: Some(X_0172),
         components: &[],
         targets: &[],
@@ -27614,6 +30422,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "string",
         base: "NamingSystem",
         declared_bases: B_0016,
+        description: Some(D_0422),
         expression: Some(X_0172),
         components: &[],
         targets: &[],
@@ -27630,6 +30439,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "string",
         base: "OperationDefinition",
         declared_bases: B_0016,
+        description: Some(D_0422),
         expression: Some(X_0172),
         components: &[],
         targets: &[],
@@ -27646,6 +30456,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "string",
         base: "SearchParameter",
         declared_bases: B_0016,
+        description: Some(D_0422),
         expression: Some(X_0172),
         components: &[],
         targets: &[],
@@ -27662,6 +30473,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "string",
         base: "StructureDefinition",
         declared_bases: B_0016,
+        description: Some(D_0422),
         expression: Some(X_0172),
         components: &[],
         targets: &[],
@@ -27678,6 +30490,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "string",
         base: "StructureMap",
         declared_bases: B_0016,
+        description: Some(D_0422),
         expression: Some(X_0172),
         components: &[],
         targets: &[],
@@ -27694,6 +30507,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "string",
         base: "TerminologyCapabilities",
         declared_bases: B_0016,
+        description: Some(D_0422),
         expression: Some(X_0172),
         components: &[],
         targets: &[],
@@ -27710,6 +30524,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "string",
         base: "ValueSet",
         declared_bases: B_0016,
+        description: Some(D_0422),
         expression: Some(X_0172),
         components: &[],
         targets: &[],
@@ -27726,6 +30541,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "token",
         base: "CodeSystem",
         declared_bases: B_0028,
+        description: Some(D_0425),
         expression: Some(X_0284),
         components: &[],
         targets: &[],
@@ -27742,6 +30558,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "token",
         base: "ConceptMap",
         declared_bases: B_0028,
+        description: Some(D_0425),
         expression: Some(X_0284),
         components: &[],
         targets: &[],
@@ -27758,6 +30575,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "token",
         base: "MessageDefinition",
         declared_bases: B_0028,
+        description: Some(D_0425),
         expression: Some(X_0284),
         components: &[],
         targets: &[],
@@ -27774,6 +30592,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "token",
         base: "StructureDefinition",
         declared_bases: B_0028,
+        description: Some(D_0425),
         expression: Some(X_0284),
         components: &[],
         targets: &[],
@@ -27790,6 +30609,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "token",
         base: "StructureMap",
         declared_bases: B_0028,
+        description: Some(D_0425),
         expression: Some(X_0284),
         components: &[],
         targets: &[],
@@ -27806,6 +30626,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "token",
         base: "ValueSet",
         declared_bases: B_0028,
+        description: Some(D_0425),
         expression: Some(X_0284),
         components: &[],
         targets: &[],
@@ -27822,6 +30643,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "token",
         base: "CapabilityStatement",
         declared_bases: B_0018,
+        description: Some(D_0417),
         expression: Some(X_0175),
         components: &[],
         targets: &[],
@@ -27838,6 +30660,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "token",
         base: "CodeSystem",
         declared_bases: B_0018,
+        description: Some(D_0417),
         expression: Some(X_0175),
         components: &[],
         targets: &[],
@@ -27854,6 +30677,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "token",
         base: "ConceptMap",
         declared_bases: B_0018,
+        description: Some(D_0417),
         expression: Some(X_0175),
         components: &[],
         targets: &[],
@@ -27870,6 +30694,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "token",
         base: "GraphDefinition",
         declared_bases: B_0018,
+        description: Some(D_0417),
         expression: Some(X_0175),
         components: &[],
         targets: &[],
@@ -27886,6 +30711,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "token",
         base: "ImplementationGuide",
         declared_bases: B_0018,
+        description: Some(D_0417),
         expression: Some(X_0175),
         components: &[],
         targets: &[],
@@ -27902,6 +30728,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "token",
         base: "MessageDefinition",
         declared_bases: B_0018,
+        description: Some(D_0417),
         expression: Some(X_0175),
         components: &[],
         targets: &[],
@@ -27918,6 +30745,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "token",
         base: "NamingSystem",
         declared_bases: B_0018,
+        description: Some(D_0417),
         expression: Some(X_0175),
         components: &[],
         targets: &[],
@@ -27934,6 +30762,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "token",
         base: "OperationDefinition",
         declared_bases: B_0018,
+        description: Some(D_0417),
         expression: Some(X_0175),
         components: &[],
         targets: &[],
@@ -27950,6 +30779,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "token",
         base: "SearchParameter",
         declared_bases: B_0018,
+        description: Some(D_0417),
         expression: Some(X_0175),
         components: &[],
         targets: &[],
@@ -27966,6 +30796,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "token",
         base: "StructureDefinition",
         declared_bases: B_0018,
+        description: Some(D_0417),
         expression: Some(X_0175),
         components: &[],
         targets: &[],
@@ -27982,6 +30813,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "token",
         base: "StructureMap",
         declared_bases: B_0018,
+        description: Some(D_0417),
         expression: Some(X_0175),
         components: &[],
         targets: &[],
@@ -27998,6 +30830,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "token",
         base: "TerminologyCapabilities",
         declared_bases: B_0018,
+        description: Some(D_0417),
         expression: Some(X_0175),
         components: &[],
         targets: &[],
@@ -28014,6 +30847,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "token",
         base: "ValueSet",
         declared_bases: B_0018,
+        description: Some(D_0417),
         expression: Some(X_0175),
         components: &[],
         targets: &[],
@@ -28030,6 +30864,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "string",
         base: "CapabilityStatement",
         declared_bases: B_0016,
+        description: Some(D_0416),
         expression: Some(X_0176),
         components: &[],
         targets: &[],
@@ -28046,6 +30881,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "string",
         base: "CodeSystem",
         declared_bases: B_0016,
+        description: Some(D_0416),
         expression: Some(X_0176),
         components: &[],
         targets: &[],
@@ -28062,6 +30898,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "string",
         base: "CompartmentDefinition",
         declared_bases: B_0016,
+        description: Some(D_0416),
         expression: Some(X_0176),
         components: &[],
         targets: &[],
@@ -28078,6 +30915,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "string",
         base: "ConceptMap",
         declared_bases: B_0016,
+        description: Some(D_0416),
         expression: Some(X_0176),
         components: &[],
         targets: &[],
@@ -28094,6 +30932,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "string",
         base: "GraphDefinition",
         declared_bases: B_0016,
+        description: Some(D_0416),
         expression: Some(X_0176),
         components: &[],
         targets: &[],
@@ -28110,6 +30949,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "string",
         base: "ImplementationGuide",
         declared_bases: B_0016,
+        description: Some(D_0416),
         expression: Some(X_0176),
         components: &[],
         targets: &[],
@@ -28126,6 +30966,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "string",
         base: "MessageDefinition",
         declared_bases: B_0016,
+        description: Some(D_0416),
         expression: Some(X_0176),
         components: &[],
         targets: &[],
@@ -28142,6 +30983,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "string",
         base: "NamingSystem",
         declared_bases: B_0016,
+        description: Some(D_0416),
         expression: Some(X_0176),
         components: &[],
         targets: &[],
@@ -28158,6 +31000,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "string",
         base: "OperationDefinition",
         declared_bases: B_0016,
+        description: Some(D_0416),
         expression: Some(X_0176),
         components: &[],
         targets: &[],
@@ -28174,6 +31017,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "string",
         base: "SearchParameter",
         declared_bases: B_0016,
+        description: Some(D_0416),
         expression: Some(X_0176),
         components: &[],
         targets: &[],
@@ -28190,6 +31034,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "string",
         base: "StructureDefinition",
         declared_bases: B_0016,
+        description: Some(D_0416),
         expression: Some(X_0176),
         components: &[],
         targets: &[],
@@ -28206,6 +31051,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "string",
         base: "StructureMap",
         declared_bases: B_0016,
+        description: Some(D_0416),
         expression: Some(X_0176),
         components: &[],
         targets: &[],
@@ -28222,6 +31068,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "string",
         base: "TerminologyCapabilities",
         declared_bases: B_0016,
+        description: Some(D_0416),
         expression: Some(X_0176),
         components: &[],
         targets: &[],
@@ -28238,6 +31085,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "string",
         base: "ValueSet",
         declared_bases: B_0016,
+        description: Some(D_0416),
         expression: Some(X_0176),
         components: &[],
         targets: &[],
@@ -28254,6 +31102,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "string",
         base: "CapabilityStatement",
         declared_bases: B_0016,
+        description: Some(D_0418),
         expression: Some(X_0177),
         components: &[],
         targets: &[],
@@ -28270,6 +31119,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "string",
         base: "CodeSystem",
         declared_bases: B_0016,
+        description: Some(D_0418),
         expression: Some(X_0177),
         components: &[],
         targets: &[],
@@ -28286,6 +31136,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "string",
         base: "CompartmentDefinition",
         declared_bases: B_0016,
+        description: Some(D_0418),
         expression: Some(X_0177),
         components: &[],
         targets: &[],
@@ -28302,6 +31153,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "string",
         base: "ConceptMap",
         declared_bases: B_0016,
+        description: Some(D_0418),
         expression: Some(X_0177),
         components: &[],
         targets: &[],
@@ -28318,6 +31170,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "string",
         base: "GraphDefinition",
         declared_bases: B_0016,
+        description: Some(D_0418),
         expression: Some(X_0177),
         components: &[],
         targets: &[],
@@ -28334,6 +31187,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "string",
         base: "ImplementationGuide",
         declared_bases: B_0016,
+        description: Some(D_0418),
         expression: Some(X_0177),
         components: &[],
         targets: &[],
@@ -28350,6 +31204,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "string",
         base: "MessageDefinition",
         declared_bases: B_0016,
+        description: Some(D_0418),
         expression: Some(X_0177),
         components: &[],
         targets: &[],
@@ -28366,6 +31221,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "string",
         base: "NamingSystem",
         declared_bases: B_0016,
+        description: Some(D_0418),
         expression: Some(X_0177),
         components: &[],
         targets: &[],
@@ -28382,6 +31238,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "string",
         base: "OperationDefinition",
         declared_bases: B_0016,
+        description: Some(D_0418),
         expression: Some(X_0177),
         components: &[],
         targets: &[],
@@ -28398,6 +31255,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "string",
         base: "SearchParameter",
         declared_bases: B_0016,
+        description: Some(D_0418),
         expression: Some(X_0177),
         components: &[],
         targets: &[],
@@ -28414,6 +31272,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "string",
         base: "StructureDefinition",
         declared_bases: B_0016,
+        description: Some(D_0418),
         expression: Some(X_0177),
         components: &[],
         targets: &[],
@@ -28430,6 +31289,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "string",
         base: "StructureMap",
         declared_bases: B_0016,
+        description: Some(D_0418),
         expression: Some(X_0177),
         components: &[],
         targets: &[],
@@ -28446,6 +31306,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "string",
         base: "TerminologyCapabilities",
         declared_bases: B_0016,
+        description: Some(D_0418),
         expression: Some(X_0177),
         components: &[],
         targets: &[],
@@ -28462,6 +31323,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "string",
         base: "ValueSet",
         declared_bases: B_0016,
+        description: Some(D_0418),
         expression: Some(X_0177),
         components: &[],
         targets: &[],
@@ -28478,6 +31340,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "token",
         base: "CapabilityStatement",
         declared_bases: B_0016,
+        description: Some(D_0421),
         expression: Some(X_0184),
         components: &[],
         targets: &[],
@@ -28494,6 +31357,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "token",
         base: "CodeSystem",
         declared_bases: B_0016,
+        description: Some(D_0421),
         expression: Some(X_0184),
         components: &[],
         targets: &[],
@@ -28510,6 +31374,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "token",
         base: "CompartmentDefinition",
         declared_bases: B_0016,
+        description: Some(D_0421),
         expression: Some(X_0184),
         components: &[],
         targets: &[],
@@ -28526,6 +31391,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "token",
         base: "ConceptMap",
         declared_bases: B_0016,
+        description: Some(D_0421),
         expression: Some(X_0184),
         components: &[],
         targets: &[],
@@ -28542,6 +31408,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "token",
         base: "GraphDefinition",
         declared_bases: B_0016,
+        description: Some(D_0421),
         expression: Some(X_0184),
         components: &[],
         targets: &[],
@@ -28558,6 +31425,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "token",
         base: "ImplementationGuide",
         declared_bases: B_0016,
+        description: Some(D_0421),
         expression: Some(X_0184),
         components: &[],
         targets: &[],
@@ -28574,6 +31442,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "token",
         base: "MessageDefinition",
         declared_bases: B_0016,
+        description: Some(D_0421),
         expression: Some(X_0184),
         components: &[],
         targets: &[],
@@ -28590,6 +31459,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "token",
         base: "NamingSystem",
         declared_bases: B_0016,
+        description: Some(D_0421),
         expression: Some(X_0184),
         components: &[],
         targets: &[],
@@ -28606,6 +31476,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "token",
         base: "OperationDefinition",
         declared_bases: B_0016,
+        description: Some(D_0421),
         expression: Some(X_0184),
         components: &[],
         targets: &[],
@@ -28622,6 +31493,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "token",
         base: "SearchParameter",
         declared_bases: B_0016,
+        description: Some(D_0421),
         expression: Some(X_0184),
         components: &[],
         targets: &[],
@@ -28638,6 +31510,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "token",
         base: "StructureDefinition",
         declared_bases: B_0016,
+        description: Some(D_0421),
         expression: Some(X_0184),
         components: &[],
         targets: &[],
@@ -28654,6 +31527,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "token",
         base: "StructureMap",
         declared_bases: B_0016,
+        description: Some(D_0421),
         expression: Some(X_0184),
         components: &[],
         targets: &[],
@@ -28670,6 +31544,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "token",
         base: "TerminologyCapabilities",
         declared_bases: B_0016,
+        description: Some(D_0421),
         expression: Some(X_0184),
         components: &[],
         targets: &[],
@@ -28686,6 +31561,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "token",
         base: "ValueSet",
         declared_bases: B_0016,
+        description: Some(D_0421),
         expression: Some(X_0184),
         components: &[],
         targets: &[],
@@ -28702,6 +31578,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "string",
         base: "CapabilityStatement",
         declared_bases: B_0019,
+        description: Some(D_0423),
         expression: Some(X_0185),
         components: &[],
         targets: &[],
@@ -28718,6 +31595,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "string",
         base: "CodeSystem",
         declared_bases: B_0019,
+        description: Some(D_0423),
         expression: Some(X_0185),
         components: &[],
         targets: &[],
@@ -28734,6 +31612,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "string",
         base: "ConceptMap",
         declared_bases: B_0019,
+        description: Some(D_0423),
         expression: Some(X_0185),
         components: &[],
         targets: &[],
@@ -28750,6 +31629,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "string",
         base: "ImplementationGuide",
         declared_bases: B_0019,
+        description: Some(D_0423),
         expression: Some(X_0185),
         components: &[],
         targets: &[],
@@ -28766,6 +31646,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "string",
         base: "MessageDefinition",
         declared_bases: B_0019,
+        description: Some(D_0423),
         expression: Some(X_0185),
         components: &[],
         targets: &[],
@@ -28782,6 +31663,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "string",
         base: "OperationDefinition",
         declared_bases: B_0019,
+        description: Some(D_0423),
         expression: Some(X_0185),
         components: &[],
         targets: &[],
@@ -28798,6 +31680,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "string",
         base: "StructureDefinition",
         declared_bases: B_0019,
+        description: Some(D_0423),
         expression: Some(X_0185),
         components: &[],
         targets: &[],
@@ -28814,6 +31697,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "string",
         base: "StructureMap",
         declared_bases: B_0019,
+        description: Some(D_0423),
         expression: Some(X_0185),
         components: &[],
         targets: &[],
@@ -28830,6 +31714,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "string",
         base: "TerminologyCapabilities",
         declared_bases: B_0019,
+        description: Some(D_0423),
         expression: Some(X_0185),
         components: &[],
         targets: &[],
@@ -28846,6 +31731,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "string",
         base: "ValueSet",
         declared_bases: B_0019,
+        description: Some(D_0423),
         expression: Some(X_0185),
         components: &[],
         targets: &[],
@@ -28862,6 +31748,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "uri",
         base: "CapabilityStatement",
         declared_bases: B_0017,
+        description: Some(D_0424),
         expression: Some(X_0186),
         components: &[],
         targets: &[],
@@ -28878,6 +31765,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "uri",
         base: "CodeSystem",
         declared_bases: B_0017,
+        description: Some(D_0424),
         expression: Some(X_0186),
         components: &[],
         targets: &[],
@@ -28894,6 +31782,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "uri",
         base: "CompartmentDefinition",
         declared_bases: B_0017,
+        description: Some(D_0424),
         expression: Some(X_0186),
         components: &[],
         targets: &[],
@@ -28910,6 +31799,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "uri",
         base: "ConceptMap",
         declared_bases: B_0017,
+        description: Some(D_0424),
         expression: Some(X_0186),
         components: &[],
         targets: &[],
@@ -28926,6 +31816,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "uri",
         base: "GraphDefinition",
         declared_bases: B_0017,
+        description: Some(D_0424),
         expression: Some(X_0186),
         components: &[],
         targets: &[],
@@ -28942,6 +31833,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "uri",
         base: "ImplementationGuide",
         declared_bases: B_0017,
+        description: Some(D_0424),
         expression: Some(X_0186),
         components: &[],
         targets: &[],
@@ -28958,6 +31850,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "uri",
         base: "MessageDefinition",
         declared_bases: B_0017,
+        description: Some(D_0424),
         expression: Some(X_0186),
         components: &[],
         targets: &[],
@@ -28974,6 +31867,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "uri",
         base: "OperationDefinition",
         declared_bases: B_0017,
+        description: Some(D_0424),
         expression: Some(X_0186),
         components: &[],
         targets: &[],
@@ -28990,6 +31884,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "uri",
         base: "SearchParameter",
         declared_bases: B_0017,
+        description: Some(D_0424),
         expression: Some(X_0186),
         components: &[],
         targets: &[],
@@ -29006,6 +31901,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "uri",
         base: "StructureDefinition",
         declared_bases: B_0017,
+        description: Some(D_0424),
         expression: Some(X_0186),
         components: &[],
         targets: &[],
@@ -29022,6 +31918,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "uri",
         base: "StructureMap",
         declared_bases: B_0017,
+        description: Some(D_0424),
         expression: Some(X_0186),
         components: &[],
         targets: &[],
@@ -29038,6 +31935,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "uri",
         base: "TerminologyCapabilities",
         declared_bases: B_0017,
+        description: Some(D_0424),
         expression: Some(X_0186),
         components: &[],
         targets: &[],
@@ -29054,6 +31952,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "uri",
         base: "ValueSet",
         declared_bases: B_0017,
+        description: Some(D_0424),
         expression: Some(X_0186),
         components: &[],
         targets: &[],
@@ -29070,6 +31969,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "token",
         base: "CapabilityStatement",
         declared_bases: B_0017,
+        description: Some(D_0419),
         expression: Some(X_0190),
         components: &[],
         targets: &[],
@@ -29086,6 +31986,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "token",
         base: "CodeSystem",
         declared_bases: B_0017,
+        description: Some(D_0419),
         expression: Some(X_0190),
         components: &[],
         targets: &[],
@@ -29102,6 +32003,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "token",
         base: "CompartmentDefinition",
         declared_bases: B_0017,
+        description: Some(D_0419),
         expression: Some(X_0190),
         components: &[],
         targets: &[],
@@ -29118,6 +32020,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "token",
         base: "ConceptMap",
         declared_bases: B_0017,
+        description: Some(D_0419),
         expression: Some(X_0190),
         components: &[],
         targets: &[],
@@ -29134,6 +32037,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "token",
         base: "GraphDefinition",
         declared_bases: B_0017,
+        description: Some(D_0419),
         expression: Some(X_0190),
         components: &[],
         targets: &[],
@@ -29150,6 +32054,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "token",
         base: "ImplementationGuide",
         declared_bases: B_0017,
+        description: Some(D_0419),
         expression: Some(X_0190),
         components: &[],
         targets: &[],
@@ -29166,6 +32071,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "token",
         base: "MessageDefinition",
         declared_bases: B_0017,
+        description: Some(D_0419),
         expression: Some(X_0190),
         components: &[],
         targets: &[],
@@ -29182,6 +32088,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "token",
         base: "OperationDefinition",
         declared_bases: B_0017,
+        description: Some(D_0419),
         expression: Some(X_0190),
         components: &[],
         targets: &[],
@@ -29198,6 +32105,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "token",
         base: "SearchParameter",
         declared_bases: B_0017,
+        description: Some(D_0419),
         expression: Some(X_0190),
         components: &[],
         targets: &[],
@@ -29214,6 +32122,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "token",
         base: "StructureDefinition",
         declared_bases: B_0017,
+        description: Some(D_0419),
         expression: Some(X_0190),
         components: &[],
         targets: &[],
@@ -29230,6 +32139,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "token",
         base: "StructureMap",
         declared_bases: B_0017,
+        description: Some(D_0419),
         expression: Some(X_0190),
         components: &[],
         targets: &[],
@@ -29246,6 +32156,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "token",
         base: "TerminologyCapabilities",
         declared_bases: B_0017,
+        description: Some(D_0419),
         expression: Some(X_0190),
         components: &[],
         targets: &[],
@@ -29262,6 +32173,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "token",
         base: "ValueSet",
         declared_bases: B_0017,
+        description: Some(D_0419),
         expression: Some(X_0190),
         components: &[],
         targets: &[],
@@ -29278,6 +32190,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "string",
         base: "Patient",
         declared_bases: B_0109,
+        description: Some(D_0438),
         expression: Some(X_0987),
         components: &[],
         targets: &[],
@@ -29294,6 +32207,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "string",
         base: "Person",
         declared_bases: B_0109,
+        description: Some(D_0438),
         expression: Some(X_0987),
         components: &[],
         targets: &[],
@@ -29310,6 +32224,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "string",
         base: "Practitioner",
         declared_bases: B_0109,
+        description: Some(D_0438),
         expression: Some(X_0987),
         components: &[],
         targets: &[],
@@ -29326,6 +32241,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "string",
         base: "RelatedPerson",
         declared_bases: B_0109,
+        description: Some(D_0438),
         expression: Some(X_0987),
         components: &[],
         targets: &[],
@@ -29342,6 +32258,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "string",
         base: "Patient",
         declared_bases: B_0109,
+        description: Some(D_0432),
         expression: Some(X_0988),
         components: &[],
         targets: &[],
@@ -29358,6 +32275,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "string",
         base: "Person",
         declared_bases: B_0109,
+        description: Some(D_0432),
         expression: Some(X_0988),
         components: &[],
         targets: &[],
@@ -29374,6 +32292,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "string",
         base: "Practitioner",
         declared_bases: B_0109,
+        description: Some(D_0432),
         expression: Some(X_0988),
         components: &[],
         targets: &[],
@@ -29390,6 +32309,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "string",
         base: "RelatedPerson",
         declared_bases: B_0109,
+        description: Some(D_0432),
         expression: Some(X_0988),
         components: &[],
         targets: &[],
@@ -29406,6 +32326,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "string",
         base: "Patient",
         declared_bases: B_0109,
+        description: Some(D_0433),
         expression: Some(X_0989),
         components: &[],
         targets: &[],
@@ -29422,6 +32343,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "string",
         base: "Person",
         declared_bases: B_0109,
+        description: Some(D_0433),
         expression: Some(X_0989),
         components: &[],
         targets: &[],
@@ -29438,6 +32360,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "string",
         base: "Practitioner",
         declared_bases: B_0109,
+        description: Some(D_0433),
         expression: Some(X_0989),
         components: &[],
         targets: &[],
@@ -29454,6 +32377,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "string",
         base: "RelatedPerson",
         declared_bases: B_0109,
+        description: Some(D_0433),
         expression: Some(X_0989),
         components: &[],
         targets: &[],
@@ -29470,6 +32394,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "string",
         base: "Patient",
         declared_bases: B_0109,
+        description: Some(D_0437),
         expression: Some(X_0990),
         components: &[],
         targets: &[],
@@ -29486,6 +32411,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "string",
         base: "Person",
         declared_bases: B_0109,
+        description: Some(D_0437),
         expression: Some(X_0990),
         components: &[],
         targets: &[],
@@ -29502,6 +32428,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "string",
         base: "Practitioner",
         declared_bases: B_0109,
+        description: Some(D_0437),
         expression: Some(X_0990),
         components: &[],
         targets: &[],
@@ -29518,6 +32445,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "string",
         base: "RelatedPerson",
         declared_bases: B_0109,
+        description: Some(D_0437),
         expression: Some(X_0990),
         components: &[],
         targets: &[],
@@ -29534,6 +32462,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "string",
         base: "Patient",
         declared_bases: B_0109,
+        description: Some(D_0439),
         expression: Some(X_0991),
         components: &[],
         targets: &[],
@@ -29550,6 +32479,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "string",
         base: "Person",
         declared_bases: B_0109,
+        description: Some(D_0439),
         expression: Some(X_0991),
         components: &[],
         targets: &[],
@@ -29566,6 +32496,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "string",
         base: "Practitioner",
         declared_bases: B_0109,
+        description: Some(D_0439),
         expression: Some(X_0991),
         components: &[],
         targets: &[],
@@ -29582,6 +32513,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "string",
         base: "RelatedPerson",
         declared_bases: B_0109,
+        description: Some(D_0439),
         expression: Some(X_0991),
         components: &[],
         targets: &[],
@@ -29598,6 +32530,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "token",
         base: "Patient",
         declared_bases: B_0109,
+        description: Some(D_0440),
         expression: Some(X_0992),
         components: &[],
         targets: &[],
@@ -29614,6 +32547,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "token",
         base: "Person",
         declared_bases: B_0109,
+        description: Some(D_0440),
         expression: Some(X_0992),
         components: &[],
         targets: &[],
@@ -29630,6 +32564,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "token",
         base: "Practitioner",
         declared_bases: B_0109,
+        description: Some(D_0440),
         expression: Some(X_0992),
         components: &[],
         targets: &[],
@@ -29646,6 +32581,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "token",
         base: "RelatedPerson",
         declared_bases: B_0109,
+        description: Some(D_0440),
         expression: Some(X_0992),
         components: &[],
         targets: &[],
@@ -29662,6 +32598,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "date",
         base: "Patient",
         declared_bases: B_0110,
+        description: Some(D_0444),
         expression: Some(X_0993),
         components: &[],
         targets: &[],
@@ -29678,6 +32615,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "date",
         base: "Person",
         declared_bases: B_0110,
+        description: Some(D_0444),
         expression: Some(X_0993),
         components: &[],
         targets: &[],
@@ -29694,6 +32632,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "date",
         base: "RelatedPerson",
         declared_bases: B_0110,
+        description: Some(D_0444),
         expression: Some(X_0993),
         components: &[],
         targets: &[],
@@ -29710,6 +32649,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "token",
         base: "Patient",
         declared_bases: B_0108,
+        description: Some(D_0442),
         expression: Some(X_1006),
         components: &[],
         targets: &[],
@@ -29726,6 +32666,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "token",
         base: "Person",
         declared_bases: B_0108,
+        description: Some(D_0442),
         expression: Some(X_1006),
         components: &[],
         targets: &[],
@@ -29742,6 +32683,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "token",
         base: "Practitioner",
         declared_bases: B_0108,
+        description: Some(D_0442),
         expression: Some(X_1006),
         components: &[],
         targets: &[],
@@ -29758,6 +32700,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "token",
         base: "PractitionerRole",
         declared_bases: B_0108,
+        description: Some(D_0442),
         expression: Some(X_1006),
         components: &[],
         targets: &[],
@@ -29774,6 +32717,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "token",
         base: "RelatedPerson",
         declared_bases: B_0108,
+        description: Some(D_0442),
         expression: Some(X_1006),
         components: &[],
         targets: &[],
@@ -29790,6 +32734,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "string",
         base: "Patient",
         declared_bases: B_0111,
+        description: Some(D_0435),
         expression: Some(X_1003),
         components: &[],
         targets: &[],
@@ -29806,6 +32751,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "string",
         base: "Practitioner",
         declared_bases: B_0111,
+        description: Some(D_0435),
         expression: Some(X_1003),
         components: &[],
         targets: &[],
@@ -29822,6 +32768,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "token",
         base: "Patient",
         declared_bases: B_0109,
+        description: Some(D_0443),
         expression: Some(X_0996),
         components: &[],
         targets: &[],
@@ -29838,6 +32785,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "token",
         base: "Person",
         declared_bases: B_0109,
+        description: Some(D_0443),
         expression: Some(X_0996),
         components: &[],
         targets: &[],
@@ -29854,6 +32802,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "token",
         base: "Practitioner",
         declared_bases: B_0109,
+        description: Some(D_0443),
         expression: Some(X_0996),
         components: &[],
         targets: &[],
@@ -29870,6 +32819,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "token",
         base: "RelatedPerson",
         declared_bases: B_0109,
+        description: Some(D_0443),
         expression: Some(X_0996),
         components: &[],
         targets: &[],
@@ -29886,6 +32836,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "string",
         base: "Patient",
         declared_bases: B_0111,
+        description: Some(D_0436),
         expression: Some(X_1004),
         components: &[],
         targets: &[],
@@ -29902,6 +32853,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "string",
         base: "Practitioner",
         declared_bases: B_0111,
+        description: Some(D_0436),
         expression: Some(X_1004),
         components: &[],
         targets: &[],
@@ -29918,6 +32870,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "token",
         base: "Patient",
         declared_bases: B_0108,
+        description: Some(D_0441),
         expression: Some(X_1007),
         components: &[],
         targets: &[],
@@ -29934,6 +32887,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "token",
         base: "Person",
         declared_bases: B_0108,
+        description: Some(D_0441),
         expression: Some(X_1007),
         components: &[],
         targets: &[],
@@ -29950,6 +32904,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "token",
         base: "Practitioner",
         declared_bases: B_0108,
+        description: Some(D_0441),
         expression: Some(X_1007),
         components: &[],
         targets: &[],
@@ -29966,6 +32921,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "token",
         base: "PractitionerRole",
         declared_bases: B_0108,
+        description: Some(D_0441),
         expression: Some(X_1007),
         components: &[],
         targets: &[],
@@ -29982,6 +32938,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "token",
         base: "RelatedPerson",
         declared_bases: B_0108,
+        description: Some(D_0441),
         expression: Some(X_1007),
         components: &[],
         targets: &[],
@@ -29998,6 +32955,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "string",
         base: "Patient",
         declared_bases: B_0109,
+        description: Some(D_0434),
         expression: Some(X_1002),
         components: &[],
         targets: &[],
@@ -30014,6 +32972,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "string",
         base: "Person",
         declared_bases: B_0109,
+        description: Some(D_0434),
         expression: Some(X_1002),
         components: &[],
         targets: &[],
@@ -30030,6 +32989,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "string",
         base: "Practitioner",
         declared_bases: B_0109,
+        description: Some(D_0434),
         expression: Some(X_1002),
         components: &[],
         targets: &[],
@@ -30046,6 +33006,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "string",
         base: "RelatedPerson",
         declared_bases: B_0109,
+        description: Some(D_0434),
         expression: Some(X_1002),
         components: &[],
         targets: &[],
@@ -30062,6 +33023,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "token",
         base: "Patient",
         declared_bases: B_0108,
+        description: Some(D_0445),
         expression: Some(X_1005),
         components: &[],
         targets: &[],
@@ -30078,6 +33040,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "token",
         base: "Person",
         declared_bases: B_0108,
+        description: Some(D_0445),
         expression: Some(X_1005),
         components: &[],
         targets: &[],
@@ -30094,6 +33057,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "token",
         base: "Practitioner",
         declared_bases: B_0108,
+        description: Some(D_0445),
         expression: Some(X_1005),
         components: &[],
         targets: &[],
@@ -30110,6 +33074,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "token",
         base: "PractitionerRole",
         declared_bases: B_0108,
+        description: Some(D_0445),
         expression: Some(X_1005),
         components: &[],
         targets: &[],
@@ -30126,6 +33091,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "token",
         base: "RelatedPerson",
         declared_bases: B_0108,
+        description: Some(D_0445),
         expression: Some(X_1005),
         components: &[],
         targets: &[],
@@ -30142,6 +33108,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "date",
         base: "MedicationRequest",
         declared_bases: B_0088,
+        description: Some(D_0431),
         expression: Some(X_0854),
         components: &[],
         targets: &[],
@@ -30158,6 +33125,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "reference",
         base: "MedicationRequest",
         declared_bases: B_0088,
+        description: Some(D_0430),
         expression: Some(X_0855),
         components: &[],
         targets: G_0032,
@@ -30174,6 +33142,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "reference",
         base: "MedicationAdministration",
         declared_bases: B_0085,
+        description: Some(D_0428),
         expression: Some(X_0034),
         components: &[],
         targets: G_0057,
@@ -30190,6 +33159,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "reference",
         base: "MedicationDispense",
         declared_bases: B_0085,
+        description: Some(D_0428),
         expression: Some(X_0034),
         components: &[],
         targets: G_0057,
@@ -30206,6 +33176,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "reference",
         base: "MedicationRequest",
         declared_bases: B_0085,
+        description: Some(D_0428),
         expression: Some(X_0034),
         components: &[],
         targets: G_0057,
@@ -30222,6 +33193,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "reference",
         base: "MedicationStatement",
         declared_bases: B_0085,
+        description: Some(D_0428),
         expression: Some(X_0034),
         components: &[],
         targets: G_0057,
@@ -30238,6 +33210,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "reference",
         base: "MedicationDispense",
         declared_bases: B_0086,
+        description: Some(D_0429),
         expression: Some(X_0830),
         components: &[],
         targets: G_0062,
@@ -30254,6 +33227,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "token",
         base: "MedicationAdministration",
         declared_bases: B_0085,
+        description: Some(D_0427),
         expression: Some(X_0827),
         components: &[],
         targets: &[],
@@ -30270,6 +33244,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "token",
         base: "MedicationDispense",
         declared_bases: B_0085,
+        description: Some(D_0427),
         expression: Some(X_0827),
         components: &[],
         targets: &[],
@@ -30286,6 +33261,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "token",
         base: "MedicationRequest",
         declared_bases: B_0085,
+        description: Some(D_0427),
         expression: Some(X_0827),
         components: &[],
         targets: &[],
@@ -30302,6 +33278,7 @@ pub const SEARCH_PARAMETERS: &[SearchParamRow] = &[
         search_type: "token",
         base: "MedicationStatement",
         declared_bases: B_0085,
+        description: Some(D_0427),
         expression: Some(X_0827),
         components: &[],
         targets: &[],

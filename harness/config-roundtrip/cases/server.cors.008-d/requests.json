@@ -1,0 +1,55 @@
+{
+ "requests": [
+  {
+   "method": "GET",
+   "target": "/fhir/Foo/$a/$b",
+   "headers": [
+    [
+     "Origin",
+     "http://ab"
+    ]
+   ],
+   "normalize": [
+    "request_id_generated",
+    "date_header",
+    "framing_headers",
+    "powered_by_dev0040",
+    "header_name_case"
+   ]
+  },
+  {
+   "method": "GET",
+   "target": "/fhir/Foo/$a/$b",
+   "headers": [
+    [
+     "Origin",
+     "http://a.b"
+    ]
+   ],
+   "normalize": [
+    "request_id_generated",
+    "date_header",
+    "framing_headers",
+    "powered_by_dev0040",
+    "header_name_case"
+   ]
+  },
+  {
+   "method": "GET",
+   "target": "/fhir/Foo/$a/$b",
+   "headers": [
+    [
+     "Origin",
+     "http://a\\E.x"
+    ]
+   ],
+   "normalize": [
+    "request_id_generated",
+    "date_header",
+    "framing_headers",
+    "powered_by_dev0040",
+    "header_name_case"
+   ]
+  }
+ ]
+}

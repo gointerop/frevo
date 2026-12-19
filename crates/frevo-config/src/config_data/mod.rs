@@ -3,9 +3,8 @@
 // Original work Copyright 2012-present the original author or authors, licensed under the
 // Apache License, Version 2.0.
 // Modified by the Frevo authors: the immutable contributor tree is an arena mutated in place
-// (Spring replaces a node by an equal one with new children), there is no bootstrap context,
-// and no cloud platform activates an `on-cloud-platform` document other than `none`
-// (`DEV-0031`).
+// (Spring replaces a node by an equal one with new children), and there is no bootstrap
+// context.
 
 //! Configuration data: the files Spring Boot loads, from which locations, in which order
 //! (design.md section 3.2; config.source.001-.022, .026-.030).

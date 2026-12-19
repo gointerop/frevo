@@ -1,0 +1,2 @@
+server.port: not-a-number
+hapi.fhir.default_page_size: abc

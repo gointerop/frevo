@@ -1,0 +1,43 @@
+{
+  "change": "add-server-skeleton",
+  "head_sha": "440076827f83792de751d79997360f1133ff645e",
+  "generated_at": "2026-12-19T21:37:29Z",
+  "evidence": {
+    "ci": "PR #50, headRefOid 4400768 (equals git rev-parse HEAD). CI run 50540590575 on 4400768, conclusion success: Format and lint, Build (release profile), Container image builds, Hook self-tests, Licences and advisories, Repository consistency and Tests all pass (cargo nextest: 1728 tests run, 1728 passed, 0 skipped). OpenSpec Guard run 50540590587 on 4400768: success. CI runs no live differential and no bench job. 79a6787..4400768 changes only openspec/changes/add-server-skeleton/tasks.md.",
+    "local": "Docker Desktop (WSL 2 VM, 24 CPUs), rust:1-bookworm, worktree bind-mounted at /src, volume frevo-oracle-target at /target (CARGO_TARGET_DIR=/target), USER=root and USERNAME=root. Benches ran on a `git archive HEAD` export of 4400768 extracted into the container's own file system (/bench; the bench rows therefore record commit \"unknown\"), with no other gate container running. The VM was also running the integra-test-* containers, untouched. A local run is advisory (constitution rule 2); CI agrees on every gate CI runs.",
+    "integrity": "Base: merge-base with origin/main dabbe32. No file deleted under crates/. No #[ignore], #[should_panic], todo!() or unimplemented!() added; no #[test] removed (424 added). Changed assertions in frevo-config tests are count updates for the grown config-roundtrip corpus (1026 -> 1067 cases) and the retirement of DEV-0031 item (3), which turns 'never activates' tests into parity-with-HAPI tests (stronger); runner_disagreements moved from [] to [\"server.start.008-c\"] as config.oracle.001 is restated in this change's delta (oracle finding O-5).",
+    "approvals": "Deviations the server tests and corpora rely on: DEV-0035, DEV-0039 to DEV-0047 (owner-approved 2026-12-18 with the proposal), DEV-0048, DEV-0049, DEV-0050 (owner-approved 2026-12-19). No known-gaps entry added by this change. review.md first line: APPROVED (round 16). Not a gate, noted for the owner: tasks.md task 32 (bench description and provenance corrections, on a chore/ branch) is unchecked, and server.perf.004's fixture still decides by _format, so the graded figure does not exercise Accept parsing (the Accept-only variant is recorded ungraded, as the spec states)."
+  },
+  "results": {
+    "hl7_suite": {
+      "green": true,
+      "detail": "Not applicable: no vendored HL7 suite covers the server skeleton (proposal.md, 'Oracles': Inferno's kits need resources), so there is no pass rate to meet; the gates are the differential ones. The existing FHIRPath and model oracles pass in the test run (local and CI), including the frevo-path UCUM tests."
+    },
+    "fmt": {
+      "green": true,
+      "detail": "cargo fmt --all --check: exit 0 locally; CI 'Format and lint' pass on 4400768."
+    },
+    "clippy": {
+      "green": true,
+      "detail": "cargo clippy --workspace --all-targets --locked -- -D warnings: exit 0, 0 rustc/clippy warnings; CI pass on 4400768. Cargo still prints the pre-existing manifest warnings (unused workspace dependencies/fields) that -D warnings does not cover."
+    },
+    "tests": {
+      "green": true,
+      "detail": "Local: cargo test --workspace --locked --no-fail-fast (nextest absent on host image): exit 0, 1729 passed, 0 failed, 3 ignored (the pre-existing ignore-fenced frevo-codegen bind.rs doc examples). The 3 frevo-path UCUM-oracle tests the caller expected to fail passed locally. cargo test --workspace --locked --doc: exit 0 (frevo_config 1 passed; frevo_codegen 3 ignored, pre-existing). CI run 50540590575 on 4400768: cargo nextest 1728 run, 1728 passed, 0 skipped; Doc tests pass."
+    },
+    "coverage": {
+      "green": true,
+      "detail": "harness/scripts/scenario-coverage.sh --change add-server-skeleton: 249 scenarios in scope (171 server, 78 config), 249 covered, 0 uncovered, 0 unresolved tags (exit 0). openspec validate add-server-skeleton --strict: valid; openspec validate --all --strict: 6 passed, 0 failed. harness/scripts/check-registries.sh: registers agree (47 deviations, 43 debt entries). harness/scripts/parity-table.sh --check: up to date. CI Guard pass on 4400768."
+    },
+    "differential": {
+      "green": true,
+      "detail": "Live HAPI 8.12.0 (hapiproject/hapi:v8.12.0-2@sha256:0ff86aac..., and the server-probe image rebuilt from harness/server-probe at HEAD): both wire corpora (server-skeleton.yaml against the unmodified image, server-probe.yaml against the probe) were run once more by the gatekeeper with harness/server-probe/run.py's own run_corpus and compared, after its WireNormalizer, with the committed record harness/server-probe/hapi-8.12.0-results.json: 313 live cases, 313 recorded, 0 id mismatches, 0 differing. The record's own self_test: runs 2, 313 cases, differing []. Frevo against that record: every crates/frevo-server differential, listen, metadata, pipeline, params_order, startup and log_lines test passes (local and CI); every case answered differently is a corpus case carrying deviation: DEV-0039 / expect_as, or a test citing DEV-0035, DEV-0040 to DEV-0042, DEV-0044, DEV-0045, DEV-0047, DEV-0048 or DEV-0050, all owner-approved entries. config-roundtrip (server.start.* and config.profile.028 to .032): record harness/config-roundtrip/hapi-8.12.0-results.json, 1067 cases, self_test differing [config.placeholder.016-d] (GAP-0001, approved 2026-12-18), runner_disagreements [server.start.008-c] as the delta's config.oracle.001 requires; every frevo-config and frevo-server comparison against it passes. That record was not re-run live by the gatekeeper. Unexplained diffs: 0. No probe container left behind.",
+      "diffs": []
+    },
+    "performance": {
+      "green": true,
+      "detail": "Measured at 4400768, two rounds each. server.perf.001 metadata (concurrency 16, 5000 iterations, 11 runs, access log on): p99 0.149 ms and 0.142 ms (budget <= 2 ms), 227,526 and 225,487 rps (budget >= 10,000), 0 errors of 55,000; against bench/baseline-frevo.json (p99 0.148 ms, 219,173 rps): p99 +0.7% / -4.1%, rps +3.8% / +2.9%. server.perf.002 unknown-type: p99 0.117 ms and 0.120 ms (budget <= 2 ms), 55,000 x 404, 0 errors; against baseline p99 0.119 ms: -1.7% / +0.8%, rps +0.5% / +0.1%. server.perf.003 server-pipeline: median 1.823 us and 1.779 us (budget <= 5 us), json_encodes 0, json_parses 0; baseline 1.861 us: -2.0% / -4.4%. server.perf.004 server-negotiate: median 0.0107 us and 0.0103 us (budget <= 1 us), allocations 0 over 13,172,736 operations; baseline 0.0107 us: -0.6% / -4.4% (Accept-only variant, ungraded: 0.121 us, 0 allocations). server.perf.005: first GET /fhir/metadata 5.6 ms and 5.5 ms after spawn (budget <= 1 s); RSS idle 9.1 / 9.0 MiB (budget <= 64 MiB); peak under the workloads 11.5 / 11.4 MiB (budget <= 256 MiB). server.perf.006: no workload more than 10% worse than its bench/ baseline. Note: both Frevo baselines were recorded on this branch (e883f98, 1a33920); main has no frevo-server rows to compare against, and no CI or reference-environment run exists (spec says 'on the CI runner')."
+    }
+  },
+  "green": true
+}

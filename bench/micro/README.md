@@ -10,6 +10,7 @@ The workloads of `design.md` section 8 in
 | [`crates/frevo-model/benches/path_bytes.rs`](../../crates/frevo-model/benches/path_bytes.rs) | `path-eval-compiled`, `path-extract-patient` | `path.perf.002` .. `.004` and `.006`, `crates/frevo-path/tests/path_perf.rs` |
 | [`crates/frevo-path/benches/path_micro.rs`](../../crates/frevo-path/benches/path_micro.rs) | `path-compile`, `path-suite-wallclock` | `path.perf.001`, `.005` and `.006`, the same file |
 | [`crates/frevo-config/benches/config_micro.rs`](../../crates/frevo-config/benches/config_micro.rs) | `config-load-packaged`, `config-get` | `config.perf.001` .. `.003`, `crates/frevo-config/tests/perf.rs` |
+| [`crates/frevo-server/benches/server_micro.rs`](../../crates/frevo-server/benches/server_micro.rs) | `server-pipeline`, `server-negotiate` | `server.perf.003`, `.004` and `.006`, `crates/frevo-server/tests/bench.rs` |
 
 `model.perf.006` and `path.perf.006` are the regression policy of
 [`../targets.md`](../targets.md) over the rows.
@@ -32,9 +33,12 @@ cargo bench -p frevo-model --bench path_bytes                          # path-ev
 cargo bench -p frevo-path  --bench path_micro                          # path-compile, path-suite-wallclock
 cargo bench -p frevo-config --bench config_micro                       # config-load-packaged, config-get
 cargo bench -p frevo-config --bench config_micro -- --no-write --diagnose  # print only: the median of each start stage
+cargo bench -p frevo-server --bench server_micro                       # server-pipeline, server-negotiate
+cargo bench -p frevo-server --bench server_http                        # the HTTP rows: bench/results-frevo.json
+cargo bench -p frevo-server --bench server_http -- --out bench/baseline-frevo.json
 ```
 
-The path and config benches take `--out <file>` and `--no-write` as `model_micro` does.
+The path, config and server benches take `--out <file>` and `--no-write` as `model_micro` does.
 Every bench writes through [`record.rs`](record.rs), which replaces the rows
 that bench owns and keeps every other row as it was, so the four can run in
 any order. Each row names the `bench`, `commit`, `worktree_dirty` flag,
@@ -81,6 +85,36 @@ counted over the measured operations, `operations` of them. Warm-up and batch
 calibration are not counted. The graded read is the typed one
 (`frevo_config::config`, a key resolved to its slot at compile time); the same
 read by name is recorded beside it as `by_name_median_us`, not graded.
+
+`server-pipeline` and `server-negotiate` are counted the same way.
+`server-negotiate` records `allocations` (`server.perf.004`) as `config-get`
+does, with the same allocator and self-check; the same negotiation without
+`_format`, so that `Accept` decides, is recorded beside it as
+`accept_only_median_us`, not graded. `server-pipeline` records `json_encodes`
+and `json_parses` (`server.perf.003`): every JSON encoder in `frevo-server`
+counts itself in thread-local counters (`frevo_server::respond::work`), the
+bench reads them around the measured requests, checks first that a
+CapabilityStatement generation is counted, and records the count per request
+rounded up (any work at all shows as 1) with the totals beside it. Its request
+is built and its answer dropped inside the timed operation, on the pipeline
+`main.rs` builds for the packaged configuration, access log on with its
+writer thread discarding the lines.
+
+The HTTP workloads of `../workloads.yaml` that need no dataset (`metadata`,
+`unknown-type`, `server.perf.001` and `.002`) are measured by
+`crates/frevo-server/benches/server_http.rs`, not by `../run.py`, whose
+one-connection-per-request Python client tops out near 2,000 requests per
+second: the `frevo` binary runs in its own process with the packaged
+configuration (access lines to `/dev/null`), and the bench is the client, one
+keep-alive connection per unit of concurrency, one thread each. Each workload
+runs eleven times against the same server, warm-up repeated before each run;
+the recorded figures are the medians of the runs', each run's beside them
+(one run's p99 is its 50th-slowest request and moves by tens of percent, and
+the first run after the start is several times slower, so five runs were not
+stable enough for the 10% regression policy). It
+writes `../results-frevo.json` (`--out ../baseline-frevo.json` for the
+baseline) in the form `run.py --json` writes, plus the server's first-answer
+time and resident set (`server.perf.005`).
 
 `config-load-packaged` reads the fixture and stats every location Spring Boot
 searches (about 170 `statx` calls per start, most of them for files that do not

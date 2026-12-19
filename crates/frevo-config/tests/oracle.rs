@@ -66,7 +66,7 @@ fn the_hapi_side_is_the_starters_own_classes_in_the_images_launcher() {
     );
     assert_eq!(
         rec["runner_disagreements"],
-        json!([]),
+        json!(KNOWN_DISAGREEMENTS),
         "a case the probe fails and the real Application starts"
     );
     let cases = rec["cases"].as_object().expect("cases");
@@ -77,7 +77,8 @@ fn the_hapi_side_is_the_starters_own_classes_in_the_images_launcher() {
             .as_str()
             .unwrap_or_else(|| panic!("{id}: runner"));
         let exit = c["exit"].as_i64().unwrap_or_else(|| panic!("{id}: exit"));
-        if exit != 0 {
+        let disagreement = KNOWN_DISAGREEMENTS.contains(&id.as_str());
+        if exit != 0 && !disagreement {
             assert_eq!(
                 runner, "application",
                 "{id}: a failing case is the real Application's"
@@ -101,7 +102,7 @@ fn the_hapi_side_is_the_starters_own_classes_in_the_images_launcher() {
                 assert!(c.get("application").is_none(), "{id}");
             }
             "probe" => {
-                assert_eq!(exit, 0, "{id}");
+                assert_eq!(exit == 0, !disagreement, "{id}");
                 let a = &c["application"];
                 assert_eq!(
                     a["main"],
@@ -121,9 +122,12 @@ fn the_hapi_side_is_the_starters_own_classes_in_the_images_launcher() {
                 if a["started"] == json!(true) {
                     started += 1;
                     assert_eq!(a["exit"], Value::Null, "{id}: exit is null when started");
+                    // "running": started with no listener and kept running
+                    // (add-server-skeleton, server.start.003-c with server.port -1)
                     assert!(
                         a["start_signal"] == json!("start line")
-                            || a["start_signal"] == json!("timeout"),
+                            || a["start_signal"] == json!("timeout")
+                            || a["start_signal"] == json!("running"),
                         "{id}: start_signal {}",
                         a["start_signal"]
                     );
@@ -151,9 +155,23 @@ fn the_hapi_side_is_the_starters_own_classes_in_the_images_launcher() {
         listed, app_failures,
         "application_failures lists exactly the probe-passing cases the real Application does not start"
     );
-    assert_eq!((cases.len(), started, listed.len()), (799, 425, 89));
+    // add-server-skeleton task 10a added server.params.005-l, which starts (oracle-findings.md O-8, O-11)
+    // add-server-skeleton task 30 added 41 cases, none of the old ones changed: 31 the probe
+    // passes, of which the real Application starts 20 and fails 11 (server.cors.008-d,
+    // listen.005-b, 006-g, 006-h, 009-e, 009-f, start.011-c, 020-k, 020-l, 026-a, 026-h; the
+    // two of listen.009 exit after the recorded signal); 1026 + 41 = 1067, 584 + 20 = 604,
+    // 138 + 11 = 149
+    assert_eq!((cases.len(), started, listed.len()), (1067, 604, 149));
     parity("config.oracle.001");
 }
+
+/// The only case whose probe run fails while HAPI's `Application` starts:
+/// `spring.main.web-application-type: servlet` (server.start.008-c). The probe
+/// runner is a non-web Spring application, so a servlet application type has no
+/// servlet container to run in; the real Application starts normally. The
+/// runner keeps the Application's outcome beside the probe's failure
+/// (add-server-skeleton `oracle-findings.md`, O-5).
+const KNOWN_DISAGREEMENTS: &[&str] = &["server.start.008-c"];
 
 /// The only case allowed to differ between two runs of the corpus: GAP-0001 in
 /// `docs/known-gaps.md` (owner-approved 2026-12-18). Its circular
@@ -319,13 +337,33 @@ fn the_case_corpus_covers_the_scenarios() {
         .map(str::to_string)
         .collect();
     assert_eq!(scenarios.len(), 301);
+    // A case may also cover a scenario of a settled spec or of an active change's delta
+    // (add-server-skeleton adds config.profile.028 to .032 and the server.* cases).
+    let mut known = scenarios.clone();
+    let mut dirs = vec![
+        common::repo().join("openspec/specs"),
+        common::repo().join("openspec/changes"),
+    ];
+    while let Some(d) = dirs.pop() {
+        for e in std::fs::read_dir(&d).expect("openspec dir").flatten() {
+            let p = e.path();
+            if p.is_dir() && p.file_name().is_some_and(|n| n != "archive") {
+                dirs.push(p);
+            } else if p.file_name().is_some_and(|n| n == "spec.md") {
+                let text = std::fs::read_to_string(&p).expect("spec");
+                known.extend(
+                    text.lines()
+                        .filter_map(|l| l.strip_prefix("#### Scenario: ["))
+                        .filter_map(|l| l.split(']').next())
+                        .map(str::to_string),
+                );
+            }
+        }
+    }
     let mut tagged = BTreeSet::new();
     for id in common::all_case_ids() {
         for c in common::case(&id).covers {
-            assert!(
-                scenarios.contains(&c),
-                "case {id} covers unknown scenario {c}"
-            );
+            assert!(known.contains(&c), "case {id} covers unknown scenario {c}");
             tagged.insert(c);
         }
         // every case has a recorded HAPI result

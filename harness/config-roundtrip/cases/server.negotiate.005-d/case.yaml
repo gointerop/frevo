@@ -1,0 +1,3 @@
+# config-roundtrip case server.negotiate.005-d; written by make_cases.py, do not edit
+covers: server.negotiate.005, server.negotiate.015
+deviation: DEV-0039

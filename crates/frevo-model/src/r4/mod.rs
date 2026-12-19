@@ -19,6 +19,7 @@
 
 pub mod codes;
 pub mod elements;
+pub mod profiles;
 pub mod searchparam;
 pub mod types;
 

@@ -7267,3 +7267,81 @@ key is not read. No recorded case has a probe document with every version gate o
 The owner approved (2026-12-18, "Sim") (1) the `DEV-0032` extension, applied in `docs/deviations.md`, and (2) the
 known gap `config.placeholder.016-d`, recorded as `GAP-0001` in `docs/known-gaps.md`. Items 3 (F-23 to
 `add-observability`), 4 (timestamps / `TZ`) and 5 (`spring.main.*` to `add-server-skeleton`) remain open.
+
+## 2026-12-19 - `add-server-skeleton` - task 7: the `server.listen.005-a` grading cannot pass
+
+`crates/frevo-server/tests/startup.rs` grades `server.listen.005-a` (in `listen_005` and
+`start_020`) by holding a port with `TcpListener::bind("0.0.0.0:0")` and launching `frevo` with
+`launch(&c, Some(port))`. That `Launch` watches the same port, and `Frevo::start` returns
+`Started::Listening` as soon as `TcpStream::connect(("127.0.0.1", port))` succeeds, which it does
+at once because the harness's own held listener accepts the connection. `frevo` cannot exit before
+the first poll, so `assert_fails` always panics with "HAPI fails to start (exit 1); frevo did not
+exit", whatever `frevo` does. Task 7's implementation renders the recorded failure: a scratch copy
+of the same grading that passes the port in `args` instead of `port` (no watch) passes, with exit 1
+and HAPI's config-related lines after the `Port 8080` substitution. **Decision needed
+(oracle-builder):** pass `--server.port=<port>` in `args` with `port: None`, so
+nothing is watched and the held port is not mistaken for `frevo`'s listener. `listen_005` and `start_020` stay red
+until then; task 7 stays unticked.
+
+**Resolved (2026-12-18, oracle-builder):** `grade()` in `crates/frevo-server/tests/startup.rs` now
+launches the `hold_port` case with `port: None` and `--server.port=<held port>` appended to `args`,
+so no port is probed for readiness and only `frevo`'s exit (or running past the deadline) decides
+the outcome. Assertions against the HAPI record are unchanged. `server.listen.005-a` is the only
+case with `hold_port`; `listen_005` and `start_020` share the one grading path.
+
+## 2026-12-18 - `add-server-skeleton` - task 10: `params_order.rs` grades HAPI's own parser against the wrong JVM order
+
+`crates/frevo-server/tests/params_order.rs` compares the names a `GET` shows (HAPI's own parser,
+server.params.001) with the `insert` column of `harness/server-probe/hashmap-order.json`, which
+`HashMapOrder.insert` builds with `HashMap.put`. HAPI 8.12.0's parser does not build its map that
+way: `UrlUtil.parseQueryString` adds each name with `HashMap.computeIfAbsent`, which puts a new
+name at the *front* of its bucket and grows the table *before* an insertion rather than after,
+and `toQueryStringMap` then copies that map into a second `HashMap` with `put`. The net effect is
+that names sharing a bucket come out in reverse arrival order. The record confirms it:
+`server.params.004-d` (`GET /fhir/$foo?AaAa=1&BBBB=2&AaBB=3&BBAa=4&x=5`) shows
+`[[x, BBAa, AaBB, BBBB, AaAa]]`, where `put` order would give `[x, AaAa, BBBB, AaBB, BBAa]`.
+Frevo follows HAPI. Its model reproduces all 384 `insert` and `copy` orders of the JVM table when
+fed through `put` and the copy constructor (unit test `params::java_map::tests`), but the
+`GET` orders HAPI shows differ from the `insert` column for 161 of the 167 `GET` prefixes the test
+checks. The `DELETE` (`copy`) branch agrees for all of them.
+
+The spec's own text has the same mistake. server.params.004 says the names of one bucket are "in
+the order they entered it" and that HAPI's parser inserts them "one by one". It also says
+`new HashMap<>(map)` sizes its table as `tableSizeFor(size / 0.75 + 1)`, "so 12 names give a table
+of 32". The image's Java 21 sizes it as `tableSizeFor(ceil(size / 0.75))`, which gives 16 for 12
+names, and `server.params.004-c` records exactly that order (`[[p12, p11, p1, ... p10]]`).
+
+**Decision needed (oracle-builder, then proposer):** have the probe write a third column that
+uses HAPI's construction (`UrlUtil.parseQueryString` itself, or `computeIfAbsent` followed by a
+`put` copy), and grade the `GET` branch against it. Correct the wording of server.params.004 for
+`computeIfAbsent` and for the Java 21 copy sizing. Until then `params_order` stays red, and task
+10 stays unticked even after tasks 11 and 12 make route.011's diagnostics show the names.
+
+## 2026-12-19 - `add-server-skeleton` - task 31: three startup cases compare the wall-clock timestamp of Spring Boot's error document
+
+Frevo's answer now matches HAPI 8.12.0 in status, headers, access log and body for these three
+requests. The only difference left is the `timestamp` value, which is the clock at the moment of
+the answer and so cannot match a record:
+
+- `server.params.005-l`, request 3 (`GET /nope`): the request has `spring_error_timestamp`, but
+  that rule in `crates/frevo-server/tests/common/wire.rs` (and `harness/normalize.py`) masks
+  only an epoch-millisecond number (`"timestamp":\d{10,}`). With gate `tester` off, HAPI writes
+  the ISO-8601 string `"2026-12-19T17:10:40.291+00:00"`, which the rule does not match.
+- `server.params.005-m`, request 0 (the form body that will not decode): the request does not
+  have `spring_error_timestamp` at all, and its timestamp is again the ISO string.
+- `server.log.002-k`, request 1 (`POST /fhir/Foo/$a/$b`, a gzip body that will not decompress):
+  the request does not have `spring_error_timestamp`, and its timestamp is the epoch-millisecond
+  number.
+
+**Decision needed (oracle-builder):** add `spring_error_timestamp` to these requests in
+`harness/config-roundtrip/make_cases.py`, and make the rule mask a quoted
+`yyyy-MM-dd'T'HH:mm:ss.SSS+00:00` value as well, in both normalisers. The implementer must not
+change tests, so `params_005_l`, `params_005_m` and `log_002_k` stay red until then.
+
+**Resolved (2026-12-19, oracle-builder, b8d8b3c):** `spring_error_timestamp` also masks the quoted
+ISO-8601 value `"yyyy-MM-ddTHH:mm:ss.SSS+00:00"` (quotes kept, so the member's type is still
+compared), in `crates/frevo-server/tests/common/wire.rs` and `harness/normalize.py` alike.
+`server.params.005-m` request 0 and `server.log.002-k` request 1 carry the rule in
+`make_cases.py`, and both cases were re-recorded (`run.py record`; self-test differing is still
+only GAP-0001's `config.placeholder.016-d`). A scan of both records finds no other Spring error
+document without the rule. `params_005_l`, `params_005_m` and `log_002_k` pass.

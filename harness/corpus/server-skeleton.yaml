@@ -1,0 +1,495 @@
+suite: server.skeleton
+transport: wire
+description: >
+  add-server-skeleton, the live differential (server.oracle.001): the pinned HAPI 8.12.0 image,
+  unmodified, with the starter's packaged configuration and nothing else, against `frevo` with
+  the same configuration. Recorded by harness/server-probe/run.py (target "live"); graded by
+  crates/frevo-server/tests/.
+
+  Requests go over the wire as written (harness/wire.py): `path` is relative to the FHIR base
+  /fhir, `root_path: true` makes it relative to the listener root, `raw_target` is the request
+  target sent byte for byte, `raw` the whole request. Every request carries
+  `Host: localhost:8080` unless it sets its own, so both sides derive the base
+  http://localhost:8080/fhir. Headers are a list, in order.
+
+  No body compared here depends on which providers are wired: an answer that is a
+  CapabilityStatement or HAPI-0302 carries `headers_only`, and its body is graded by a twin
+  case of server-probe.yaml (suffix -p). The rules are the narrow set of server.oracle.001;
+  `volatile_headers` is never used, so Vary, X-Request-ID and X-Powered-By are compared.
+
+# Rule sets, named once (server.oracle.001).
+x-rules:
+  fhir: &fhir [request_id_generated, date_header, framing_headers, powered_by_dev0040, header_name_case]
+  cap: &cap [request_id_generated, date_header, framing_headers, powered_by_dev0040, header_name_case, headers_only, content_location_capability]
+  wiring: &wiring [request_id_generated, date_header, framing_headers, powered_by_dev0040, header_name_case, headers_only]
+  spring: &spring [date_header, framing_headers, header_name_case, spring_error_timestamp]
+  tomcat: &tomcat [date_header, framing_headers, header_name_case]
+
+cases:
+  # ======================================================================= listener
+  - id: server.listen.001-a
+    scenarios: [server.listen.001, server.metadata.001, server.header.001, server.header.004, server.header.005, server.header.006]
+    request: {path: /metadata}
+    normalize: *cap
+  - id: server.listen.002-a
+    scenarios: [server.listen.002, server.route.001]
+    request: {path: ""}
+    normalize: *fhir
+  - id: server.listen.002-b
+    scenarios: [server.listen.002, server.route.001]
+    request: {path: /}
+    normalize: *fhir
+  - id: server.listen.003-a
+    scenarios: [server.listen.003, server.header.001, server.header.004, server.log.005]
+    root_path: true
+    request: {path: /nope}
+    compare_access_log: true
+    normalize: *spring
+  - id: server.listen.003-b
+    scenarios: [server.listen.003]
+    root_path: true
+    request: {path: /fhirx/metadata}
+    normalize: *spring
+  - id: server.listen.003-c
+    scenarios: [server.listen.003, server.listen.012]
+    root_path: true
+    request: {path: /healthz}
+    normalize: *spring
+  - id: server.listen.003-d
+    scenarios: [server.listen.003]
+    root_path: true
+    request: {path: /nope, headers: [[Accept, text/html]]}
+    normalize: *spring
+  - id: server.listen.006-a
+    scenarios: [server.listen.006]
+    request: {raw_target: "/fhir/metadata?x=a|b"}
+    normalize: *cap
+  - id: server.listen.006-b
+    scenarios: [server.listen.006, server.log.005]
+    request: {raw_target: "/fhir/metadata?x=a{b"}
+    compare_access_log: true
+    normalize: *tomcat
+  - id: server.listen.006-c
+    scenarios: [server.listen.006]
+    request: {raw_target: "/fhir/metadata?x=a^b"}
+    normalize: *tomcat
+  - id: server.listen.007-a
+    scenarios: [server.listen.007]
+    request: {raw_target: "/fhir/Fo{o"}
+    compare_access_log: true
+    normalize: *tomcat
+  - id: server.listen.008-a
+    scenarios: [server.listen.008]
+    request: {path: /Foo%2Fbar}
+    normalize: *wiring
+  - id: server.listen.008-b
+    scenarios: [server.listen.008]
+    request: {path: /Foo%5Cbar}
+    normalize: *wiring
+  - id: server.listen.008-c
+    scenarios: [server.listen.008]
+    request: {path: /Foo%00bar}
+    normalize: *wiring
+  - id: server.listen.008-d
+    scenarios: [server.listen.008]
+    request: {path: /Foo%zz}
+    normalize: *wiring
+  - id: server.listen.008-e
+    scenarios: [server.listen.008]
+    request: {path: /a/../metadata}
+    normalize: *wiring
+  - id: server.listen.008-f
+    scenarios: [server.listen.008, server.route.018]
+    request: {path: /Foo;x=1}
+    normalize: *wiring
+  - id: server.listen.011-a
+    scenarios: [server.listen.011]
+    request: {raw_target: "http://localhost:8080/fhir/metadata"}
+    normalize: *cap
+
+  # ======================================================================= routing
+  - id: server.route.001-b
+    scenarios: [server.route.001]
+    request: {method: DELETE, path: /}
+    normalize: *fhir
+  - id: server.route.001-c
+    scenarios: [server.route.001]
+    request: {method: PUT, path: /}
+    normalize: *fhir
+  - id: server.route.002-a
+    scenarios: [server.route.002]
+    request: {path: /F%6Fo}
+    normalize: *wiring
+  - id: server.route.002-b
+    scenarios: [server.route.002]
+    request: {path: /%3Cb%3E}
+    normalize: *wiring
+  - id: server.route.002-c
+    scenarios: [server.route.002]
+    request: {path: //metadata}
+    normalize: *cap
+  - id: server.route.003-a
+    scenarios: [server.route.003, server.error.001, server.error.002, server.log.004]
+    request: {path: /Foo/$op/_history/1}
+    compare_access_log: true
+    normalize: *fhir
+  - id: server.route.004-a
+    scenarios: [server.route.004, server.error.001, server.error.002, server.error.004, server.error.006, server.log.004]
+    request: {path: /Foo/$a/$b}
+    compare_access_log: true
+    normalize: *fhir
+  - id: server.route.005-a
+    scenarios: [server.route.005]
+    request: {path: /Foo/1/_history/2/x/y/z}
+    normalize: *fhir
+  - id: server.route.006-a
+    scenarios: [server.route.006, server.header.006]
+    request: {method: OPTIONS, path: ""}
+    normalize: *cap
+  - id: server.route.006-b
+    scenarios: [server.route.006]
+    request: {method: OPTIONS, path: /}
+    normalize: *cap
+  - id: server.route.007-a
+    scenarios: [server.route.007, server.error.002]
+    request: {method: POST, path: /metadata}
+    compare_access_log: true
+    normalize: *fhir
+  - id: server.route.007-b
+    scenarios: [server.route.007]
+    request: {method: PUT, path: /metadata, headers: [[Content-Type, application/fhir+json]], body: {resourceType: Patient}}
+    normalize: *fhir
+  - id: server.route.007-c
+    scenarios: [server.route.007]
+    request: {method: DELETE, path: /metadata}
+    normalize: *fhir
+  - id: server.route.007-d
+    scenarios: [server.route.007]
+    request: {method: PATCH, path: /metadata}
+    normalize: *fhir
+  - id: server.route.007-e
+    scenarios: [server.route.007, server.route.006]
+    request: {method: OPTIONS, path: /metadata}
+    normalize: *fhir
+  - id: server.route.007-f
+    scenarios: [server.route.007]
+    request: {path: /metadata/x}
+    normalize: *cap
+  - id: server.route.007-g
+    scenarios: [server.route.007, server.route.011]
+    request: {path: /metadata/$x}
+    normalize: *fhir
+  - id: server.route.008-live
+    description: live HAPI lists every R4 type it serves; kept visible for DEV-0045 (the probe grades the body)
+    scenarios: [server.route.008]
+    request: {path: /Foo}
+    compare_access_log: true
+    normalize: *wiring
+  - id: server.route.012-a
+    scenarios: [server.route.012, server.pipeline.002]
+    request: {path: "/Foo/$a/$b?_elements=a:b"}
+    normalize: *fhir
+  - id: server.route.012-b
+    scenarios: [server.route.012, server.params.008]
+    request: {path: "/Foo?_elements=a:b"}
+    normalize: *fhir
+  - id: server.route.012-c
+    scenarios: [server.route.012]
+    request: {method: POST, path: "/metadata?_elements=a:b"}
+    normalize: *fhir
+  - id: server.route.012-d
+    scenarios: [server.route.012]
+    request: {method: POST, path: /Foo/metadata}
+    normalize: *wiring
+  - id: server.route.013-d
+    scenarios: [server.route.013, server.log.005]
+    request: {method: TRACE, path: /metadata}
+    compare_access_log: true
+    normalize: *tomcat
+  - id: server.route.013-e
+    scenarios: [server.route.013]
+    request: {method: FOO, path: /metadata}
+    compare_access_log: true
+    normalize: *spring
+  - id: server.route.014-a
+    scenarios: [server.route.014]
+    request: {method: HEAD, path: /Foo}
+    normalize: *fhir
+  - id: server.route.014-b
+    scenarios: [server.route.014]
+    request: {method: HEAD, path: /Foo/$a/$b}
+    normalize: *fhir
+  - id: server.route.017-a
+    scenarios: [server.route.017]
+    request: {path: /Foo/a%2525b}
+    normalize: *wiring
+  - id: server.route.017-b
+    scenarios: [server.route.017, server.error.003]
+    request: {path: /Foo/a%25zz}
+    compare_access_log: true
+    normalize: *fhir
+  - id: server.route.017-d
+    scenarios: [server.route.017]
+    request: {path: /Foo/1/_history/a%25zz}
+    normalize: *fhir
+
+  # ======================================================================= parameters
+  - id: server.params.002-a
+    scenarios: [server.params.002, server.negotiate.001]
+    request: {path: "/Foo/$a/$b?_format=application/fhir+json"}
+    compare_access_log: true
+    normalize: *fhir
+  - id: server.params.002-b
+    scenarios: [server.params.002]
+    request: {path: "/Foo/$a/$b?_format=application%2Fjson%2Bfhir"}
+    compare_access_log: true
+    normalize: *fhir
+  - id: server.params.002-c
+    scenarios: [server.params.002]
+    request: {path: "/Foo/$a/$b?_format=application/json+fhir&x=a+b"}
+    compare_access_log: true
+    normalize: *fhir
+  - id: server.params.003-a
+    scenarios: [server.params.003, server.error.003, server.log.004]
+    request: {path: "/metadata?a=%zz"}
+    compare_access_log: true
+    normalize: *fhir
+  - id: server.params.003-b
+    scenarios: [server.params.003]
+    request: {path: "/metadata?a=%2"}
+    compare_access_log: true
+    normalize: *fhir
+  - id: server.params.006-d
+    scenarios: [server.params.006]
+    request:
+      method: POST
+      path: "/_history?a=1"
+      headers: [[Content-Type, application/x-www-form-urlencoded], [Content-Encoding, gzip]]
+      body: "b=2&a=3"
+    normalize: *fhir
+  - id: server.params.008-a
+    scenarios: [server.params.008]
+    request: {path: "/Foo?_elements=Patient:name"}
+    normalize: *fhir
+  - id: server.params.008-b
+    scenarios: [server.params.008]
+    request: {path: "/Foo?_elements:exclude=Patient:name,id"}
+    normalize: *fhir
+
+  # ======================================================================= negotiation
+  # Error answers carry wiring-independent bodies (HAPI-0299), so these compare whole bodies.
+  - {id: server.negotiate.001-a, scenarios: [server.negotiate.001], request: {path: "/Foo/$a/$b?_format=json"}, normalize: *fhir}
+  - {id: server.negotiate.001-b, scenarios: [server.negotiate.001], request: {path: "/Foo/$a/$b?_format=application/json"}, normalize: *fhir}
+  - {id: server.negotiate.001-c, scenarios: [server.negotiate.001], request: {path: "/Foo/$a/$b?_format=application/json+fhir"}, normalize: *fhir}
+  - {id: server.negotiate.001-d, scenarios: [server.negotiate.001], request: {path: "/Foo/$a/$b?_format=text/json"}, normalize: *fhir}
+  - {id: server.negotiate.001-e, scenarios: [server.negotiate.001], request: {path: "/Foo/$a/$b?_format=application/json+fhir;charset=utf-8"}, normalize: *fhir}
+  - {id: server.negotiate.001-f, scenarios: [server.negotiate.001], request: {path: "/Foo/$a/$b?_format=application/json%20fhir"}, normalize: *fhir}
+  - {id: server.negotiate.001-g, scenarios: [server.negotiate.001], request: {path: "/Foo/$a/$b?_format=JSON", headers: [[Accept, application/json+fhir]]}, normalize: *fhir}
+  - {id: server.negotiate.001-h, scenarios: [server.negotiate.001], request: {path: "/Foo/$a/$b?_format=Application/json", headers: [[Accept, application/json+fhir]]}, normalize: *fhir}
+  - {id: server.negotiate.002-a, scenarios: [server.negotiate.002], request: {path: "/Foo/$a/$b?_format=foo&_format=application/json+fhir"}, normalize: *fhir}
+  - {id: server.negotiate.002-b, scenarios: [server.negotiate.002], request: {path: "/Foo/$a/$b?_format=foo", headers: [[Accept, application/json+fhir]]}, normalize: *fhir}
+  - {id: server.negotiate.003-a, scenarios: [server.negotiate.003], request: {path: "/Foo/$a/$b?_format=json", headers: [[Accept, application/json+fhir]]}, normalize: *fhir}
+  - {id: server.negotiate.004-a, scenarios: [server.negotiate.004], request: {path: /Foo/$a/$b, headers: [[Accept, application/json+fhir]]}, normalize: *fhir}
+  - {id: server.negotiate.004-b, scenarios: [server.negotiate.004], request: {path: /Foo/$a/$b, headers: [[Accept, "text/plain,   application/json+fhir;q=0.5"]]}, normalize: *fhir}
+  - {id: server.negotiate.004-c, scenarios: [server.negotiate.004], request: {path: /Foo/$a/$b, headers: [[Accept, "application/json+fhir ;q=0.8;level=1, application/fhir+json;q=0.7"]]}, normalize: *fhir}
+  - {id: server.negotiate.004-d, scenarios: [server.negotiate.004], request: {path: /Foo/$a/$b, headers: [[Accept, "application/fhir+json;q=0.5"], [Accept, "application/json+fhir;q=0.9"]]}, normalize: *fhir}
+  - {id: server.negotiate.004-e, scenarios: [server.negotiate.004], request: {path: /Foo/$a/$b, headers: [[Accept, "application/*, */*"]]}, normalize: *fhir}
+  - {id: server.negotiate.004-f, scenarios: [server.negotiate.004], request: {path: /Foo/$a/$b, headers: [[Accept, "application/fhir+json;q=abc, application/json+fhir;q=0.9"]]}, normalize: *fhir}
+  - {id: server.negotiate.004-g, scenarios: [server.negotiate.004], request: {path: /Foo/$a/$b, headers: [[Accept, "application/fhir+xml;q=NaN, application/fhir+json;q=0.1"]]}, normalize: *fhir}
+  - {id: server.negotiate.005-a, scenarios: [server.negotiate.005], request: {path: /Foo/$a/$b, headers: [[Accept, "application/fhir+xml, application/fhir+json"]]}, normalize: *fhir}
+  - {id: server.negotiate.005-b, scenarios: [server.negotiate.005], request: {path: /Foo/$a/$b, headers: [[Accept, "application/fhir+json;q=0.5, application/json+fhir;q=0.9"]]}, normalize: *fhir}
+  - {id: server.negotiate.005-c, scenarios: [server.negotiate.005], request: {path: /Foo/$a/$b, headers: [[Accept, "application/json+fhir, application/fhir+json"]]}, normalize: *fhir}
+  - {id: server.negotiate.006-a, scenarios: [server.negotiate.006], request: {path: /Foo/$a/$b, headers: [[Accept, "application/json+fhir;q=0"]]}, normalize: *fhir}
+  - {id: server.negotiate.007-a, scenarios: [server.negotiate.007], request: {path: /Foo/$a/$b, headers: [[Content-Type, application/json+fhir]]}, normalize: *fhir}
+  - {id: server.negotiate.007-b, scenarios: [server.negotiate.007], request: {path: /Foo/$a/$b, headers: [[Accept, text/plain], [Content-Type, "application/json+fhir; charset=UTF-8"]]}, normalize: *fhir}
+  - {id: server.negotiate.007-c, scenarios: [server.negotiate.007], request: {path: /Foo/$a/$b, headers: [[Content-Type, ";x, text/plain, application/json+fhir"]]}, normalize: *fhir}
+  - {id: server.negotiate.008-a, scenarios: [server.negotiate.008], request: {path: /Foo/$a/$b}, normalize: *fhir}
+  - {id: server.negotiate.008-b, scenarios: [server.negotiate.008], request: {path: /Foo/$a/$b, headers: [[Accept, text/plain]]}, normalize: *fhir}
+  - {id: server.negotiate.008-c, scenarios: [server.negotiate.008], request: {path: /Foo/$a/$b, headers: [[Accept, "*/*"]]}, normalize: *fhir}
+  - {id: server.negotiate.009-a, scenarios: [server.negotiate.009], request: {path: "/Foo/$a/$b?_format=application/json+fhir"}, normalize: *fhir}
+  - {id: server.negotiate.009-b, scenarios: [server.negotiate.009], request: {path: "/Foo/$a/$b?_format=json"}, normalize: *fhir}
+  - {id: server.negotiate.009-c, scenarios: [server.negotiate.009], request: {path: "/Foo/$a/$b?_format=application/json"}, normalize: *fhir}
+  - {id: server.negotiate.009-d, scenarios: [server.negotiate.009], request: {path: "/Foo/$a/$b?_format=text/json"}, normalize: *fhir}
+  - {id: server.negotiate.010-a, scenarios: [server.negotiate.010], request: {path: "/Foo/$a/$b?_pretty=false"}, normalize: *fhir}
+  - {id: server.negotiate.010-b, scenarios: [server.negotiate.010], request: {path: "/Foo/$a/$b?_pretty=TRUE"}, normalize: *fhir}
+  - {id: server.negotiate.010-c, scenarios: [server.negotiate.010], request: {path: "/Foo/$a/$b?_pretty=1"}, normalize: *fhir}
+  - {id: server.negotiate.010-d, scenarios: [server.negotiate.010], request: {path: "/Foo/$a/$b?_pretty=&_pretty=true", headers: [[Accept, "application/fhir+json; pretty=true"]]}, normalize: *fhir}
+  - {id: server.negotiate.011-a, scenarios: [server.negotiate.011], request: {path: /Foo/$a/$b}, normalize: *fhir}
+  - {id: server.negotiate.011-b, scenarios: [server.negotiate.011], request: {path: /Foo/$a/$b, headers: [[Accept, "text/plain; pretty=true"]]}, normalize: *fhir}
+  - {id: server.negotiate.012-a, scenarios: [server.negotiate.012], request: {path: /Foo/$a/$b}, normalize: *fhir}
+  - {id: server.negotiate.012-b, scenarios: [server.negotiate.012], request: {path: "/Foo/$a/$b?_pretty=true"}, normalize: *fhir}
+  - {id: server.negotiate.013-a, scenarios: [server.negotiate.013], request: {path: "/Foo/$a/$b?_pretty=false"}, normalize: *fhir}
+  # gzip: only successful answers are compressed, and here every success is a CapabilityStatement,
+  # so the live cases grade status and headers and the -p twins of server-probe.yaml the body.
+  - {id: server.negotiate.014-a, scenarios: [server.negotiate.014], request: {path: /metadata, headers: [[Accept-Encoding, gzip]]}, normalize: *cap}
+  - {id: server.negotiate.014-b, scenarios: [server.negotiate.014], request: {path: /metadata, headers: [[Accept-Encoding, " deflate , gzip "]]}, normalize: *cap}
+  - {id: server.negotiate.014-c, scenarios: [server.negotiate.014], request: {path: /metadata, headers: [[Accept-Encoding, "gzip;q=1"]]}, normalize: *cap}
+  - {id: server.negotiate.014-d, scenarios: [server.negotiate.014], request: {path: /metadata, headers: [[Accept-Encoding, GZIP]]}, normalize: *cap}
+  - {id: server.negotiate.014-e, scenarios: [server.negotiate.014], request: {path: /metadata, headers: [[Accept-Encoding, "x-gzip, *, deflate"]]}, normalize: *cap}
+  - {id: server.negotiate.014-f, scenarios: [server.negotiate.014], request: {path: /metadata, headers: [[Accept-Encoding, deflate], [Accept-Encoding, gzip]]}, normalize: *cap}
+  - {id: server.negotiate.014-g, scenarios: [server.negotiate.014, server.error.004], request: {path: /Foo/$a/$b, headers: [[Accept-Encoding, gzip]]}, normalize: *fhir}
+  # DEV-0039: HAPI answers XML, Turtle or (for NDJSON) XML labelled ndjson; Frevo answers what HAPI
+  # answers to the expect_as case (the same request negotiated to non-legacy JSON).
+  - {id: server.negotiate.015-a, scenarios: [server.negotiate.015], deviation: DEV-0039, expect_as: server.negotiate.009-b, request: {path: "/Foo/$a/$b?_format=xml"}, normalize: *fhir}
+  - {id: server.negotiate.015-b, scenarios: [server.negotiate.015], deviation: DEV-0039, expect_as: server.negotiate.008-a, request: {path: /Foo/$a/$b, headers: [[Accept, application/fhir+xml]]}, normalize: *fhir}
+  - {id: server.negotiate.015-c, scenarios: [server.negotiate.015], deviation: DEV-0039, expect_as: server.negotiate.009-b, request: {path: "/Foo/$a/$b?_format=ttl"}, normalize: *fhir}
+  - {id: server.negotiate.015-d, scenarios: [server.negotiate.015], deviation: DEV-0039, expect_as: server.negotiate.009-b, request: {path: "/Foo/$a/$b?_format=ndjson"}, normalize: *fhir}
+  - {id: server.negotiate.016-a, scenarios: [server.negotiate.016], deviation: DEV-0039, expect_as: server.negotiate.008-a, request: {path: /Foo/$a/$b, headers: [[Accept, "text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8"]]}, normalize: [request_id_generated, date_header, framing_headers, powered_by_dev0040, header_name_case, highlighter_page]}
+  - {id: server.negotiate.016-b, scenarios: [server.negotiate.016], deviation: DEV-0039, expect_as: server.negotiate.008-a, request: {path: "/Foo/$a/$b?_format=html/json"}, normalize: [request_id_generated, date_header, framing_headers, powered_by_dev0040, header_name_case, highlighter_page]}
+  - {id: server.negotiate.017-a, scenarios: [server.negotiate.017], request: {path: "/Foo/$a/$b?_format=application/json+fhir&_pretty=false"}, normalize: *fhir}
+  - {id: server.negotiate.017-b, scenarios: [server.negotiate.017], request: {path: /Foo/$a/$b, headers: [[Accept, application/json]]}, normalize: *fhir}
+
+  # ======================================================================= headers
+  - id: server.header.002-a
+    scenarios: [server.header.002, server.header.004]
+    request: {path: /Foo/$a/$b, headers: [[X-Request-ID, "abc-1.2_3 4"]]}
+    normalize: [date_header, framing_headers, powered_by_dev0040, header_name_case]
+  - id: server.header.002-b
+    scenarios: [server.header.002]
+    request: {path: /Foo/$a/$b, headers: [[x-request-id, "abc"], [X-Request-ID, "second"]]}
+    normalize: [date_header, framing_headers, powered_by_dev0040, header_name_case]
+  - {id: server.header.003-a, scenarios: [server.header.003], request: {path: /Foo/$a/$b}, normalize: *fhir}
+  - {id: server.header.003-b, scenarios: [server.header.003], request: {path: /Foo/$a/$b, headers: [[X-Request-ID, "a/b"]]}, normalize: *fhir}
+  - {id: server.header.003-c, scenarios: [server.header.003], request: {path: /Foo/$a/$b, headers: [[X-Request-ID, "   "]]}, normalize: *fhir}
+  - {id: server.header.003-d, scenarios: [server.header.003], request: {path: /Foo/$a/$b, headers: [[X-Request-ID, "a:b"]]}, normalize: *fhir}
+
+  # The answers frevo gives where a config-roundtrip case is recorded against DEV-0047 (the
+  # server.* key binds and changes nothing): the same requests to the packaged configuration.
+  - id: server.start.023-b-live
+    scenarios: [server.start.023]
+    requests:
+      - {path: /Foo/$a/$b}
+      - {path: /Foo/$a/$b, headers: [[Accept, "application/fhir+json; charset=utf-8"]]}
+    normalize: *fhir
+  - id: server.start.023-c-live
+    scenarios: [server.start.023]
+    requests:
+      - {path: /F%E9o/$a/$b}
+      - {method: DELETE, path: "/$foo/$a?x=%E9"}
+    normalize: *fhir
+
+  # ======================================================================= errors
+  - {id: server.error.005-a, scenarios: [server.error.005], request: {path: "/Foo/$a/$b?_summary=count"}, normalize: *fhir}
+  - {id: server.error.005-b, scenarios: [server.error.005], request: {path: "/Foo/$a/$b?_elements=id"}, normalize: *fhir}
+
+  # ======================================================================= metadata
+  - id: server.metadata.018-a
+    scenarios: [server.metadata.018, server.route.007, server.route.014]
+    request: {method: HEAD, path: /metadata}
+    normalize: *cap
+  - {id: server.metadata.019-a, scenarios: [server.metadata.019], request: {path: "/metadata?_format=json&_pretty=false"}, normalize: *cap}
+  - {id: server.metadata.019-b, scenarios: [server.metadata.019], request: {path: "/metadata?_summary=true"}, normalize: *cap}
+  - {id: server.metadata.019-c, scenarios: [server.metadata.019], request: {path: "/metadata?foo=bar&_getpages=abc"}, normalize: *cap}
+
+  # ======================================================================= CORS (packaged: allowed_origin ["*"])
+  - {id: server.cors.002-a, scenarios: [server.cors.002], request: {path: /metadata}, normalize: *cap}
+  - {id: server.cors.002-b, scenarios: [server.cors.002], request: {path: /metadata, headers: [[Origin, "http://localhost:8080"]]}, normalize: *cap}
+  - {id: server.cors.003-a, scenarios: [server.cors.003, server.cors.008], request: {path: /metadata, headers: [[Origin, "http://x.example"]]}, normalize: *cap}
+  - {id: server.cors.003-b, scenarios: [server.cors.003], request: {method: OPTIONS, path: "", headers: [[Origin, "http://x.example"]]}, normalize: *cap}
+  - id: server.cors.004-a
+    scenarios: [server.cors.004, server.header.001, server.header.004, server.log.005, server.pipeline.002]
+    request: {method: OPTIONS, path: /metadata, headers: [[Origin, "http://x.example"], [Access-Control-Request-Method, GET]]}
+    compare_access_log: true
+    normalize: *fhir
+  - {id: server.cors.004-b, scenarios: [server.cors.004, server.cors.006], request: {method: OPTIONS, path: /Patient, headers: [[Origin, "http://x.example"], [Access-Control-Request-Method, PATCH], [Access-Control-Request-Headers, "content-type, If-Match"]]}, normalize: *fhir}
+  - {id: server.cors.004-c, scenarios: [server.cors.004], request: {method: OPTIONS, path: /Foo/$a/$b, headers: [[Origin, "https://x.example:9443"], [Access-Control-Request-Method, POST], [Access-Control-Request-Headers, Authorization]]}, normalize: *fhir}
+  - {id: server.cors.005-b, scenarios: [server.cors.005, server.cors.006], request: {method: OPTIONS, path: /metadata, headers: [[Origin, "http://x.example"], [Access-Control-Request-Method, FOO]]}, compare_access_log: true, normalize: *fhir}
+  - {id: server.cors.005-c, scenarios: [server.cors.005, server.cors.007], request: {method: OPTIONS, path: /metadata, headers: [[Origin, "http://x.example"], [Access-Control-Request-Method, GET], [Access-Control-Request-Headers, "X-Foo, X-Bar"]]}, normalize: *fhir}
+  - {id: server.cors.007-a, scenarios: [server.cors.007], request: {method: OPTIONS, path: /metadata, headers: [[Origin, "http://x.example"], [Access-Control-Request-Method, GET], [Access-Control-Request-Headers, "Accept,Content-Type,x-fhir-starter"]]}, normalize: *fhir}
+  - {id: server.cors.007-b, scenarios: [server.cors.007], request: {method: OPTIONS, path: /metadata, headers: [[Origin, "http://x.example"], [Access-Control-Request-Method, GET], [Access-Control-Request-Headers, "X-Foo, prefer"]]}, normalize: *fhir}
+  - {id: server.cors.007-c, scenarios: [server.cors.007], request: {path: /Foo/$a/$b, headers: [[Origin, "http://x.example"], [X-Foo, "1"]]}, normalize: *fhir}
+  - {id: server.cors.008-a, scenarios: [server.cors.008], request: {path: /Foo/$a/$b, headers: [[Origin, "null"]]}, normalize: *fhir}
+  - {id: server.cors.008-b, scenarios: [server.cors.008], request: {path: /Foo/$a/$b, headers: [[Origin, "http://x.example/"]]}, normalize: *fhir}
+  - {id: server.cors.012-a, scenarios: [server.cors.012, server.error.004], request: {path: /Foo/$a/$b, headers: [[Origin, "http://x.example"]]}, normalize: *fhir}
+  - {id: server.cors.013-a, scenarios: [server.cors.013], request: {path: /Foo/$a/$b, headers: [[Origin, "http://a b"]]}, normalize: *fhir}
+
+  # ======================================================================= access log (default formats)
+  - id: server.log.001-a
+    scenarios: [server.log.001, server.log.002, server.pipeline.003]
+    request: {path: /metadata, headers: [[User-Agent, curl/8.5.0]]}
+    compare_access_log: true
+    normalize: *cap
+  - id: server.log.002-g
+    scenarios: [server.log.002]
+    request: {path: /Foo/$a/$b, headers: [[User-Agent, "${requestVerb}"]]}
+    compare_access_log: true
+    normalize: *fhir
+  - id: server.log.002-g2
+    scenarios: [server.log.002]
+    request: {path: /metadata, headers: [[User-Agent, "${requestVerb}"], [X-Forwarded-For, "${servletPath}"]]}
+    compare_access_log: true
+    normalize: *cap
+  - id: server.log.002-h
+    scenarios: [server.log.002]
+    request: {path: /metadata, headers: [[User-Agent, "${exceptionMessage:-none} \\${x} ${nope}"]]}
+    compare_access_log: true
+    normalize: *cap
+  - id: server.log.006-a
+    scenarios: [server.log.006, server.params.004]
+    request: {path: "/metadata?b=1&a=2&_count=3"}
+    compare_access_log: true
+    normalize: *cap
+  - id: server.log.006-b
+    scenarios: [server.log.006, server.params.002]
+    request: {path: "/metadata?n=%C3%A9+x%2A~&e="}
+    compare_access_log: true
+    normalize: *cap
+  - id: server.log.006-c
+    scenarios: [server.log.006]
+    request: {path: "/metadata?a=1&a=2&a"}
+    compare_access_log: true
+    normalize: *cap
+  - id: server.log.009-a
+    scenarios: [server.log.009, server.log.002]
+    request: {path: /metadata, headers: [[User-Agent, "${requestHeader.user-agent}"]]}
+    compare_access_log: true
+    normalize: *cap
+
+  # ======================================================================= owed cases of the spec correction
+  # add-server-skeleton task 30 (register-entries.md section 5, item 9): each records on the HAPI
+  # side a statement the server delta marks UNVERIFIED; the record decides.
+  - id: server.listen.003-e
+    scenarios: [server.listen.003]
+    root_path: true
+    request: {path: /nope, headers: [[Accept, "text/html;q=0.5, application/json"]]}
+    normalize: *spring
+  - id: server.listen.011-b
+    scenarios: [server.listen.011]
+    request: {raw_target: "http://localhost:8080/fhir/metadata", headers: [[Host, "other.example:8080"]]}
+    normalize: *cap
+  - id: server.listen.011-c
+    scenarios: [server.listen.011]
+    request: {method: OPTIONS, raw_target: "*"}
+    compare_access_log: true
+    normalize: *tomcat
+  - id: server.route.013-h
+    scenarios: [server.route.013]
+    root_path: true
+    request: {method: TRACE, path: /nope}
+    compare_access_log: true
+    normalize: *tomcat
+  # a space ends the media type: with q=0.5 read, the two tie and the default (JSON) wins;
+  # unread, XML has q=1
+  - {id: server.negotiate.004-h, scenarios: [server.negotiate.004], request: {path: /Foo/$a/$b, headers: [[Accept, "application/fhir+xml q=0.5, application/fhir+json;q=0.5"]]}, compare_access_log: true, normalize: *fhir}
+  # q as Java's Float.parseFloat reads it (a suffix, a hexadecimal float, Infinity): read, JSON
+  # wins each; unreadable (q stays 1.0), XML wins the first two
+  - id: server.negotiate.004-i
+    scenarios: [server.negotiate.004]
+    requests:
+      - {path: /Foo/$a/$b, headers: [[Accept, "application/fhir+xml;q=0.5f, application/fhir+json;q=0.6"]]}
+      - {path: /Foo/$a/$b, headers: [[Accept, "application/fhir+xml;q=0x1p-1, application/fhir+json;q=0.6"]]}
+      - {path: /Foo/$a/$b, headers: [[Accept, "application/fhir+json;q=Infinity, application/fhir+xml;q=0.9"]]}
+    compare_access_log: true
+    normalize: *fhir
+  - {id: server.negotiate.017-c, scenarios: [server.negotiate.017], request: {path: "/metadata?a=%zz&_pretty=false"}, normalize: *fhir}
+  # letters of ISO-8859-1 above U+007F (echoed), then two that are not (an id is generated)
+  - id: server.header.002-c
+    scenarios: [server.header.002]
+    request: {path: /Foo/$a/$b, headers: [[X-Request-ID, "\u00aa\u00b5\u00ba\u00c0\u00d6\u00d8\u00f6\u00f8\u00ff"]]}
+    normalize: [date_header, framing_headers, powered_by_dev0040, header_name_case]
+  - {id: server.header.002-d, scenarios: [server.header.002], request: {path: /Foo/$a/$b, headers: [[X-Request-ID, "a\u00d7b\u00f7"]]}, normalize: *fhir}
+  # quoted pieces and whitespace inside a piece of Access-Control-Request-Headers
+  - {id: server.cors.004-d, scenarios: [server.cors.004], request: {method: OPTIONS, path: /metadata, headers: [[Origin, "http://x.example"], [Access-Control-Request-Method, GET], [Access-Control-Request-Headers, "\"accept\", cache control,  Prefer ,"]]}, normalize: *fhir}
+  # the same-origin test with a Host cased differently from the Origin
+  - {id: server.cors.008-e, scenarios: [server.cors.008], request: {path: /Foo/$a/$b, headers: [[Host, "LOCALHOST:8080"], [Origin, "http://localhost:8080"]]}, normalize: *fhir}
+  - {id: server.cors.013-b, scenarios: [server.cors.013], request: {path: /Foo/$a/$b, headers: [[Origin, "http://a:x"]]}, normalize: *fhir}

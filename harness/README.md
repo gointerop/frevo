@@ -36,7 +36,10 @@ Reports land in `harness/out/` (git-ignored): `differential.md` for humans and
 | `docker-compose.yml` | HAPI 8.12.0 pinned by digest, its PostgreSQL, and a separate PostgreSQL for Frevo |
 | `run.py` / `run.sh` | the runner: sends, normalises, diffs, reports |
 | `normalize.py` | the normalisation rules, each documented with what it stops checking |
-| `corpus/*.yaml` | request corpora |
+| `corpus/*.yaml` | request corpora (`transport: wire` corpora are run by `server-probe/run.py`, not `run.py`) |
+| `wire.py` | the raw-socket HTTP/1.x client of the wire corpora: exact request bytes, never follows a redirect |
+| `server-probe/` | the server probe (HAPI wired as Frevo is) and the runner and record of the wire corpora; see its README |
+| `config-roundtrip/` | the configuration oracle; with `requests.json` also the start-up-plus-requests cases of the server |
 | `hook-tests/run.sh` | self-tests for the enforcement hooks (74 cases) |
 | `scripts/synthea.sh` | generate and load Synthea datasets |
 | `scripts/load_bundles.py` | concurrent transaction-bundle loader, also the ingest benchmark workload |
@@ -114,11 +117,32 @@ log exists.
 
 ### What the harness is not for
 
-There is deliberately no CapabilityStatement case. Its contents *are* the
-parity progress, so until parity is reached it differs from HAPI's on every run
-by design, and the only way to make such a case pass would be to normalise away
-the very thing being built. `CapabilityStatement` behaviour is specified in
-`openspec/specs/server/spec.md` and tested directly.
+**CapabilityStatement cases** (add-server-skeleton). The live image's
+CapabilityStatement lists every provider HAPI wires, so its contents are the
+parity progress and differ from Frevo's by design. Comparing it whole against
+the live image would mean normalising away the very thing being built, so:
+
+- in the live wire corpus (`corpus/server-skeleton.yaml`) a case whose answer
+  is a CapabilityStatement (or HAPI-0302, which lists the known types) carries
+  `headers_only`: status and headers are compared, the body is not;
+- the same request is a case of `corpus/server-probe.yaml`, run against the
+  server probe, HAPI's own `Application` with every provider and interceptor
+  Frevo does not wire unregistered (`server-probe/wiring.yaml`). There the
+  CapabilityStatement is compared **whole**, with only its `id` and `date`
+  masked (`capability_id`, `capability_date`) and the identity strings of
+  DEV-0040 and the formats of DEV-0039 substituted;
+- each change that wires more edits `wiring.yaml` and re-records, so the
+  probe's CapabilityStatement grows with Frevo's.
+
+The urllib corpora (`run.py`) still have no CapabilityStatement case.
+
+**Packed bodies.** A starter CapabilityStatement is several hundred kilobytes,
+and the server-probe and config-roundtrip records hold hundreds of them. Both
+records therefore store each response body longer than 2048 characters as
+`body_gz_b64` (or `body_gunzipped_gz_b64`): the exact UTF-8 text, gzipped with a
+zero timestamp and base64-encoded. This is storage, not normalisation: every
+reader unpacks it to the identical text first (`recordio.py`, and
+`unpack` in `crates/frevo-server/tests/common/wire.rs`).
 
 ## Datasets
 

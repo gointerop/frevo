@@ -1,0 +1,21 @@
+# What Frevo wires (server.oracle.002, server.pipeline.001). The server probe keeps exactly this
+# in HAPI's RestfulServer and removes the rest. Each change that wires a provider or an
+# interceptor adds it here in the same pull request, so the probe keeps grading what Frevo serves.
+#
+# add-server-skeleton wires:
+#   - the conformance provider, whose CapabilityStatement and OperationDefinition read
+#     (server.metadata.014, server.route.010) every HAPI server has; checked, never removed;
+#   - the default exception handler: RestfulServer's static ExceptionHandlingInterceptor, used
+#     when no registered interceptor handles an exception; it is not registered, so it is not
+#     listed under interceptors and cannot be removed;
+#   - LoggingInterceptor (server.log.*) and CorsInterceptor (server.cors.*).
+keep_all: false
+conformance_provider: ca.uhn.fhir.jpa.provider.JpaCapabilityStatementProvider
+exception_handler: default
+providers: []
+interceptors:
+  - ca.uhn.fhir.rest.server.interceptor.LoggingInterceptor
+  - ca.uhn.fhir.rest.server.interceptor.CorsInterceptor
+# RestfulServer.init always registers the _getpages binding; with no paging provider it answers
+# HAPI-0416 (server.route.016), as Frevo does until add-search-core.
+paging_provider: none

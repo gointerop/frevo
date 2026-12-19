@@ -1,0 +1,2 @@
+# config-roundtrip case server.cors.010-b; written by make_cases.py, do not edit
+covers: server.cors.010

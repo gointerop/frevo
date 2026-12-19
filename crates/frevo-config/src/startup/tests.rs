@@ -15,7 +15,9 @@ use std::path::Path;
 use serde_json::{Value, json};
 
 use super::*;
-use crate::config_data::tests::{hapi, image_process, record, try_load_case_as};
+use crate::config_data::tests::{
+    graded_by_the_server, hapi, image_process, record, try_load_case_as,
+};
 
 /// A case's `case.yaml` list field.
 fn case_list(id: &str, field: &str) -> Vec<String> {
@@ -178,10 +180,148 @@ fn outside_this_change(id: &str, why: &str, warn: &str) -> Result<(), String> {
     Ok(())
 }
 
+/// The cases HAPI's real `Application` fails in the reactive application context
+/// (`spring.main.web-application-type: reactive`, server.start.008 and .020): the context and
+/// its failure are `frevo-server`'s `start` module's (add-server-skeleton design.md section 5,
+/// step 3), after the configuration layer this module judges has started, and
+/// `crates/frevo-server/tests/startup.rs` grades their whole output. Each entry names the
+/// exception of HAPI's recorded `WARN` line, which [`rendered_by_the_server`] asserts with the
+/// reactive context's logger field.
+const RENDERED_BY_THE_SERVER: [(&str, &str, &str); 4] = [
+    (
+        "server.start.008-b",
+        "web-application-type: reactive: HAPI has no reactive web server (server.start.008)",
+        "org.springframework.context.ApplicationContextException: Unable to start reactive web server",
+    ),
+    (
+        "server.start.008-d",
+        "reactive with hapi.fhir.custom_interceptor_classes (F-1): the reactive refusal comes \
+         first (server.start.008, .020)",
+        "org.springframework.context.ApplicationContextException: Unable to start reactive web server",
+    ),
+    (
+        "server.start.008-e",
+        "reactive with server.port: not-a-number: F-17 fails in the reactive context \
+         (server.start.008, .020)",
+        "org.springframework.beans.factory.BeanDefinitionStoreException: Failed to process import \
+         candidates for configuration class [ca.uhn.fhir.jpa.starter.Application]: Error \
+         processing condition on org.springframework.boot.actuate.autoconfigure.web.server.\
+         ManagementContextAutoConfiguration$DifferentManagementContextConfiguration",
+    ),
+    (
+        "server.start.020-m",
+        "reactive with spring.main.cloud-platform: ${nope}: Actuator's health condition fails in \
+         the reactive context (server.start.008, .020)",
+        "org.springframework.beans.factory.BeanDefinitionStoreException: Failed to process import \
+         candidates for configuration class [ca.uhn.fhir.jpa.starter.Application]: Error \
+         processing condition on org.springframework.boot.actuate.autoconfigure.health.\
+         HealthEndpointAutoConfiguration",
+    ),
+];
+
+/// The cases this module fails in its `Refresh` stage and HAPI's real `Application` fails
+/// first in a phase of `frevo-server`'s `start` module: the failure is held and reported in
+/// the phase where HAPI raises it (add-server-skeleton design.md section 5, step 1;
+/// server.start.020, task 31), and `crates/frevo-server/tests/startup.rs` grades the case.
+/// Each entry names HAPI's recorded `WARN` exception and this module's own, which
+/// [`held_for_the_server`] asserts.
+const HELD_FOR_THE_SERVER: [(&str, &str, &str, &str); 1] = [(
+    "server.start.020-o",
+    "server.address: not a host with hapi.fhir.cr.enabled: maybe: ServerProperties binds in \
+     onRefresh, before the Cr property bean is created (server.start.020)",
+    "org.springframework.context.ApplicationContextException: Unable to start web server",
+    "org.springframework.boot.context.properties.ConfigurationPropertiesBindException: Error \
+     creating bean with name 'crProperties': Could not bind properties to 'CrProperties' : \
+     prefix=hapi.fhir.cr, ignoreInvalidFields=false, ignoreUnknownFields=true",
+)];
+
+/// A case of [`HELD_FOR_THE_SERVER`].
+fn held_for_the_server(id: &str, why: &str, warn: &str, ours: &str) -> Result<(), String> {
+    let h = hapi(id);
+    if h["exit"] == json!(0) || h["runner"] != "application" {
+        return Err(format!(
+            "{id} is excluded ({why}) but it is not a failure of HAPI's real Application"
+        ));
+    }
+    let theirs = hapi_failure(id).map(|f| f.warn);
+    if theirs.as_deref() != Some(warn) {
+        return Err(format!(
+            "{id} is excluded ({why}) but HAPI's WARN exception is {theirs:?}, not {warn:?}"
+        ));
+    }
+    match start_case(id) {
+        Outcome::Failed(StartupFailure::Refresh(f)) if f.exception.to_java_string() == ours => {}
+        Outcome::Failed(f) => {
+            return Err(format!(
+                "{id} is excluded ({why}) but the configuration layer fails it otherwise: {f:?}"
+            ));
+        }
+        Outcome::Started(_) => {
+            return Err(format!(
+                "{id} is excluded ({why}) but the configuration layer starts it"
+            ));
+        }
+        Outcome::NotLoaded(e) => return Err(format!("{id}: not loaded: {e}")),
+    }
+    graded_by_the_server(id).map_err(|e| format!("{id} is excluded ({why}) but {e}"))
+}
+
+/// A case of [`RENDERED_BY_THE_SERVER`]: HAPI's real `Application` fails it with the entry's
+/// exception on the reactive context's `WARN` line, this module's start-up succeeds, and
+/// `frevo-server`'s start-up tests grade it.
+fn rendered_by_the_server(id: &str, why: &str, warn: &str) -> Result<(), String> {
+    let h = hapi(id);
+    if h["exit"] == json!(0) || h["runner"] != "application" {
+        return Err(format!(
+            "{id} is excluded ({why}) but it is not a failure of HAPI's real Application"
+        ));
+    }
+    let theirs = hapi_failure(id).map(|f| f.warn);
+    if theirs.as_deref() != Some(warn) {
+        return Err(format!(
+            "{id} is excluded ({why}) but HAPI's WARN exception is {theirs:?}, not {warn:?}"
+        ));
+    }
+    let logger = " onfigReactiveWebServerApplicationContext : ";
+    let on_reactive = h["config_lines"]
+        .as_array()
+        .and_then(|l| l.first())
+        .and_then(Value::as_str)
+        .is_some_and(|l| l.contains(" WARN ") && l.contains(logger));
+    if !on_reactive {
+        return Err(format!(
+            "{id} is excluded ({why}) but HAPI's first config line is not the reactive \
+             context's WARN line"
+        ));
+    }
+    match start_case(id) {
+        Outcome::Started(_) => {}
+        Outcome::Failed(f) => {
+            return Err(format!(
+                "{id} is excluded ({why}) but the configuration layer fails it: {f:?}"
+            ));
+        }
+        Outcome::NotLoaded(e) => return Err(format!("{id}: not loaded: {e}")),
+    }
+    graded_by_the_server(id).map_err(|e| format!("{id} is excluded ({why}) but {e}"))
+}
+
+/// The cases the non-web probe cannot run and HAPI's real `Application` starts
+/// (`spring.main.web-application-type: servlet`, server.start.008-c; the record's
+/// `runner_disagreements`, add-server-skeleton `oracle-findings.md` O-5).
+const RUNNER_DISAGREEMENTS: [&str; 1] = ["server.start.008-c"];
+
 /// HAPI's outcome for a case: the real `Application`'s run for a case in
 /// [`GRADED_BY_THE_APPLICATION`], else the record itself.
 fn hapi_outcome(id: &str) -> &'static Value {
     let h = hapi(id);
+    if RUNNER_DISAGREEMENTS.contains(&id) {
+        // the probe fails, the real Application starts: HAPI's outcome is a start
+        assert_eq!(h["application"]["started"], json!(true), "{id}");
+        static STARTED: std::sync::LazyLock<Value> =
+            std::sync::LazyLock::new(|| json!({ "exit": 0 }));
+        return &STARTED;
+    }
     if GRADED_BY_THE_APPLICATION.iter().any(|(c, _)| *c == id) {
         assert_eq!(
             h["application"]["started"],
@@ -260,6 +400,22 @@ fn agrees(id: &str) -> Result<bool, String> {
     if let Some((_, why, warn)) = OUTSIDE_THIS_CHANGE.iter().find(|(c, _, _)| *c == id) {
         outside_this_change(id, why, warn)?;
         return Ok(false);
+    }
+    if let Some((_, why, warn)) = RENDERED_BY_THE_SERVER.iter().find(|(c, _, _)| *c == id) {
+        rendered_by_the_server(id, why, warn)?;
+        return Ok(false);
+    }
+    if let Some((_, why, warn, ours)) = HELD_FOR_THE_SERVER.iter().find(|(c, ..)| *c == id) {
+        held_for_the_server(id, why, warn, ours)?;
+        return Ok(false);
+    }
+    if RUNNER_DISAGREEMENTS.contains(&id) {
+        // the probe could not run it, so the record has no reads to compare: HAPI starts
+        return match start_case(id) {
+            Outcome::Started(_) => Ok(true),
+            Outcome::Failed(f) => Err(format!("{id}: fails; HAPI starts: {f:?}")),
+            Outcome::NotLoaded(e) => Err(format!("{id}: not loaded: {e}")),
+        };
     }
     let document = &h["document"];
     if hapi_outcome(id)["exit"] == json!(0) {
@@ -371,10 +527,13 @@ fn every_recorded_case_reads_gates_and_fails_as_hapi_does() {
     // Read from the record: every case HAPI starts that no deviation decides (the two of
     // GRADED_BY_THE_APPLICATION graded on the real `Application`, which fails them), and
     // every refresh failure (a `WARN` line) that no deviation decides and that is not in
-    // OUTSIDE_THIS_CHANGE (graded by `outside_this_change` above).
+    // OUTSIDE_THIS_CHANGE, RENDERED_BY_THE_SERVER or HELD_FOR_THE_SERVER (graded by
+    // `outside_this_change`, `rendered_by_the_server` and `held_for_the_server` above).
     let judged = |id: &str| {
         case_list(id, "deviation").is_empty()
             && !OUTSIDE_THIS_CHANGE.iter().any(|(c, _, _)| *c == id)
+            && !RENDERED_BY_THE_SERVER.iter().any(|(c, _, _)| *c == id)
+            && !HELD_FOR_THE_SERVER.iter().any(|(c, ..)| *c == id)
     };
     let starts = cases
         .keys()
@@ -391,13 +550,29 @@ fn every_recorded_case_reads_gates_and_fails_as_hapi_does() {
         (starts, refresh_failures),
         "cases compared (started, failed)"
     );
-    // 494 and 161 of the record's 799 cases.
+    // 688 and 161 of the record's 1026 cases. Against the 799-case record of
+    // add-config-application-yaml (494, 161): 227 cases were added (159 server.*, 68
+    // config.*), none removed; 190 of them are judged starts (129 server.*, 61 config.*;
+    // server.start.008-c through RUNNER_DISAGREEMENTS), none a judged refresh failure (the
+    // three of RENDERED_BY_THE_SERVER are excluded); config.profile.014 and 014-b to 014-d,
+    // starts HAPI's record still holds, lost their DEV-0031 tag (add-server-skeleton task
+    // 2) and are judged now. 494 + 190 + 4 = 688; no case of the old record changed its
+    // HAPI outcome.
+    // The 1067-case record of add-server-skeleton task 30 adds 41 cases (all server.*, none
+    // tagged with a deviation, none of the old record changed its outcome): 31 HAPI starts,
+    // and 10 failures, 8 of them refresh failures (a WARN line), one of which is in
+    // RENDERED_BY_THE_SERVER (server.start.020-m) and one in HELD_FOR_THE_SERVER (020-o); the
+    // other 6 are judged (server.start.008-f, 020-n, -p, 025-g, -h, 026-f). 688 + 31 = 719 and
+    // 161 + 6 = 167.
     assert_eq!(
         (started, failed),
-        (494, 161),
+        (719, 167),
         "cases compared (started, failed)"
     );
-    for (id, ..) in OUTSIDE_THIS_CHANGE {
+    for (id, ..) in OUTSIDE_THIS_CHANGE.iter().chain(&RENDERED_BY_THE_SERVER) {
+        assert!(cases.contains_key(*id), "{id} is in the record");
+    }
+    for (id, ..) in HELD_FOR_THE_SERVER {
         assert!(cases.contains_key(id), "{id} is in the record");
     }
 }
