@@ -884,6 +884,15 @@ fn listen_014() {
     }
 }
 
+/// server.params.005-l (task 10a): server.params.005-b, a `PUT` form body, with every
+/// `hapi.fhir.tester*` key removed from the packaged configuration, which tests the UNVERIFIED
+/// `@EnableWebMvc` explanation of server.params.005.
+// covers: server.params.005
+#[test]
+fn params_005_l() {
+    grade("server.params.005-l");
+}
+
 // covers: server.negotiate.005
 #[test]
 fn negotiate_005() {

@@ -9,7 +9,7 @@
 
 mod common;
 
-use common::grade_scenario;
+use common::{grade_cases, grade_scenario};
 
 // covers: server.metadata.001
 #[test]
@@ -219,6 +219,107 @@ fn params_005() {
 #[test]
 fn params_006() {
     grade_scenario("server.params.006");
+}
+
+// The owed cases of task 10a, one test each so that each is graded on its own (they are
+// graded with their scenario's other cases above as well).
+
+/// server.params.005-e: a `multipart/form-data` POST body adds no parameters.
+// covers: server.params.005
+#[test]
+fn params_005_e() {
+    grade_cases(&["server.params.005-e".to_string()]);
+}
+
+/// server.params.005-f: a form body of 2 MB plus one byte (Tomcat's max-http-form-post-size).
+// covers: server.params.005
+#[test]
+fn params_005_f() {
+    grade_cases(&["server.params.005-f".to_string()]);
+}
+
+/// server.params.005-g: 10001 form parameters (Tomcat's max-parameter-count).
+// covers: server.params.005
+#[test]
+fn params_005_g() {
+    grade_cases(&["server.params.005-g".to_string()]);
+}
+
+/// server.params.005-h: a byte-order mark at the start of a container-parsed form body.
+// covers: server.params.005
+#[test]
+fn params_005_h() {
+    grade_cases(&["server.params.005-h".to_string()]);
+}
+
+/// server.params.005-i: a leading `?` of a DELETE query is not stripped by the container.
+// covers: server.params.005
+#[test]
+fn params_005_i() {
+    grade_cases(&["server.params.005-i".to_string()]);
+}
+
+/// server.params.005-j: a PATCH form body.
+// covers: server.params.005
+#[test]
+fn params_005_j() {
+    grade_cases(&["server.params.005-j".to_string()]);
+}
+
+/// server.params.005-k: a DELETE form body.
+// covers: server.params.005
+#[test]
+fn params_005_k() {
+    grade_cases(&["server.params.005-k".to_string()]);
+}
+
+/// server.params.006-f: a byte-order mark at the start of a HAPI-parsed form body.
+// covers: server.params.006
+#[test]
+fn params_006_f() {
+    grade_cases(&["server.params.006-f".to_string()]);
+}
+
+/// server.params.006-g: a leading `?` of a GET query is stripped by HAPI's parser.
+// covers: server.params.006
+#[test]
+fn params_006_g() {
+    grade_cases(&["server.params.006-g".to_string()]);
+}
+
+/// server.params.006-h: a HAPI-parsed form body over 2 MB.
+// covers: server.params.006
+#[test]
+fn params_006_h() {
+    grade_cases(&["server.params.006-h".to_string()]);
+}
+
+/// server.params.006-i: a `multipart/form-data` POST body with a query.
+// covers: server.params.006
+#[test]
+fn params_006_i() {
+    grade_cases(&["server.params.006-i".to_string()]);
+}
+
+/// server.params.005-f-at: a form body of exactly 2 MB (the boundary of 005-f).
+// covers: server.params.005
+#[test]
+fn params_005_f_at() {
+    grade_cases(&["server.params.005-f-at".to_string()]);
+}
+
+/// server.params.005-g-at: exactly 10000 form parameters (the boundary of 005-g).
+// covers: server.params.005
+#[test]
+fn params_005_g_at() {
+    grade_cases(&["server.params.005-g-at".to_string()]);
+}
+
+/// server.params.004-e: a form `POST` with no query: the container's map, copied.
+// covers: server.params.004
+#[test]
+fn params_004_e() {
+    grade_cases(&["server.params.004-e".to_string()]);
 }
 
 // covers: server.params.007

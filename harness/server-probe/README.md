@@ -8,7 +8,7 @@ for its commands.
 |---|---|
 | `Dockerfile` | the probe image: `src/` compiled against the pinned image's own `WEB-INF/classes` and `WEB-INF/lib`, added to the unchanged image at `/app/extra-classes/`, and the wiring files at `/app/probe/` (the pattern of `../config-roundtrip/`) |
 | `src/main/java/dev/frevo/harness/probe/ServerProbe.java` | a Spring `@Component` found through `--hapi.fhir.custom-bean-packages=dev.frevo.harness.probe`; on `ContextRefreshedEvent` it unregisters from `RestfulServer` every resource provider, plain provider and interceptor `wiring.yaml` does not list, unsets the paging provider, prints the wiring before and after (`FREVO-PROBE WIRING`) and `FREVO-PROBE READY`; any failure prints `FREVO-PROBE FAILED` and halts with 97 |
-| `src/main/java/dev/frevo/harness/probe/HashMapOrder.java` | writes the JVM's `HashMap` iteration order for three name sequences, every prefix of 1 to 64 names, inserted one by one and copied (`new HashMap<>(map)`) (server.params.004) |
+| `src/main/java/dev/frevo/harness/probe/HashMapOrder.java` | writes the JVM's `HashMap` iteration order for three name sequences, every prefix of 1 to 64 names: inserted one by one (`insert`), parsed by the image's `UrlUtil.parseQueryString` (`parse`, cross-checked against the same map built by hand: `computeIfAbsent`, then a `put` copy), parsed with the name `q<` added and rebuilt sanitised as `RequestDetails.setParameters` does (`sanitised`, server.params.009), and copied (`new HashMap<>(map)`, `copy`) (server.params.004) |
 | `wiring.yaml` | what Frevo wires; edited by each change that wires more, then re-record |
 | `wiring-all.yaml` | keep everything: the probe self-test (server.oracle.003) |
 | `run.py` | `build`, `record [ids]`, `self-test`, `probe-self-test`, `case <ids>` |
@@ -29,7 +29,8 @@ for its commands.
 
 A case is a `request` or a list of `requests` (`method`, `path` under `/fhir`,
 or `root_path` from the server root, or `raw_target` sent verbatim; `headers`
-as an ordered list; `body`, `body_b64`, `gzip_body`; `raw` for whole request
+as an ordered list; `body`, `body_b64`, `gzip_body`; `body_parts` (`[[text, times], ...]`,
+concatenated, for bodies too long to write out; the record holds the body sent, packed); `raw` for whole request
 bytes; `version`; `wait_s` before sending), the `normalize` rules
 (`../normalize.py`, the wire rules), `compare_access_log` with optional
 `access_log_masks` and `logger_name`, and for a deviation `deviation:` and

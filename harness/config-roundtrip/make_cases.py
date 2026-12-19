@@ -2147,6 +2147,25 @@ case("server.ext.003-a", ["server.ext.003", "server.start.012"], files=app('hapi
 case("server.ext.003-b", ["server.ext.003", "server.start.013"], files=app(
     "hapi.fhir.custom_provider_classes[1]: c.D\nhapi.fhir.custom_provider_classes[0]: a.B\n"))
 
+# ---- server.params.005-l (task 10a): server.params.005-b with every hapi.fhir.tester* key removed
+# The packaged application.yaml (packaged/, byte-identical to the war's) with its `tester:` block
+# cut out, replacing the packaged file (REPLACED), so FhirTesterConfigCondition finds no key and
+# FhirTesterConfig (and with it the UNVERIFIED @EnableWebMvc of FhirTesterMvcConfig) is not
+# imported. The first request is the probe case's: a PUT form body to the unknown operation; the
+# PATCH and DELETE ones are server.params.005-j and -k's.
+def without_tester(text: str) -> str:
+    out, cut = re.subn(r"(?m)^    tester:\n(?:(?:      .*)?\n)*", "", text)
+    if cut != 1 or re.search(r"(?m)^\s*tester:", out):
+        raise SystemExit("packaged/application.yaml: the tester block is not where server.params.005-l expects it")
+    return out
+
+
+case("server.params.005-l", "server.params.005", args=REPLACED,
+     files=app(without_tester((HERE / "packaged" / "application.yaml").read_text(encoding="utf-8"))),
+     wire=wire(*(req("/fhir/$foo?q=a+b", method=m, headers=[["Content-Type", "application/x-www-form-urlencoded"]],
+                     body="b=2&q=3", log=True) for m in ("PUT", "PATCH", "DELETE"))))
+
+
 # ==========================================================================================
 # writer
 # ==========================================================================================

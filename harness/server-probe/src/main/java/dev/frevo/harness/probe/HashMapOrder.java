@@ -10,18 +10,32 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Random;
+import java.util.stream.Collectors;
+
+import ca.uhn.fhir.util.UrlUtil;
 
 /**
  * The JVM's {@code java.util.HashMap<String, ?>} iteration order for the name sets of the
  * parameter unit tests (server.params.004, design.md section 6).
  *
  * <p>Three name sequences of 64 names each, and for every prefix of 1 to 64 names of each, the
- * iteration order of two maps HAPI builds:
+ * iteration order of the maps HAPI builds:
  *
  * <ul>
  *   <li>{@code insert}: {@code new HashMap<>()} with the names put one by one, in sequence
- *       order: HAPI's own query parser ({@code UrlUtil.parseQueryString}) and the sanitised
- *       rebuild ({@code Collectors.toMap}, server.params.009);
+ *       order: the building block of the sanitised rebuild ({@code Collectors.toMap},
+ *       server.params.009) and of {@code parse};
+ *   <li>{@code parse}: HAPI's own query parser (server.params.001, .006): the result of the
+ *       image's {@code UrlUtil.parseQueryString} on the query {@code n1=0&n2=0&...}, which
+ *       {@code computeIfAbsent}s each name into a {@code HashMap} and then {@code put}s each
+ *       entry, in that map's iteration order, into a second {@code new HashMap<>()}
+ *       (add-server-skeleton task 10a); the probe also builds the column that way by hand and
+ *       fails if the two differ;
+ *   <li>{@code sanitised}: server.params.009: {@code parseQueryString} of the prefix plus the
+ *       piece {@code q%3C=0} (the name {@code q<}), then rebuilt as
+ *       {@code RequestDetails.setParameters} rebuilds it ({@code Collectors.toMap} with the
+ *       image's {@code UrlUtil.sanitizeUrlPart} on each name, in the parsed map's iteration
+ *       order), so it holds {@code q&lt;};
  *   <li>{@code copy}: {@code new HashMap<>(m)} of a {@code LinkedHashMap} {@code m} holding the
  *       names in sequence order: the copy of the container's map (server.params.005) and
  *       {@code ResourceSearchParams.makeCopy} (server.metadata.014).
@@ -88,6 +102,43 @@ final class HashMapOrder {
 		return new ArrayList<>(m.keySet());
 	}
 
+	/** The query {@code n1=0&n2=0&...} of the names; none of them holds {@code %}, {@code +} or {@code &}. */
+	static String query(List<String> theNames) {
+		StringBuilder b = new StringBuilder();
+		for (String n : theNames) {
+			if (b.length() > 0) {
+				b.append('&');
+			}
+			b.append(n).append("=0");
+		}
+		return b.toString();
+	}
+
+	static List<String> parse(List<String> theNames) {
+		List<String> real = new ArrayList<>(UrlUtil.parseQueryString(query(theNames)).keySet());
+		// the same map built by hand, as UrlUtil.parseQueryString and toQueryStringMap build it
+		HashMap<String, List<String>> first = new HashMap<>();
+		for (String n : theNames) {
+			first.computeIfAbsent(n, k -> new ArrayList<>()).add("0");
+		}
+		HashMap<String, String[]> second = new HashMap<>();
+		for (Map.Entry<String, List<String>> e : first.entrySet()) {
+			second.put(e.getKey(), e.getValue().toArray(new String[0]));
+		}
+		List<String> byHand = new ArrayList<>(second.keySet());
+		if (!real.equals(byHand)) {
+			throw new IllegalStateException("UrlUtil.parseQueryString gives " + real + ", the hand-built map " + byHand);
+		}
+		return real;
+	}
+
+	static List<String> sanitised(List<String> theNames) {
+		Map<String, String[]> parsed = UrlUtil.parseQueryString(query(theNames) + "&q%3C=0");
+		Map<String, String[]> rebuilt = parsed.entrySet().stream()
+				.collect(Collectors.toMap(t -> UrlUtil.sanitizeUrlPart(t.getKey()), Map.Entry::getValue));
+		return new ArrayList<>(rebuilt.keySet());
+	}
+
 	static List<String> copy(List<String> theNames) {
 		Map<String, Integer> l = new LinkedHashMap<>();
 		for (String n : theNames) {
@@ -120,6 +171,8 @@ final class HashMapOrder {
 				}
 				b.append("{\"n\":").append(n)
 						.append(",\"insert\":").append(list(insert(p)))
+						.append(",\"parse\":").append(list(parse(p)))
+						.append(",\"sanitised\":").append(list(sanitised(p)))
 						.append(",\"copy\":").append(list(copy(p)))
 						.append('}');
 			}

@@ -146,7 +146,7 @@ open questions. Tasks that depend on one say so; the rest can proceed.
   column, which the oracle-builder re-records first (task 10a).
   Covers: server.params.001-.009.
 
-- [ ] **10a. Re-record the parameter order oracle (oracle-builder, before
+- [x] **10a. Re-record the parameter order oracle (oracle-builder, before
   task 10's box).** Add to `HashMapOrder` a column built as
   `UrlUtil.parseQueryString` builds it (`computeIfAbsent` into a
   `HashMap`, then `put` of each entry into a second `HashMap` in the first

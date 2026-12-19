@@ -170,6 +170,10 @@ def wire_request(case: dict, req: dict) -> dict:
     if "body" in req:
         b = req["body"]
         out["body"] = b if isinstance(b, str) else json.dumps(b, separators=(",", ":"))
+    elif "body_parts" in req:
+        # a body too long to write out (server.params.005-f, -g, .006-h): [[text, times], ...]
+        # concatenated; the record holds the body sent, packed (harness/recordio.py)
+        out["body"] = "".join(str(t) * int(n) for t, n in req["body_parts"])
     return out
 
 
@@ -245,7 +249,8 @@ def run_corpus(name: str, only: list[str] | None = None) -> dict[str, dict]:
                 results[c["id"]] = case_record(name, target, c, run_case(server, c))
                 print(f"  {name}: {c['id']}: " + ", ".join(
                     str(e["response"]["status"]) for e in results[c["id"]]["exchanges"]), file=sys.stderr)
-            if target == "probe" and not args and only is None:
+            # the probe writes the table at start-up whatever the cases are (server.params.004)
+            if target == "probe" and not args:
                 data = server.file("/tmp/frevo-probe/hashmap-order.json")
                 if data:
                     HASHMAP.write_bytes(data)

@@ -155,7 +155,8 @@ fn the_hapi_side_is_the_starters_own_classes_in_the_images_launcher() {
         listed, app_failures,
         "application_failures lists exactly the probe-passing cases the real Application does not start"
     );
-    assert_eq!((cases.len(), started, listed.len()), (1025, 583, 138));
+    // add-server-skeleton task 10a added server.params.005-l, which starts (oracle-findings.md O-8, O-11)
+    assert_eq!((cases.len(), started, listed.len()), (1026, 584, 138));
     parity("config.oracle.001");
 }
 

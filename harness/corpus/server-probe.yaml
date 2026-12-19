@@ -241,6 +241,12 @@ cases:
     request: {path: "/$foo?AaAa=1&BBBB=2&AaBB=3&BBAa=4&x=5"}
     compare_access_log: true
     normalize: *fhir
+  # task 10a: a form POST with no query, the container's map copied (crates/frevo-server/tests/params_order.rs)
+  - id: server.params.004-e
+    scenarios: [server.params.004, server.params.005]
+    request: {method: POST, path: "/$foo", headers: [[Content-Type, application/x-www-form-urlencoded]], body: "m=1&l=1&k=1&j=1&i=1&h=1&g=1&f=1&e=1&d=1&c=1&b=1&a=1"}
+    compare_access_log: true
+    normalize: *fhir
   - {id: server.params.005-a, scenarios: [server.params.005], request: {method: DELETE, path: "/Foo?a=%zz"}, normalize: *fhir}
   - id: server.params.005-b
     scenarios: [server.params.005]
@@ -249,11 +255,51 @@ cases:
     normalize: *fhir
   - {id: server.params.005-c, scenarios: [server.params.005], request: {method: DELETE, path: "/$foo?a=%zz&b=%41+c"}, compare_access_log: true, normalize: *fhir}
   - {id: server.params.005-d, scenarios: [server.params.005], request: {method: POST, path: /_history, headers: [[Content-Type, application/x-www-form-urlencoded]], body: "b=2&a=3"}, compare_access_log: true, normalize: *fhir}
+  # owed cases of task 10a (server.params.005, .006): multipart, the container's form limits,
+  # a byte-order mark, a leading "?", PATCH and DELETE form bodies
+  - {id: server.params.005-e, scenarios: [server.params.005], request: {method: POST, path: /_history, headers: [[Content-Type, "multipart/form-data; boundary=frevoBoundary"]], body: "--frevoBoundary\r\nContent-Disposition: form-data; name=\"b\"\r\n\r\n2\r\n--frevoBoundary--\r\n"}, compare_access_log: true, normalize: *fhir}
+  - id: server.params.005-f
+    scenarios: [server.params.005]
+    # 2 MB plus one byte: "b=2" and 2097150 "&"
+    request: {method: POST, path: /_history, headers: [[Content-Type, application/x-www-form-urlencoded]], body_parts: [["b=2", 1], ["&", 2097150]]}
+    compare_access_log: true
+    normalize: *fhir
+  - id: server.params.005-f-at
+    scenarios: [server.params.005]
+    # exactly 2 MB: "b=2" and 2097149 "&"
+    request: {method: POST, path: /_history, headers: [[Content-Type, application/x-www-form-urlencoded]], body_parts: [["b=2", 1], ["&", 2097149]]}
+    compare_access_log: true
+    normalize: *fhir
+  - id: server.params.005-g
+    scenarios: [server.params.005]
+    # 10001 parameters: "a=1" ten thousand times, then "b=1"
+    request: {method: POST, path: /_history, headers: [[Content-Type, application/x-www-form-urlencoded]], body_parts: [["a=1&", 10000], ["b=1", 1]]}
+    compare_access_log: true
+    normalize: *fhir
+  - id: server.params.005-g-at
+    scenarios: [server.params.005]
+    # exactly 10000 parameters: "a=1" 9999 times, then "b=1"
+    request: {method: POST, path: /_history, headers: [[Content-Type, application/x-www-form-urlencoded]], body_parts: [["a=1&", 9999], ["b=1", 1]]}
+    compare_access_log: true
+    normalize: *fhir
+  - {id: server.params.005-h, scenarios: [server.params.005], request: {method: POST, path: /_history, headers: [[Content-Type, application/x-www-form-urlencoded]], body: "\ufeffb=2&a=3"}, compare_access_log: true, normalize: *fhir}
+  - {id: server.params.005-i, scenarios: [server.params.005], request: {method: DELETE, path: "/$foo??a=1"}, compare_access_log: true, normalize: *fhir}
+  - {id: server.params.005-j, scenarios: [server.params.005], request: {method: PATCH, path: "/$foo?q=a+b", headers: [[Content-Type, application/x-www-form-urlencoded]], body: "b=2&q=3"}, compare_access_log: true, normalize: *fhir}
+  - {id: server.params.005-k, scenarios: [server.params.005], request: {method: DELETE, path: "/$foo?q=a+b", headers: [[Content-Type, application/x-www-form-urlencoded]], body: "b=2&q=3"}, compare_access_log: true, normalize: *fhir}
   - {id: server.params.006-a, scenarios: [server.params.006], request: {method: POST, path: "/_history?a=1", headers: [[Content-Type, application/x-www-form-urlencoded]], body: "b=2&a=3"}, compare_access_log: true, normalize: *fhir}
   - {id: server.params.006-b, scenarios: [server.params.006], request: {method: POST, path: /_history, headers: [[Content-Type, application/x-www-form-urlencoded]], body: "b=2&a=3"}, normalize: *fhir}
   - {id: server.params.006-c, scenarios: [server.params.006], request: {method: POST, path: "/_history?a=1", headers: [[Content-Type, application/x-www-form-urlencoded], [Content-Encoding, gzip]], body: "b=2&a=3", gzip_body: true}, normalize: *fhir}
   - {id: server.params.006-d-p, scenarios: [server.params.006], request: {method: POST, path: "/_history?a=1", headers: [[Content-Type, application/x-www-form-urlencoded], [Content-Encoding, gzip]], body: "b=2&a=3"}, normalize: *fhir}
   - {id: server.params.006-e, scenarios: [server.params.006], request: {method: POST, path: "/_history?a=1", headers: [[Content-Type, application/x-www-form-urlencoded], [Content-Encoding, GZIP]], body: "b=2&a=3"}, normalize: *fhir}
+  - {id: server.params.006-f, scenarios: [server.params.006], request: {method: POST, path: "/_history?a=1", headers: [[Content-Type, application/x-www-form-urlencoded]], body: "\ufeffb=2"}, compare_access_log: true, normalize: *fhir}
+  - {id: server.params.006-g, scenarios: [server.params.006], request: {path: "/$foo??a=1"}, compare_access_log: true, normalize: *fhir}
+  - id: server.params.006-h
+    scenarios: [server.params.006]
+    # over 2 MB: "b=2" and 2097152 "&"
+    request: {method: POST, path: "/_history?a=1", headers: [[Content-Type, application/x-www-form-urlencoded]], body_parts: [["b=2", 1], ["&", 2097152]]}
+    compare_access_log: true
+    normalize: *fhir
+  - {id: server.params.006-i, scenarios: [server.params.006], request: {method: POST, path: "/_history?a=1", headers: [[Content-Type, "multipart/form-data; boundary=frevoBoundary"]], body: "--frevoBoundary\r\nContent-Disposition: form-data; name=\"b\"\r\n\r\n2\r\n--frevoBoundary--\r\n"}, compare_access_log: true, normalize: *fhir}
   - {id: server.params.007-a, scenarios: [server.params.007], request: {method: DELETE, path: "/$foo/1?a=1", headers: [[Content-Encoding, gzip]]}, normalize: *fhir}
   - {id: server.params.007-b, scenarios: [server.params.007], request: {method: POST, path: /_history, headers: [[Content-Type, application/x-www-form-urlencoded], [Content-Encoding, br]], body: "b=2&a=3"}, normalize: *fhir}
   - {id: server.params.009-a, scenarios: [server.params.009], request: {raw_target: "/fhir/OperationDefinition?a<b=1&c=2"}, compare_access_log: true, normalize: *fhir}
