@@ -305,7 +305,8 @@ pub fn paging() -> FhirError {
 
 /// `ReadMethodBinding.invokeServer` then the conformance provider's `readOperationDefinition`
 /// (server.route.010): the refused parameters (HAPI-0384), else, with no operation and no
-/// named query wired, HAPI-2249 naming the id (`IdType.toString()` of the type and id part).
+/// named query wired, HAPI-2249 naming the id (`IdType.toString()` of the type and id part),
+/// or HAPI-2245 for an id with no id part.
 #[must_use]
 pub fn read_operation_definition(path: &RequestPath, params: &Params) -> FhirError {
     let invalid: Vec<&str> = params
@@ -322,12 +323,12 @@ pub fn read_operation_definition(path: &RequestPath, params: &Params) -> FhirErr
         ));
     }
     let id = path.id.as_deref().unwrap_or_default();
-    let code = if is_blank(id) {
-        "HAPI-2245"
-    } else {
-        "HAPI-2249"
-    };
-    FhirError::not_found(format!("{code}: {OPERATION_DEFINITION}/{id}"))
+    if is_blank(id) {
+        // `IdType.toString()` of an id with no id part is the resource type alone
+        // (record `server.route.010-g`: `HAPI-2245: OperationDefinition`)
+        return FhirError::not_found(format!("HAPI-2245: {OPERATION_DEFINITION}"));
+    }
+    FhirError::not_found(format!("HAPI-2249: {OPERATION_DEFINITION}/{id}"))
 }
 
 #[cfg(test)]

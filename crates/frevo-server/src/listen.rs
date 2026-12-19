@@ -34,8 +34,9 @@
 //!    answers; elsewhere Spring Boot's error document (server.listen.003).
 //!
 //! Then the methods (server.route.013): `CONNECT` is refused by Tomcat's HTTP processor
-//! (`501` page) once the request line has passed step 1; on the FHIR servlet, `TRACE` (any
-//! case) is refused by Tomcat (`405` with the servlet's `Allow`), and a method that is not a
+//! (`501` page) once the request line has passed step 1; `TRACE` (upper case: method names
+//! are case-sensitive) is refused by Tomcat (`405` with the servlet's `Allow`) on the FHIR
+//! servlet and on Spring's dispatcher; on the FHIR servlet a method that is not a
 //! `RequestTypeEnum` name goes to `HttpServlet.service`, whose `501` Spring Boot's error
 //! handling answers. Neither reaches the FHIR server, so neither has its headers or an access
 //! line.
@@ -68,10 +69,15 @@ const TOMCAT_404: &str = "<!doctype html><html lang=\"en\"><head><title>HTTP Sta
 /// (server.route.013, case `server.route.013-c`).
 const TOMCAT_501: &str = "<!doctype html><html lang=\"en\"><head><title>HTTP Status 501 \u{2013} Not Implemented</title><style type=\"text/css\">body {font-family:Tahoma,Arial,sans-serif;} h1, h2, h3, b {color:white;background-color:#525D76;} h1 {font-size:22px;} h2 {font-size:16px;} h3 {font-size:14px;} p {font-size:12px;} a {color:black;} .line {height:1px;background-color:#525D76;border:none;}</style></head><body><h1>HTTP Status 501 \u{2013} Not Implemented</h1></body></html>";
 
-/// The `Allow` header of Tomcat's refusal of `TRACE` on the FHIR servlet: the methods the
-/// servlet class overrides, in the order `StandardWrapper.getServletMethods` gives them, as
-/// recorded (server.route.013, case `server.route.013-d`).
-const FHIR_SERVLET_ALLOW: &str = "HEAD, DELETE, POST, GET, OPTIONS, PUT";
+/// The `Allow` header of Tomcat's refusal of `TRACE`: the methods the mapped servlet class
+/// overrides, in the order `StandardWrapper.getServletMethods` gives them, the same for the
+/// FHIR servlet and Spring's dispatcher, as recorded (server.route.013, cases
+/// `server.route.013-d`, `-h`).
+const SERVLET_ALLOW: &str = "HEAD, DELETE, POST, GET, OPTIONS, PUT";
+
+/// The `Allow` header of the connector's answer to `OPTIONS *`, as recorded
+/// (server.listen.011, case `server.listen.011-c`).
+const SERVER_ALLOW: &str = "GET, HEAD, POST, PUT, DELETE, OPTIONS";
 
 /// The names of HAPI's `RequestTypeEnum`, which `RestfulServer.service` sends to the FHIR
 /// server (server.route.013); `valueOf` is case-sensitive.
@@ -168,6 +174,8 @@ pub enum Decision {
     Fhir,
     /// Spring Boot's dispatcher serves it: its error document.
     Spring,
+    /// The connector answers it itself (`OPTIONS *`).
+    Server,
 }
 
 /// What the listener does with a raw request path and query (server.listen.003, .006-.008,
@@ -325,27 +333,88 @@ fn normalize(path: &str) -> Option<String> {
     Some(out)
 }
 
+/// `Http11Processor.prepareRequest` with `allowHostHeaderMismatch` off (Tomcat 10.1's
+/// default): an absolute-form request target whose authority is not the `Host` header's value,
+/// byte for byte, is rejected (server.listen.011, record `server.listen.011-b`).
+fn host_mismatch(request: &Request) -> bool {
+    if request.method() == Method::CONNECT {
+        return false;
+    }
+    let Some(authority) = request.uri().authority() else {
+        return false;
+    };
+    // the user information is not part of the compared host
+    let host = authority
+        .as_str()
+        .rsplit_once('@')
+        .map_or(authority.as_str(), |(_, h)| h);
+    request
+        .headers()
+        .get(HOST)
+        .is_some_and(|h| h.as_bytes() != host.as_bytes())
+}
+
+/// `Http11Processor.parseHost`: a `Host` header whose host holds a character that is never
+/// valid in a domain name (`HttpParser.readHostDomainName`: letters, digits, `-` and `.`; a
+/// bracketed IPv6 literal is not checked here) is rejected before the request reaches a
+/// servlet (server.address.003, record `server.address.003-h`, `Host: a_b`). Tomcat's other
+/// refusals of a `Host` value are not modelled.
+fn invalid_host(request: &Request) -> bool {
+    let Some(host) = request.headers().get(HOST) else {
+        return false;
+    };
+    let host = host.as_bytes();
+    if host.first() == Some(&b'[') {
+        return false;
+    }
+    let name = match host.iter().rposition(|&b| b == b':') {
+        Some(i) => &host[..i],
+        None => host,
+    };
+    name.iter()
+        .any(|&b| !(b.is_ascii_alphanumeric() || b == b'-' || b == b'.'))
+}
+
 /// The listener's gate (see the module documentation), then the `Server` header.
 pub async fn gate(State(gate): State<Arc<Gate>>, request: Request, next: Next) -> Response {
     let listener = &gate.listener;
     let uri = request.uri().clone();
     let path = uri.path();
     let query = uri.query();
-    let mut response = match decide(listener, path, query) {
+    let decision = if request.method() == Method::OPTIONS && path == "*" && query.is_none() {
+        Decision::Server
+    } else if host_mismatch(&request) || invalid_host(&request) {
+        Decision::Reject
+    } else {
+        decide(listener, path, query)
+    };
+    let mut response = match decision {
         Decision::Reject => tomcat_page(StatusCode::BAD_REQUEST, TOMCAT_400, true),
+        Decision::Server => {
+            // `CoyoteAdapter.postParseRequest`: `OPTIONS *` is answered by the connector
+            // (record `server.listen.011-c`)
+            let mut response = StatusCode::OK.into_response();
+            response
+                .headers_mut()
+                .insert(ALLOW, HeaderValue::from_static(SERVER_ALLOW));
+            response
+        }
         _ if request.method() == Method::CONNECT => {
             tomcat_page(StatusCode::NOT_IMPLEMENTED, TOMCAT_501, true)
         }
         Decision::OutsideContext => tomcat_page(StatusCode::NOT_FOUND, TOMCAT_404, false),
         Decision::RedirectContextRoot(location) => redirect(listener, &request, &location, query),
-        Decision::Spring => spring_error(&request, path, StatusCode::NOT_FOUND),
-        Decision::Fhir if request.method().as_str().eq_ignore_ascii_case("TRACE") => {
+        // `CoyoteAdapter.postParseRequest` with `allowTrace` off: `TRACE` (the method name is
+        // case-sensitive) is `405` with the mapped servlet's `Allow`, which the FHIR servlet
+        // and Spring's dispatcher share (records `server.route.013-d`, `-h`)
+        Decision::Fhir | Decision::Spring if request.method().as_str() == "TRACE" => {
             let mut response = StatusCode::METHOD_NOT_ALLOWED.into_response();
             response
                 .headers_mut()
-                .insert(ALLOW, HeaderValue::from_static(FHIR_SERVLET_ALLOW));
+                .insert(ALLOW, HeaderValue::from_static(SERVLET_ALLOW));
             response
         }
+        Decision::Spring => spring_error(&request, path, StatusCode::NOT_FOUND),
         Decision::Fhir if !REQUEST_TYPES.contains(&request.method().as_str()) => {
             spring_error(&request, path, StatusCode::NOT_IMPLEMENTED)
         }

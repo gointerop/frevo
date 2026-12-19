@@ -516,9 +516,14 @@ impl Pipeline {
             headers.append(name.clone(), value.clone());
         }
         headers.insert(X_POWERED_BY, self.powered_by.clone());
-        if let Ok(id) = HeaderValue::from_str(&context.request_id) {
-            headers.insert(X_REQUEST_ID, id);
-        } else if let Ok(id) = HeaderValue::from_bytes(&latin1(&context.request_id)) {
+        // the id is written as the container writes a header, in ISO-8859-1: an echoed id
+        // above U+007F is its request bytes again (record `server.header.002-c`), not UTF-8
+        let id = if context.request_id.is_ascii() {
+            HeaderValue::from_str(&context.request_id)
+        } else {
+            HeaderValue::from_bytes(&latin1(&context.request_id))
+        };
+        if let Ok(id) = id {
             headers.insert(X_REQUEST_ID, id);
         }
         response
