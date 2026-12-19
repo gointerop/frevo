@@ -61,7 +61,7 @@ use frevo_config::convert::{self as config_convert, ConversionError, Converted, 
 use frevo_config::descriptor::BeanDescriptor;
 use frevo_config::exception::JavaException;
 use frevo_config::failure::{self, CONTEXT_LOGGER, Effective, Failure, Held, Level};
-use frevo_config::name::ConfigurationPropertyName;
+use frevo_config::name::{ConfigurationPropertyName, Form};
 use frevo_config::origin::Origin;
 use frevo_config::placeholder::{PlaceholderError, PropertySources};
 use frevo_config::sources::mapped::ConfigurationProperty;
@@ -132,10 +132,15 @@ impl Started {
                 }),
             );
         }
-        let chain = connector_chain(JavaException::new(
-            "java.net.BindException",
-            error.to_string(),
-        ));
+        // the system's message, as the JVM's `BindException` holds it, without Rust's
+        // ` (os error <n>)` (record `server.listen.005-b`)
+        let mut message = error.to_string();
+        if let Some(code) = error.raw_os_error() {
+            if let Some(stripped) = message.strip_suffix(&format!(" (os error {code})")) {
+                message = stripped.to_owned();
+            }
+        }
+        let chain = connector_chain(JavaException::new("java.net.BindException", message));
         self.lines.refresh(
             CONTEXT_LOGGER,
             WEB_SERVER_START_STOP,
@@ -794,46 +799,103 @@ fn scalar_failure(resolver: &PropertySources, name: &str, kind: Special) -> Opti
     Some(bind_exception(name, target, Some(property), error))
 }
 
-/// `List<Character>`: a value at the name itself is converted whole (comma-separated,
-/// trimmed); otherwise each indexed element of the first source that has `[0]`.
+/// `List<Character>` as `IndexedElementsBinder` binds it, one source at a time in order until
+/// one supplies the list: a value at the name itself is converted whole (comma-separated,
+/// trimmed); otherwise the source's indexed elements from `[0]`, each converted, until one
+/// is missing or converts to `null` (an empty value); an indexed element of the source left
+/// over then fails as `UnboundConfigurationPropertiesException` (record
+/// `server.listen.006-h`, `['', '{']`).
 fn character_list_failure(resolver: &PropertySources, name: &str) -> Option<BindException> {
-    if let Some(property) = find(resolver, name) {
-        let value = resolver.resolve_placeholders(&property.value).ok()?;
-        if let JavaValue::String(text) = &value {
-            // `DelimitedStringToCollectionConverter`: each trimmed element through the
-            // property editor; its `ConversionFailedException` propagates as it is
-            // (`ConversionUtils.invokeConverter`), naming `String` to `Character`.
-            for element in text.split(',') {
-                let element = JavaValue::String(element.trim().to_owned());
-                if let Err(e) = convert::character(&element, convert::CHARACTER) {
+    let root = ConfigurationPropertyName::of(name).ok()?;
+    for source in resolver.sources() {
+        if let Some(property) = source.get(&root).ok().flatten() {
+            let value = resolver.resolve_placeholders(&property.value).ok()?;
+            if let JavaValue::String(text) = &value {
+                // `DelimitedStringToCollectionConverter`: each trimmed element through the
+                // property editor; its `ConversionFailedException` propagates as it is
+                // (`ConversionUtils.invokeConverter`), naming `String` to `Character`.
+                for element in text.split(',') {
+                    let element = JavaValue::String(element.trim().to_owned());
+                    if let Err(e) = convert::character(&element, convert::CHARACTER) {
+                        return Some(bind_exception(
+                            name,
+                            convert::CHARACTER_LIST,
+                            Some(property),
+                            e,
+                        ));
+                    }
+                }
+            }
+            return None;
+        }
+        // `getKnownIndexedChildren`: the indexed elements directly beneath the name
+        let mut known: Vec<String> = Vec::new();
+        for n in source.names() {
+            if root.is_ancestor_of(n) {
+                let chopped = n.chop(root.len() + 1);
+                if chopped.is_last_element_indexed() {
+                    let element = chopped.last_element(Form::Uniform);
+                    if !known.contains(&element) {
+                        known.push(element);
+                    }
+                }
+            }
+        }
+        let mut supplied = false;
+        for i in 0.. {
+            let element_name = format!("{name}[{i}]");
+            let n = ConfigurationPropertyName::of(&element_name).ok()?;
+            let Some(property) = source.get(&n).ok().flatten() else {
+                break;
+            };
+            let value = resolver.resolve_placeholders(&property.value).ok()?;
+            match convert::character(&value, convert::CHARACTER) {
+                Err(e) => {
                     return Some(bind_exception(
-                        name,
-                        convert::CHARACTER_LIST,
+                        &element_name,
+                        convert::CHARACTER,
                         Some(property),
                         e,
                     ));
                 }
+                Ok(None) => break,
+                Ok(Some(_)) => {
+                    supplied = true;
+                    let uniform = n.last_element(Form::Uniform);
+                    known.retain(|k| *k != uniform);
+                }
             }
         }
-        return None;
-    }
-    let first = ConfigurationPropertyName::of(&format!("{name}[0]")).ok()?;
-    let source = resolver
-        .sources()
-        .iter()
-        .find(|s| s.get(&first).ok().flatten().is_some())?;
-    for i in 0.. {
-        let element_name = format!("{name}[{i}]");
-        let n = ConfigurationPropertyName::of(&element_name).ok()?;
-        let property = source.get(&n).ok().flatten()?;
-        let value = resolver.resolve_placeholders(&property.value).ok()?;
-        if let Err(e) = convert::character(&value, convert::CHARACTER) {
-            return Some(bind_exception(
-                &element_name,
-                convert::CHARACTER,
-                Some(property),
-                e,
-            ));
+        // `assertNoUnboundChildren`
+        if !known.is_empty() {
+            let mut unbound: Vec<ConfigurationProperty> = source
+                .names()
+                .iter()
+                .filter(|n| {
+                    root.is_ancestor_of(n) && {
+                        let chopped = n.chop(root.len() + 1);
+                        chopped.is_last_element_indexed()
+                            && known.contains(&chopped.last_element(Form::Uniform))
+                    }
+                })
+                .filter_map(|n| source.get(n).ok().flatten())
+                .collect();
+            unbound.sort_by(|a, b| a.name.cmp(&b.name));
+            unbound.dedup_by(|a, b| a.name == b.name);
+            if !unbound.is_empty() {
+                return Some(BindException {
+                    name: name.to_owned(),
+                    target: BindTarget {
+                        ty: convert::CHARACTER_LIST.to_owned(),
+                        supplied: true,
+                    },
+                    property: None,
+                    cause: BindCause::Unbound(unbound),
+                });
+            }
+        }
+        if supplied {
+            return None;
         }
     }
     None

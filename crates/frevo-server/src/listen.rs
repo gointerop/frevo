@@ -501,7 +501,14 @@ fn redirect(
             .and_then(|h| h.to_str().ok())
             .map(str::to_owned)
             .or_else(|| request.uri().authority().map(|a| a.as_str().to_owned()))
-            .unwrap_or_else(|| "localhost".to_owned());
+            .unwrap_or_else(|| {
+                // no `Host`: the connector's local name and port (record
+                // `server.listen.014-g`: `http://localhost:8080/ctx/`)
+                match request.extensions().get::<ConnectInfo<Connection>>() {
+                    Some(c) => format!("localhost:{}", c.0.local.port()),
+                    None => "localhost".to_owned(),
+                }
+            });
         format!(
             "{scheme}://{}{target}",
             without_default_port(&authority, scheme)
