@@ -4,6 +4,7 @@
 
 pub mod address;
 pub mod capability;
+pub mod cors;
 pub mod error;
 pub mod listen;
 pub mod negotiate;

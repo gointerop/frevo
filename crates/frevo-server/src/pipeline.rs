@@ -18,7 +18,7 @@
 //! |---|---|---|
 //! | 1 | start time; request id (server.header.002, .003) | [`begin`] |
 //! | 2 | parameter map (server.params.*) | [`params::build`] |
-//! | 3 | incoming-request pre-processing (`SERVER_INCOMING_REQUEST_PRE_PROCESSED`) | [`pre_process`]: nothing registered (CORS, task 18) |
+//! | 3 | incoming-request pre-processing (`SERVER_INCOMING_REQUEST_PRE_PROCESSED`) | [`Pipeline::pre_process`]: CORS, when gate `cors` is on ([`crate::cors`]) |
 //! | 4 | path parsing; server base (server.route.002-.005, .017, server.address.*) | [`route::parse`] |
 //! | 5 | `Accept-Encoding` (server.negotiate.014) | [`respond_gzip`] |
 //! | 6 | pre-handler selection (`SERVER_INCOMING_REQUEST_PRE_HANDLER_SELECTED`) | nothing registered |
@@ -58,6 +58,7 @@ use axum::http::{HeaderMap, HeaderName, HeaderValue, Method};
 use axum::response::Response;
 
 use crate::address::{self, AddressStrategy, ServletRequest};
+use crate::cors::{Cors, CorsHeaders, Outcome};
 use crate::error::FhirError;
 use crate::negotiate::{self, Defaults, Negotiated};
 use crate::params::{self, BodyUse, ParamError, Params};
@@ -147,6 +148,7 @@ pub struct Pipeline {
     metadata: Handler,
     defaults: Defaults,
     address: AddressStrategy,
+    cors: Option<Arc<Cors>>,
 }
 
 impl std::fmt::Debug for Pipeline {
@@ -155,6 +157,7 @@ impl std::fmt::Debug for Pipeline {
             .field("powered_by", &self.powered_by)
             .field("defaults", &self.defaults)
             .field("address", &self.address)
+            .field("cors", &self.cors)
             .finish_non_exhaustive()
     }
 }
@@ -170,7 +173,17 @@ impl Pipeline {
             metadata,
             defaults: Defaults::default(),
             address: AddressStrategy::default(),
+            cors: None,
         }
+    }
+
+    /// The pipeline with the CORS configuration of `hapi.fhir.cors` at stage 3
+    /// ([`Cors::from_app`], server.cors.*); `None` (gate `cors` off, server.cors.001) runs no
+    /// CORS processing. [`Pipeline::new`] has none.
+    #[must_use]
+    pub fn with_cors(mut self, cors: Option<Cors>) -> Self {
+        self.cors = cors.map(Arc::new);
+        self
     }
 
     /// The pipeline with the server-address strategy `hapi.fhir.*` selects
@@ -245,15 +258,18 @@ impl Pipeline {
         // error, and becomes the internal error of server.error.003 and .007 (E1-E3). The
         // stages share nothing mutable between requests (server.pipeline.004), and the context
         // a panic leaves half-written is only read for the request id, which stage 1 set.
+        // The CORS headers stage 3 wrote for an allowed cross-origin request stay on every
+        // answer after it, an error's included (server.cors.003, .012).
+        let mut cors = CorsHeaders::new();
         let stages = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
-            self.stages(&mut context, &request, body.as_ref())
+            self.stages(&mut context, &mut cors, &request, body.as_ref())
         }));
         match stages {
-            Ok(Stage::Finish(response)) => self.finish(&context, response),
+            Ok(Stage::Finish(response)) => self.finish(&context, &cors, response),
             Ok(Stage::Answered(response)) => response,
             Err(payload) => {
                 let answer = FhirError::from_panic(&*payload).respond_as(&context.negotiated);
-                self.finish(&context, answer)
+                self.finish(&context, &cors, answer)
             }
         }
     }
@@ -264,6 +280,7 @@ impl Pipeline {
     fn stages(
         &self,
         context: &mut RequestContext,
+        cors: &mut CorsHeaders,
         request: &Request,
         body: Option<&params::Body>,
     ) -> Stage {
@@ -283,8 +300,8 @@ impl Pipeline {
             Err(e) => return Stage::Finish(failed(&e, &context.negotiated)),
         }
         // 3. incoming-request pre-processing: a stage that answers ends the request here
-        if let Some(answered) = pre_process(context, request) {
-            return Stage::Answered(answered);
+        if let Some(ended) = self.pre_process(context, cors, request) {
+            return ended;
         }
         // 4. path parsing and server base
         context.request_path = parse_path(context.servlet.path_within_context());
@@ -341,11 +358,43 @@ impl Pipeline {
         Stage::Finish(response)
     }
 
+    /// Stage 3 (`SERVER_INCOMING_REQUEST_PRE_PROCESSED`): `CorsInterceptor`, when gate `cors`
+    /// is on. A preflight or a rejection is answered here and ends the request
+    /// (server.pipeline.002); an allowed cross-origin request keeps its CORS headers for its
+    /// answer; an `Origin` Spring cannot read is the internal error of server.cors.013.
+    fn pre_process(
+        &self,
+        context: &RequestContext,
+        written: &mut CorsHeaders,
+        request: &Request,
+    ) -> Option<Stage> {
+        let cors = self.cors.as_deref()?;
+        match cors.process(request.method(), request.headers(), &context.servlet) {
+            Outcome::NotCors => None,
+            Outcome::Allowed(headers) => {
+                *written = headers;
+                None
+            }
+            Outcome::Answered(response) => Some(Stage::Answered(response)),
+            Outcome::Failed(message) => Some(Stage::Finish(
+                FhirError::internal(message).respond_as(&context.negotiated),
+            )),
+        }
+    }
+
     /// The headers `RestfulServer` adds to every answer the FHIR server writes:
     /// `X-Powered-By` (`addHeadersToResponse`, server.header.001) and `X-Request-ID`
     /// (`addRequestIdToResponse`, server.header.004).
-    fn finish(&self, context: &RequestContext, mut response: Response) -> Response {
+    fn finish(
+        &self,
+        context: &RequestContext,
+        cors: &CorsHeaders,
+        mut response: Response,
+    ) -> Response {
         let headers = response.headers_mut();
+        for (name, value) in cors {
+            headers.append(name.clone(), value.clone());
+        }
         headers.insert(X_POWERED_BY, self.powered_by.clone());
         if let Ok(id) = HeaderValue::from_str(&context.request_id) {
             headers.insert(X_REQUEST_ID, id);
@@ -403,12 +452,6 @@ fn begin(started: Instant, request: &Request, defaults: &Defaults) -> RequestCon
             .unwrap_or_else(|| ServletRequest::new(request.headers(), request.uri(), None)),
         server_address: String::new(),
     }
-}
-
-/// Stage 3 (`SERVER_INCOMING_REQUEST_PRE_PROCESSED`): the CORS processor answers preflights
-/// and rejections here (task 18). Nothing is registered yet.
-fn pre_process(_context: &RequestContext, _request: &Request) -> Option<Response> {
-    None
 }
 
 /// Stage 4: the request path beneath the FHIR servlet, its leading `/` removed

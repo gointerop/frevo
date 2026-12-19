@@ -390,6 +390,69 @@ Findings (proposer / oracle-builder / reviewer):
 6. Still red among task 16's scenarios: server.metadata.005 (the cache, task 17),
    server.route.010 (access line, task 19); task 16's box stays unticked.
 
+## Task 18 (CORS; box not ticked)
+
+Done: `crates/frevo-server/src/cors.rs` (`Cors::from_app`, the `CorsConfiguration`
+`StarterJpaConfig.corsInterceptor` builds, resolved once at start-up: compiled origin
+patterns, the `Access-Control-Allow-Methods` and `-Expose-Headers` values precomputed;
+`Cors::process`, `CorsInterceptor` plus `DefaultCorsProcessor`) and `cors/uri.rs` (Spring's
+`RfcUriParser`, which `CorsUtils.isCorsRequest` reads the `Origin` with). The pipeline runs it
+at stage 3 when gate `cors` is on (`Pipeline::with_cors`; `main.rs` passes
+`Cors::from_app(hapi.fhir)`): a preflight or rejection is `Stage::Answered`; an allowed actual
+request's headers are kept outside the context (no `RequestContext` field, so its test helpers
+are unchanged) and appended by `finish` to every answer after stage 3, a panic's included; an
+`Origin` the parser refuses is the internal error of server.cors.013. Unit tests in
+`cors/tests.rs` and `cors/uri.rs`.
+
+Passing now: differential `cors_002`-`cors_013` (every live case), startup `cors_005`,
+`cors_006`, `cors_008`-`cors_011`, `cors_014`, `pipeline_002`; also, through CORS cases they
+include, differential `header_001`, `header_004`, `log_005`, `listen_013` and
+`pipeline::sixty_four_concurrent_mixed_requests_are_each_answered_as_alone`. No test that
+passed before fails (cargo test -p frevo-server before/after, 79 failing lines before, 58
+after, none new).
+
+**Still red, oracle defect (oracle-builder; test not edited):** startup `cors_001`
+(server.cors.001-a). Its CORS part agrees (no CORS header with the gate off); its second
+request, `OPTIONS /fhir/metadata`, is HAPI's 405 HAPI-0388 *with a narrative* in the
+OperationOutcome, because the case's `application.yaml` replaces the packaged one and
+`hapi.fhir.narrative_enabled` takes its class default `true`; Frevo writes no narrative
+(DEV-0045). The case needs `deviation: DEV-0045` and an `expected_by_deviation` entry (as
+server.error.006-a has), or `hapi.fhir.narrative_enabled: false` in its file. Until then the
+task 18 box stays unticked.
+
+Spec gaps (proposer / oracle-builder):
+1. `org.springframework.http.HttpHeaders` is not in `reference/` (the spring-web clone holds
+   `web/cors` and `web/util` only). `getAccessControlRequestHeaders` is implemented as every
+   header line split at `,`, each piece `String.trim`med, empty pieces dropped
+   (`StringUtils.tokenizeToStringArray`); Spring 6.x may use a quote-aware tokenizer, which
+   differs only for quoted pieces or whitespace inside a piece. `toCommaDelimitedString`
+   (Expose-Headers, Allow-Headers) is taken to skip `null`s and join with `, `,
+   `HttpMethod.valueOf` to keep any name. Unrecorded beyond the cases.
+2. `null` list elements: `allowed_methods: [GET, ~]` makes `HttpMethod.valueOf(null)` fail
+   HAPI's start; Frevo skips the element. A `null` exposed header is skipped in the join; a
+   `null` allowed header equals nothing; a `null` origin is skipped (as
+   `addAllowedOriginPattern` does). Unrecorded.
+3. An origin pattern containing `\E`: Java's `\Q...\E` quoting ends early and the rest is
+   regex syntax; Frevo quotes the whole literal. Unrecorded.
+4. The starter's start-up lines `CORS is enabled on this server` and `CORS allows the
+   following origins: ...` are not written; the spec is silent.
+5. The request's server name is compared with the origin's host case-sensitively, as
+   `ObjectUtils.nullSafeEquals` compares Tomcat's `getServerName()` (the `Host` as sent).
+   Unrecorded for a differently-cased `Host`.
+6. `UriComponents.getPort` failures (`The port must be an integer: <p>`, a `{` in the port)
+   and the parser's `StringIndexOutOfBoundsException` for crossing indices are modelled
+   from source; only `Bad authority` is recorded (013-a).
+7. `docs/provenance.md` lists `frevo-server` as independent, but `cors.rs` and `cors/uri.rs`
+   (like `pipeline.rs`, `capability.rs`, `address.rs`) carry derived-file headers naming
+   HAPI, the starter and Spring Framework `6214eae8bd02c2ed7ab382bb8d16a9cc6de49522`; the row
+   needs updating on a `chore/` branch.
+8. Measured (release, container, this machine, 200,000 in-process `Pipeline::handle` calls of
+   `GET /fhir/metadata` with the cache warm, two rounds; throw-away harness, not committed;
+   `bench/micro/results.json` untouched): before (HEAD `903904f`) median 0.775-0.782 us,
+   p99 0.89 us; after with CORS off 0.785-0.790 us, p99 0.91 us; with the packaged CORS and
+   no `Origin` 0.796-0.827 us, p99 0.94-0.98 us; same-origin `Origin` 1.07 us; cross-origin
+   1.32 us, p99 1.55 us. Budget server.perf.003: median <= 5 us.
+
 ## Oracle-builder TODO (stale counts)
 
 `crates/frevo-config/src/failure/tests.rs` asserts 303 failing record cases; the record has 305 since 22ebcdd (008-d, 008-e); classify them. Counts after 10a: 1026 / 584 / 138.

@@ -27,6 +27,7 @@ use axum::extract::Request;
 #[cfg(test)]
 use axum::response::Response;
 use frevo_server::capability::{Cache, Generator, Settings, Wiring};
+use frevo_server::cors::Cors;
 use frevo_server::pipeline::{Handler, Pipeline, RequestContext};
 #[cfg(test)]
 use serde_json::{Value, json};
@@ -56,12 +57,18 @@ fn metadata_handler(cache: Arc<Cache>) -> Handler {
 }
 
 /// The FHIR servlet: every request beneath `/fhir` runs the pipeline (design.md section 4),
-/// negotiated with the configured defaults (server.negotiate.008, .011); the context path is
-/// the listener's ([`listen::mount`]).
-fn app(defaults: Defaults, address: AddressStrategy, generator: Generator) -> Router {
+/// negotiated with the configured defaults (server.negotiate.008, .011), with CORS when gate
+/// `cors` is on (server.cors.*); the context path is the listener's ([`listen::mount`]).
+fn app(
+    defaults: Defaults,
+    address: AddressStrategy,
+    generator: Generator,
+    cors: Option<Cors>,
+) -> Router {
     Pipeline::new(metadata_handler(Arc::new(Cache::new(generator))))
         .with_defaults(defaults)
         .with_address_strategy(address)
+        .with_cors(cors)
         .router()
 }
 
@@ -164,7 +171,12 @@ fn serve(started: &start::Started) -> ExitCode {
     let strategy = AddressStrategy::from_app(app_properties);
     let generator = Generator::new(&Wiring::skeleton(), Settings::from_app(app_properties));
     let router = listen::mount_with_valve(
-        app(defaults, strategy, generator),
+        app(
+            defaults,
+            strategy,
+            generator,
+            Cors::from_app(app_properties),
+        ),
         Listener::new(&started.server),
         started.valve.clone(),
     );
