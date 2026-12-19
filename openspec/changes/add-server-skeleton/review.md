@@ -1,5 +1,259 @@
 CHANGES_REQUESTED
 
+## Round 13 (2026-12-19), against `2345cd5` (the fix of the round 12 findings): CHANGES_REQUESTED
+
+Scope: `git diff efda38d..2345cd5 -- openspec/changes/add-server-skeleton`.
+I checked it against the pinned sources, both records
+(`harness/config-roundtrip/hapi-8.12.0-results.json`, 1026 cases;
+`harness/server-probe/hapi-8.12.0-results.json`, 283 cases), the corpora,
+`docs/known-gaps.md`, `crates/frevo-config/tests/oracle.rs` and the archived
+`config` spec. `openspec validate add-server-skeleton --strict` passes.
+`check-registries.sh` reports "registers agree" (44 deviations, 38 debts).
+`scenario-coverage.sh` gives 1011 scenarios in scope, 1006 covered and 0
+unresolved tags. The 5 uncovered ones are the new scenarios whose tests
+task 30 owes (server.error.008, .log.010, .negotiate.018, .route.019,
+.start.026). That is expected at this stage and is not a finding.
+
+What the round 12 fix got right:
+
+- **(1)** The 16 `### Requirement` headings are identical to `e5e5329`'s.
+  "CapabilityStatement generated from the wiring" is back above its SHALL
+  paragraph. Against `e5e5329`, no scenario heading was removed or
+  renumbered, and none is duplicated across the two deltas.
+- **(2)** server.params.005: the tester-off decoding is UNVERIFIED. It is
+  no longer taken to follow `POST`'s rules. Owed cases `005-m` to `-p` and
+  the `GET /nope` request of `005-l` are named, and task 10b implements
+  only `005-l` until they are recorded. None of these ids exists in a
+  record or corpus.
+- **(5)** server.log.010 now matches `ExceptionHandlingInterceptor.java`:
+  `:181` is `oo == null`, `:186` is the `ERROR` for an
+  `InternalErrorException`, `:193`/`:195` are the `WARN` lines and `:207`
+  is the `ERROR` with `toString`. A `DataFormatException` reaches `:207`,
+  because `createOperationOutcome` is passed the original exception
+  (`:163-165`), so "a parser error" is right. Record `server.params.005-c`
+  has no such line. server.params.005 no longer says that Frevo writes
+  Tomcat's lines. register-entries.md item 2 agrees, and both scenarios
+  cite `DEV-0048, proposed`.
+- **(6)** server.error.001 is now conditional. The three cases the unit
+  test covers are enough: `InternalErrorException`'s constructors
+  (`InternalErrorException.java:56-68`) take one message, and
+  `myAdditionalMessages` is only set by the varargs constructor
+  (`BaseServerResponseException.java:101-108`), so the `:186` branch
+  never has additional messages to drop.
+- **(8)** Tasks 31, 18b and 19b depend on task 30. A contradicting record
+  waits for a correction and an `APPROVED` round, and each task has a done
+  condition. There is no dependency cycle: 10b, 18b, 19b and 31 depend on
+  30, and 30 depends on none of them.
+- Owed cases that are realistic: `server.route.003-b`
+  (`GET /fhir/$x/abc/_history/2`) does reach `id.setParts(null, null,
+  "abc", "2")` (`RestfulServer.java:1654`, `:1667`). In
+  `server.negotiate.013-b`, the first decoding gives `a%01`, which
+  `sanitizeUrlPart` keeps, and the second decoding gives U+0001 in
+  HAPI-2249 (`ServerCapabilityStatementProvider.java:718`).
+  `server.route.013-h`, `server.address.006-c`, `server.start.020-n` and
+  `-o` can all be recorded with the existing runners.
+
+**Correction of my own round 12 finding 3.** I wrote that "the starter's
+`@ConfigurationProperties` beans bind when they are created, so on the
+sources F-17 comes before a bean-binding failure". The record shows that
+this is wrong for `AppProperties`. The proposer followed that premise, so
+finding 1 below is mine as much as the proposer's.
+
+1. **server.start.020, .001, design.md section 5 step 1 and task 31 put
+   "the starter's bean-binding failures" in one place. HAPI raises them in
+   four different phases, and the records show which.** The archived
+   config.error.008 table (`openspec/specs/config/spec.md:2768-2778`) and
+   the config-roundtrip record show:
+   - **Component scan.** These fail while `Application` is parsed:
+     binding `AppProperties` (any `hapi.fhir.*` key), a missing
+     `fhir_version`, `ElasticsearchProperties`, the strict reads of
+     `app_content_path`/`custom_content_path`/`spring.ai.mcp.server.enabled`,
+     `cr.enabled` and `cdshooks.enabled`. The `WARN` line is
+     `BeanDefinitionStoreException: Failed to read candidate component class: … PartitionModeConfigurer.class`
+     (90 cases, `config.dump.006` among them) or the same line naming
+     `FhirServerConfigDstu2`, `ElasticsearchBootSvcImpl`,
+     `WebAppFilesConfigurer`, `CustomContentFilesConfigurer`,
+     `McpServerConfig`, `CrCommonConfig` or `StarterCdsHooksConfig` (37
+     more). The mechanism is in `reference/`: `@Conditional(OnPartitionModeEnabled.class)`
+     on the `@Component` (`PartitionModeConfigurer.java:18-19`) binds all
+     of `hapi.fhir` (`OnPartitionModeEnabled.java:12`,
+     `EnvironmentHelper.java:16-17`) while the class path is scanned.
+   - **Import candidates.** The strict read of `custom-bean-packages`
+     fails as `Failed to process import candidates for configuration class [… FhirServerConfig<V>]`.
+     This is the same phase as F-17 (O-6) and the `cloud-platform` read
+     (`server.address.007-p`).
+   - **`onRefresh`.** `scheduling_disabled` fails as
+     `ApplicationContextException: Unable to start web server`, the same
+     wrapper as `server.*` binding (server.start.004-c and the 113 cases
+     that carry it).
+   - **Singleton creation, after `onRefresh`.** The `CrProperties`,
+     `CareGapsProperties`, `CqlCompilerProperties`, `CdsHooksProperties`,
+     `CqlProperties`, `CqlData` and `CqlTerminologyProperties` beans fail
+     as `ConfigurationPropertiesBindException: Error creating bean with name '<bean>'`,
+     not wrapped in "Unable to start web server" (23 cases, for example
+     `config.error.008-cr`, `config.unknown.005`).
+
+   Component scanning runs while `Application` is parsed. The
+   auto-configuration imports, whose conditions raise F-17 and the
+   `cloud-platform` failure, are deferred until after it. So the order
+   derived from the record is:
+
+   1. the environment stage;
+   2. `spring.main.*`;
+   3. `spring.main.sources`;
+   4. the component-scan failures (`AppProperties` and the others above);
+   5. F-17, the `cloud-platform` read and `custom-bean-packages`, in an
+      order not yet recorded;
+   6. the reactive failure (`onRefresh`);
+   7. `server.*` binding and `scheduling_disabled`;
+   8. the singleton-creation binding failures, the context path, the
+      wiring failures and the rest of the list.
+
+   With `none`, the component-scan failures come before server.start.008's
+   `VersionedUrlFallbackConfig` failure, which is a bean-creation failure.
+
+   What the current text gets wrong:
+   - server.start.020's new THEN puts F-17 and `cloud-platform` "before
+     any singleton bean exists … then the configuration layer's failures in
+     binding the starter's beans … both raised when their bean is created".
+     That is the reverse of the record for every `hapi.fhir.*` key of
+     `AppProperties`.
+   - "Frevo reports the starter's beans first" against server.start.004
+     and .006 is wrong for the singleton-creation beans: their records
+     show they are created after `onRefresh`.
+   - The `none` clause ("the failure after `spring.main.sources` is always
+     server.start.008's or .025's") is wrong for a component-scan failure.
+     The reactive clause omits the starter's beans altogether.
+   - Task 31's note "with `-n`, F-17 before the starter's bean-binding
+     failures, which Frevo currently reports first" now asks the
+     implementer to break a correct order. What Frevo does today is
+     different again. `start()` returns `frevo-config`'s `Refresh` failure
+     before `checks()` runs (`crates/frevo-server/src/start/mod.rs:394-397`,
+     `crates/frevo-config/src/failure/mod.rs:388-394`), so every
+     `Refresh`-stage failure is reported before `spring.main.*` and
+     `spring.main.sources` too. That is the `-j` defect, and it also
+     affects `none` and `reactive`.
+
+   Fix:
+   - Split the "starter's beans" entry of server.start.020's order (and
+     server.start.001 and design.md section 5) by the phases above, citing
+     the config.error.008 rows and the `WARN` exceptions that show them.
+   - Keep `-n` (`server.port: not-a-number` with an unconvertible
+     `hapi.fhir.default_page_size`), now expected to report the
+     `AppProperties` failure.
+   - Change `-o` to a singleton-creation bean (`server.address: not a host`
+     with config.error.008's `hapi.fhir.cr.enabled: maybe`), expected to
+     report server.start.004.
+   - Add owed pairs for the cases nothing records yet:
+     `server.start.008-f` (`reactive` with
+     `hapi.fhir.default_page_size: abc`), `server.start.025-g` (`none`
+     with the same), and `server.start.020-p` (`custom-bean-packages:
+     ${nope}` with `server.port: not-a-number`). None of these ids exists
+     yet.
+   - Reword task 31 to state what Frevo does today (all `Refresh`-stage
+     failures first) and what it must do once the cases are recorded.
+
+2. **Five owed case ids are already recorded cases with other content.**
+   An oracle-builder working from section 9 cannot record them under these
+   ids, and a test written from the scenario would grade the wrong record.
+   - `server.listen.009-c` is owed for `SIGINT` (server.listen.009). The
+     record's `-c` is `server.shutdown: immediate`
+     (`make_cases.py:1957`).
+   - `server.listen.009-d`, added in this round, is owed for an empty
+     `timeout-per-shutdown-phase`. The record's `-d` is
+     `timeout-per-shutdown-phase: 2s` (`make_cases.py:1959`).
+     `startup::listen_009` already grades `-a` to `-d`.
+   - `server.listen.006-e` is owed for the `CharacterEditor` forms. The
+     record's `-e` is `relaxed-query-chars: ["{", "|"]`
+     (`make_cases.py:1948`).
+   - `server.cors.010-c` is owed for `null` header elements. The record's
+     `-c` is `allowed_headers: []` (`make_cases.py:2096`).
+   - `server.route.001-g` is owed for `/fhir//`. The probe corpus's `-g`
+     is `GET /fhir?_getpages=`.
+
+   Rename the owed cases to free ids (`server.listen.009-e`, `-f`,
+   `.006-f`, `server.cors.010-d`, `server.route.001-h`) in the spec, in
+   section 9 and in tasks.md. Also list the recorded `-c`/`-d`/`-e` cases
+   in the oracle bullets of server.listen.009, .006 and server.cors.010:
+   server.listen.009's bullet names only `-a`, `-b`, although `-c`
+   (immediate) and `-d` are recorded and graded.
+
+3. **server.log.010: the start-up and shutdown lines are already recorded,
+   but not in the case it names.** The scenario marks the
+   `CORS is enabled…` lines and Spring Boot's graceful-shutdown lines
+   UNVERIFIED and owes "readings of the standard output already recorded"
+   for `server.start.008-c` and `server.listen.009-a`. Record
+   `server.start.008-c` has no `stdout` in its `application` member
+   (keys: `main`, `started`, `start_signal`, `exit`, `config_lines`,
+   `stack_frame_lines`, `stderr`, `requests`), so that reading cannot be
+   done. `server.listen.009-a`'s `application.stdout` holds both groups:
+   - `c.u.f.j.starter.common.StarterJpaConfig : CORS is enabled on this server`
+     and `CORS allows the following origins: *`;
+   - `o.s.b.w.e.tomcat.GracefulShutdown : Commencing graceful shutdown. Waiting for active requests to complete`
+     and `Graceful shutdown complete`;
+   - the Quartz, Hikari and JPA shutdown lines.
+
+   State them as recorded (case `server.listen.009-a`), drop the
+   UNVERIFIED and the `008-c` reading, and make server.log.010's oracle
+   include that case's start and `SIGTERM`. Update register-entries.md
+   item 2 and section 9 to match.
+
+4. **server.params.006: three of the four UNVERIFIED items still have no
+   owed case.** The clause lists a gzip stream corrupt after its header,
+   bytes after the first gzip member, a body that is not valid UTF-8 and a
+   read failure. Only the first has a case (`006-j`). The notation comment
+   says "Each names the owed case that decides it", and round 12 point (4)
+   asked for none to be left without one.
+   - Add `server.params.006-k`: `POST` form body made of two concatenated
+     gzip members, with `Content-Encoding: gzip`. Java's `GZIPInputStream`
+     reads concatenated members, so the record decides whether the second
+     member's parameters appear.
+   - Add `-l`: a form body holding the raw byte `0xFF`.
+   - Say that a read failure cannot be recorded deterministically.
+
+   Both ids are free.
+
+5. **register-entries.md section 5, item 1 (GAP-0002) and item 3 (DEV-0049):
+   the precedent and the mechanisms are not described correctly.**
+   - (a1) is presented as "on the GAP-0001 precedent", but GAP-0001 is a
+     different kind of entry. It records that HAPI's own record cannot be
+     reproduced ("HAPI 8.12.0 on the same cases: not applicable"). Its test
+     is the record's self-test (`crates/frevo-config/tests/oracle.rs:171-198`),
+     not a comparison of Frevo with HAPI. (a1) would be the first gap that
+     turns a Frevo-versus-HAPI difference green. `docs/known-gaps.md` allows
+     that with owner approval ("A gate may only be considered green with a
+     gap open if …"). CLAUDE.md section 3 says that recording a gap "does
+     not make a red gate green". The owner has to see this conflict and
+     rule on it. The item hides it behind a precedent.
+   - The item also leaves out the constitution's own exception mechanism
+     (section 1: "`docs/deviations.md` is the only exception mechanism").
+     That is a deviation entry with a per-case grader, as `DEV-0039` uses
+     `format_by_dev0039`. The same delta handles another `hyper`
+     limitation, lower-case header names, as `DEV-0049` with a normalizer.
+     Add it as an option, say why it is or is not preferred to (a1), and
+     restate the recommendation.
+   - DEV-0049's normalizer impact lists `server-probe.yaml` lines 22-23
+     and `make_cases.py` lines 1788-1794. It omits
+     `harness/corpus/server-skeleton.yaml:22-26`, the live corpus that
+     server.oracle.001 (the scenario that cites DEV-0049) governs. It also
+     omits `server-probe.yaml:24` (`capbase`) and the grader that
+     implements the rule (`crates/frevo-server/tests/common/wire.rs:366`,
+     `:522`). The entry has to name every place the rule is applied.
+
+6. **tasks.md: the consequences of GAP-0002 have no task, and task 7 does
+   not depend on that decision.**
+   - Task 30 re-tags `server.params.009-a` and `-b` to server.listen.006.
+     After that, `differential::listen_006` stays red until the owner
+     decides item 1, and task 7 (Covers server.listen.001-.014) cannot be
+     done. Task 7 should say that it depends on item 1.
+   - No task writes the (a1) oracle exception (oracle-builder, after the
+     owner's approval). No task builds the (b) adapter or its ADR (an
+     implementer task plus a `[chore]` ADR).
+   - Add these conditioned on the decision, or one task per option.
+   - Task 10b's done condition omits the owed `GET /nope` request of
+     `005-l`, which its own text says it waits for.
+
+
 ## Round 12 (2026-12-19), against `1c4145b` (the spec correction from implementation-notes.md, tasks 4 to 21): CHANGES_REQUESTED
 
 Scope: `git diff e5e5329..1c4145b -- openspec/changes/add-server-skeleton`.
