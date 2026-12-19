@@ -1,5 +1,171 @@
 CHANGES_REQUESTED
 
+## Round 14 (2026-12-19), against `e4a6f39` (the fix of the round 13 findings): CHANGES_REQUESTED
+
+Scope: `git diff 643fe6c..e4a6f39 -- openspec/changes/add-server-skeleton`.
+I checked it against the pinned sources, both records
+(`harness/config-roundtrip/hapi-8.12.0-results.json`, 1026 cases;
+`harness/server-probe/hapi-8.12.0-results.json`), the corpora,
+`harness/config-roundtrip/make_cases.py`, `harness/normalize.py`,
+`docs/known-gaps.md`, `docs/deviations.md` and the archived `config` spec.
+`openspec validate add-server-skeleton --strict` passes.
+`check-registries.sh` reports "registers agree" (44 deviations, 38 debts).
+`scenario-coverage.sh` gives 1011 scenarios in scope, 1006 covered and 0
+unresolved tags. The 5 uncovered ones are the new scenarios whose tests
+task 30 owes (server.error.008, .log.010, .negotiate.018, .route.019,
+.start.026), as in round 13. That is not a finding.
+
+What the round 13 fix got right:
+
+- **Headings.** The 16 `### Requirement` headings are identical to
+  `e5e5329`'s. The 171 scenario headings are identical to `643fe6c`'s. No
+  heading was removed or renumbered against `e5e5329`, and no id is
+  duplicated across the two deltas.
+- **(1), mostly.** server.start.020 now orders the context refresh in four
+  phases, and design.md section 5 step 1, server.start.001 and task 31
+  agree with it. I classified every case of the record by its `WARN`
+  exception. Candidate-component reads: `PartitionModeConfigurer`,
+  `FhirServerConfigDstu2`, `ElasticsearchBootSvcImpl`,
+  `WebAppFilesConfigurer`, `CustomContentFilesConfigurer`,
+  `McpServerConfig`, `CrCommonConfig`, `StarterCdsHooksConfig`.
+  `ConfigurationPropertiesBindException`: the seven beans named, 23 cases.
+  `Unable to start web server`: 113 cases. Deferred
+  `Failed to process import candidates for configuration class [ca.uhn.fhir.jpa.starter.Application]`:
+  F-17 (`server.start.002-b`, `config.unknown.004`) and `cloud-platform`
+  (`server.address.007-p`). The archived table
+  (`openspec/specs/config/spec.md:2768-2778`) matches. The new `-o`
+  (`hapi.fhir.cr.enabled: maybe`, server.start.004 expected) and `-n` (the
+  `AppProperties` failure expected) follow from it. One misplacement
+  remains (finding 1). It comes from my own round 13 finding 1, which put
+  `custom-bean-packages` in the deferred-import phase.
+- **(2).** I checked each new or renamed owed id with my own script
+  against both records, every `harness/corpus/*.yaml`, the server-probe
+  YAML files and the literal and `f"…-{suffix}"` ids of `make_cases.py`:
+  `server.start.020-j` to `-p`, `.008-f`, `.025-g`, `server.listen.009-e`,
+  `-f`, `.006-f`, `server.cors.010-d`, `server.route.001-h`,
+  `server.params.006-j` to `-l` and `.005-m` to `-p`. None exists. The
+  recorded `server.listen.009-c`/`-d`, `.006-e`, `server.cors.010-c` and
+  `server.route.001-d` to `-g` are now listed as recorded in their oracle
+  bullets.
+- **(3).** server.log.010, server.cors.001 and server.listen.009 quote
+  `server.listen.009-a`'s `application.stdout` exactly. The record has the
+  two `StarterJpaConfig` `CORS` lines (`*`), `GracefulShutdown`'s
+  `Commencing graceful shutdown. Waiting for active requests to complete`
+  on `ionShutdownHook` and `Graceful shutdown complete` on
+  `tomcat-shutdown`, then `MatchingQueueSubscriberLoader`,
+  `BaseSchedulerServiceImpl` `Shutting down task scheduler...`, Quartz's
+  `shutting down.`/`paused.`/`shutdown complete.`, `Closing JPA
+  EntityManagerFactory for persistence unit 'HAPI_PU'` and Hikari's two
+  lines. The `008-c` reading is gone.
+- **(4).** server.params.006 has `-k` (concatenated gzip members) and `-l`
+  (raw `0xFF`), both free ids. It states that a body read failure cannot
+  be recorded deterministically, so no case is owed for it.
+- **(5), except the normalizer list.** The GAP-0001 precedent is
+  withdrawn, with the right distinction: `KNOWN_NONDETERMINISTIC` in a
+  self-test is not a Frevo-versus-HAPI exception. The section 3 versus
+  `docs/known-gaps.md:6-8` conflict is now put to the owner, not resolved
+  by the proposer. Option (e) is added and recommended. The recommendation
+  holds: `docs/deviations.md` covers "where Frevo deliberately differs
+  from HAPI" (its line 4), and the cited `expected_by_deviation` /
+  `format_by_dev0039` (`crates/frevo-server/tests/startup.rs:258-263`,
+  `:324`) are the per-case pattern it names. Nothing was applied in
+  `docs/`: `e4a6f39` touches only the four change files, and
+  `DEV-0048` to `-0050` are absent from `docs/deviations.md`.
+- **(6), mostly.** Task 7 now depends on the item 1 decision. Tasks 34, 35
+  and 36 are conditioned on the option. Task 10b's done condition names
+  the `GET /nope` request. There is no dependency cycle: 7 depends on 34,
+  or on 35 with 36. 34 depends on the decision and on task 33. 35 depends
+  on 36. None of them depends on 7.
+
+1. **`custom-bean-packages` is in the wrong phase. The record shows it is
+   raised in phase 1, not with the deferred auto-configuration imports.**
+   server.start.020 phase (2) and design.md section 5 step 1 ("import
+   candidates (`custom-bean-packages`, beside F-17 and the
+   `cloud-platform` read)") group it with F-17 and `cloud-platform` "in
+   an order among them not recorded". Task 31 says "import candidates
+   beside F-17". The record contradicts that grouping:
+   - The deferred imports fail as `Failed to process import candidates for configuration class [ca.uhn.fhir.jpa.starter.Application]: Error processing condition on …`
+     (F-17, `cloud-platform`). The `custom-bean-packages` failure names
+     another class: `[ca.uhn.fhir.jpa.starter.common.FhirServerConfig<V>]`
+     (`config.read.007-e`, `-e-dstu2`, `-e-dstu3`, `-e-r4b`, `-e-r5`,
+     `config.gate.026-c`).
+   - `FhirServerConfigR4` is not in `Application`'s `@Import` list
+     (`Application.java:30-41`). It is a `@Configuration` in
+     `ca.uhn.fhir.jpa.starter.common` (`FhirServerConfigR4.java:12-21`),
+     so `@SpringBootApplication`'s component scan registers it. Its
+     `@Import` brings in `StarterJpaConfig`, whose
+     `@ComponentScan(basePackages = {"${hapi.fhir.custom-bean-packages:}"})`
+     (`StarterJpaConfig.java:109`) is the strict read. That import is
+     processed while the scanned configuration classes are parsed, which is
+     inside `Application`'s component-scan step. The deferred selectors run
+     only after `Application`'s whole parse.
+   - With no version gate on, the same key fails as `BeanDefinitionStoreException: Failed to parse configuration class [ca.uhn.fhir.jpa.starter.Application]`
+     with `Caused by: … PlaceholderResolutionException`
+     (`config.gate.026-d`, `config.read.010`, `-b`; config.gate.026 in the
+     archived spec). None of the four phases lists this form.
+
+   So the derived order is: candidate-component reads (all scanned classes
+   are read before any is parsed), then `custom-bean-packages` (either
+   form), and only then F-17 and `cloud-platform`.
+
+   Consequences in the current text:
+   - Owed case `-p` (`custom-bean-packages: ${nope}` with
+     `server.port: not-a-number`) has no expected outcome, so no failing
+     test can be written from it. The source gives one: the
+     `custom-bean-packages` failure.
+   - The `none` clause ("a component-scan failure of phase 1 when there is
+     one, … else server.start.008's or .025's") does not say what
+     `custom-bean-packages: ${nope}` gives with `none`. Scanning
+     `Application` with a plain `AnnotationConfigApplicationContext` hits
+     the same read.
+
+   Fix:
+   - Move `custom-bean-packages` into phase 1, after the candidate reads,
+     with both of its `WARN` forms (gate on: the `FhirServerConfig<V>`
+     import-candidates line; no gate: the `Application` parse line).
+     Leave phase 2 as F-17 and `cloud-platform`.
+   - Give `-p` its expected outcome (the `custom-bean-packages` failure).
+   - Make the `none` clause cover this read too, UNVERIFIED with an owed
+     case on a free id (for example `server.start.025-h`: `none` with
+     `custom-bean-packages: ${nope}`).
+   - Make the same change in design.md section 5 step 1 and task 31.
+
+2. **DEV-0049's normalizer impact still omits places where
+   `header_name_case` is defined or applied.** Item 3 of
+   register-entries.md section 5 says it names "every rule set" and the
+   grader. It misses:
+   - `harness/normalize.py`, the harness's own implementation: the rule's
+     description at `:131-135` ("which HTTP says is not significant", the
+     reason a `DEV-0049` citation would replace), `WIRE_RULES` at `:464`
+     and the lower-casing at `:565`;
+   - the inline `normalize:` lists that do not go through a rule set:
+     `harness/corpus/server-probe.yaml:59` and
+     `harness/corpus/server-skeleton.yaml:337`, `:338`, `:346`, `:350`;
+   - the generated per-case files that carry it
+     (`harness/config-roundtrip/cases/*/requests.json`, 102 files, written
+     by `make_cases.py`) and `harness/server-probe/probe-self-test.json`.
+
+   If the owner refuses the entry ("the rule … has to go"), a removal
+   working from this list would leave the rule active in those places.
+   Add them to the list. For the generated files, saying that they are
+   regenerated from `make_cases.py` is enough.
+
+3. **Tasks 34 and 36 have no done condition.** Round 13 point (6) asked
+   for one on each new task. Task 35 has one. Task 34 does not. It could
+   say: done when `listen_006` passes, with `server.params.009-a`, `-b`
+   (and `server.listen.006-f` if it is refused) graded by the `DEV-0050`
+   function, or by the `GAP-0002` exception, and when a test shows that a
+   case outside the list still fails. Task 36 could say: done when the ADR
+   is merged with the owner's approval. Task 7 depends on task 34, so
+   without a done condition on 34, task 7 has no point at which it
+   unblocks.
+
+Non-blocking: server.start.020 says "127 record cases, 90 of them naming
+`common/PartitionModeConfigurer.class`". My count over each whole case
+(all runners) is 130 and 92. The figure is descriptive and no scenario
+grades it. Restate it with the member it counts, or drop it.
+
+
 ## Round 13 (2026-12-19), against `2345cd5` (the fix of the round 12 findings): CHANGES_REQUESTED
 
 Scope: `git diff efda38d..2345cd5 -- openspec/changes/add-server-skeleton`.
