@@ -27,6 +27,9 @@ tracing-subscriber.workspace = true
 getrandom = "0.3"
 # Gunzipping a `Content-Encoding: gzip` form body (server.params.006, ADR 0008).
 flate2.workspace = true
+# Java patterns of `server.tomcat.remoteip.*-proxies` and the `Forwarded` header's patterns
+# (server.address.007, .008); already a runtime dependency of frevo-config.
+regex.workspace = true
 
 [dev-dependencies]
 # Test-only, for the server oracles (tests/common): the recorded HAPI answers are JSON,

@@ -52,6 +52,7 @@ use std::sync::Arc;
 use frevo_config::binder::{
     BeanValue, BindCause, BindError, BindException, BindTarget, Binder, Bound, Handler,
 };
+use frevo_config::config_data::profiles::CloudPlatform;
 use frevo_config::config_data::{FailureAnalysis, LoadContext};
 use frevo_config::convert::{self as config_convert, ConversionError, Converted, JavaType};
 use frevo_config::descriptor::BeanDescriptor;
@@ -59,10 +60,12 @@ use frevo_config::exception::JavaException;
 use frevo_config::failure::{self, CONTEXT_LOGGER, Effective, Failure};
 use frevo_config::name::ConfigurationPropertyName;
 use frevo_config::origin::Origin;
-use frevo_config::placeholder::PropertySources;
+use frevo_config::placeholder::{PlaceholderError, PropertySources};
 use frevo_config::sources::mapped::ConfigurationProperty;
 use frevo_config::sources::{ProcessInputs, PropertySource};
 use frevo_config::value::JavaValue;
+
+use crate::address::RemoteIpValve;
 
 use self::application::APPLICATION_PROPERTIES;
 use self::lifecycle::{LIFECYCLE_PROCESSOR_FAILURE, LIFECYCLE_PROPERTIES};
@@ -95,6 +98,9 @@ pub struct Started {
     pub server: ServerSettings,
     /// `spring.lifecycle.*`.
     pub lifecycle: LifecycleSettings,
+    /// The forwarded-header valve, when `server.*` and the active cloud platform install it
+    /// (server.address.007).
+    pub valve: Option<RemoteIpValve>,
     /// The process id and application fields of a failure after the checks (the port in use,
     /// server.listen.005).
     pub lines: Lines,
@@ -441,6 +447,22 @@ fn checks(inputs: &ProcessInputs, effective: Box<Effective>) -> Result<Started, 
         ));
     }
 
+    // Actuator's conditions read `spring.main.cloud-platform` from the whole environment
+    // (`CloudFoundryEndpointExposureOutcomeContributor`), strictly: an unresolvable value
+    // fails here (server.address.007). The platform read is the one the valve's check makes
+    // later over the same environment, so it is read once.
+    let platform = CloudPlatform::active(&resolver).map_err(|e| {
+        cloud_platform_failure(
+            &lines,
+            if reactive {
+                REACTIVE_CONTEXT_LOGGER
+            } else {
+                CONTEXT_LOGGER
+            },
+            &e,
+        )
+    })?;
+
     // `reactive`: `ReactiveWebServerApplicationContext.onRefresh`, before any bean
     // (server.start.008, .020).
     if reactive {
@@ -471,6 +493,10 @@ fn checks(inputs: &ProcessInputs, effective: Box<Effective>) -> Result<Started, 
         return Err(f);
     }
 
+    // `TomcatWebServerFactoryCustomizer.customizeRemoteIpValve` (server.address.007).
+    let valve = RemoteIpValve::configured(&server, || Ok::<_, std::convert::Infallible>(platform))
+        .unwrap_or_else(|e| match e {});
+
     // 6. `spring.lifecycle.*`, when `lifecycleProcessor` is created (server.listen.009).
     let lifecycle = bind_lifecycle(&resolver)
         .map_err(|e| lines.refresh(CONTEXT_LOGGER, LIFECYCLE_PROCESSOR_FAILURE, bind_event(&e)))?;
@@ -493,8 +519,59 @@ fn checks(inputs: &ProcessInputs, effective: Box<Effective>) -> Result<Started, 
         application,
         server,
         lifecycle,
+        valve,
         lines,
     })
+}
+
+/// The condition Actuator's `EndpointExposureOutcomeContributor`s fail while
+/// `HealthEndpointAutoConfiguration` is processed.
+const HEALTH_ENDPOINT_CONDITION: &str = "Error processing condition on org.springframework.boot.actuate.autoconfigure.health.HealthEndpointAutoConfiguration";
+
+/// The failure of reading `spring.main.cloud-platform` while Actuator's conditions are
+/// evaluated (server.address.007, case `server.address.007-p`): the import-candidates failure
+/// on `Application`, caused by the condition, the contributor's instantiation and the
+/// placeholder failure, as HAPI's record holds it. `DEV-0032` is Frevo's own failure.
+fn cloud_platform_failure(
+    lines: &Lines,
+    logger: &'static str,
+    error: &PlaceholderError,
+) -> Failure {
+    let outer = format!(
+        "org.springframework.beans.factory.BeanDefinitionStoreException: Failed to process import candidates for configuration class [ca.uhn.fhir.jpa.starter.Application]: {HEALTH_ENDPOINT_CONDITION}"
+    );
+    let last = match error.to_exception() {
+        Some(cause) => report::run_failed(
+            &JavaException::new(
+                "org.springframework.beans.factory.BeanDefinitionStoreException",
+                format!(
+                    "Failed to process import candidates for configuration class [ca.uhn.fhir.jpa.starter.Application]: {HEALTH_ENDPOINT_CONDITION}"
+                ),
+            )
+            .caused_by(
+                JavaException::new("java.lang.IllegalStateException", HEALTH_ENDPOINT_CONDITION)
+                    .caused_by(
+                        JavaException::new(
+                            "java.lang.IllegalArgumentException",
+                            "Unable to instantiate factory class [org.springframework.boot.actuate.autoconfigure.cloudfoundry.CloudFoundryEndpointExposureOutcomeContributor] for factory type [org.springframework.boot.actuate.autoconfigure.endpoint.condition.EndpointExposureOutcomeContributor]",
+                        )
+                        .caused_by(
+                            JavaException {
+                                class: "java.lang.reflect.InvocationTargetException".to_owned(),
+                                message: None,
+                                cause: None,
+                            }
+                            .caused_by(cause),
+                        ),
+                    ),
+            ),
+        ),
+        None => report::run_failed_text(match error {
+            PlaceholderError::Ambiguous(a) => a.to_string(),
+            other => format!("{other:?}"),
+        }),
+    };
+    lines.refresh(logger, &outer, last)
 }
 
 /// The `ERROR` event of a binding failure: `BindFailureAnalyzer`'s analysis, or Frevo's own
@@ -816,6 +893,23 @@ fn invalid_value(
     FailureAnalysis {
         description,
         action: "Review the value of the property with the provided reason.".to_owned(),
+    }
+}
+
+/// Test support for other modules: `server.*` bound from properties.
+#[cfg(test)]
+pub(crate) mod tests_support {
+    use super::*;
+
+    /// `server.*` bound from one source holding `pairs`.
+    pub(crate) fn server_settings(pairs: &[(&str, &str)]) -> ServerSettings {
+        let source = PropertySource::strings(
+            "test",
+            pairs
+                .iter()
+                .map(|(k, v)| ((*k).to_owned(), (*v).to_owned())),
+        );
+        bind_server(&PropertySources::new(&[Arc::new(source)])).expect("server.* binds")
     }
 }
 

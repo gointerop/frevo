@@ -43,7 +43,7 @@ use std::time::{SystemTime, UNIX_EPOCH};
 
 use axum::Router;
 use axum::body::Body;
-use axum::extract::{Request, State};
+use axum::extract::{ConnectInfo, Request, State};
 use axum::http::header::{
     ALLOW, CONNECTION, CONTENT_LANGUAGE, CONTENT_TYPE, HOST, LOCATION, SERVER,
 };
@@ -51,6 +51,7 @@ use axum::http::{HeaderValue, Method, StatusCode};
 use axum::middleware::{self, Next};
 use axum::response::{IntoResponse, Response};
 
+use crate::address::{Connection, RemoteIpValve, ServletRequest};
 use crate::start::ServerSettings;
 
 /// Tomcat's error page for a rejected request (`ErrorReportValve`, status `400`), as recorded.
@@ -122,22 +123,31 @@ impl Listener {
 }
 
 /// `fhir` (the FHIR servlet beneath `/fhir`, which answers every path the gate passes it:
-/// [`crate::pipeline::Pipeline::router`]) mounted under the context path, behind [`gate`].
+/// [`crate::pipeline::Pipeline::router`]) behind [`gate`], with no forwarded-header valve.
+/// The gate passes the FHIR servlet only the requests beneath the context path; the servlet
+/// cuts the context path from the raw path by its length, as `RestfulServer.getRequestPath`
+/// does ([`ServletRequest::path_within_context`]), so a path parameter on the context path's
+/// segment (`/ctx;x=1/fhir/metadata`) reaches it (server.address.001).
 pub fn mount(fhir: Router, listener: Listener) -> Router {
-    let listener = Arc::new(listener);
-    let routed = if listener.context_path.is_empty() {
-        fhir
-    } else {
-        Router::new()
-            .nest(&listener.context_path, fhir)
-            .fallback(fhir_not_found)
-    };
-    routed.layer(middleware::from_fn_with_state(listener, gate))
+    mount_with_valve(fhir, listener, None)
 }
 
-/// A request beneath the context path that the nested FHIR servlet does not receive.
-async fn fhir_not_found() -> StatusCode {
-    StatusCode::NOT_FOUND
+/// [`mount`] with the forwarded-header valve `server.*` installs, if any
+/// ([`RemoteIpValve::configured`], server.address.007): the gate applies it to every request
+/// it passes to the FHIR servlet, before the servlet sees it (server.address.008, .009).
+pub fn mount_with_valve(fhir: Router, listener: Listener, valve: Option<RemoteIpValve>) -> Router {
+    let gate_state = Arc::new(Gate {
+        listener: listener.clone(),
+        valve,
+    });
+    fhir.layer(middleware::from_fn_with_state(gate_state, gate))
+}
+
+/// What the gate holds: the listener's settings and the valve.
+#[derive(Debug)]
+pub struct Gate {
+    listener: Listener,
+    valve: Option<RemoteIpValve>,
 }
 
 /// The listener's decision for a request target.
@@ -312,17 +322,18 @@ fn normalize(path: &str) -> Option<String> {
 }
 
 /// The listener's gate (see the module documentation), then the `Server` header.
-pub async fn gate(State(listener): State<Arc<Listener>>, request: Request, next: Next) -> Response {
+pub async fn gate(State(gate): State<Arc<Gate>>, request: Request, next: Next) -> Response {
+    let listener = &gate.listener;
     let uri = request.uri().clone();
     let path = uri.path();
     let query = uri.query();
-    let mut response = match decide(&listener, path, query) {
+    let mut response = match decide(listener, path, query) {
         Decision::Reject => tomcat_page(StatusCode::BAD_REQUEST, TOMCAT_400, true),
         _ if request.method() == Method::CONNECT => {
             tomcat_page(StatusCode::NOT_IMPLEMENTED, TOMCAT_501, true)
         }
         Decision::OutsideContext => tomcat_page(StatusCode::NOT_FOUND, TOMCAT_404, false),
-        Decision::RedirectContextRoot(location) => redirect(&listener, &request, &location, query),
+        Decision::RedirectContextRoot(location) => redirect(listener, &request, &location, query),
         Decision::Spring => spring_error(&request, path, StatusCode::NOT_FOUND),
         Decision::Fhir if request.method().as_str().eq_ignore_ascii_case("TRACE") => {
             let mut response = StatusCode::METHOD_NOT_ALLOWED.into_response();
@@ -334,12 +345,38 @@ pub async fn gate(State(listener): State<Arc<Listener>>, request: Request, next:
         Decision::Fhir if !REQUEST_TYPES.contains(&request.method().as_str()) => {
             spring_error(&request, path, StatusCode::NOT_IMPLEMENTED)
         }
-        Decision::Fhir => next.run(request).await,
+        Decision::Fhir => {
+            next.run(servlet_request(listener, gate.valve.as_ref(), request))
+                .await
+        }
     };
     if let Some(server) = &listener.server_header {
         response.headers_mut().insert(SERVER, server.clone());
     }
     response
+}
+
+/// The request as the FHIR servlet receives it: what the container reports about it
+/// ([`ServletRequest`], an extension of the request), after the forwarded-header valve when one
+/// is installed, which may also rewrite the remote-IP and `X-Forwarded-By` headers
+/// (server.address.008). Tomcat's context-root redirect is decided before the valve runs, so
+/// it is not rewritten.
+fn servlet_request(
+    listener: &Listener,
+    valve: Option<&RemoteIpValve>,
+    mut request: Request,
+) -> Request {
+    let connection = request
+        .extensions()
+        .get::<ConnectInfo<Connection>>()
+        .map(|c| c.0);
+    let mut servlet = ServletRequest::new(request.headers(), request.uri(), connection.as_ref());
+    listener.context_path.clone_into(&mut servlet.context_path);
+    if let Some(valve) = valve {
+        valve.apply(&mut servlet, request.headers_mut());
+    }
+    request.extensions_mut().insert(servlet);
+    request
 }
 
 fn tomcat_page(status: StatusCode, page: &'static str, close: bool) -> Response {

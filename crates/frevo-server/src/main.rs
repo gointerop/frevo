@@ -15,6 +15,7 @@ use std::process::ExitCode;
 use frevo_config::config_data::LoadContext;
 use frevo_config::failure::Failure;
 use frevo_config::sources::{ProcessInfo, ProcessInputs};
+use frevo_server::address::{AddressStrategy, Connection};
 use frevo_server::listen::{self, Listener};
 use frevo_server::negotiate::Defaults;
 use frevo_server::start::{self, Shutdown};
@@ -70,9 +71,10 @@ fn metadata_handler() -> Handler {
 /// The FHIR servlet: every request beneath `/fhir` runs the pipeline (design.md section 4),
 /// negotiated with the configured defaults (server.negotiate.008, .011); the context path is
 /// the listener's ([`listen::mount`]).
-fn app(defaults: Defaults) -> Router {
+fn app(defaults: Defaults, address: AddressStrategy) -> Router {
     Pipeline::new(metadata_handler())
         .with_defaults(defaults)
+        .with_address_strategy(address)
         .router()
 }
 
@@ -170,8 +172,14 @@ fn serve(started: &start::Started) -> ExitCode {
         .unwrap_or(std::net::IpAddr::from([0, 0, 0, 0]));
     let shutdown = started.server.shutdown();
     let timeout = started.lifecycle.timeout_per_shutdown_phase();
-    let defaults = Defaults::from_app(started.effective.started.properties.bean("hapi.fhir"));
-    let router = listen::mount(app(defaults), Listener::new(&started.server));
+    let app_properties = started.effective.started.properties.bean("hapi.fhir");
+    let defaults = Defaults::from_app(app_properties);
+    let strategy = AddressStrategy::from_app(app_properties);
+    let router = listen::mount_with_valve(
+        app(defaults, strategy),
+        Listener::new(&started.server),
+        started.valve.clone(),
+    );
     let status = runtime.block_on(async move {
         let Ok(port) = u16::try_from(port) else {
             // `TomcatServletWebServerFactory`: auto-start only when the port is not negative.
@@ -194,7 +202,11 @@ fn serve(started: &start::Started) -> ExitCode {
         let signalled = std::sync::Arc::new(std::sync::atomic::AtomicU8::new(EXIT_SIGTERM));
         let recorded = signalled.clone();
         let server = std::future::IntoFuture::into_future(
-            axum::serve(listener, router).with_graceful_shutdown(async move {
+            axum::serve(
+                listener,
+                router.into_make_service_with_connect_info::<Connection>(),
+            )
+            .with_graceful_shutdown(async move {
                 recorded.store(termination().await, std::sync::atomic::Ordering::SeqCst);
             }),
         );

@@ -56,6 +56,7 @@ use axum::http::header::ACCEPT_ENCODING;
 use axum::http::{HeaderMap, HeaderName, HeaderValue, Method};
 use axum::response::Response;
 
+use crate::address::{self, AddressStrategy, ServletRequest};
 use crate::error::FhirError;
 use crate::negotiate::{self, Defaults, Negotiated};
 use crate::params::{self, BodyUse, ParamError, Params};
@@ -109,6 +110,13 @@ pub struct RequestContext {
     /// How the answer is written (server.negotiate.*): the encoding, its content type and the
     /// pretty mode, from the parameters and headers seen so far.
     pub negotiated: Negotiated,
+    /// What the servlet container reports about the request, after the forwarded-header valve
+    /// (server.address.008): scheme, server name and port, remote address.
+    pub servlet: ServletRequest,
+    /// What the server-address strategy determined for this request (stage 4,
+    /// server.address.*), as `determineServerBase` returns it: what
+    /// `implementation.url` shows. Empty until stage 4 ran.
+    pub server_address: String,
 }
 
 impl RequestContext {
@@ -116,6 +124,14 @@ impl RequestContext {
     #[must_use]
     pub fn elapsed(&self) -> Duration {
         self.started.elapsed()
+    }
+
+    /// `RequestDetails.getFhirServerBase()`: the server address with one trailing `/`
+    /// removed (`RestfulServer.getServerBaseForRequest`), the base of this request's
+    /// `Content-Location` (server.header.006).
+    #[must_use]
+    pub fn server_base(&self) -> &str {
+        address::server_base_for_request(&self.server_address)
     }
 }
 
@@ -129,6 +145,7 @@ pub struct Pipeline {
     powered_by: HeaderValue,
     metadata: Handler,
     defaults: Defaults,
+    address: AddressStrategy,
 }
 
 impl std::fmt::Debug for Pipeline {
@@ -136,6 +153,7 @@ impl std::fmt::Debug for Pipeline {
         f.debug_struct("Pipeline")
             .field("powered_by", &self.powered_by)
             .field("defaults", &self.defaults)
+            .field("address", &self.address)
             .finish_non_exhaustive()
     }
 }
@@ -150,7 +168,17 @@ impl Pipeline {
                 .unwrap_or_else(|_| HeaderValue::from_static("Frevo")),
             metadata,
             defaults: Defaults::default(),
+            address: AddressStrategy::default(),
         }
+    }
+
+    /// The pipeline with the server-address strategy `hapi.fhir.*` selects
+    /// ([`AddressStrategy::from_app`], server.address.001-.005). [`Pipeline::new`] has the
+    /// incoming-request strategy.
+    #[must_use]
+    pub fn with_address_strategy(mut self, address: AddressStrategy) -> Self {
+        self.address = address;
+        self
     }
 
     /// The pipeline with the server's default encoding and pretty mode
@@ -258,7 +286,7 @@ impl Pipeline {
             return Stage::Answered(answered);
         }
         // 4. path parsing and server base
-        context.request_path = parse_path(request.uri().path());
+        context.request_path = parse_path(context.servlet.path_within_context());
         let parsed = route::parse(&context.request_path);
         let binary = match &parsed {
             Ok(path) => path.resource_name.as_deref() == Some(BINARY),
@@ -271,6 +299,17 @@ impl Pipeline {
         match parsed {
             Ok(path) => context.path = path,
             Err(e) => return Stage::Finish(e.respond_as(&context.negotiated)),
+        }
+        // the server base, once the path parsed; a failure is an internal error, for every
+        // FHIR request (server.address.006)
+        match self
+            .address
+            .determine(&context.servlet, request.uri().query(), request.headers())
+        {
+            Ok(determined) => context.server_address = determined,
+            Err(e) => {
+                return Stage::Finish(FhirError::internal(e.0).respond_as(&context.negotiated));
+            }
         }
         // 5. Accept-Encoding
         context.respond_gzip = respond_gzip(request.headers());
@@ -356,6 +395,12 @@ fn begin(started: Instant, request: &Request, defaults: &Defaults) -> RequestCon
         contents: None,
         respond_gzip: false,
         negotiated,
+        servlet: request
+            .extensions()
+            .get::<ServletRequest>()
+            .cloned()
+            .unwrap_or_else(|| ServletRequest::new(request.headers(), request.uri(), None)),
+        server_address: String::new(),
     }
 }
 
