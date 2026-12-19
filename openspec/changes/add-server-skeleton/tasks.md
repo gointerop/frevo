@@ -81,12 +81,12 @@ open questions. Tasks that depend on one say so; the rest can proceed.
 
 ## Phase B — start-up
 
-- [ ] **4. Bind `spring.main.*` and `server.*`.** The `ApplicationProperties`
+- [x] **4. Bind `spring.main.*` and `server.*`.** The `ApplicationProperties`
   and `ServerProperties` descriptor trees and their binding through
   `frevo-config`'s binder, with HAPI's failure output and stages.
   Covers: server.start.002, .003, .004, .006, .007, .022.
 
-- [ ] **5. Owned wiring failures and their order.** The F-17, F-18, F-20, F-3
+- [x] **5. Owned wiring failures and their order.** The F-17, F-18, F-20, F-3
   and F-1 templates, logger format checks, provider classes, the
   unsupported-version and transport refusals, the `web-application-type`
   failures (`none`: the `VersionedUrlFallbackConfig` and
@@ -125,14 +125,21 @@ open questions. Tasks that depend on one say so; the rest can proceed.
   `crates/frevo-config`; `config.perf.001` and `.003` re-measured.
   Covers: config.profile.014, .019, .028-.032, config.source.020.
 
-- [ ] **8. `frevo-config` failure stages, if needed.** Only if task 2's
+- [x] **8. `frevo-config` failure stages, if needed.** Only if task 2's
   records show a stage or line shape `frevo-config`'s `failure` module does
   not render (design.md section 5); with its unit tests.
   Covers (input to): server.start.*.
+  Not needed: every start-up failure `frevo-server` renders (`start/mod.rs`,
+  `start/report.rs`, `start/wiring.rs`) is a `frevo_config::failure::Failure`
+  in one of the stages the module already models (`Environment`, `Context`,
+  `Refresh`), with its existing `LogEvent` shapes; no record of task 2, 2b or
+  10a needed a new stage or line shape, `crates/frevo-config/src/failure/mod.rs`
+  is unchanged on this branch, and every `server.start.*` test and the whole
+  `frevo-config` suite pass.
 
 ## Phase C — the request path
 
-- [ ] **9. Pipeline skeleton, request id, headers.** The stage sequence of
+- [x] **9. Pipeline skeleton, request id, headers.** The stage sequence of
   design.md section 4, start time, request id, `X-Powered-By`.
   Depends on decision 2. Covers: server.header.001-.005,
   server.pipeline.002-.004.
@@ -161,7 +168,7 @@ open questions. Tasks that depend on one say so; the rest can proceed.
   back to the proposer.
   Covers: server.params.004, .005, .006.
 
-- [ ] **11. Routing.** Tokenizer, sanitisation, path errors, root,
+- [x] **11. Routing.** Tokenizer, sanitisation, path errors, root,
   `/metadata` verbs, unknown types, unknown methods, `OPTIONS`, `HEAD`,
   `TRACE`/unknown methods, the order of checks.
   Covers: server.route.001-.018.
@@ -170,16 +177,16 @@ open questions. Tasks that depend on one say so; the rest can proceed.
   errors, error headers, `_summary`/`_elements` removal, no narrative.
   Covers: server.error.001-.007.
 
-- [ ] **13. Negotiation.** `_format`, `Accept`, `Content-Type`, default,
+- [x] **13. Negotiation.** `_format`, `Accept`, `Content-Type`, default,
   legacy types, `_pretty`, `Accept` `pretty=true`, `q=0`, the JSON-only
   interim, the highlighter interim. Depends on decision 1.
   Covers: server.negotiate.001-.011, .015-.017.
 
-- [ ] **14. Response writing.** Pretty re-indentation in HAPI's layout,
+- [x] **14. Response writing.** Pretty re-indentation in HAPI's layout,
   compact output, `Content-Type` spelling, gzip.
   Covers: server.negotiate.009, .012-.014.
 
-- [ ] **15. Server base.** The three strategies, forwarded headers and the
+- [x] **15. Server base.** The three strategies, forwarded headers and the
   forwarded-header valve. Includes a new public entry point in
   `crates/frevo-config` that evaluates the existing `CloudPlatform` port
   against the full environment after config data (its current deduction is
@@ -234,20 +241,20 @@ open questions. Tasks that depend on one say so; the rest can proceed.
   `docs/adr/0008-http-support-crates.md` once the owner approves
   (decision 10). Blocks task 9 (`getrandom`) and task 14 (`flate2`).
 
-- [ ] **25. [chore] Registers.** Append the entries of `register-entries.md`
+- [x] **25. [chore] Registers.** Append the entries of `register-entries.md`
   to `docs/deviations.md` and `docs/tech-debt.md` as the owner decides them,
   in the commit that incurs them. Includes narrowing `DEV-0031` to items (1)
   and (2) (replacement text in section 3 of `register-entries.md`), in the
   commit that lands task 29.
 
-- [ ] **26. [chore] Bench workloads.** Add `metadata` and `unknown-type` to
+- [x] **26. [chore] Bench workloads.** Add `metadata` and `unknown-type` to
   `bench/workloads.yaml`, `server-pipeline` and `server-negotiate` to
   `bench/micro/workloads.yaml`, with the budgets of design.md section 10.
 
-- [ ] **27. [chore] Health probe.** `Dockerfile` (drop `FREVO_PORT`),
+- [x] **27. [chore] Health probe.** `Dockerfile` (drop `FREVO_PORT`),
   `docker-compose.yml` and `.github/workflows/ci.yml` probe
   `GET /fhir/metadata` instead of `/healthz` (decision 9). Must merge with
   task 7.
 
-- [ ] **28. [chore] Graph.** `tasks/graph.yaml` per section 4 of
+- [x] **28. [chore] Graph.** `tasks/graph.yaml` per section 4 of
   `register-entries.md` (decision 8).
