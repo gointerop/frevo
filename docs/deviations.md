@@ -1764,3 +1764,40 @@ Deviations are expected to concentrate in:
   cosmetic error-page setting would block deployments that set it.
 - **Normalizer impact:** cases record HAPI's answer and assert Frevo's.
 - **Reviewed:** 2026-12-18, owner: approved with the `add-server-skeleton` proposal.
+
+### DEV-0050 — a request target with bytes the HTTP layer refuses gets an empty 400, not Tomcat's page
+
+- **Area:** server
+- **Scenario IDs:** server.listen.006, server.listen.007, server.params.009
+- **HAPI 8.12.0 behaviour:** Tomcat refuses a request whose path holds
+  `<`, `>` or `` ` `` or whose query holds `"`, `<` or `>` (unless
+  `server.tomcat.relaxed-path-chars` / `relaxed-query-chars` allow it) with
+  status `400` and its HTML error page: `Content-Type:
+  text/html;charset=utf-8`, `Content-Language: en`, `Content-Length`,
+  `Connection: close`, and `Server` when `server.server-header` is set; the
+  request reaches no FHIR processing and writes no access line (records
+  `server.params.009-a`, `-b`).
+- **Specification requirement:** none.
+- **Chosen behaviour:** Frevo answers those requests with `hyper`'s own
+  `400`: the same status, no FHIR processing and no access line, but an
+  empty body, no `Content-Type` and no `Server` header. `hyper` 1.x turns
+  the request target into an `http::Uri` while parsing the head and
+  answers before Frevo sees the request; there is no hook to accept the
+  bytes or replace the answer. It does so even when
+  `relaxed-path-chars` or `relaxed-query-chars` lists the character, where
+  HAPI processes the request (server.listen.006, .007). The other
+  characters Tomcat refuses are refused by Frevo's listener with Tomcat's
+  recorded page.
+- **Configuration flag:** none.
+- **Debt:** none
+- **Rationale:** matching the page needs either a second HTTP/1 framing
+  parser in front of `hyper` on every connection (a request-smuggling
+  surface and a per-request cost) or a fork of the `http` crate, to change
+  the body of a rejection whose status and effect already match.
+- **Normalizer impact:** the cases are recorded against this entry and
+  graded per case, as `DEV-0039` is (`format_by_dev0039`,
+  `crates/frevo-server/tests/startup.rs`): status from HAPI's record, no
+  FHIR processing, no access line, an empty body and no `Content-Type` or
+  `Server` header. Every other case is compared unchanged.
+- **Reviewed:** 2026-12-19, owner: approved (option (e) of the
+  `add-server-skeleton` spec correction).
