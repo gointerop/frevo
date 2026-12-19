@@ -416,7 +416,7 @@ open questions. Tasks that depend on one say so; the rest can proceed.
   `docs/tech-debt.md`. The change is not archived before then.
   Covers: server.start.020, .026, server.route.019, server.error.008.
 
-- [ ] **34. Grade the refused request targets against `DEV-0050`
+- [x] **34. Grade the refused request targets against `DEV-0050`
   (oracle-builder; owner decision of 2026-12-19, option (e) of
   register-entries.md section 5, item 1).** After task 33 has appended
   `DEV-0050` to `docs/deviations.md`: mark `server.params.009-a` and `-b`

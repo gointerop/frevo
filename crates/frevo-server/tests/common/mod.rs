@@ -442,9 +442,15 @@ pub fn hapi_normalised(case: &Value) -> Vec<Value> {
 
 /// Runs a recorded case against a running `frevo` and returns the normalised answers.
 pub fn frevo_normalised(f: &Frevo, case: &Value) -> Vec<Value> {
+    frevo_normalised_with(f, case, false)
+}
+
+/// [`frevo_normalised`], comparing the access lines also where the case does not
+/// (`force_access_log`: DEV-0050 grades "no access line" on every case it names).
+pub fn frevo_normalised_with(f: &Frevo, case: &Value, force_access_log: bool) -> Vec<Value> {
     let rules = strings(&case["rules"]);
     let masks = strings(&case["access_log_masks"]);
-    let cmp_log = case["compare_access_log"].as_bool().unwrap_or(false);
+    let cmp_log = force_access_log || case["compare_access_log"].as_bool().unwrap_or(false);
     let logger = case["logger_name"].as_str().unwrap_or("fhirtest.access");
     let mut n = Normalizer::new(&rules, Some(wire::BASE), Side::Frevo);
     let mut out = Vec::new();
@@ -490,31 +496,8 @@ pub fn grade_cases(ids: &[String]) {
             ..Default::default()
         });
         for id in group {
-            let case = probe_case(&id);
-            let expected = match case["expect_as"].as_str() {
-                // a DEV-nnnn case: Frevo answers what HAPI answers to the named case
-                Some(other) => hapi_normalised(probe_case(other)),
-                None => hapi_normalised(case),
-            };
-            let actual = frevo_normalised(&f, case);
-            if resets_cache(&id) {
-                // `harness/server-probe/run.py` `run_case`: regenerate the cached
-                // CapabilityStatement with the default base; the answer is not compared.
-                f.exchange(&serde_json::json!({
-                    "target": "/fhir/metadata",
-                    "headers": [["Cache-Control", "no-cache"]],
-                }));
-            }
-            if actual != expected {
-                failures.push(format!(
-                    "case {id}{}:\n  HAPI : {}\n  frevo: {}",
-                    case["deviation"]
-                        .as_str()
-                        .map(|d| format!(" ({d})"))
-                        .unwrap_or_default(),
-                    serde_json::to_string(&expected).unwrap(),
-                    serde_json::to_string(&actual).unwrap()
-                ));
+            if let Some(failure) = grade_one(&f, &id, probe_case(&id)) {
+                failures.push(failure);
             }
         }
     }
@@ -524,6 +507,113 @@ pub fn grade_cases(ids: &[String]) {
         failures.len(),
         failures.join("\n")
     );
+}
+
+/// Grades one recorded case (`case`, under the id `id`) against a running `frevo`: `None` when
+/// both answers agree after the case's rules, else the difference. A case `id` names in
+/// [`DEV0050_CASES`] is graded against DEV-0050's documented answer
+/// ([`expected_by_dev0050`]); every other case against HAPI's own record, unchanged.
+pub fn grade_one(f: &Frevo, id: &str, case: &Value) -> Option<String> {
+    let dev0050 = DEV0050_CASES.contains(&id);
+    let expected = if dev0050 {
+        expected_by_dev0050(id, case)
+    } else {
+        match case["expect_as"].as_str() {
+            // a DEV-nnnn case: Frevo answers what HAPI answers to the named case
+            Some(other) => hapi_normalised(probe_case(other)),
+            None => hapi_normalised(case),
+        }
+    };
+    let actual = frevo_normalised_with(f, case, dev0050);
+    if resets_cache(id) {
+        // `harness/server-probe/run.py` `run_case`: regenerate the cached
+        // CapabilityStatement with the default base; the answer is not compared.
+        f.exchange(&serde_json::json!({
+            "target": "/fhir/metadata",
+            "headers": [["Cache-Control", "no-cache"]],
+        }));
+    }
+    let deviation = if dev0050 {
+        Some("DEV-0050")
+    } else {
+        case["deviation"].as_str()
+    };
+    (actual != expected).then(|| {
+        format!(
+            "case {id}{}:\n  HAPI : {}\n  frevo: {}",
+            deviation.map(|d| format!(" ({d})")).unwrap_or_default(),
+            serde_json::to_string(&expected).unwrap(),
+            serde_json::to_string(&actual).unwrap()
+        )
+    })
+}
+
+// ---------------------------------------------------------------------------------------
+// DEV-0050: the request targets the HTTP layer refuses
+// ---------------------------------------------------------------------------------------
+
+/// The recorded cases graded against DEV-0050 (docs/deviations.md; owner decision of
+/// 2026-12-19, add-server-skeleton tasks.md task 34): requests whose target holds a byte
+/// Tomcat refuses with its `400` page and `hyper` refuses with its own empty `400`. Exactly
+/// these; any other case is compared with HAPI's record unchanged. The list lives here, not as
+/// a `deviation:` tag in `harness/corpus/server-probe.yaml`, because the record holds the
+/// corpus text and the tag would need a new HAPI recording to change nothing HAPI answers.
+///
+/// `server.listen.006-f` (config-roundtrip, `relaxed-query-chars` `{` and `|`) is not here:
+/// `hyper` accepts both bytes, so Frevo answers those requests and they are graded unchanged.
+pub const DEV0050_CASES: &[&str] = &["server.params.009-a", "server.params.009-b"];
+
+/// The headers of Tomcat's error page that `hyper`'s empty `400` does not carry (DEV-0050:
+/// "an empty body, no `Content-Type` and no `Server` header"; `Content-Language` is the
+/// page's language, which an empty body does not have).
+const DEV0050_PAGE_HEADERS: &[&str] = &["content-type", "content-language", "server"];
+
+/// DEV-0050's documented answer to a recorded case: HAPI's own recorded exchange, normalised
+/// with the case's rules, with only what DEV-0050 declares replaced: the body is empty and
+/// Tomcat's page headers are absent. The status, every other header and the access lines are
+/// HAPI's record; the access lines are compared even where the case does not compare them, and
+/// must be none (no FHIR processing, no access line). Panics if HAPI's record is not Tomcat's
+/// refusal page, so the entry cannot grade a case it does not describe.
+pub fn expected_by_dev0050(id: &str, case: &Value) -> Vec<Value> {
+    assert!(
+        case["expect_as"].is_null() && case["deviation"].is_null(),
+        "case {id}: graded against DEV-0050 but its corpus entry names another deviation"
+    );
+    let rules = strings(&case["rules"]);
+    let masks = strings(&case["access_log_masks"]);
+    let mut n = Normalizer::new(&rules, Some(wire::BASE), Side::Hapi);
+    case["exchanges"]
+        .as_array()
+        .expect("exchanges")
+        .iter()
+        .enumerate()
+        .map(|(i, ex)| {
+            let resp = wire::recorded(&ex["response"]);
+            let access = strings(&ex["access_log"]);
+            assert!(
+                resp.status == 400
+                    && resp
+                        .header("content-type")
+                        .is_some_and(|t| t.starts_with("text/html"))
+                    && String::from_utf8_lossy(&resp.body).contains("HTTP Status 400"),
+                "case {id}: exchange {i} is graded against DEV-0050 but HAPI did not answer \
+                 Tomcat's 400 page (status {})",
+                resp.status
+            );
+            assert!(
+                access.is_empty(),
+                "case {id}: exchange {i} is graded against DEV-0050 but HAPI wrote an access \
+                 line: {access:?}"
+            );
+            let mut own = n.exchange(&resp, &access, &masks, true);
+            own["body"] = Value::String(String::new());
+            own["headers"].as_array_mut().expect("headers").retain(|h| {
+                let name = h[0].as_str().unwrap_or("").to_ascii_lowercase();
+                !DEV0050_PAGE_HEADERS.contains(&name.as_str())
+            });
+            own
+        })
+        .collect()
 }
 
 // ---------------------------------------------------------------------------------------

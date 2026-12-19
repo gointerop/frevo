@@ -9,7 +9,12 @@
 
 mod common;
 
-use common::{grade_cases, grade_scenario};
+use common::wire::{self, Normalizer, Side, WireResponse};
+use common::{
+    DEV0050_CASES, Frevo, Launch, expected_by_dev0050, free_port, grade_cases, grade_one,
+    grade_scenario, probe_case, probe_cases_for,
+};
+use serde_json::Value;
 
 // covers: server.metadata.001
 #[test]
@@ -51,6 +56,123 @@ fn listen_003() {
 #[test]
 fn listen_006() {
     grade_scenario("server.listen.006");
+}
+
+/// DEV-0050 grades exactly `server.params.009-a` and `-b`, both server.listen.006 cases, and
+/// nothing else: the same recorded exchange graded under an id outside the list is compared
+/// with HAPI's record unchanged, and Frevo's empty `400` then differs from Tomcat's page.
+// covers: server.listen.006
+#[test]
+fn listen_006_dev0050_grades_only_its_cases() {
+    assert_eq!(
+        DEV0050_CASES,
+        &["server.params.009-a", "server.params.009-b"],
+        "DEV-0050 grades exactly the cases add-server-skeleton task 34 names"
+    );
+    let listen_006 = probe_cases_for("server.listen.006");
+    for id in DEV0050_CASES {
+        assert!(
+            listen_006.iter().any(|c| c == id),
+            "{id} is graded against DEV-0050 but is not a server.listen.006 case"
+        );
+    }
+    let f = Frevo::listening(&Launch {
+        port: Some(free_port()),
+        ..Default::default()
+    });
+    for id in DEV0050_CASES {
+        assert_eq!(
+            grade_one(&f, id, probe_case(id)),
+            None,
+            "{id} differs from DEV-0050's documented answer"
+        );
+        let outside = format!("{id}-outside-dev0050");
+        let diff = grade_one(&f, &outside, probe_case(id));
+        assert!(
+            diff.as_deref()
+                .is_some_and(|d| d.contains("HTTP Status 400") && !d.contains("DEV-0050")),
+            "{outside}: a case outside DEV-0050's list whose answer differs from its record \
+             must still fail, compared with HAPI's record unchanged; got {diff:?}"
+        );
+    }
+}
+
+/// DEV-0050's documented answer is `hyper`'s empty `400` only: Frevo answering one of its cases
+/// with a body, a `Content-Type`, a `Server` header, an access line or another status fails.
+// covers: server.listen.006
+#[test]
+fn listen_006_dev0050_rejects_a_page() {
+    for id in DEV0050_CASES {
+        let case = probe_case(id);
+        let expected = expected_by_dev0050(id, case);
+        let rules: Vec<String> = case["rules"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .map(|r| r.as_str().unwrap().to_string())
+            .collect();
+        let frevo =
+            |status: u16, extra: &[(&str, &str)], body: &str, access: &[&str]| -> Vec<Value> {
+                let mut headers = vec![
+                    (
+                        "date".to_string(),
+                        "Sat, 19 Dec 2026 17:09:27 GMT".to_string(),
+                    ),
+                    ("content-length".to_string(), body.len().to_string()),
+                    ("connection".to_string(), "close".to_string()),
+                ];
+                headers.extend(extra.iter().map(|(n, v)| (n.to_string(), v.to_string())));
+                let resp = WireResponse {
+                    status,
+                    headers,
+                    body: body.as_bytes().to_vec(),
+                    error: None,
+                };
+                let access: Vec<String> = access.iter().map(|l| l.to_string()).collect();
+                let mut n = Normalizer::new(&rules, Some(wire::BASE), Side::Frevo);
+                vec![n.exchange(&resp, &access, &[], true)]
+            };
+        // hyper's own 400: what DEV-0050 documents
+        assert_eq!(
+            frevo(400, &[], "", &[]),
+            expected,
+            "{id}: hyper's empty 400 is DEV-0050's answer"
+        );
+        let tomcat_page = probe_case(id)["exchanges"][0]["response"]["body"]
+            .as_str()
+            .unwrap()
+            .to_string();
+        let access_line = "2026-12-19 17:09:27.078 [http-nio-8080-exec-2] INFO  fhirtest.access \
+                           [LoggingInterceptor.java:175] Path[/OperationDefinition] Source[]";
+        for (what, actual) in [
+            ("a body", frevo(400, &[], "Bad Request", &[])),
+            ("Tomcat's page", frevo(400, &[], &tomcat_page, &[])),
+            (
+                "a Content-Type",
+                frevo(400, &[("Content-Type", "text/plain")], "", &[]),
+            ),
+            (
+                "Tomcat's page and Content-Type",
+                frevo(
+                    400,
+                    &[("Content-Type", "text/html;charset=utf-8")],
+                    &tomcat_page,
+                    &[],
+                ),
+            ),
+            (
+                "a Server header",
+                frevo(400, &[("Server", "frevo")], "", &[]),
+            ),
+            ("an access line", frevo(400, &[], "", &[access_line])),
+            ("another status", frevo(500, &[], "", &[])),
+        ] {
+            assert_ne!(
+                actual, expected,
+                "{id}: DEV-0050's grading must fail when Frevo answers with {what}"
+            );
+        }
+    }
 }
 
 // covers: server.listen.007
