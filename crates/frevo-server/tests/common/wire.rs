@@ -357,7 +357,7 @@ pub fn recorded(resp: &Value) -> WireResponse {
 // normalisation (harness/normalize.py, WireNormalizer)
 // ---------------------------------------------------------------------------------------
 
-pub const WIRE_RULES: [&str; 14] = [
+pub const WIRE_RULES: [&str; 15] = [
     "request_id_generated",
     "date_header",
     "framing_headers",
@@ -372,6 +372,7 @@ pub const WIRE_RULES: [&str; 14] = [
     "identity_dev0040",
     "format_dev0039",
     "highlighter_page",
+    "java_identity_hash",
 ];
 
 fn re(cell: &'static OnceLock<Regex>, pattern: &str) -> &'static Regex {
@@ -554,6 +555,11 @@ impl Normalizer {
             }
             if self.has("identity_dev0040") {
                 *t = identity_dev0040(t);
+            }
+            if self.has("java_identity_hash") {
+                *t = rx!(r"(\[Ljava\.lang\.String;@)[0-9a-f]{1,8}\b")
+                    .replace_all(t, "${1}<hash>")
+                    .into_owned();
             }
             if self.has("format_dev0039") && self.side == Side::Hapi {
                 *t = format_dev0039(t);

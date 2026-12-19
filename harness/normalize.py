@@ -165,6 +165,14 @@ RULES: dict[str, str] = {
         "become <name>, <name> R4 Server, <version>. STOPS CHECKING: the product name and "
         "version; their positions and the rest of the body are compared."
     ),
+    "java_identity_hash": (
+        "The default Object.toString of a Java String array in an error message, "
+        "'[Ljava.lang.String;@' and its identity hash (1 to 8 lower-case hex digits), becomes "
+        "'[Ljava.lang.String;@<hash>' (server.params.009-d: Collectors.toMap's 'Duplicate key' "
+        "message names the two merged values that way). STOPS CHECKING: the JVM identity hash, "
+        "an address-derived value no other implementation can reproduce; the type prefix, the "
+        "rest of the message and the number of values named are compared."
+    ),
     "highlighter_page": (
         "The three per-request values of the HTML page HAPI's ResponseHighlighterInterceptor "
         "writes: the two elapsed times ('Response generated in 2ms', 'in approximately 1ms') "
@@ -463,8 +471,9 @@ WIRE_RULES = {
     "request_id_generated", "date_header", "framing_headers", "powered_by_dev0040",
     "spring_error_timestamp", "header_name_case", "content_location_capability", "headers_only",
     "base_url", "capability_id", "capability_date", "identity_dev0040", "format_dev0039",
-    "highlighter_page",
+    "highlighter_page", "java_identity_hash",
 }
+JAVA_IDENTITY_HASH_RE = re.compile(r"(\[Ljava\.lang\.String;@)[0-9a-f]{1,8}\b")
 HIGHLIGHTER_TIME_RE = re.compile(r"((?:Response generated in|in approximately) )\d+(ms[.<])")
 HIGHLIGHTER_RID_RE = re.compile(r'(X-Request-ID: </span><span class="headerValue">)[A-Za-z0-9]{16}(</span>)')
 CAPABILITY_PATH_UUID_RE = re.compile(
@@ -578,6 +587,8 @@ class WireNormalizer:
                 text = identity_dev0040(text)
             if "format_dev0039" in self.rules and self.side == "hapi":
                 text = format_dev0039(text)
+            if "java_identity_hash" in self.rules:
+                text = JAVA_IDENTITY_HASH_RE.sub(r"\1<hash>", text)
             if "highlighter_page" in self.rules:
                 text = HIGHLIGHTER_TIME_RE.sub(r"\1<n>\2", text)
                 text = HIGHLIGHTER_RID_RE.sub(r"\1<generated>\2", text)
