@@ -103,3 +103,32 @@ Spec gaps (proposer / oracle-builder, or owner for item 3):
    bytes after a gzip member; lossy UTF-8; made-up `[Ljava.lang.String;@`
    identities (masked); body read failure message.
 6. params_009-a/-b: raw `<` in the query rejected by hyper (task 7 item 3).
+
+## Task 10a oracle findings (537e2ff), for the next spec correction
+
+O-9 (server.params.005-l): without `hapi.fhir.tester*` keys, PUT/PATCH/DELETE
+form bodies ARE added (`[[q, b]]`); the packaged file gives `[[q]]`. Scenario
+needs a THEN clause conditioned on the tester keys; Frevo must follow it (task
+10 follow-up). O-10: Tomcat logs an INFO line at >10000 parameters (text in
+oracle-findings.md). O-11: record counts 1026/584/138.
+
+## Task 11 (11f32af)
+
+1. **CONNECT contradicts the spec** (server.route.001, .013, design section 3):
+   record 013-c shows Tomcat's 501 HTML page with no HAPI headers.
+   Implemented the record.
+2. TRACE/unknown methods only partly recorded: 405 + `Allow` recorded only on
+   the FHIR servlet; lower-case `trace` -> 405, `get`/`head` -> 501 unrecorded.
+3. HAPI-0384 (ReadMethodBinding refuses `_contained`, `_count`, `_include`,
+   `_revinclude`, `_sort`, `_total` prefixes on the OperationDefinition read)
+   is not in the spec; implemented from source, unrecorded.
+4. HAPI-2245 wording for a blank id depends on `IdType.toString` (not in
+   reference/); written `OperationDefinition/<id>`.
+5. `getRequestPath` cuts by length: `/f%68ir/metadata` -> path `8ir/metadata`.
+   Unrecorded; route.018 covers only `;`.
+6. `/fhir//` is route.011's `operation[/]`, not HAPI-0287. Unrecorded.
+7. Context path with spaces (`escapedLength`) not modelled; `/ctx;x=1/fhir`
+   gives an empty 404. Unrecorded.
+8. Task 7 note 9 was wrong: Tomcat rejects malformed UTF-8 in a decoded path
+   with 400 (`server.start.023-c-live`); fixed.
+9. `crates/frevo-server/src/error.rs` is minimal scaffolding for task 12.
