@@ -31,6 +31,12 @@
 //! | E1-E3 | an error: outgoing exception, exception handling, the OperationOutcome | [`FhirError::respond`]; a panic of any stage is an internal error ([`FhirError::from_panic`]) |
 //! | 13 | completion (`SERVER_PROCESSING_COMPLETED`) | nothing registered |
 //!
+//! Every answer the FHIR server writes, success or error, is negotiated from the request
+//! ([`RequestContext::negotiated`], [`crate::negotiate`]; server.negotiate.017): from the
+//! headers alone until stage 2 built the parameter map (HAPI's `getParameters()` is then
+//! empty), from both afterwards, with the strict tables once stage 4 found the resource name
+//! `Binary`.
+//!
 //! A stage is a function call, not a hook registry: a stage with nothing registered costs
 //! nothing. A stage that answers the request itself (a CORS preflight or rejection) returns
 //! the written response and no later stage runs (server.pipeline.002); such an answer carries
@@ -51,6 +57,7 @@ use axum::http::{HeaderMap, HeaderName, HeaderValue, Method};
 use axum::response::Response;
 
 use crate::error::FhirError;
+use crate::negotiate::{self, Defaults, Negotiated};
 use crate::params::{self, BodyUse, ParamError, Params};
 use crate::route::{self, RequestPath, Route};
 
@@ -99,6 +106,9 @@ pub struct RequestContext {
     pub contents: Option<Bytes>,
     /// Whether the client accepts a gzip answer (stage 5).
     pub respond_gzip: bool,
+    /// How the answer is written (server.negotiate.*): the encoding, its content type and the
+    /// pretty mode, from the parameters and headers seen so far.
+    pub negotiated: Negotiated,
 }
 
 impl RequestContext {
@@ -118,12 +128,14 @@ pub type Handler = Arc<dyn Fn(&RequestContext, &Request) -> Response + Send + Sy
 pub struct Pipeline {
     powered_by: HeaderValue,
     metadata: Handler,
+    defaults: Defaults,
 }
 
 impl std::fmt::Debug for Pipeline {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         f.debug_struct("Pipeline")
             .field("powered_by", &self.powered_by)
+            .field("defaults", &self.defaults)
             .finish_non_exhaustive()
     }
 }
@@ -137,7 +149,17 @@ impl Pipeline {
             powered_by: HeaderValue::from_str(&powered_by())
                 .unwrap_or_else(|_| HeaderValue::from_static("Frevo")),
             metadata,
+            defaults: Defaults::default(),
         }
+    }
+
+    /// The pipeline with the server's default encoding and pretty mode
+    /// (`hapi.fhir.default_encoding`, `hapi.fhir.default_pretty_print`; server.negotiate.008,
+    /// .011). [`Pipeline::new`] has the class defaults (JSON, pretty).
+    #[must_use]
+    pub fn with_defaults(mut self, defaults: Defaults) -> Self {
+        self.defaults = defaults;
+        self
     }
 
     /// The FHIR servlet as a router whose every request runs [`Pipeline::handle`]. Routes
@@ -188,7 +210,7 @@ impl Pipeline {
 
     fn run(&self, started: Instant, request: Request, body: Option<params::Body>) -> Response {
         // 1. start time and request id
-        let mut context = begin(started, &request);
+        let mut context = begin(started, &request, &self.defaults);
         // `RestfulServer.handleRequest` catches every `Throwable` of the stages after the
         // request id; a panic is Rust's counterpart of an exception that is not a HAPI request
         // error, and becomes the internal error of server.error.003 and .007 (E1-E3). The
@@ -200,7 +222,10 @@ impl Pipeline {
         match stages {
             Ok(Stage::Finish(response)) => self.finish(&context, response),
             Ok(Stage::Answered(response)) => response,
-            Err(payload) => self.finish(&context, FhirError::from_panic(&*payload).respond()),
+            Err(payload) => {
+                let answer = FhirError::from_panic(&*payload).respond_as(&context.negotiated);
+                self.finish(&context, answer)
+            }
         }
     }
 
@@ -223,8 +248,10 @@ impl Pipeline {
             Ok(built) => {
                 context.params = built.params;
                 context.contents = built.contents;
+                context.negotiated =
+                    negotiate::negotiate(&context.params, request.headers(), false, &self.defaults);
             }
-            Err(e) => return Stage::Finish(failed(&e)),
+            Err(e) => return Stage::Finish(failed(&e, &context.negotiated)),
         }
         // 3. incoming-request pre-processing: a stage that answers ends the request here
         if let Some(answered) = pre_process(context, request) {
@@ -232,16 +259,25 @@ impl Pipeline {
         }
         // 4. path parsing and server base
         context.request_path = parse_path(request.uri().path());
-        match route::parse(&context.request_path) {
+        let parsed = route::parse(&context.request_path);
+        let binary = match &parsed {
+            Ok(path) => path.resource_name.as_deref() == Some(BINARY),
+            Err(_) => route::resource_name(&context.request_path).as_deref() == Some(BINARY),
+        };
+        if binary {
+            context.negotiated =
+                negotiate::negotiate(&context.params, request.headers(), true, &self.defaults);
+        }
+        match parsed {
             Ok(path) => context.path = path,
-            Err(e) => return Stage::Finish(e.respond()),
+            Err(e) => return Stage::Finish(e.respond_as(&context.negotiated)),
         }
         // 5. Accept-Encoding
         context.respond_gzip = respond_gzip(request.headers());
         // 6. pre-handler selection: nothing registered
         // 7. request validation
         if let Err(e) = params::validate(&context.params) {
-            return Stage::Finish(failed(&e));
+            return Stage::Finish(failed(&e, &context.negotiated));
         }
         // 8. handler selection
         let selected = route::select(
@@ -254,11 +290,12 @@ impl Pipeline {
         // 11. the handler (and 12, normal completion: the access line, task 19)
         let response = match selected {
             Ok(Route::Conformance) => (self.metadata)(context, request),
-            Ok(Route::Paging) => route::paging().respond(),
+            Ok(Route::Paging) => route::paging().respond_as(&context.negotiated),
             Ok(Route::OperationDefinitionRead) => {
-                route::read_operation_definition(&context.path, &context.params).respond()
+                route::read_operation_definition(&context.path, &context.params)
+                    .respond_as(&context.negotiated)
             }
-            Err(e) => e.respond(),
+            Err(e) => e.respond_as(&context.negotiated),
         };
         // 13. completion: nothing registered
         Stage::Finish(response)
@@ -290,18 +327,24 @@ enum Stage {
 
 /// An error of the parameter stages (2, 7), answered with its OperationOutcome: the decoder's
 /// and `Collectors.toMap`'s exceptions are internal errors, the others invalid requests.
-fn failed(error: &ParamError) -> Response {
+fn failed(error: &ParamError, negotiated: &Negotiated) -> Response {
     let message = error.message().to_owned();
     match error {
         ParamError::Decode(_) | ParamError::DuplicateKey(_) => FhirError::internal(message),
         ParamError::Contents(_) | ParamError::Elements(_) => FhirError::invalid_request(message),
     }
-    .respond()
+    .respond_as(negotiated)
 }
 
-/// Stage 1: the start time, then the request id (`RestfulServer.getOrCreateRequestId`).
-fn begin(started: Instant, request: &Request) -> RequestContext {
+/// The resource name that makes negotiation strict (`RestfulServerUtils`).
+const BINARY: &str = "Binary";
+
+/// Stage 1: the start time, then the request id (`RestfulServer.getOrCreateRequestId`). The
+/// negotiation sees no parameters yet.
+fn begin(started: Instant, request: &Request, defaults: &Defaults) -> RequestContext {
     let request_id = request_id(request.headers()).unwrap_or_else(new_request_id);
+    let params = Params::default();
+    let negotiated = negotiate::negotiate(&params, request.headers(), false, defaults);
     RequestContext {
         started,
         request_id,
@@ -309,9 +352,10 @@ fn begin(started: Instant, request: &Request) -> RequestContext {
         request_path: String::new(),
         path: RequestPath::default(),
         query: request.uri().query().map(str::to_owned),
-        params: Params::default(),
+        params,
         contents: None,
         respond_gzip: false,
+        negotiated,
     }
 }
 

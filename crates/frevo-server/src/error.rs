@@ -32,8 +32,10 @@
 //! - **No narrative** (server.error.006): with `narrative_enabled: false` (the packaged value)
 //!   HAPI adds no `text`; Frevo never does until `add-narrative` (`DEV-0045`).
 //!
-//! Task 13 negotiates the error's encoding and pretty mode, task 14 makes this layout a case
-//! of the general response writer.
+//! - **Negotiation** (server.negotiate.017): the OperationOutcome's content type and pretty
+//!   mode are the request's ([`FhirError::respond_as`], [`crate::negotiate`]); an encoding
+//!   other than JSON is answered in JSON (`DEV-0039`). Task 14 makes these layouts a case of
+//!   the general response writer.
 
 use std::any::Any;
 
@@ -42,9 +44,8 @@ use axum::http::header::CONTENT_TYPE;
 use axum::http::{HeaderValue, StatusCode};
 use axum::response::Response;
 
-/// The `Content-Type` HAPI writes for a JSON resource (`application/fhir+json` with Tomcat's
-/// `;charset=UTF-8` spelling, server.negotiate.009).
-pub const FHIR_JSON_UTF8: &str = "application/fhir+json;charset=UTF-8";
+pub use crate::negotiate::FHIR_JSON_UTF8;
+use crate::negotiate::Negotiated;
 
 /// A `BaseServerResponseException` as the FHIR server answers it.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -161,6 +162,25 @@ impl FhirError {
         self.diagnostics.as_deref()
     }
 
+    /// The OperationOutcome in HAPI's compact JSON layout (server.negotiate.013): no
+    /// whitespace outside strings.
+    #[must_use]
+    pub fn operation_outcome_compact(&self) -> String {
+        let mut out = String::with_capacity(120 + self.diagnostics.as_ref().map_or(0, String::len));
+        out.push_str(
+            "{\"resourceType\":\"OperationOutcome\",\"issue\":[{\"severity\":\"error\",\"code\":\"",
+        );
+        out.push_str(self.code);
+        out.push('"');
+        if let Some(d) = &self.diagnostics {
+            out.push_str(",\"diagnostics\":\"");
+            push_json_escaped(&mut out, d);
+            out.push('"');
+        }
+        out.push_str("}]}");
+        out
+    }
+
     /// The OperationOutcome in HAPI's pretty JSON layout (Jackson's, server.negotiate.012).
     #[must_use]
     pub fn operation_outcome(&self) -> String {
@@ -177,15 +197,30 @@ impl FhirError {
         out
     }
 
-    /// The answer: the status, the OperationOutcome and its `Content-Type`. The pipeline adds
-    /// `X-Powered-By` and `X-Request-ID`; a `HEAD` answer's body is not sent.
+    /// The answer with the class defaults' negotiation (JSON, pretty,
+    /// `application/fhir+json;charset=UTF-8`): [`FhirError::respond_as`] with
+    /// [`Negotiated::default`].
     #[must_use]
     pub fn respond(&self) -> Response {
-        let mut response = Response::new(Body::from(self.operation_outcome()));
+        self.respond_as(&Negotiated::default())
+    }
+
+    /// The answer as `negotiated` writes it (server.negotiate.017): the status, the
+    /// OperationOutcome in the negotiated pretty mode and its `Content-Type`. The pipeline
+    /// adds `X-Powered-By` and `X-Request-ID`; a `HEAD` answer's body is not sent.
+    #[must_use]
+    pub fn respond_as(&self, negotiated: &Negotiated) -> Response {
+        let body = if negotiated.pretty {
+            self.operation_outcome()
+        } else {
+            self.operation_outcome_compact()
+        };
+        let mut response = Response::new(Body::from(body));
         *response.status_mut() = self.status;
-        response
-            .headers_mut()
-            .insert(CONTENT_TYPE, HeaderValue::from_static(FHIR_JSON_UTF8));
+        response.headers_mut().insert(
+            CONTENT_TYPE,
+            HeaderValue::from_static(negotiated.content_type()),
+        );
         response
     }
 }
@@ -287,6 +322,31 @@ mod tests {
             e.operation_outcome(),
             "{\n  \"resourceType\": \"OperationOutcome\",\n  \"issue\": [ {\n    \"severity\": \"error\",\n    \"code\": \"processing\"\n  } ]\n}"
         );
+    }
+
+    // covers: server.negotiate.013, server.negotiate.017
+    #[test]
+    fn the_compact_layout_and_the_negotiated_content_type() {
+        let e = FhirError::invalid_request("HAPI-0299: a\"b".into());
+        assert_eq!(
+            e.operation_outcome_compact(),
+            "{\"resourceType\":\"OperationOutcome\",\"issue\":[{\"severity\":\"error\",\"code\":\"processing\",\"diagnostics\":\"HAPI-0299: a\\\"b\"}]}"
+        );
+        let compact = serde_json::from_str::<serde_json::Value>(&e.operation_outcome_compact());
+        let pretty = serde_json::from_str::<serde_json::Value>(&e.operation_outcome());
+        assert_eq!(compact.ok(), pretty.ok());
+        let legacy = Negotiated {
+            legacy: true,
+            pretty: false,
+            ..Negotiated::default()
+        };
+        let r = e.respond_as(&legacy);
+        assert_eq!(
+            r.headers()[CONTENT_TYPE],
+            "application/json+fhir;charset=UTF-8"
+        );
+        assert_eq!(r.status(), StatusCode::BAD_REQUEST);
+        assert_eq!(e.respond().headers()[CONTENT_TYPE], FHIR_JSON_UTF8);
     }
 
     #[test]

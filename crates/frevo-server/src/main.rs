@@ -16,6 +16,7 @@ use frevo_config::config_data::LoadContext;
 use frevo_config::failure::Failure;
 use frevo_config::sources::{ProcessInfo, ProcessInputs};
 use frevo_server::listen::{self, Listener};
+use frevo_server::negotiate::Defaults;
 use frevo_server::start::{self, Shutdown};
 
 use std::sync::Arc;
@@ -65,13 +66,18 @@ fn metadata_handler() -> Handler {
     })
 }
 
-/// The FHIR servlet: every request beneath `/fhir` runs the pipeline (design.md section 4);
-/// the context path is the listener's ([`listen::mount`]).
-fn app() -> Router {
-    app_with(metadata_handler())
+/// The FHIR servlet: every request beneath `/fhir` runs the pipeline (design.md section 4),
+/// negotiated with the configured defaults (server.negotiate.008, .011); the context path is
+/// the listener's ([`listen::mount`]).
+fn app(defaults: Defaults) -> Router {
+    Pipeline::new(metadata_handler())
+        .with_defaults(defaults)
+        .router()
 }
 
-/// The FHIR servlet with `metadata` as its conformance handler.
+/// The FHIR servlet with `metadata` as its conformance handler and the class defaults (the
+/// tests' seam for a handler of their own).
+#[cfg(test)]
 fn app_with(metadata: Handler) -> Router {
     Pipeline::new(metadata).router()
 }
@@ -163,7 +169,8 @@ fn serve(started: &start::Started) -> ExitCode {
         .unwrap_or(std::net::IpAddr::from([0, 0, 0, 0]));
     let shutdown = started.server.shutdown();
     let timeout = started.lifecycle.timeout_per_shutdown_phase();
-    let router = listen::mount(app(), Listener::new(&started.server));
+    let defaults = Defaults::from_app(started.effective.started.properties.bean("hapi.fhir"));
+    let router = listen::mount(app(defaults), Listener::new(&started.server));
     let status = runtime.block_on(async move {
         let Ok(port) = u16::try_from(port) else {
             // `TomcatServletWebServerFactory`: auto-start only when the port is not negative.

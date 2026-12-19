@@ -104,6 +104,18 @@ fn tokens(request_path: &str) -> Result<Vec<String>, FhirError> {
         .collect()
 }
 
+/// The resource name `populateRequestDetailsFromRequestPath` sets from the first token
+/// before any later token is read, so a request whose path is then refused still has it:
+/// `None` when the first token is an operation, absent, or cannot be decoded. Content
+/// negotiation reads it (`Binary` makes its tables strict, [`crate::negotiate`]).
+#[must_use]
+pub fn resource_name(request_path: &str) -> Option<String> {
+    let first = request_path.split('/').find(|s| !is_blank(s))?;
+    let decoded = unescape(first).ok()?;
+    let name = sanitize_url_part(&decoded);
+    (!is_operation(&name)).then(|| name.into_owned())
+}
+
 /// `UrlUtil.unescape` of an id or version token, which the tokenizer has decoded once already
 /// (server.route.017).
 fn decode_again(token: &str) -> Result<String, FhirError> {
