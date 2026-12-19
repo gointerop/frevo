@@ -36,9 +36,6 @@ use frevo_server::pipeline::{Handler, RequestContext};
 #[cfg(test)]
 use serde_json::{Value, json};
 
-/// Software version reported in the startup log line.
-const VERSION: &str = env!("CARGO_PKG_VERSION");
-
 /// The CapabilityStatement this change's wiring generates, as a JSON value (the unit tests'
 /// view of [`Generator`]; the server writes its bytes).
 #[cfg(test)]
@@ -208,15 +205,7 @@ fn serve(started: &start::Started) -> ExitCode {
             Ok(l) => l,
             Err(e) => return Err(started.connector_failure(port, &e)),
         };
-        tracing_subscriber::fmt()
-            .with_env_filter(
-                tracing_subscriber::EnvFilter::try_from_default_env()
-                    .unwrap_or_else(|_| "info".into()),
-            )
-            .init();
-        if let Ok(local) = listener.local_addr() {
-            tracing::info!(addr = %local, version = VERSION, "frevo listening");
-        }
+        // Nothing but the access logger's lines goes to standard output (server.log.010).
         // Each waiter registers for the signals itself, so both see the one that comes.
         let signalled = std::sync::Arc::new(std::sync::atomic::AtomicU8::new(EXIT_SIGTERM));
         let recorded = signalled.clone();
