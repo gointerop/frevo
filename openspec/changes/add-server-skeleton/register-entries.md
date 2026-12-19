@@ -15,6 +15,7 @@ needed from the owner" maps each to its question.
 | `DEBT-0033` to `DEBT-0038` | append to `docs/tech-debt.md` when decided |
 | `DEBT-0029`, `DEBT-0024` | amend: their triggers name this change (section 3) |
 | graph and inventory | section 4 |
+| spec correction of 2026-12-19: known-gap, deviation and debt candidates, reviewer and oracle-builder items | section 5 (proposed, nothing applied) |
 
 `DEV-0046` is the only entry of the first kind (HAPI and the specification
 disagree, HAPI chosen). The others are places where Frevo does not match
@@ -399,3 +400,184 @@ Proposed edits to `tasks/graph.yaml`:
 this change's scenarios; the pointcut rows follow design.md section 11;
 `server_id_strategy` (listed under `frevo-server` in the inventory) is a
 store concern and is proposed for `add-store-crud`.
+
+## 5. Itens para o dono (items for the owner) — spec correction after tasks 4 to 21
+
+Raised by the spec correction of 2026-12-19 from `implementation-notes.md`
+and the gap report. **Nothing below is written to `docs/`**: each item is a
+proposal awaiting the owner (or, where marked, the spec-reviewer or the
+oracle-builder). Entry numbers are provisional (the next free ones on this
+branch: `DEV-0048`, `DEBT-0039`, `GAP-0002`); the coordinator renumbers them
+if others land first.
+
+### 1. Known-gap candidate: `hyper` refuses some request-target bytes before Frevo sees them
+
+- **Suite:** differential (`harness/corpus/server-probe.yaml`;
+  `crates/frevo-server/tests/differential.rs` `params_009`, `error_003`)
+- **Cases:** `server.params.009-a` (`GET /fhir/OperationDefinition?a<b=1&c=2`),
+  `server.params.009-b` (`GET /fhir/OperationDefinition?a<=1&a%26lt;=2`);
+  any request whose path holds `<`, `>` or `` ` `` or whose query holds
+  `"`, `<` or `>` (server.listen.006).
+- **Observed:** HAPI (Tomcat) answers `400` with its HTML page,
+  `Content-Type: text/html;charset=utf-8`, `Content-Language: en`,
+  `Content-Length`, `Connection: close` (and `Server` when
+  `server.server-header` is set). Frevo answers `400` with an empty body,
+  no `Content-Type` and no `Server` header. Status and "no FHIR processing,
+  no access line" agree.
+- **HAPI 8.12.0 on the same cases:** passes (they are its record).
+- **Cause:** `hyper` 1.12 turns the request target into an `http::Uri`
+  while parsing the head and answers its own `400` when that fails; there is
+  no hook to accept the bytes or to replace the answer. The asymmetry
+  (path: `<`, `>`, `` ` ``; query: `"`, `<`, `>`) matches the byte tables of
+  the `http` crate's `PathAndQuery` parser rather than `httparse`'s; this
+  attribution is UNVERIFIED (to be confirmed by the implementer in the
+  `http` 1.x source, `src/uri/path.rs`).
+- **Options:**
+  - (a) **Accept as a known gap**, decision `deferred` to
+    `add-server-transport-options`, revisited on an operator report.
+  - (b) **A rejecting layer in front of `hyper`**: wrap each accepted
+    `TcpStream` in an `AsyncRead`/`AsyncWrite` adapter that parses every
+    request head itself (with `httparse`, already in `Cargo.lock` through
+    `hyper`, which would become a direct dependency: an ADR) and, when the
+    target holds a byte `http::Uri` refuses, writes Tomcat's recorded page
+    with `Connection: close` and closes the connection before `hyper` sees
+    the head. Viable but costly: on keep-alive and pipelined connections the
+    adapter must know where each message ends (`Content-Length`, chunked
+    framing, `Expect: 100-continue`, upgrades), i.e. a second HTTP/1 framing
+    state machine beside `hyper`'s; any disagreement between the two is a
+    request-smuggling hazard. Scanning only the first head of a connection
+    is not enough (a later keep-alive request can carry the bytes). Cost per
+    request: one extra head parse.
+  - (c) **Patch the `http` crate** (`[patch.crates-io]`) to accept the bytes
+    and let `listen.rs` reject them: small code, but a maintained fork of a
+    core crate (ADR, owner approval) and a wider `Uri` accepted by every
+    other user of the crate in the process.
+  - (d) **Replace `hyper`'s HTTP/1 server** with Frevo's own: out of
+    proportion for an error page.
+- **Recommendation:** (a). The visible difference is the body and headers of
+  a rejection whose status and effect already match; (b) buys byte parity
+  of an error page with a second framing parser on the hot path and a
+  smuggling surface, and (c) a fork. Proposed text, if accepted:
+  `GAP-0002 — a request target with bytes the HTTP layer refuses gets an
+  empty 400, not Tomcat's page`, with the cases and cause above, decision
+  `deferred`, unblocked by `add-server-transport-options`.
+- **Spec impact either way:** server.listen.006 states the difference now
+  (spec delta); server.params.009's cases `-a`, `-b` grade server.listen.006
+  (the oracle-builder re-tags them, tasks.md task 30).
+
+### 2. Deviation candidate (`DEV-0048`): log lines other than the access line are not written
+
+- **Area:** server
+- **Scenario IDs:** server.log.010, server.log.009, server.params.005,
+  server.cors.001, server.listen.009
+- **HAPI 8.12.0 behaviour:** at run time HAPI writes, besides the access
+  lines, `ExceptionHandlingInterceptor`'s `WARN`/`ERROR`
+  `Failure during REST processing…` lines (with stack traces from `500`),
+  `ResourceBinding`'s `WARN No methods exist for resource: null`, Tomcat's
+  `org.apache.tomcat.util.http.Parameters` `INFO` lines (parameter limit,
+  decoding failures; first occurrence only), the interceptor service's
+  `ERROR` for a failing hook with its stack trace, the starter's
+  `CORS is enabled…` start-up lines and Spring Boot's graceful-shutdown
+  lines (records `server.params.005-a`, `-c`, `-g`, `server.log.009-a`).
+- **Specification requirement:** none.
+- **Chosen behaviour:** Frevo writes the access lines and the start-up
+  failure lines only (as `DEV-0033` does for start-up).
+- **Options:** (a) this deviation; (b) leave it as proposal.md's
+  out-of-scope row ("start-up and runtime log lines other than the access
+  log", `add-observability`) with no entry. The constitution makes an
+  undocumented difference a bug, and the lines are observable now, so (a)
+  is recommended.
+- **Normalizer impact:** none (server.oracle.004 compares the access logger
+  only).
+
+### 3. Deviation candidate (`DEV-0049`): response header names are written in lower case
+
+- **Area:** server
+- **Scenario IDs:** server.header.002, server.oracle.001 (`header_name_case`)
+- **HAPI 8.12.0 behaviour:** Tomcat writes header names as set
+  (`X-Powered-By`, `Content-Type`, `Content-Location`, …); an echoed request
+  id is `x-request-id` (the request key as the container lowercases it), a
+  generated one `X-Request-ID` (records `server.header.002-*`).
+- **Specification requirement:** header names are case-insensitive (RFC 9110
+  section 5.1).
+- **Chosen behaviour:** Frevo writes every header name in lower case
+  (`hyper`'s HTTP/1 encoder). `hyper`'s `title_case_headers` would write
+  `X-Request-Id`, which is neither of HAPI's spellings; preserving per-header
+  case needs `hyper` internals that are not public in 1.x (UNVERIFIED).
+- **Recommendation:** accept as a deviation; no client is entitled to the
+  case.
+
+### 4. JDK behaviour approximated without an oracle (task 4 item 2)
+
+The charset list (hand-written, not JDK 21 `availableCharsets()`),
+`Map<Locale, Charset>` keys not validated as locales, `DataSize` overflow
+messages, legacy IPv4 literal forms of `server.address`, and `server.port`
+bound to a boolean (converter not found) not rendered as F-17. **Proposed:**
+the oracle-builder records one config-roundtrip case each first; a case that
+cannot match becomes a deviation candidate then. No entry now.
+
+### 5. For the spec-reviewer: `codegen.output.006` and the escaped `unsafe`
+
+`generated_code_contains_no_unsafe` rejects any `unsafe` substring; one R4
+description quotes `unsafe-physical-environment`, so the generator writes the
+word inside string literals as `\u{75}nsafe` (value unchanged; test not
+edited). Either accept the escape as meeting the scenario's intent (no unsafe
+code), or reword codegen.output.006 (an archived `codegen` scenario: a
+MODIFIED delta in this change or a later one) to forbid the keyword outside
+string literals. **Recommendation:** reword; the escape is correct but makes
+a generated literal harder to read and hides the intent of the test.
+
+### 6. For the spec-reviewer: tests edited by implementers
+
+Task 12 item 1 (server.error.007's test moved from the `app()` router seam to
+`app_with`, assertions unchanged) and task 6 item 4 (above): confirm that
+neither weakens an assertion (constitution section 3).
+
+### 7. Benchmark fixture and stability (task 21)
+
+`server-negotiate` never reads `Accept` because `_format` decides first;
+choose whether the graded fixture drops `_format` (then it measures the `q`
+parsing, about 124 ns) or keeps it with the `Accept`-only row informative.
+The first `metadata` run after a start and about one later run in ten have a
+p99 of 1.5-2.0 ms (budget 2 ms), unexplained; a one-shot CI measurement can
+fail by noise. **Proposed debt** (`DEBT-0039`): "the `metadata` p99 is
+unstable right after start", trigger: a CI failure of server.perf.001 or
+`add-observability`.
+
+### 8. Housekeeping
+
+- `crates/frevo-server/src/start/mod.rs`: the comment on the empty
+  `timeout-per-shutdown-phase` names `DefaultLifecycleProcessor`; the `30s`
+  default is `LifecycleProperties`' (tasks.md task 31).
+- `docs/provenance.md`: `frevo-server` is listed as independent while five
+  of its files carry derived-file headers (tasks.md task 32).
+- The spec still labels `DEV-0039` to `DEV-0047` and `DEBT-0033` to
+  `DEBT-0038` "proposed"; they were approved on 2026-12-18 (banner above).
+  Not changed in this round, to keep the diff to the corrections.
+- Grader mechanism `format_by_dev0039` (per-request deviation, case
+  `server.log.002-e`) and the re-recording of `server.cors.001-a` with
+  `narrative_enabled: false` and `server.log.002-b` with a wiring-independent
+  request are documented in server.negotiate.015, server.cors.001 and
+  server.log.002; the reviewer confirms that none narrows an oracle.
+
+### 9. For the oracle-builder: owed cases and tests
+
+New scenarios, each needing a test with a `// covers:` tag:
+
+| Scenario | What the test verifies |
+|---|---|
+| server.start.026 | for each value `-a` to `-i`, Frevo fails to start with the lines HAPI's record holds (once recorded), in the order of server.start.020 |
+| server.route.019 | `GET /fhir/OperationDefinition/x?_count=1` and `?_COUNT=1&_sort=x` give `400` `HAPI-0384: Invalid query parameter(s) for this request: "[…]"`, names in map order |
+| server.negotiate.018 | `/fhir/Binary` with `Accept: application/xml`, `Content-Type: text/json`, `_format=application/xml`: the strict tables (access line `ResponseEncoding[…]`) |
+| server.error.008 | an injected handler failing with a parser error gives `400`, one issue `error`/`processing`, the parser message as diagnostics |
+| server.log.010 | for the requests of `server.params.005-a`, `-c`, `-g` and `server.log.009-a`, Frevo's standard output holds the access lines only (HAPI's extra lines recorded) |
+
+Owed cases named by the corrected spec (record on the HAPI side; any that
+contradicts the spec goes back to the proposer): server.start.011-c,
+.015-e, .020-j, -k, -l, -m, .026-a to -i; server.listen.003-e, .005-b,
+.006-e, .009-c, .011-b, -c, .014-f, -g; server.route.001-g, .010-g, .013-f,
+-g, .018-c, -d, .019-a, -b; server.params.009-d; server.negotiate.004-h, -i,
+.017-c, .018-a to -c; server.header.002-c; server.address.001-i, .003-h,
+.008-j, -k; server.params.006-j; server.cors.004-d, .008-d, -e, .010-c, .013-b;
+server.log.002-j, -k, .004-c. Plus the harness and test fixes of tasks.md
+task 30.

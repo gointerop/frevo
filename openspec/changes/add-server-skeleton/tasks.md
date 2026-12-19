@@ -217,6 +217,26 @@ open questions. Tasks that depend on one say so; the rest can proceed.
   matching `harness/server-probe/wiring.yaml`.
   Covers: server.pipeline.001.
 
+- [ ] **10b. Form bodies of `PUT`, `PATCH`, `DELETE` with gate `tester`
+  off.** The container-map path adds a `PUT`, `PATCH` or `DELETE` form body
+  after the query's parameters exactly when gate `tester` is off
+  (config.gate.016), as config-roundtrip record `server.params.005-l`
+  shows (oracle finding O-9); with it on, nothing, as now. Makes startup
+  `params_005_l` pass.
+  Covers: server.params.005.
+
+- [ ] **18b. `\E` in an origin pattern.** Compile `allowed_origin` patterns
+  as `CorsConfiguration.OriginPattern` does (`\Q…\E` with `*` replaced),
+  so a pattern containing `\E` ends the quoting as in HAPI, once the owed
+  case `server.cors.008-d` is recorded.
+  Covers: server.cors.008.
+
+- [ ] **19b. A `PUT`'s `Content-Location` sets the request id.** As
+  `RestfulServer.java:1137-1144`, for `${id}` and `${idOrResourceName}`,
+  once the owed case `server.log.002-j` is recorded; and `requestBodyFhir`
+  of an undecompressible gzip body as the owed case `-k` records.
+  Covers: server.log.002.
+
 ## Phase D — performance and records
 
 - [x] **21. Benchmarks.** The `server-pipeline` and `server-negotiate` micro
@@ -249,6 +269,34 @@ open questions. Tasks that depend on one say so; the rest can proceed.
   that wires them (`keys.md` of that change, "Wired to behaviour by"). The
   README parity table is unchanged (14 / 465).
 
+- [ ] **30. Owed cases and tests of the spec correction (oracle-builder).**
+  Record the owed cases the spec names (every "owed case" of the server
+  delta; register-entries.md section 5 lists them per scenario) and write
+  the failing tests of the new scenarios server.start.026,
+  server.route.019, server.negotiate.018, server.error.008 and
+  server.log.010. Also: re-tag `server.params.009-a` and `-b` to
+  server.listen.006 (they record Tomcat's `400` page); fix
+  `startup::listen_005` and `start_020` (pass `--server.port` in `args`
+  with `port: None`); in `frevo_normalised` send the `no-cache` reset
+  request after a `reset_cache` case, as `harness/server-probe/run.py`
+  does; update the stale count literals of `frevo-config`'s
+  `failure::tests` (303 → 305), `binder::tests` and `startup::tests`
+  (1026-case record); record the probe's `ServerProperties` dump (design.md
+  section 5). Any record that contradicts the spec goes back to the
+  proposer.
+  Covers: server.oracle.005, .006.
+
+- [ ] **31. Follow the owed records (implementer).** For each owed case
+  once recorded: the failures of server.start.026, the orders of
+  server.start.020 (`-j` to `-m`), the UNVERIFIED clauses of
+  server.listen.*, server.route.*, server.negotiate.*, server.cors.*,
+  server.log.*; HAPI-0384 (server.route.019, already implemented from
+  source) and the parser-error `400` (server.error.008). Correct the
+  comment in `crates/frevo-server/src/start/mod.rs` that attributes the
+  empty `timeout-per-shutdown-phase` default to `DefaultLifecycleProcessor`
+  (it is `LifecycleProperties`).
+  Covers: server.start.020, .026, server.route.019, server.error.008.
+
 ## Chores (other branches, owner checkpoints)
 
 - [x] **24. [chore] ADR 0008.** Move `adr-0008-http-support-crates.md` to
@@ -272,3 +320,17 @@ open questions. Tasks that depend on one say so; the rest can proceed.
 
 - [x] **28. [chore] Graph.** `tasks/graph.yaml` per section 4 of
   `register-entries.md` (decision 8).
+
+- [ ] **32. [chore] Bench and provenance corrections.** The
+  `server-pipeline` description in `bench/micro/workloads.yaml` says
+  "compact" where the packaged configuration serves the stored pretty form
+  (server.perf.003); `server-negotiate`'s fixture never reads `Accept`
+  (server.perf.004; owner's choice whether to drop `_format`);
+  `docs/provenance.md` lists `frevo-server` as independent while
+  `cors.rs`, `cors/uri.rs`, `pipeline.rs`, `capability.rs` and
+  `address.rs` carry derived-file headers (implementation-notes.md,
+  task 18 item 7).
+
+- [ ] **33. [chore] Registers of the spec correction.** Append the entries
+  of register-entries.md section 5 to `docs/deviations.md`,
+  `docs/tech-debt.md` and `docs/known-gaps.md` as the owner decides them.

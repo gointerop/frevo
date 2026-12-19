@@ -170,7 +170,7 @@ the gates are the differential ones. There is no HL7 suite pass rate to meet.
    Without them those cases are not recordable.
 6. **ADR 0008** (two crates: `flate2` with its pure-Rust backend for gzip, and
    `getrandom` for request ids and CapabilityStatement ids) is proposed in
-   [`docs/adr/0008-http-support-crates.md`](../../../docs/adr/0008-http-support-crates.md) for
+   [`docs/adr/0008-http-support-crates.md`](/docs/adr/0008-http-support-crates.md) for
    the owner.
 
 ## Out of scope
@@ -192,7 +192,7 @@ the gates are the differential ones. There is no HL7 suite pass rate to meet.
 | `FhirPathFilterInterceptor`'s `HAPI-0327`, `FhirPathR4`'s `HAPI-2409`/`HAPI-0255` wrapping, and the HTTP answer for an escaped engine `Error` (forward references in `tasks/blockers.md` of 2026-11-20 and 2026-11-21 naming this change) | they arise only inside the filter interceptor, which moves with `fhirpath_interceptor_enabled`; server.error.003 and .007 already fix the answer for any escaped exception (`500`, diagnostics the exception's message, none when it has no message) | `add-fhirpath-filter-interceptor` |
 | Actuator's read of `spring.main.cloud-platform` (F-23) | the property also selects the cloud platform that activates the forwarded-header valve; that effect is in scope here (server.address.007), including the start-up failure an unresolvable `${nope}` value causes in the valve's check, not only in Actuator's read; the Actuator failure itself is not | `add-observability` (owner item 3 of 2026-12-16, still open) |
 | Partitioning's tenant path segment (`request_tenant_partitioning_mode`) | changes the path tokenizer per tenant | `add-partitioning` |
-| Request bodies of resource interactions: their `Content-Encoding` decompression, the `Prefer` header, `Content-Location` on `PUT` | only matter to interactions with a body; the one body this change reads, a form `POST` with a query string, is gunzipped (or fails with HAPI-0308) as HAPI does (server.params.006) | `add-store-crud` |
+| Request bodies of resource interactions: their `Content-Encoding` decompression, the `Prefer` header, `Content-Location` on `PUT` as the target of an update | only matter to interactions with a body; the bodies this change reads, a form `POST` with a query string (gunzipped, or HAPI-0308, as HAPI does, server.params.006), a `PUT`/`PATCH`/`DELETE` form body with gate `tester` off (server.params.005) and a FHIR body printed by `${requestBodyFhir}` (server.log.002), are in scope; so is the effect of a `PUT`'s `Content-Location` on the request id the access line prints (server.log.002) | `add-store-crud` |
 | The database: Frevo still starts without PostgreSQL in this change | the schema and its connection are the store's (F-13) | `add-store-schema` |
 | Interceptor pointcuts reachable only from custom Java interceptors (`INTERCEPTOR_REGISTERED`, `SERVER_PROVIDER_METHOD_BOUND`, `SERVER_OUTGOING_WRITER_CREATED`, `SERVER_INCOMING_REQUEST_PRE_HANDLED` and the hook-level contract of the others) | Frevo has no Java class path (`DEV-0042`, proposed); the stages exist inside the pipeline (design.md section 4) for Frevo's own interceptors | `add-security-hooks` for the authorization and consent interceptors |
 
@@ -290,7 +290,8 @@ owner, the ones that change what Frevo does:
   unconvertible `server.port`, which reports F-17 first with a `WARN` line
   naming Spring Boot Actuator's management-context condition (oracle
   finding O-6, case `-e`).
-- **O-8** updates config.oracle.001's counts (138 of 1025, 583 started).
+- **O-8** and **O-11** update config.oracle.001's counts (138 of 1026, 584
+  started; task 10a added case `server.params.005-l`, which starts).
 - **O-1, the `date`.** Decision 11 above.
 - **O-2, `supportedProfile`** is absent for `OperationDefinition`
   (server.metadata.014); **O-5** is a harness fact recorded in
@@ -298,6 +299,46 @@ owner, the ones that change what Frevo does:
 
 None of these introduces a difference from HAPI; decision 11 asks whether
 the owner wants one.
+
+### Corrections from the implementation (implementation-notes.md, tasks 4 to 21)
+
+The implementers compared the spec with the record and the pinned sources
+and listed where it was wrong, incomplete or ambiguous. The spec now states
+the record where one exists and marks the rest UNVERIFIED (notation comment
+of the server delta), each with the owed case that decides it; no behaviour
+is asserted from memory. The corrections that change a stated outcome:
+
+- **`CONNECT`** never reaches the FHIR server: Tomcat answers its own `501`
+  page (record `server.route.013-c`; server.route.001, .013, design.md
+  section 3). `TRACE` and unknown methods are restated from the record.
+- **Form bodies of `PUT`, `PATCH`, `DELETE`** are added to the parameters
+  when gate `tester` is off (record `server.params.005-l`, oracle finding
+  O-9) and not when it is on (records `005-b`, `-j`, `-k`); the form
+  limits, the byte-order mark, the leading `?` and multipart are now
+  recorded (server.params.005, .006; O-10, O-11).
+- **server.params.009's cases `-a` and `-b`** send a raw `<`, which Tomcat
+  rejects with its `400` page before HAPI; the duplicate-key `500` is
+  unrecorded (owed `-d`).
+- **server.log.009**: a failing normal-completion line is logged and
+  swallowed by HAPI's interceptor service; no error handling and no access
+  line (record `server.log.009-a`).
+- **The context-root redirect** is sent before the forwarded-header valve
+  runs (server.listen.014, server.address.008; UNVERIFIED, owed case).
+- **`supportedProfile`** from the core package is UNVERIFIED
+  (`fetchAllNonBaseStructureDefinitions` returns `null` in the core bundle
+  strategy; server.metadata.014, design.md section 8).
+- **The default exception handler** is not a registered interceptor
+  (server.pipeline.001).
+- **The order of the configuration layer's failures against
+  `spring.main.*` binding** is the stage in which HAPI raises them
+  (server.start.001, .020; UNVERIFIED, owed case `server.start.020-j`).
+
+New scenarios: server.start.026 (values the wiring refuses),
+server.route.019 (HAPI-0384), server.negotiate.018 (Binary's strict
+tables), server.error.008 (a parser error is a `400`), server.log.010 (log
+lines other than the access line). Items that need the owner (a known-gap
+candidate, deviation and debt candidates) are in register-entries.md
+section 5; none is written to `docs/` by this round.
 
 ## Registers this change touches
 
