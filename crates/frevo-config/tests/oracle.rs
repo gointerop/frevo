@@ -156,7 +156,12 @@ fn the_hapi_side_is_the_starters_own_classes_in_the_images_launcher() {
         "application_failures lists exactly the probe-passing cases the real Application does not start"
     );
     // add-server-skeleton task 10a added server.params.005-l, which starts (oracle-findings.md O-8, O-11)
-    assert_eq!((cases.len(), started, listed.len()), (1026, 584, 138));
+    // add-server-skeleton task 30 added 41 cases, none of the old ones changed: 31 the probe
+    // passes, of which the real Application starts 20 and fails 11 (server.cors.008-d,
+    // listen.005-b, 006-g, 006-h, 009-e, 009-f, start.011-c, 020-k, 020-l, 026-a, 026-h; the
+    // two of listen.009 exit after the recorded signal); 1026 + 41 = 1067, 584 + 20 = 604,
+    // 138 + 11 = 149
+    assert_eq!((cases.len(), started, listed.len()), (1067, 604, 149));
     parity("config.oracle.001");
 }
 

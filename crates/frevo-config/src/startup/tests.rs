@@ -187,7 +187,7 @@ fn outside_this_change(id: &str, why: &str, warn: &str) -> Result<(), String> {
 /// `crates/frevo-server/tests/startup.rs` grades their whole output. Each entry names the
 /// exception of HAPI's recorded `WARN` line, which [`rendered_by_the_server`] asserts with the
 /// reactive context's logger field.
-const RENDERED_BY_THE_SERVER: [(&str, &str, &str); 3] = [
+const RENDERED_BY_THE_SERVER: [(&str, &str, &str); 4] = [
     (
         "server.start.008-b",
         "web-application-type: reactive: HAPI has no reactive web server (server.start.008)",
@@ -208,7 +208,63 @@ const RENDERED_BY_THE_SERVER: [(&str, &str, &str); 3] = [
          processing condition on org.springframework.boot.actuate.autoconfigure.web.server.\
          ManagementContextAutoConfiguration$DifferentManagementContextConfiguration",
     ),
+    (
+        "server.start.020-m",
+        "reactive with spring.main.cloud-platform: ${nope}: Actuator's health condition fails in \
+         the reactive context (server.start.008, .020)",
+        "org.springframework.beans.factory.BeanDefinitionStoreException: Failed to process import \
+         candidates for configuration class [ca.uhn.fhir.jpa.starter.Application]: Error \
+         processing condition on org.springframework.boot.actuate.autoconfigure.health.\
+         HealthEndpointAutoConfiguration",
+    ),
 ];
+
+/// The cases this module fails in its `Refresh` stage and HAPI's real `Application` fails
+/// first in a phase of `frevo-server`'s `start` module: the failure is held and reported in
+/// the phase where HAPI raises it (add-server-skeleton design.md section 5, step 1;
+/// server.start.020, task 31), and `crates/frevo-server/tests/startup.rs` grades the case.
+/// Each entry names HAPI's recorded `WARN` exception and this module's own, which
+/// [`held_for_the_server`] asserts.
+const HELD_FOR_THE_SERVER: [(&str, &str, &str, &str); 1] = [(
+    "server.start.020-o",
+    "server.address: not a host with hapi.fhir.cr.enabled: maybe: ServerProperties binds in \
+     onRefresh, before the Cr property bean is created (server.start.020)",
+    "org.springframework.context.ApplicationContextException: Unable to start web server",
+    "org.springframework.boot.context.properties.ConfigurationPropertiesBindException: Error \
+     creating bean with name 'crProperties': Could not bind properties to 'CrProperties' : \
+     prefix=hapi.fhir.cr, ignoreInvalidFields=false, ignoreUnknownFields=true",
+)];
+
+/// A case of [`HELD_FOR_THE_SERVER`].
+fn held_for_the_server(id: &str, why: &str, warn: &str, ours: &str) -> Result<(), String> {
+    let h = hapi(id);
+    if h["exit"] == json!(0) || h["runner"] != "application" {
+        return Err(format!(
+            "{id} is excluded ({why}) but it is not a failure of HAPI's real Application"
+        ));
+    }
+    let theirs = hapi_failure(id).map(|f| f.warn);
+    if theirs.as_deref() != Some(warn) {
+        return Err(format!(
+            "{id} is excluded ({why}) but HAPI's WARN exception is {theirs:?}, not {warn:?}"
+        ));
+    }
+    match start_case(id) {
+        Outcome::Failed(StartupFailure::Refresh(f)) if f.exception.to_java_string() == ours => {}
+        Outcome::Failed(f) => {
+            return Err(format!(
+                "{id} is excluded ({why}) but the configuration layer fails it otherwise: {f:?}"
+            ));
+        }
+        Outcome::Started(_) => {
+            return Err(format!(
+                "{id} is excluded ({why}) but the configuration layer starts it"
+            ));
+        }
+        Outcome::NotLoaded(e) => return Err(format!("{id}: not loaded: {e}")),
+    }
+    graded_by_the_server(id).map_err(|e| format!("{id} is excluded ({why}) but {e}"))
+}
 
 /// A case of [`RENDERED_BY_THE_SERVER`]: HAPI's real `Application` fails it with the entry's
 /// exception on the reactive context's `WARN` line, this module's start-up succeeds, and
@@ -349,6 +405,10 @@ fn agrees(id: &str) -> Result<bool, String> {
         rendered_by_the_server(id, why, warn)?;
         return Ok(false);
     }
+    if let Some((_, why, warn, ours)) = HELD_FOR_THE_SERVER.iter().find(|(c, ..)| *c == id) {
+        held_for_the_server(id, why, warn, ours)?;
+        return Ok(false);
+    }
     if RUNNER_DISAGREEMENTS.contains(&id) {
         // the probe could not run it, so the record has no reads to compare: HAPI starts
         return match start_case(id) {
@@ -467,12 +527,13 @@ fn every_recorded_case_reads_gates_and_fails_as_hapi_does() {
     // Read from the record: every case HAPI starts that no deviation decides (the two of
     // GRADED_BY_THE_APPLICATION graded on the real `Application`, which fails them), and
     // every refresh failure (a `WARN` line) that no deviation decides and that is not in
-    // OUTSIDE_THIS_CHANGE or RENDERED_BY_THE_SERVER (graded by `outside_this_change` and
-    // `rendered_by_the_server` above).
+    // OUTSIDE_THIS_CHANGE, RENDERED_BY_THE_SERVER or HELD_FOR_THE_SERVER (graded by
+    // `outside_this_change`, `rendered_by_the_server` and `held_for_the_server` above).
     let judged = |id: &str| {
         case_list(id, "deviation").is_empty()
             && !OUTSIDE_THIS_CHANGE.iter().any(|(c, _, _)| *c == id)
             && !RENDERED_BY_THE_SERVER.iter().any(|(c, _, _)| *c == id)
+            && !HELD_FOR_THE_SERVER.iter().any(|(c, ..)| *c == id)
     };
     let starts = cases
         .keys()
@@ -497,13 +558,22 @@ fn every_recorded_case_reads_gates_and_fails_as_hapi_does() {
     // starts HAPI's record still holds, lost their DEV-0031 tag (add-server-skeleton task
     // 2) and are judged now. 494 + 190 + 4 = 688; no case of the old record changed its
     // HAPI outcome.
+    // The 1067-case record of add-server-skeleton task 30 adds 41 cases (all server.*, none
+    // tagged with a deviation, none of the old record changed its outcome): 31 HAPI starts,
+    // and 10 failures, 8 of them refresh failures (a WARN line), one of which is in
+    // RENDERED_BY_THE_SERVER (server.start.020-m) and one in HELD_FOR_THE_SERVER (020-o); the
+    // other 6 are judged (server.start.008-f, 020-n, -p, 025-g, -h, 026-f). 688 + 31 = 719 and
+    // 161 + 6 = 167.
     assert_eq!(
         (started, failed),
-        (688, 161),
+        (719, 167),
         "cases compared (started, failed)"
     );
     for (id, ..) in OUTSIDE_THIS_CHANGE.iter().chain(&RENDERED_BY_THE_SERVER) {
         assert!(cases.contains_key(*id), "{id} is in the record");
+    }
+    for (id, ..) in HELD_FOR_THE_SERVER {
+        assert!(cases.contains_key(id), "{id} is in the record");
     }
 }
 
