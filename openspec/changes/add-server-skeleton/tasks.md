@@ -103,7 +103,7 @@ open questions. Tasks that depend on one say so; the rest can proceed.
   (design.md sections 8, 13); regenerate; unit tests against the package.
   Covers (input to): server.metadata.014.
 
-- [ ] **7. The listener.** Port, address, context path, request-target
+- [x] **7. The listener.** Port, address, context path, request-target
   checks, the Spring 404, HTTP/1.0 and 1.1, graceful shutdown, removal of
   `FREVO_PORT` and `/healthz`.
   **Depends on** task 34 only (`DEV-0050`, owner-approved 2026-12-19):
@@ -152,7 +152,7 @@ open questions. Tasks that depend on one say so; the rest can proceed.
   Depends on decision 2. Covers: server.header.001-.005,
   server.pipeline.002-.004.
 
-- [ ] **10. Parameters.** `GET`/`POST` parsing and decoding, form bodies
+- [x] **10. Parameters.** `GET`/`POST` parsing and decoding, form bodies
   (`POST` only; the byte-order mark and the leading `?` of HAPI's parser),
   `Content-Encoding`, the other methods, Java 21 `HashMap` order per
   construction path (design.md section 6: reverse arrival in a bucket for
@@ -184,7 +184,7 @@ open questions. Tasks that depend on one say so; the rest can proceed.
   `TRACE`/unknown methods, the order of checks.
   Covers: server.route.001-.018.
 
-- [ ] **12. Errors.** OperationOutcome construction, statuses, internal
+- [x] **12. Errors.** OperationOutcome construction, statuses, internal
   errors, error headers, `_summary`/`_elements` removal, no narrative.
   **Done when** every test whose `covers:` tag names server.error.001 to
   .007 passes in `cargo nextest run -p frevo-server`.
@@ -308,7 +308,7 @@ open questions. Tasks that depend on one say so; the rest can proceed.
   that wires them (`keys.md` of that change, "Wired to behaviour by"). The
   README parity table is unchanged (14 / 465).
 
-- [ ] **30. Owed cases and tests of the spec correction (oracle-builder).**
+- [x] **30. Owed cases and tests of the spec correction (oracle-builder).**
   Record the owed cases the spec names (every "owed case" of the server
   delta; register-entries.md section 5 lists them per scenario) and write
   the failing tests of the new scenarios server.start.026,
@@ -335,8 +335,12 @@ open questions. Tasks that depend on one say so; the rest can proceed.
   every record that contradicts the spec is reported to the proposer in
   the task's pull request.
   Covers: server.oracle.005, .006.
+  **Note.** The eight peripheral owed cases (server.start.026-j to -m,
+  server.params.006-m, server.negotiate.013-c, server.address.003-i,
+  server.cors.013-c) are covered by DEBT-0039..0043 per owner approval
+  2026-12-19.
 
-- [ ] **31. Implement the owed records (implementer).** For each owed case
+- [x] **31. Implement the owed records (implementer).** For each owed case
   of register-entries.md section 5, item 9: the failures of
   server.start.026, the orders of server.start.020 (`-j` to `-p`,
   server.start.008-f, .025-g, .025-h). Today `start()` reports every `Refresh`-stage
@@ -435,6 +439,10 @@ open questions. Tasks that depend on one say so; the rest can proceed.
   moved, with the owner's decision, to `docs/known-gaps.md` or
   `docs/tech-debt.md`. The change is not archived before then.
   Covers: server.start.020, .026, server.route.019, server.error.008.
+  **Note.** The eight peripheral owed cases (server.start.026-j to -m,
+  server.params.006-m, server.negotiate.013-c, server.address.003-i,
+  server.cors.013-c) are covered by DEBT-0039..0043 per owner approval
+  2026-12-19.
 
 - [x] **34. Grade the refused request targets against `DEV-0050`
   (oracle-builder; owner decision of 2026-12-19, option (e) of
@@ -501,7 +509,7 @@ open questions. Tasks that depend on one say so; the rest can proceed.
   `docs/provenance.md` lists `frevo-server`'s derived files, merged on a
   `chore/` branch.
 
-- [ ] **33. [chore] Registers of the spec correction.** Append the entries
+- [x] **33. [chore] Registers of the spec correction.** Append the entries
   of register-entries.md section 5 to `docs/deviations.md`,
   `docs/tech-debt.md` and `docs/known-gaps.md` as the owner decides them:
   `DEV-0050` (approved 2026-12-19, text final in item 1) first, since task
