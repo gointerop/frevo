@@ -240,6 +240,8 @@ def run_workload(base: str, wl: dict[str, Any], ids: dict[str, list[str]],
     warm = int(wl["warmup"])
     timeout = float(wl["timeout"])
     tmpl = wl.get("body_template")
+    expect = wl.get("expect_status")
+    expect = int(expect) if expect is not None else None
 
     def make() -> tuple[str, Any]:
         p = path_t
@@ -283,7 +285,7 @@ def run_workload(base: str, wl: dict[str, Any], ids: dict[str, list[str]],
                 res.latencies.append(ms)
                 res.bytes_total += n
                 res.status_counts[status] = res.status_counts.get(status, 0) + 1
-                if 200 <= status < 300:
+                if (status == expect) if expect is not None else (200 <= status < 300):
                     res.ok += 1
                 else:
                     res.errors += 1
@@ -336,7 +338,9 @@ def main() -> int:
     prof = dataset_profile(args.base, 120)
     print(f"  patients sampled: {len(ids['patient'])}, families: {len(set(ids['family']))}")
     print(f"  dataset: " + ", ".join(f"{k}={v}" for k, v in prof.items() if v > 0))
-    if not ids["patient"]:
+    needs_data = any(ph in str(w["path"]) for w in wls
+                     for ph in ("{patient}", "{encounter}", "{family}"))
+    if needs_data and not ids["patient"]:
         print("FATAL: no Patient ids on the server. Load a dataset first:\n"
               "  bash harness/scripts/synthea.sh load small <base>", file=sys.stderr)
         return 2
