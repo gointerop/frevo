@@ -1,0 +1,23 @@
+{
+ "requests": [
+  {
+   "method": "GET",
+   "target": "/ctx",
+   "headers": [
+    [
+     "X-Forwarded-Proto",
+     "https"
+    ],
+    [
+     "X-Forwarded-Host",
+     "ext.example"
+    ]
+   ],
+   "normalize": [
+    "date_header",
+    "framing_headers",
+    "header_name_case"
+   ]
+  }
+ ]
+}

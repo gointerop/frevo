@@ -1,0 +1,2 @@
+server.tomcat.relaxed-query-chars[0]: '\u007B'
+server.tomcat.relaxed-query-chars[1]: '|'

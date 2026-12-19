@@ -1,0 +1,2 @@
+hapi.fhir.logger.format: 'body[${requestBodyFhir}]'
+hapi.fhir.logger.error_format: 'E body[${requestBodyFhir}]'

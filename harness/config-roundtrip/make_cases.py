@@ -2176,7 +2176,125 @@ def without_tester(text: str) -> str:
 case("server.params.005-l", "server.params.005", args=REPLACED,
      files=app(without_tester((HERE / "packaged" / "application.yaml").read_text(encoding="utf-8"))),
      wire=wire(*(req("/fhir/$foo?q=a+b", method=m, headers=[["Content-Type", "application/x-www-form-urlencoded"]],
-                     body="b=2&q=3", log=True) for m in ("PUT", "PATCH", "DELETE"))))
+                     body="b=2&q=3", log=True) for m in ("PUT", "PATCH", "DELETE")),
+               # owed by the round-12 correction (server.params.005): whether the answers outside
+               # the FHIR base depend on gate tester (WebMvcAutoConfiguration active with it off)
+               req("/nope", rules=SPRING)))
+
+
+# ==========================================================================================
+# add-server-skeleton task 30: the owed cases of the spec correction (register-entries.md
+# section 5, item 9). Each records on the HAPI side a statement the server delta marks
+# UNVERIFIED or a pair of failures whose order server.start.020 derives; the record decides.
+# ==========================================================================================
+
+# ---- server.start.011-c: another server.ssl.* key without key material
+case("server.start.011-c", "server.start.011", files=app("server.ssl.protocol: TLS\n"), wire=wire(META))
+
+# ---- server.start.020: pairs across the phases of the context refresh
+case("server.start.020-j", "server.start.020", files=app("spring.main.banner-mode: bogus\nhapi.fhir.default_page_size: abc\n"))
+case("server.start.020-k", "server.start.020",
+     files=app("spring.lifecycle.timeout-per-shutdown-phase: abc\nhapi.fhir.custom_interceptor_classes: a.B\n"))
+case("server.start.020-l", "server.start.020", files=app("spring.main.cloud-platform: ${nope}\nserver.port: not-a-number\n"))
+case("server.start.020-m", "server.start.020",
+     files=app("spring.main.cloud-platform: ${nope}\nspring.main.web-application-type: reactive\n"))
+case("server.start.020-n", "server.start.020", files=app("server.port: not-a-number\nhapi.fhir.default_page_size: abc\n"))
+case("server.start.020-o", "server.start.020", files=app("server.address: not a host\nhapi.fhir.cr.enabled: maybe\n"))
+case("server.start.020-p", "server.start.020",
+     files=app("hapi.fhir.custom-bean-packages: ${nope}\nserver.port: not-a-number\n"))
+case("server.start.008-f", ["server.start.008", "server.start.020"],
+     files=app("spring.main.web-application-type: reactive\nhapi.fhir.default_page_size: abc\n"))
+case("server.start.025-g", ["server.start.025", "server.start.020"], files=app(NONE + "hapi.fhir.default_page_size: abc\n"))
+case("server.start.025-h", ["server.start.025", "server.start.020"],
+     files=app(NONE + "hapi.fhir.custom-bean-packages: ${nope}\n"))
+
+# ---- server.start.026: values the configuration layer accepts and the starter's bean methods
+# reject. A YAML null (~) is the empty string in Spring Boot's YAML property source.
+for suffix, text in [("a", 'hapi.fhir.server_address: "  "\n'),
+                     ("b", "hapi.fhir.use_apache_address_strategy: ~\n"),
+                     ("c", "hapi.fhir.default_pretty_print: ~\n"),
+                     ("d", "hapi.fhir.default_encoding: ~\n"),
+                     ("e", "hapi.fhir.allow_multiple_delete: ~\n"),
+                     ("f", "hapi.fhir.logger: ~\n"),
+                     ("g", "hapi.fhir.cors.allowed_methods: [GET, ~]\n"),
+                     ("h", "hapi.fhir.custom_interceptor_classes: [~]\n"),
+                     ("i", 'spring.main.sources: [""]\n')]:
+    case(f"server.start.026-{suffix}", "server.start.026", files=app(text), wire=wire(META))
+
+# ---- the listener
+case("server.listen.005-b", "server.listen.005", files=app("server.address: 192.0.2.1\n"))
+# server.listen.006-f: indexed keys and the \uXXXX form (single-quoted: YAML keeps the backslash);
+# -g a numeric string, -h an empty element (the other CharacterEditor forms of the scenario)
+case("server.listen.006-f", "server.listen.006",
+     files=app("server.tomcat.relaxed-query-chars[0]: '\\u007B'\nserver.tomcat.relaxed-query-chars[1]: '|'\n"),
+     wire=wire(req("/fhir/metadata?x=a{b", rules=CAP), req("/fhir/metadata?x=a^b", rules=TOMCAT)))
+case("server.listen.006-g", "server.listen.006", files=app("server.tomcat.relaxed-query-chars: ['94']\n"),
+     wire=wire(req("/fhir/metadata?x=a^b", rules=TOMCAT)))
+case("server.listen.006-h", "server.listen.006", files=app("server.tomcat.relaxed-query-chars: ['', '{']\n"),
+     wire=wire(req("/fhir/metadata?x=a{b", rules=CAP)))
+case("server.listen.009-e", "server.listen.009", wire=wire(sigterm_during_request={**IN_FLIGHT, "signal": "INT"}))
+case("server.listen.009-f", "server.listen.009", files=app('spring.lifecycle.timeout-per-shutdown-phase: ""\n'),
+     wire=wire(sigterm_during_request=IN_FLIGHT))
+case("server.listen.014-f", "server.listen.014", files=app(CTX + RIP),
+     wire=wire(req("/ctx", headers=[["X-Forwarded-Proto", "https"], ["X-Forwarded-Host", "ext.example"]], rules=TOMCAT)))
+# No Host header: Tomcat builds the redirect from the connector's own port, so the file names
+# the packaged default (8080) and Frevo is graded on that port (crates/frevo-server/tests/startup.rs,
+# sets_port) rather than on a free one.
+case("server.listen.014-g", "server.listen.014", files=app(CTX + "server.port: 8080\n"),
+     wire=wire(req("/ctx", version="HTTP/1.0", no_host=True, rules=TOMCAT)))
+
+# ---- routing
+ID_LOG = ("hapi.fhir.logger.format: 'id[${id}] ior[${idOrResourceName}] op[${operationType}] name[${operationName}]'\n"
+          "hapi.fhir.logger.error_format: 'E id[${id}] ior[${idOrResourceName}] ex[${exceptionMessage}]'\n")
+case("server.route.003-b", ["server.route.003", "server.log.002"], files=app(ID_LOG),
+     wire=wire(req("/fhir/$x/abc/_history/2", log=True)))
+case("server.route.018-d", "server.route.018", files=app('server.servlet.context-path: "/a b"\n'),
+     wire=wire(req("/a%20b/fhir/Foo/$a/$b"), req("/a%20b/fhir/metadata", rules=CAP)))
+
+# ---- server.params.005-m to -p: PUT form bodies with gate tester off (server.params.005-l's file)
+FORM = [["Content-Type", "application/x-www-form-urlencoded"]]
+for suffix, body in [("m", dict(body="a=%zz&b=1")),
+                     # over 2 MB: "b=2" and 2097152 "&" (server.params.006-h's body)
+                     ("n", dict(body_parts=[["b=2", 1], ["&", 2097152]])),
+                     # 10001 parameters: "a=1" ten thousand times, then "b=1" (server.params.005-g's)
+                     ("o", dict(body_parts=[["a=1&", 10000], ["b=1", 1]])),
+                     ("p", dict(body=" b =2&&c"))]:
+    case(f"server.params.005-{suffix}", "server.params.005", args=REPLACED,
+         files=app(without_tester((HERE / "packaged" / "application.yaml").read_text(encoding="utf-8"))),
+         wire=wire(req("/fhir/$foo?q=a+b", method="PUT", headers=FORM, log=True, **body)))
+
+# ---- the server base
+case("server.address.008-j", "server.address.008",
+     files=app(RIP + ADDR_LOG + "server.tomcat.remoteip.internal-proxies: '(?=127\\.)127\\.0\\.0\\.1'\n"),
+     wire=wire(req("/fhir/metadata", headers=FWD + [["X-Forwarded-For", "203.0.113.9"]], rules=CAP, log=True)))
+case("server.address.008-k", "server.address.008",
+     files=app(RIP + "server.tomcat.remoteip.protocol-header-https-value: ~\n"),
+     wire=wire(req("/fhir/metadata", headers=FWD, rules=CAP), req("/fhir/metadata", rules=CAP)))
+
+# ---- CORS
+case("server.cors.008-d", "server.cors.008", files=app("hapi.fhir.cors.allowed_origin: ['http://a\\E.*']\n"),
+     wire=wire(*(req("/fhir/Foo/$a/$b", headers=[["Origin", o]]) for o in ("http://ab", "http://a.b", "http://a\\E.x"))))
+case("server.cors.010-d", "server.cors.010",
+     files=app("hapi.fhir.cors.exposed_headers: [Location, ~]\nhapi.fhir.cors.allowed_headers: [~, accept]\n"),
+     wire=wire(req("/fhir/Foo/$a/$b", headers=[["Origin", "http://x.example"]]),
+               pre("http://x.example", "GET", "accept, x-b"), pre("http://x.example", "GET", "x-b")))
+
+# ---- the access log
+# The HAPI-0302 message lists the resource types the wired providers serve, which this change
+# does not wire (graded by the probe's twins, server.oracle.001); the access-log mask hides only
+# that list.
+case("server.log.002-j", "server.log.002", files=app(ID_LOG), wire=wire(
+    req("/fhir/Foo/1", method="PUT", headers=[["Content-Location", "Foo/2"], ["Content-Type", "text/plain"]],
+        body="x", rules=WIRING, log=True, access_log_masks=[r"(?<=Server knows how to handle: \[)[^\]]*(?=\])"])))
+GZ_FHIR = [["Content-Type", "application/fhir+json"], ["Content-Encoding", "gzip"]]
+case("server.log.002-k", "server.log.002",
+     files=app("hapi.fhir.logger.format: 'body[${requestBodyFhir}]'\n"
+               "hapi.fhir.logger.error_format: 'E body[${requestBodyFhir}]'\n"),
+     wire=wire(req("/fhir/metadata", headers=GZ_FHIR, body="{}", rules=CAP, log=True),
+               req("/fhir/Foo/$a/$b", method="POST", headers=GZ_FHIR, body="{}", log=True)))
+case("server.log.004-c", "server.log.004", files=app("hapi.fhir.logger.error_format: 'E ${requestHeader.x-a}'\n"),
+     wire=wire(req("/fhir/Foo/$a/$b", headers=[["X-A", "${requestHeader.x-a}"]], rules=FHIR + ["spring_error_timestamp"],
+                   log=True)))
 
 
 # ==========================================================================================

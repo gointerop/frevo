@@ -1,0 +1,2 @@
+server.tomcat.remoteip.remote-ip-header: X-Forwarded-For
+server.tomcat.remoteip.protocol-header-https-value: ~

@@ -1,0 +1,2 @@
+hapi.fhir.logger.format: 'id[${id}] ior[${idOrResourceName}] op[${operationType}] name[${operationName}]'
+hapi.fhir.logger.error_format: 'E id[${id}] ior[${idOrResourceName}] ex[${exceptionMessage}]'

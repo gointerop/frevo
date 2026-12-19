@@ -1,0 +1,24 @@
+{
+ "requests": [],
+ "sigterm_during_request": {
+  "method": "POST",
+  "target": "/fhir/Foo/$a/$b?x=1",
+  "headers": [
+   [
+    "Content-Type",
+    "application/x-www-form-urlencoded"
+   ]
+  ],
+  "body": "a=xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx&b=2",
+  "pause_s": 6,
+  "term_after_s": 2,
+  "normalize": [
+   "request_id_generated",
+   "date_header",
+   "framing_headers",
+   "powered_by_dev0040",
+   "header_name_case"
+  ],
+  "signal": "INT"
+ }
+}

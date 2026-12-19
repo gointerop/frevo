@@ -1,0 +1,2 @@
+spring.lifecycle.timeout-per-shutdown-phase: abc
+hapi.fhir.custom_interceptor_classes: a.B

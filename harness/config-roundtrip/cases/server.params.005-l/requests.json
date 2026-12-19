@@ -56,6 +56,17 @@
    ],
    "compare_access_log": true,
    "body": "b=2&q=3"
+  },
+  {
+   "method": "GET",
+   "target": "/nope",
+   "headers": [],
+   "normalize": [
+    "date_header",
+    "framing_headers",
+    "header_name_case",
+    "spring_error_timestamp"
+   ]
   }
  ]
 }

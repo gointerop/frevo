@@ -1,0 +1,2 @@
+spring.main.cloud-platform: ${nope}
+spring.main.web-application-type: reactive

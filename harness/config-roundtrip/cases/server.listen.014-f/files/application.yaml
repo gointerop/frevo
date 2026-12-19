@@ -1,0 +1,2 @@
+server.servlet.context-path: /ctx
+server.tomcat.remoteip.remote-ip-header: X-Forwarded-For

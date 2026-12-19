@@ -1,0 +1,2 @@
+server.address: not a host
+hapi.fhir.cr.enabled: maybe
