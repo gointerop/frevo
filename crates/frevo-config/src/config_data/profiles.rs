@@ -1019,7 +1019,6 @@ mod tests {
     #[test]
     fn documents_activate_by_profile_and_platform() {
         // covers: config.profile.006, config.profile.014
-        // DEV-0031
         let on = |p: &[&str]| Activate {
             on_cloud_platform: None,
             on_profile: Some(p.iter().map(|&s| s.to_owned()).collect()),
@@ -1046,10 +1045,16 @@ mod tests {
             cloud_platform: Some(CloudPlatform::Kubernetes),
             profiles: after.profiles.clone(),
         };
-        // DEV-0031: a real platform never matches, detected or not.
+        // A real platform's document matches exactly when that platform is the decided one
+        // (DEV-0031 item (3) retired, add-server-skeleton task 29).
         let k8s = platform(CloudPlatform::Kubernetes);
         assert!(!k8s.is_active(Some(&after)).unwrap());
-        assert!(!k8s.is_active(Some(&kubernetes)).unwrap());
+        assert!(k8s.is_active(Some(&kubernetes)).unwrap());
+        assert!(
+            !platform(CloudPlatform::Heroku)
+                .is_active(Some(&kubernetes))
+                .unwrap()
+        );
         // `none` matches when no platform is detected, as HAPI does.
         let none = platform(CloudPlatform::None);
         assert!(none.is_active(Some(&after)).unwrap());

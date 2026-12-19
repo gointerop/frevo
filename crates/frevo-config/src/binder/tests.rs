@@ -796,10 +796,11 @@ fn a_getter_only_scalar_binds_its_current_value() {
 // covers: config.profile.014, config.relaxed.007, config.source.020
 #[test]
 fn the_deviation_cases_follow_their_entries() {
-    // DEV-0031: the on-cloud-platform document never applies.
+    // DEV-0031 item (3) is retired (owner decision 2026-12-18, add-server-skeleton task 29):
+    // the on-cloud-platform: kubernetes document applies on Kubernetes, as in HAPI.
     assert_eq!(
         ours_at("config.profile.014", "hapi.fhir:default-page-size"),
-        json!(20)
+        json!(7)
     );
     // DEV-0032: two relaxed spellings in one source fail, where HAPI picks one.
     for (id, property) in [

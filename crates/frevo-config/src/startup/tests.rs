@@ -178,10 +178,22 @@ fn outside_this_change(id: &str, why: &str, warn: &str) -> Result<(), String> {
     Ok(())
 }
 
+/// The cases the non-web probe cannot run and HAPI's real `Application` starts
+/// (`spring.main.web-application-type: servlet`, server.start.008-c; the record's
+/// `runner_disagreements`, add-server-skeleton `oracle-findings.md` O-5).
+const RUNNER_DISAGREEMENTS: [&str; 1] = ["server.start.008-c"];
+
 /// HAPI's outcome for a case: the real `Application`'s run for a case in
 /// [`GRADED_BY_THE_APPLICATION`], else the record itself.
 fn hapi_outcome(id: &str) -> &'static Value {
     let h = hapi(id);
+    if RUNNER_DISAGREEMENTS.contains(&id) {
+        // the probe fails, the real Application starts: HAPI's outcome is a start
+        assert_eq!(h["application"]["started"], json!(true), "{id}");
+        static STARTED: std::sync::LazyLock<Value> =
+            std::sync::LazyLock::new(|| json!({ "exit": 0 }));
+        return &STARTED;
+    }
     if GRADED_BY_THE_APPLICATION.iter().any(|(c, _)| *c == id) {
         assert_eq!(
             h["application"]["started"],
@@ -260,6 +272,14 @@ fn agrees(id: &str) -> Result<bool, String> {
     if let Some((_, why, warn)) = OUTSIDE_THIS_CHANGE.iter().find(|(c, _, _)| *c == id) {
         outside_this_change(id, why, warn)?;
         return Ok(false);
+    }
+    if RUNNER_DISAGREEMENTS.contains(&id) {
+        // the probe could not run it, so the record has no reads to compare: HAPI starts
+        return match start_case(id) {
+            Outcome::Started(_) => Ok(true),
+            Outcome::Failed(f) => Err(format!("{id}: fails; HAPI starts: {f:?}")),
+            Outcome::NotLoaded(e) => Err(format!("{id}: not loaded: {e}")),
+        };
     }
     let document = &h["document"];
     if hapi_outcome(id)["exit"] == json!(0) {

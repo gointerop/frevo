@@ -435,6 +435,14 @@ const OWNED_ELSEWHERE: [(&str, &str); 2] = [
     ),
 ];
 
+/// The cases the record lists as failing only because the non-web probe cannot run them;
+/// HAPI's real `Application` starts (the record's `runner_disagreements`,
+/// add-server-skeleton `oracle-findings.md` O-5).
+const STARTED_BY_THE_APPLICATION: [(&str, &str); 1] = [(
+    "server.start.008-c",
+    "web-application-type: servlet: the probe has no servlet container; the Application starts",
+)];
+
 /// The failing cases whose expectation waits for the owner (tasks/blockers.md).
 const PENDING_THE_OWNER: [(&str, &str); 1] = [(
     "config.placeholder.016-d",
@@ -452,17 +460,19 @@ fn every_failing_case_prints_hapis_config_lines() {
         .filter(|(_, v)| v["exit"].as_i64() != Some(0))
         .map(|(id, _)| id)
         .collect();
-    assert_eq!(failing.len(), 285, "the record's failing cases");
+    assert_eq!(failing.len(), 303, "the record's failing cases");
     let excluded = |id: &str| {
         DECIDED_BY_A_DEVIATION
             .iter()
             .chain(&OWNED_ELSEWHERE)
+            .chain(&STARTED_BY_THE_APPLICATION)
             .chain(&PENDING_THE_OWNER)
             .any(|(c, _)| *c == id)
     };
     for (id, why) in DECIDED_BY_A_DEVIATION
         .iter()
         .chain(&OWNED_ELSEWHERE)
+        .chain(&STARTED_BY_THE_APPLICATION)
         .chain(&PENDING_THE_OWNER)
     {
         assert!(
