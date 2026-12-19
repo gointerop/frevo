@@ -1,4 +1,115 @@
-APPROVED
+CHANGES_REQUESTED
+
+## Round 7 (2026-12-18), against `3ecdcc7` (the O-1 to O-5 correction only): CHANGES_REQUESTED
+
+Scope: only commit `3ecdcc7`, covering `specs/server/spec.md`, `specs/config/spec.md`
+(config.oracle.001 to .005 restated), `design.md` section 5 and the
+metadata paragraph, `tasks.md` (2b, 5, 16, "eleven"), and `proposal.md`
+(decision 11, the O-findings summary). I checked it against the two records
+and against `reference/`.
+
+Checked and found correct:
+
+- **O-1 (server.metadata.007).** `RestfulServer.createConfiguration`
+  (`hapi-fhir-server/.../RestfulServer.java:259-263`) reads `Build-Time` from
+  the first `/META-INF/MANIFEST.MF` and sets `new InstantDt(value)`.
+  - Every CapabilityStatement body in both records has
+    `"date":"2026-10-02T19:32:18Z"`. That includes the probe's two 007-a
+    generations and the real `Application`'s bodies in config-roundtrip
+    (003-a, 003-f, 008-c), so the probe's class path does not change the
+    constant.
+  - 007-a's rules omit `capability_date`, and 014-a and -b keep it, as
+    server.oracle.002 now states.
+  - Decision 11 matches HAPI and proposes no deviation, which is correct.
+  - The TZ owner item no longer covers `date`, which is also correct.
+- **O-2 (server.metadata.014).** Neither 014-a nor -b has `supportedProfile`.
+  The design paragraph is consistent with this.
+- **O-3 (server.start.003, server.listen.004).**
+  `TomcatServletWebServerFactory.java:344` (`Math.max(getPort(), 0)`) and
+  `:517` (`getPort() >= 0` auto-start) are cited correctly.
+  - Record 003-c (`-1`): started, `start_signal` `running`, connection
+    refused.
+  - Record 003-e (`-2`): started.
+  - Record 003-d (`70000`): its config lines are exactly the WARN line,
+    INFO, ERROR, blank and five-line chain the scenario lists.
+  - Record 003-f (`" 8080 "`): started, and answers `200`.
+- **O-4 (server.start.008, .025).** The 008-a, 025-a, -b, -c and -d
+  `application.config_lines` match the quoted WARN lines, descriptions,
+  blank-line counts and actions verbatim.
+  - 025-d carries no application-name field (server.start.022).
+  - 008-b (`runner: application`) matches the reactive text, including the
+    40-character logger field and the two action lines.
+  - `register-entries.md` "web-application-type is honoured" is still true.
+- **O-5 (config.oracle.001).** The record's `runner_disagreements` is
+  exactly `["server.start.008-c"]`. 008-c is the only case with
+  `runner: probe` and a non-zero exit. It has `application_started: true` and
+  the quoted `ServletWebServerFactory` description. A diff against
+  `openspec/specs/config/spec.md` shows that only the `runner_disagreements`
+  sentences changed. config.oracle.002 to .005 are verbatim.
+- **IDs.** Only config.oracle.001 to .005 are added to the delta, and they are
+  restatements. No ID is new, removed or duplicated (244 headings, none
+  repeated). The titles of 008 and 025 changed, but their IDs did not.
+- **Tasks and proposal.** Task 2b exists, task 5 depends on it, task 16
+  carries the date and `supportedProfile`, and the decision count is eleven.
+  The `running` outcome no longer cites 008-a. No new difference from HAPI
+  is introduced.
+
+Findings:
+
+1. **The restated config.oracle.001 contradicts this change's grading and
+   the record.**
+   - The scenario says `application_failures` holds "89 cases in the record
+     of 799, against 425 that start". The record now holds 1020 cases.
+     `application_failures` has 135 entries and 583 start.
+   - It also says the one group graded on the `"application"` member is
+     F-24 (config.gate.026-c, -d). Yet the record lists this change's
+     server.start.003-d, .008-a and .025-a to -d (and other `server.*`
+     cases) in `application_failures`. The server spec grades those on the
+     `application` member (server.start.003, .008, .025: "graded on the
+     `application` member's config-related lines").
+   - An oracle-builder following config.oracle.001 as written would not
+     compare them.
+
+   Since this commit restates the scenario whole as this change's text, it
+   must:
+   - correct or drop the counts;
+   - state that `server.*` cases of add-server-skeleton listed in
+     `application_failures` are graded on the `"application"` member.
+
+2. **`reactive` has no place in the start-up order.** The server.start.020
+   addendum and design.md section 5 order only `none`.
+   - `ReactiveWebServerApplicationContext.onRefresh`
+     (`spring-boot/.../ReactiveWebServerApplicationContext.java:84-90`)
+     throws `Unable to start reactive web server` in `onRefresh`. That is
+     before `finishBeanFactoryInitialization`, so before every wiring
+     failure (server.start.016, .015, .018, .019, .012, .013).
+   - It is also before Frevo's .017 and .011 refusals and the
+     servlet-container checks (context path .005, port in use .listen.005,
+     port range). Only failures raised earlier, in bean-factory
+     post-processing, can precede it.
+   - An implementer who adds the reactive template after step 5 would
+     report, for example, F-1 where HAPI reports the reactive failure.
+   - State `reactive`'s position in server.start.020 and design.md
+     section 5. Owe recordable combination cases as 025-e and -f do, for
+     example `reactive` with F-1 and `reactive` with
+     `server.port: not-a-number`.
+
+3. **The out-of-range port failure is not placed in the order.** The
+   corrected server.start.003 fixes the `>65535` failure as the
+   `Failed to start bean 'webServerStartStop'` chain (record 003-d).
+   - That bean's `start` runs in `finishRefresh`. This is after every bean
+     is created, so after every wiring failure. F-1, for example, fails
+     earlier, inside `onRefresh`, under `Unable to start web server`.
+   - The port-range failure belongs with server.listen.005 at step 7.
+   - However, server.start.020's list does not mention it. design.md
+     step 3 binds `server.*` "in the context-refresh stage", which invites
+     a `u16` range check at binding. That check would report `70000` ahead
+     of F-1, F-3, F-18, F-20, .017 and .011.
+   - Add the port-range failure to server.start.020, after Frevo's
+     transport refusal and with the port in use. Add it to design.md
+     step 7. Add a recordable case (for example `server.port: 70000` with
+     F-1, expected to report F-1).
+
 
 ## Round 6 (2026-12-18), against `8d7aa6c` plus the uncommitted working tree (the `config` delta retiring `DEV-0031` item (3)): APPROVED
 

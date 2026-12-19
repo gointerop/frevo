@@ -59,9 +59,16 @@ open questions. Tasks that depend on one say so; the rest can proceed.
   (`spring.main.web-application-type: none` with
   `hapi.fhir.fhir_version: R5`) and `server.start.025-f` (`none` with
   `server.port: not-a-number`), and add them to the `server.start.025`
-  test. Report the recorded failures to the proposer, who completes
-  server.start.025 from them before task 5 implements the `none` failures.
-  Covers: server.start.025.
+  test; likewise `server.start.008-d` (`reactive` with
+  `custom_interceptor_classes: a.B`, expected: the reactive failure) and
+  `-e` (`reactive` with `server.port: not-a-number`) for the
+  `server.start.008` test, and `server.start.003-g` (`server.port: 70000`
+  with `custom_interceptor_classes: a.B`, expected: server.start.012's
+  failure) for the `server.start.003` test. Report the recorded failures to
+  the proposer, who completes server.start.008, .020 and .025 from them
+  before task 5 implements the `none` and `reactive` failures and task 4
+  the port range.
+  Covers: server.start.003, .008, .020, .025.
 
 - [x] **3. Failing tests.** In `crates/frevo-server/tests/`: one test per
   scenario not graded by a corpus case alone, each with
@@ -83,8 +90,9 @@ open questions. Tasks that depend on one say so; the rest can proceed.
   unsupported-version and transport refusals, the `web-application-type`
   failures (`none`: the `VersionedUrlFallbackConfig` and
   `entityManagerFactory` templates of server.start.008 and .025;
-  `reactive`), the order of server.start.020. The `none` part depends on
-  task 2b.
+  `reactive`, before every wiring failure), the port range at the
+  connector's start (after every wiring failure), the order of
+  server.start.020. The `none` and `reactive` parts depend on task 2b.
   Depends on decisions 3, 4, 6.
   Covers: server.start.001, .005, .008-.021, .023-.025, server.ext.001-.003.
 

@@ -1115,14 +1115,23 @@ fixture is judged against HAPI rather than against this text.
   accepts the case (its locations, parsing, binding, placeholders,
   conversion, reads and gates), not that HAPI starts: the record's
   `application_failures` member lists every case the probe passes and the
-  real `Application` does not start (89 cases in the record of 799, against
-  425 that start), and [design.md](../../changes/archive/2026-12-18-add-config-application-yaml/design.md) section 7 classifies each of its groups,
-  with the change that owes it. For a case of a group that is a wiring or
-  subsystem failure this change does not own, Frevo is graded on the probe's
-  document, and the `"application"` member is not compared with Frevo; the
-  one group in scope (F-24, config.gate.026-c and -d: a strict read of a
-  configuration value that the probe does not make) is graded on the
-  `"application"` member
+  real `Application` does not start (135 cases in the record of 1020,
+  against 583 whose `"application"` member started), and [design.md](../../changes/archive/2026-12-18-add-config-application-yaml/design.md) section 7 classifies each `config.*` group,
+  with the change that owes it. For a `config.*` case of a group that is a
+  wiring or subsystem failure no change has yet taken on, Frevo is graded on
+  the probe's document, and the `"application"` member is not compared with
+  Frevo; the `config.*` group graded on the `"application"` member is F-24
+  (config.gate.026-c and -d: a strict read of a configuration value that
+  the probe does not make)
+- **AND** every `server.*` case (add-server-skeleton) is graded on its
+  `"application"` member, whether that member started or is listed in
+  `application_failures` (among them server.start.003-d, .008-a and .025-a
+  to -d): a failure on its config-related lines as config.oracle.003
+  compares them, a start on its start outcome and recorded requests; a case
+  of a scenario citing a `DEV-` entry is recorded on the HAPI side and
+  graded as that scenario states. The F-1, F-3, F-17, F-18 and F-20 cases
+  of `config.*` that add-server-skeleton's scenarios cite (server.start.002,
+  .012, .015, .016, .018) are likewise graded on their failure lines
 - **AND** each recorded case names its runner (`"runner": "probe"` or
   `"application"`, with `"application_main":
   "ca.uhn.fhir.jpa.starter.Application"` for the latter); every case whose

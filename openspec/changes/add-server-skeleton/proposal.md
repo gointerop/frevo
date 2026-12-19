@@ -281,7 +281,12 @@ owner, the ones that change what Frevo does:
   `-f`, `none` with an unbindable `server.port`; task 2b), and the scenario
   is completed from them before task 5.
 - **O-3, `server.port: -2`.** Every negative port starts with no listener,
-  as `-1` does; only values above `65535` fail (server.start.003).
+  as `-1` does; only values above `65535` fail (server.start.003), and only
+  when the connector starts, after every wiring failure (server.start.020;
+  case `server.start.003-g` owed in task 2b).
+- **`reactive`** fails before any bean is created, so before every wiring
+  failure (server.start.008, .020); cases `server.start.008-d` and `-e`
+  owed in task 2b.
 - **O-1, the `date`.** Decision 11 above.
 - **O-2, `supportedProfile`** is absent for `OperationDefinition`
   (server.metadata.014); **O-5** is a harness fact recorded in

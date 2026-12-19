@@ -144,7 +144,15 @@ nothing after it runs (server.pipeline.002).
    a failure carries no process id and no `WARN`/`INFO` line
    (server.start.007).
 3. `server.*` bound to a `ServerProperties` descriptor tree in the
-   context-refresh stage (server.start.002, .004, .006); the descriptor
+   context-refresh stage (server.start.002, .004, .006): type conversion
+   only. `server.port` binds any Java `Integer`; its range is not checked
+   here (an out-of-range port is step 7's failure, server.start.020). With
+   `web-application-type: reactive`, this step and every later one are
+   replaced by the recorded reactive failure, which HAPI raises in
+   `ReactiveWebServerApplicationContext.onRefresh` before any bean is
+   created (server.start.008, .020); whether a `server.port` binding
+   failure precedes it is taken from case `server.start.008-e` once
+   recorded (task 2b). The descriptor
    tables are written by hand from `ServerProperties.java` at `7d7b3ac1`
    (types, defaults, enum constants) and unit-tested against the
    config-roundtrip probe's `properties` dump of the same classes.
@@ -155,7 +163,10 @@ nothing after it runs (server.pipeline.002).
    `<V>` table comes from the record.
 6. Frevo's own refusals: unsupported version (`DEV-0041`), unimplemented
    transport settings (`DEV-0044`).
-7. Bind the listener; a bind error renders server.listen.005.
+7. Start the connector: a port above `65535` renders server.start.003's
+   `webServerStartStop` failure, then the listener is bound and a bind
+   error renders server.listen.005; both come after every wiring failure
+   and refusal, as HAPI raises them in `finishRefresh` (server.start.020).
 
 With `spring.main.web-application-type: none`, HAPI 8.12.0 never starts
 (oracle finding O-4): after step 2 and `spring.main.sources`, `main`
@@ -164,11 +175,12 @@ of steps 3 to 7 (server.start.008, .025): the `VersionedUrlFallbackConfig`
 failure when a version gate is on, the `entityManagerFactory` failure
 when none is. It is one more failure template, selected by a function of
 the effective configuration and gates, rendered in the same stage as the
-wiring checks; it never binds a socket. `reactive` renders its own
-recorded failure (server.start.008). What `none` does with a `server.*`
+wiring checks; it never binds a socket. `reactive` is placed at step 3
+above. What `none` does with a `server.*`
 binding failure is taken from case `server.start.025-f` once recorded.
 A negative `server.port` binds and opens no listener (server.start.003);
-only a value above `65535` fails, with the `webServerStartStop` chain.
+only a value above `65535` fails, with the `webServerStartStop` chain, at
+step 7.
 
 The failure texts are data: one template per failure group with the slots
 the record shows varying (the class name, the version suffix, the port).

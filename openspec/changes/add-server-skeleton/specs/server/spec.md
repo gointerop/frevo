@@ -167,7 +167,10 @@ HAPI's order, before any socket is bound.
   `-c` (`-1`, starts; the request is refused, `start_signal` `running`),
   `-d` (`70000`, fails with the lines above), `-e` (`-2`, starts, as
   `-1`), `-f` (`" 8080 "`, starts and answers `GET /fhir/metadata`), all
-  recorded; the "process keeps running" outcome of `-c` and `-e` is graded
+  recorded; `-g` (`70000` with `custom_interceptor_classes: a.B`) is
+  recordable and is expected to report server.start.012's failure, the port
+  range being checked only at the connector's start (server.start.020); the
+  "process keeps running" outcome of `-c` and `-e` is graded
   on the record's `application.started` member, and for `-c` Frevo must
   also refuse the connection
 
@@ -292,7 +295,10 @@ HAPI's order, before any socket is bound.
   `GET /fhir/metadata` as with the packaged configuration
 - **AND** oracle: config-roundtrip, cases `server.start.008-a` (`none`,
   recorded failure), `-b` (`reactive`, recorded failure), `-c` (`servlet`,
-  recorded start and `200` answer); `-c` is the one case the probe runner
+  recorded start and `200` answer), and the recordable `-d` (`reactive`
+  with `custom_interceptor_classes: a.B`, expected to report the reactive
+  failure) and `-e` (`reactive` with `server.port: not-a-number`), whose
+  order server.start.020 states; `-c` is the one case the probe runner
   cannot run (it exits 1 with no servlet container) while the
   `Application` starts, so the record lists it in `runner_disagreements`
   with `application_started: true` and Frevo is graded on its
@@ -492,7 +498,29 @@ HAPI's order, before any socket is bound.
   (server.start.015), the logger (server.start.018, then .019), interceptor
   classes (server.start.012), provider classes (server.start.013), an
   unsupported version (server.start.017), unimplemented transport settings
-  (server.start.011), the port in use (server.listen.005)
+  (server.start.011), then the connector's start: a port above `65535`
+  (server.start.003) or the port in use (server.listen.005)
+- **AND** the port range is not checked when `server.port` binds: HAPI binds
+  `70000` as an `Integer` and fails only when the `webServerStartStop`
+  bean starts the connector in `finishRefresh`, after every bean is created,
+  so every wiring failure (server.start.016, .015, .018, .019, .012, .013),
+  Frevo's .017 and .011 refusals and the context path (.005) are reported
+  in preference to it (recordable, case `server.start.003-g`: `70000` with
+  `custom_interceptor_classes: a.B`, expected to report server.start.012's
+  failure)
+- **AND** with `spring.main.web-application-type: reactive` the reactive
+  failure of server.start.008 is raised in
+  `ReactiveWebServerApplicationContext.onRefresh`
+  (`ReactiveWebServerApplicationContext.java:84-90`), before any singleton
+  bean is created: it follows the configuration layer, `spring.main.*`
+  binding and `spring.main.sources`, precedes every wiring failure
+  (server.start.016, .015, .018, .019, .012, .013), Frevo's .017 and .011
+  refusals and the servlet-container checks (context path .005, port range
+  .003, port in use .listen.005), and is preceded only by a failure raised
+  during bean-factory post-processing; whether the `server.port` failure of
+  server.start.002 (F-17, raised by a springdoc condition outside the
+  pinned sources) is one is recordable, case `server.start.008-e`, as is
+  the reactive failure's precedence over F-1, case `server.start.008-d`
 - **AND** with `spring.main.web-application-type: none` the failure after
   `spring.main.sources` is server.start.008's or .025's: none of the
   wiring failures (server.start.016, .015, .018, .019, .012, .013) nor the
@@ -505,8 +533,11 @@ HAPI's order, before any socket is bound.
   F-20), `-b` (F-18 with F-3), `-c` (F-20 with F-3), `-d` (F-3 with F-1),
   `-e` (`spring.main.banner-mode: bogus` with F-17), `-f`
   (`spring.main.sources: a.B` with `server.port: abc`), `-g`
-  (`spring.main.sources: a.B` with `server.servlet.context-path: x`),
-  recordable
+  (`spring.main.sources: a.B` with `server.servlet.context-path: x`), `-h`
+  (`custom_provider_classes: a.B` with `fhir_version: R5`, server.start.013
+  reported), `-i` (`server.servlet.context-path: x` with
+  `fhir_version: r-4`, server.start.005 reported), recorded; and the
+  recordable cases `server.start.003-g`, `.008-d` and `.008-e` above
 
 #### Scenario: [server.start.021] nothing listens before every check has passed
 
