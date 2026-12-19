@@ -41,3 +41,32 @@ proposer/oracle-builder before the change is archived.
 7. Remaining red after task 5 and their owners: header-only differences on
    `/fhir/metadata` (tasks 9, 14, 16); 005-c/d/g and listen.005-a (task 7);
    023-a/b/c (7, 9, 10, 11). start_020 stays red until task 7.
+
+## Task 7 (d4baed9)
+
+Spec gaps (proposer / oracle-builder, or owner for item 3):
+1. `spring.lifecycle` binding failure has no place in server.start.020's
+   order; implemented after the refusals (.017, .011), before the connector.
+2. Bind failures other than address-in-use (non-local address, privileged
+   port) unrecorded; rendered as the `webServerStartStop` chain ending in
+   `java.net.BindException: <OS message>`.
+3. **Known-gap candidate (needs the owner, constitution section 3):** hyper
+   rejects `<`, `>`, `` ` `` in the path and `"`, `<`, `>` in the query
+   before Frevo sees them, answering an empty 400 with no `Server` header,
+   where server.listen.006 expects Tomcat's page.
+4. Absolute-form target with a Host that differs from its authority: Tomcat
+   10.1 answers 400 by default (`allowHostHeaderMismatch=false`);
+   server.listen.011 says the Host decides. Unrecorded.
+5. `OPTIONS *` unrecorded (Frevo: 400 page).
+6. HTTP/1.0 without Host: redirect `Location` uses `localhost`; Tomcat uses
+   its local name. Unrecorded.
+7. `SIGINT` exits 130 like the JVM; spec covers only SIGTERM.
+8. 404 details unrecorded: Whitelabel date in GMT; JSON-vs-Whitelabel choice
+   for mixed Accept lists (only `Accept: text/html` recorded).
+9. `CharacterEditor`: `\uXXXX`, numeric, empty and indexed elements
+   unrecorded; malformed UTF-8 after `%`-decoding is replaced, not rejected.
+10. Spring's graceful-shutdown log lines are not emitted; spec silent.
+11. Test defect (oracle-builder): `startup::listen_005` and `start_020`
+    hold the port with their own listener and pass `port: Some(port)`, so
+    `Frevo::start` connects to it and returns Listening; fix by passing
+    `--server.port` in `args` with `port: None`.
