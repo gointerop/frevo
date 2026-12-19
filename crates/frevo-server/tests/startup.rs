@@ -558,13 +558,15 @@ fn grade_sigterm(c: &Case, st: &Value) {
         })
     });
     std::thread::sleep(Duration::from_secs_f64(term_after));
-    f.terminate();
+    // the signal HAPI's run sent (harness/config-roundtrip/run.py: `signal`, default TERM;
+    // INT for server.listen.009-e)
+    f.signal(req["signal"].as_str().unwrap_or("TERM"));
     let exit = f.wait_exit(Duration::from_secs(60));
     let resp = t.join().unwrap();
     assert_eq!(
         exit.map(i64::from),
         st["exit"].as_i64(),
-        "case {}: exit status after SIGTERM differs from HAPI's",
+        "case {}: exit status after the signal differs from HAPI's",
         c.id
     );
     let rules = strings(&req["normalize"]);
@@ -1170,6 +1172,296 @@ fn pipeline_003() {
 fn oracle_005() {
     grade("server.start.005-d");
 }
+// ---- the owed cases of the spec correction (tasks.md task 30, register-entries.md section 5,
+// item 9): one test per case, graded against HAPI's record; tasks.md task 31 implements them.
+
+/// server.start.008-f: reactive with `hapi.fhir.default_page_size: abc`: the component-scan failure against the reactive one.
+// covers: server.start.008
+#[test]
+fn start_008_f() {
+    grade("server.start.008-f");
+}
+
+/// server.start.011-c: `server.ssl.protocol: TLS` alone: another `server.ssl.*` key without key material.
+// covers: server.start.011
+#[test]
+fn start_011_c() {
+    grade("server.start.011-c");
+}
+
+/// server.start.020-j: `spring.main.banner-mode: bogus` with `hapi.fhir.default_page_size: abc`.
+// covers: server.start.020
+#[test]
+fn start_020_j() {
+    grade("server.start.020-j");
+}
+
+/// server.start.020-k: an unconvertible `timeout-per-shutdown-phase` with `custom_interceptor_classes: a.B`.
+// covers: server.start.020
+#[test]
+fn start_020_k() {
+    grade("server.start.020-k");
+}
+
+/// server.start.020-l: `spring.main.cloud-platform: ${nope}` with `server.port: not-a-number`.
+// covers: server.start.020
+#[test]
+fn start_020_l() {
+    grade("server.start.020-l");
+}
+
+/// server.start.020-m: `spring.main.cloud-platform: ${nope}` with `web-application-type: reactive`.
+// covers: server.start.020
+#[test]
+fn start_020_m() {
+    grade("server.start.020-m");
+}
+
+/// server.start.020-n: `server.port: not-a-number` with `hapi.fhir.default_page_size: abc`.
+// covers: server.start.020
+#[test]
+fn start_020_n() {
+    grade("server.start.020-n");
+}
+
+/// server.start.020-o: `server.address: not a host` with `hapi.fhir.cr.enabled: maybe`.
+// covers: server.start.020
+#[test]
+fn start_020_o() {
+    grade("server.start.020-o");
+}
+
+/// server.start.020-p: `custom-bean-packages: ${nope}` with `server.port: not-a-number`.
+// covers: server.start.020
+#[test]
+fn start_020_p() {
+    grade("server.start.020-p");
+}
+
+/// server.start.025-g: `none` with `hapi.fhir.default_page_size: abc`.
+// covers: server.start.025
+#[test]
+fn start_025_g() {
+    grade("server.start.025-g");
+}
+
+/// server.start.025-h: `none` with `hapi.fhir.custom-bean-packages: ${nope}`.
+// covers: server.start.025
+#[test]
+fn start_025_h() {
+    grade("server.start.025-h");
+}
+
+/// server.start.026-a: a blank `hapi.fhir.server_address`.
+// covers: server.start.026
+#[test]
+fn start_026_a() {
+    grade("server.start.026-a");
+}
+
+/// server.start.026-b: `use_apache_address_strategy: null`.
+// covers: server.start.026
+#[test]
+fn start_026_b() {
+    grade("server.start.026-b");
+}
+
+/// server.start.026-c: `default_pretty_print: null`.
+// covers: server.start.026
+#[test]
+fn start_026_c() {
+    grade("server.start.026-c");
+}
+
+/// server.start.026-d: `default_encoding: null`.
+// covers: server.start.026
+#[test]
+fn start_026_d() {
+    grade("server.start.026-d");
+}
+
+/// server.start.026-e: `allow_multiple_delete: null`.
+// covers: server.start.026
+#[test]
+fn start_026_e() {
+    grade("server.start.026-e");
+}
+
+/// server.start.026-f: `logger: null`.
+// covers: server.start.026
+#[test]
+fn start_026_f() {
+    grade("server.start.026-f");
+}
+
+/// server.start.026-g: a `null` element of `cors.allowed_methods`.
+// covers: server.start.026
+#[test]
+fn start_026_g() {
+    grade("server.start.026-g");
+}
+
+/// server.start.026-h: a `null` element of `custom_interceptor_classes`.
+// covers: server.start.026
+#[test]
+fn start_026_h() {
+    grade("server.start.026-h");
+}
+
+/// server.start.026-i: an empty `spring.main.sources` entry.
+// covers: server.start.026
+#[test]
+fn start_026_i() {
+    grade("server.start.026-i");
+}
+
+/// server.listen.005-b: `server.address: 192.0.2.1`, an address that is not local.
+// covers: server.listen.005
+#[test]
+fn listen_005_b() {
+    grade("server.listen.005-b");
+}
+
+/// server.listen.006-f: `relaxed-query-chars` by indexed keys and the `\uXXXX` form.
+// covers: server.listen.006
+#[test]
+fn listen_006_f() {
+    grade("server.listen.006-f");
+}
+
+/// server.listen.006-g: `relaxed-query-chars` holding a numeric string.
+// covers: server.listen.006
+#[test]
+fn listen_006_g() {
+    grade("server.listen.006-g");
+}
+
+/// server.listen.006-h: `relaxed-query-chars` holding an empty element.
+// covers: server.listen.006
+#[test]
+fn listen_006_h() {
+    grade("server.listen.006-h");
+}
+
+/// server.listen.009-e: `SIGINT` with a request in flight.
+// covers: server.listen.009
+#[test]
+fn listen_009_e() {
+    grade("server.listen.009-e");
+}
+
+/// server.listen.009-f: an empty `timeout-per-shutdown-phase` with `SIGTERM` during a request.
+// covers: server.listen.009
+#[test]
+fn listen_009_f() {
+    grade("server.listen.009-f");
+}
+
+/// server.listen.014-f: the context-root redirect from an internal proxy with forwarded headers.
+// covers: server.listen.014
+#[test]
+fn listen_014_f() {
+    grade("server.listen.014-f");
+}
+
+/// server.listen.014-g: the context-root redirect of an HTTP/1.0 request with no `Host`.
+// covers: server.listen.014
+#[test]
+fn listen_014_g() {
+    grade("server.listen.014-g");
+}
+
+/// server.route.018-d: a context path holding a space.
+// covers: server.route.018
+#[test]
+fn route_018_d() {
+    grade("server.route.018-d");
+}
+
+/// server.params.005-m: gate `tester` off: a `PUT` form body with a malformed escape.
+// covers: server.params.005
+#[test]
+fn params_005_m() {
+    grade("server.params.005-m");
+}
+
+/// server.params.005-n: gate `tester` off: a `PUT` form body over 2 MB.
+// covers: server.params.005
+#[test]
+fn params_005_n() {
+    grade("server.params.005-n");
+}
+
+/// server.params.005-o: gate `tester` off: a `PUT` form body of 10001 parameters.
+// covers: server.params.005
+#[test]
+fn params_005_o() {
+    grade("server.params.005-o");
+}
+
+/// server.params.005-p: gate `tester` off: a `PUT` form body with whitespace, an empty piece and a bare name.
+// covers: server.params.005
+#[test]
+fn params_005_p() {
+    grade("server.params.005-p");
+}
+
+/// server.address.008-j: a lookahead in `internal-proxies`.
+// covers: server.address.008
+#[test]
+fn address_008_j() {
+    grade("server.address.008-j");
+}
+
+/// server.address.008-k: `protocol-header-https-value: null`.
+// covers: server.address.008
+#[test]
+fn address_008_k() {
+    grade("server.address.008-k");
+}
+
+/// server.cors.008-d: an `allowed_origin` pattern holding `\E`.
+// covers: server.cors.008
+#[test]
+fn cors_008_d() {
+    grade("server.cors.008-d");
+}
+
+/// server.cors.010-d: `null` elements of `exposed_headers` and `allowed_headers`.
+// covers: server.cors.010
+#[test]
+fn cors_010_d() {
+    grade("server.cors.010-d");
+}
+
+/// server.route.003-b: `GET /fhir/$x/abc/_history/2`: an id and version with no resource type, and `${id}`.
+// covers: server.log.002
+#[test]
+fn route_003_b() {
+    grade("server.route.003-b");
+}
+
+/// server.log.002-j: a `PUT`'s `Content-Location` and `${id}`.
+// covers: server.log.002
+#[test]
+fn log_002_j() {
+    grade("server.log.002-j");
+}
+
+/// server.log.002-k: `${requestBodyFhir}` of a gzip body that does not decompress.
+// covers: server.log.002
+#[test]
+fn log_002_k() {
+    grade("server.log.002-k");
+}
+
+/// server.log.004-c: the error line's own expansion fails.
+// covers: server.log.004
+#[test]
+fn log_004_c() {
+    grade("server.log.004-c");
+}
+
 // END CASES
 
 // ---- scenarios graded against other changes' config-roundtrip cases

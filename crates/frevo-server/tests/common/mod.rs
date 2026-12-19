@@ -112,6 +112,30 @@ pub fn resets_cache(id: &str) -> bool {
     .any(|c| c == id)
 }
 
+/// Whether a recorded case sets `listen_8080` in its corpus: its request carries no `Host`
+/// header, so HAPI's answer holds the connector's own port (8080) and Frevo is graded listening
+/// on 8080 (server.address.001-i), under [`PortLock`].
+pub fn listens_on_8080(id: &str) -> bool {
+    corpus_flag(id, "listen_8080")
+}
+
+fn corpus_flag(id: &str, flag: &str) -> bool {
+    for text in probe_record()["corpora"]
+        .as_object()
+        .expect("corpora")
+        .values()
+    {
+        let docs = yaml_rust2::YamlLoader::load_from_str(text.as_str().expect("corpus text"))
+            .expect("a corpus is YAML");
+        for case in docs[0]["cases"].as_vec().expect("cases") {
+            if case["id"].as_str() == Some(id) {
+                return case[flag].as_bool() == Some(true);
+            }
+        }
+    }
+    false
+}
+
 /// Recorded probe/live case ids covering a scenario.
 pub fn probe_cases_for(scenario: &str) -> Vec<String> {
     let mut v: Vec<String> = probe_record()["cases"]
@@ -355,14 +379,20 @@ impl Frevo {
 
     /// Sends SIGTERM (Unix); elsewhere the process is killed.
     pub fn terminate(&mut self) {
+        self.signal("TERM");
+    }
+
+    /// Sends the signal named (`TERM`, `INT`; Unix); elsewhere the process is killed.
+    pub fn signal(&mut self, name: &str) {
         #[cfg(unix)]
         {
             let _ = Command::new("kill")
-                .args(["-TERM", &self.child.id().to_string()])
+                .args([&format!("-{name}"), &self.child.id().to_string()])
                 .status();
         }
         #[cfg(not(unix))]
         {
+            let _ = name;
             let _ = self.child.kill();
         }
     }
@@ -441,19 +471,22 @@ pub fn grade_scenario(scenario: &str) {
 }
 
 pub fn grade_cases(ids: &[String]) {
-    let mut groups: Vec<(Vec<String>, Vec<String>)> = Vec::new();
+    // (server arguments, listens on 8080) -> case ids
+    type Group = ((Vec<String>, bool), Vec<String>);
+    let mut groups: Vec<Group> = Vec::new();
     for id in ids {
-        let args = strings(&probe_case(id)["server_args"]);
-        match groups.iter_mut().find(|(a, _)| *a == args) {
+        let key = (strings(&probe_case(id)["server_args"]), listens_on_8080(id));
+        match groups.iter_mut().find(|(k, _)| *k == key) {
             Some((_, v)) => v.push(id.clone()),
-            None => groups.push((args, vec![id.clone()])),
+            None => groups.push((key, vec![id.clone()])),
         }
     }
     let mut failures = Vec::new();
-    for (args, group) in groups {
+    for ((args, on_8080), group) in groups {
+        let _lock = on_8080.then(PortLock::take);
         let f = Frevo::listening(&Launch {
             args: args.clone(),
-            port: Some(free_port()),
+            port: Some(if on_8080 { 8080 } else { free_port() }),
             ..Default::default()
         });
         for id in group {

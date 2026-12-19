@@ -765,3 +765,194 @@ fn pipeline_003() {
 fn oracle_002() {
     grade_scenario("server.oracle.002");
 }
+
+// The owed cases of the spec correction (tasks.md task 30, register-entries.md section 5,
+// item 9), one test each, as for task 10a's above; each is also graded with its scenario's
+// other cases. Their expectation is HAPI's record; tasks.md task 31 implements them.
+
+// covers: server.route.019
+#[test]
+fn route_019() {
+    grade_scenario("server.route.019");
+}
+
+// covers: server.negotiate.018
+#[test]
+fn negotiate_018() {
+    grade_scenario("server.negotiate.018");
+}
+
+/// server.route.001-h: `GET /fhir//`: the path beneath the base is `/`, not the root request.
+// covers: server.route.001
+#[test]
+fn route_001_h() {
+    grade_cases(&["server.route.001-h".to_string()]);
+}
+
+/// server.route.010-g: `GET /fhir/OperationDefinition/%20`: an id with no id part (HAPI-2245).
+// covers: server.route.010
+#[test]
+fn route_010_g() {
+    grade_cases(&["server.route.010-g".to_string()]);
+}
+
+/// server.route.013-f: lower-case `trace`: method names are case-sensitive.
+// covers: server.route.013
+#[test]
+fn route_013_f() {
+    grade_cases(&["server.route.013-f".to_string()]);
+}
+
+/// server.route.013-g: lower-case `get` and `head`.
+// covers: server.route.013
+#[test]
+fn route_013_g() {
+    grade_cases(&["server.route.013-g".to_string()]);
+}
+
+/// server.route.013-h: `TRACE` outside the FHIR base.
+// covers: server.route.013
+#[test]
+fn route_013_h() {
+    grade_cases(&["server.route.013-h".to_string()]);
+}
+
+/// server.route.018-c: an escape inside the `/fhir` segment shifts the cut of the raw path.
+// covers: server.route.018
+#[test]
+fn route_018_c() {
+    grade_cases(&["server.route.018-c".to_string()]);
+}
+
+/// server.params.006-j: a gzip form body cut after its header.
+// covers: server.params.006
+#[test]
+fn params_006_j() {
+    grade_cases(&["server.params.006-j".to_string()]);
+}
+
+/// server.params.006-k: two concatenated gzip members.
+// covers: server.params.006
+#[test]
+fn params_006_k() {
+    grade_cases(&["server.params.006-k".to_string()]);
+}
+
+/// server.params.006-l: a raw `0xFF` byte in a form body.
+// covers: server.params.006
+#[test]
+fn params_006_l() {
+    grade_cases(&["server.params.006-l".to_string()]);
+}
+
+/// server.params.009-d: two names sanitised to the same name, percent-encoded.
+// covers: server.params.009
+#[test]
+fn params_009_d() {
+    grade_cases(&["server.params.009-d".to_string()]);
+}
+
+/// server.negotiate.004-h: a space ends the media type of an `Accept` piece.
+// covers: server.negotiate.004
+#[test]
+fn negotiate_004_h() {
+    grade_cases(&["server.negotiate.004-h".to_string()]);
+}
+
+/// server.negotiate.004-i: `q` values in the forms Java's `Float.parseFloat` reads.
+// covers: server.negotiate.004
+#[test]
+fn negotiate_004_i() {
+    grade_cases(&["server.negotiate.004-i".to_string()]);
+}
+
+/// server.negotiate.013-b: a control character in compact JSON diagnostics.
+// covers: server.negotiate.013
+#[test]
+fn negotiate_013_b() {
+    grade_cases(&["server.negotiate.013-b".to_string()]);
+}
+
+/// server.negotiate.017-c: an error while the parameter map is built is negotiated with no parameters.
+// covers: server.negotiate.017
+#[test]
+fn negotiate_017_c() {
+    grade_cases(&["server.negotiate.017-c".to_string()]);
+}
+
+/// server.header.002-c: ISO-8859-1 letters above U+007F in an echoed `X-Request-ID`.
+// covers: server.header.002
+#[test]
+fn header_002_c() {
+    grade_cases(&["server.header.002-c".to_string()]);
+}
+
+/// server.header.002-d: ISO-8859-1 characters that are not letters: an id is generated.
+// covers: server.header.002
+#[test]
+fn header_002_d() {
+    grade_cases(&["server.header.002-d".to_string()]);
+}
+
+/// server.address.001-i: no `Host` header (HTTP/1.0): the base.
+// covers: server.address.001
+#[test]
+fn address_001_i() {
+    grade_cases(&["server.address.001-i".to_string()]);
+}
+
+/// server.address.003-h: `Host: a_b` under the forwarded-header strategy.
+// covers: server.address.003
+#[test]
+fn address_003_h() {
+    grade_cases(&["server.address.003-h".to_string()]);
+}
+
+/// server.address.006-c: the unreadable forwarded port with the request's own `Content-Type`.
+// covers: server.address.006
+#[test]
+fn address_006_c() {
+    grade_cases(&["server.address.006-c".to_string()]);
+}
+
+/// server.cors.004-d: quoted pieces and inner whitespace in `Access-Control-Request-Headers`.
+// covers: server.cors.004
+#[test]
+fn cors_004_d() {
+    grade_cases(&["server.cors.004-d".to_string()]);
+}
+
+/// server.cors.008-e: the same-origin test with a `Host` cased differently from the `Origin`.
+// covers: server.cors.008
+#[test]
+fn cors_008_e() {
+    grade_cases(&["server.cors.008-e".to_string()]);
+}
+
+/// server.cors.013-b: an `Origin` whose port is not a number.
+// covers: server.cors.013
+#[test]
+fn cors_013_b() {
+    grade_cases(&["server.cors.013-b".to_string()]);
+}
+
+/// server.listen.003-e: a mixed `Accept` list outside the FHIR base.
+// covers: server.listen.003
+#[test]
+fn listen_003_e() {
+    grade_cases(&["server.listen.003-e".to_string()]);
+}
+
+/// server.listen.011-b: an absolute target whose authority differs from `Host`.
+// covers: server.listen.011
+#[test]
+fn listen_011_b() {
+    grade_cases(&["server.listen.011-b".to_string()]);
+}
+
+/// server.listen.011-c: `OPTIONS *`.
+// covers: server.listen.011
+#[test]
+fn listen_011_c() {
+    grade_cases(&["server.listen.011-c".to_string()]);
+}

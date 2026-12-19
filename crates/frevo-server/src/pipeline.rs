@@ -957,6 +957,50 @@ mod tests {
         );
     }
 
+    // covers: server.error.008
+    // A parser error is HAPI's `DataFormatException`, which
+    // `ExceptionHandlingInterceptor.preProcessOutgoingException` converts to an
+    // `InvalidRequestException` (`ExceptionHandlingInterceptor.java:153-156`): status `400`, one
+    // issue `error`/`processing` whose diagnostics is the parser error's own message. Frevo's
+    // parser is `frevo-model`'s decoder; a handler fails, as the pipeline documents, by
+    // unwinding, here with the decoder's own error as the payload.
+    #[tokio::test]
+    async fn a_parser_error_is_a_400_with_the_parsers_message() {
+        let failure = frevo_model::decode(
+            b"{\"resourceType\":\"Patient\",",
+            frevo_model::ParseMode::Strict,
+        )
+        .expect_err("a truncated resource body does not decode");
+        let message = failure.to_string();
+        let payload = failure.clone();
+        let pipeline = Pipeline::new(Arc::new(
+            move |_: &RequestContext, _: &Request| -> Response {
+                std::panic::panic_any(payload.clone())
+            },
+        ));
+        let r = pipeline.handle(
+            Request::builder()
+                .uri("/fhir/metadata")
+                .body(axum::body::Body::empty())
+                .unwrap(),
+        );
+        assert_eq!(
+            r.status(),
+            StatusCode::BAD_REQUEST,
+            "a parser error is a 400"
+        );
+        let body = axum::body::to_bytes(r.into_body(), usize::MAX)
+            .await
+            .unwrap();
+        let oo: serde_json::Value = serde_json::from_slice(&body).expect("an OperationOutcome");
+        assert_eq!(oo["resourceType"], "OperationOutcome");
+        let issues = oo["issue"].as_array().expect("issue");
+        assert_eq!(issues.len(), 1, "one issue: {oo}");
+        assert_eq!(issues[0]["severity"], "error");
+        assert_eq!(issues[0]["code"], "processing");
+        assert_eq!(issues[0]["diagnostics"].as_str(), Some(message.as_str()));
+    }
+
     #[test]
     fn the_path_beneath_the_servlet() {
         assert_eq!(parse_path("/fhir/metadata"), "metadata");
