@@ -1,0 +1,4 @@
+hapi.fhir.max_page_size: 1
+---
+spring.config.activate.on-profile: p
+spring.main.cloud-platform: heroku

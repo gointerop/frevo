@@ -54,6 +54,7 @@ sys.path.insert(0, str(HARNESS))
 import yaml  # noqa: E402
 
 from normalize import WireNormalizer, access_lines  # noqa: E402
+from recordio import pack, unpack  # noqa: E402
 
 HAPI_IMAGE = "hapiproject/hapi:v8.12.0-2@sha256:0ff86aac4c7bd13a1ee226444a70263bb46ed1c28ef543c30a44f865b80ca04e"
 HELPER_IMAGE = "rust:1-bookworm"
@@ -295,7 +296,9 @@ def compare(a: dict[str, dict], b: dict[str, dict], label: str) -> list[str]:
 
 
 def dump(record: dict) -> str:
-    record = dict(record)
+    """Compact JSON, one case per line, long bodies packed (harness/recordio.py)."""
+    import copy
+    record = pack(copy.deepcopy(record))
     cases = record.pop("cases")
     head = json.dumps(record, ensure_ascii=False, separators=(",", ":"))[:-1]
     lines = [head + ',"cases":{']
@@ -334,7 +337,7 @@ def cmd_record(only: list[str] | None) -> int:
     differing = compare(first, second, "self-test (server.oracle.001)")
     record = {}
     if only and RECORD.exists():
-        record = json.loads(RECORD.read_text(encoding="utf-8"))
+        record = unpack(json.loads(RECORD.read_text(encoding="utf-8")))
         record["cases"].update(first)
         prev = set(record.get("self_test", {}).get("differing", [])) - set(only)
         differing = sorted(prev | set(differing))

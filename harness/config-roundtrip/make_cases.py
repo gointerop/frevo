@@ -15,6 +15,10 @@ Each case directory holds:
     args        one command-line argument per line
 
 case.yaml keys other than covers:
+    requests.json  (add-server-skeleton, server.oracle.005) requests the application runner issues
+                once the real Application has started, whose answers are recorded beside the start-up
+                lines; also hold_port (server.listen.005) and sigterm_during_request
+                (server.listen.009). Read by run.py and crates/frevo-server/tests/.
     random:     <bean prefix>:<path> or reads:<read name>[, ...] values that are random by design
                 (config.placeholder.010), or gates:<gate name> (config.read.009);
                 compared by shape, not value
@@ -30,6 +34,7 @@ so that a key added to either cannot be missed (config.key.005-.007).
 
 from __future__ import annotations
 
+import json
 import re
 import shutil
 from pathlib import Path
@@ -50,13 +55,13 @@ R4 = ["--hapi.fhir.fhir_version=R4"]
 
 
 def case(cid: str, covers, files=None, env=None, args=None, root=None, random=None, process=None,
-         deviation=None, note=None):
+         deviation=None, note=None, wire=None):
     if cid in ALL:
         raise SystemExit(f"duplicate case {cid}")
     if isinstance(covers, str):
         covers = [covers]
     ALL[cid] = dict(covers=covers, files=files or {}, env=env or [], args=args or [], root=root or {},
-                    random=random or [], process=process or [], deviation=deviation, note=note)
+                    random=random or [], process=process or [], deviation=deviation, note=note, wire=wire)
 
 
 def env(**kw) -> list[tuple[str, str]]:
@@ -323,8 +328,7 @@ case("config.profile.012", "config.profile.012", env=env(SPRING_PROFILES_ACTIVE=
 case("config.profile.013", "config.profile.013", env=env(SPRING_PROFILES_ACTIVE="q"),
      files=app("hapi.fhir.default_page_size: 1\n---\nspring.config.activate.on-profile: q\nspring.profiles.active: r\n"))
 case("config.profile.014", "config.profile.014", env=env(KUBERNETES_SERVICE_HOST="10.0.0.1", KUBERNETES_SERVICE_PORT="443"),
-     files=app("hapi.fhir.max_page_size: 1\n---\nspring.config.activate.on-cloud-platform: kubernetes\nhapi.fhir.default_page_size: 7\n"),
-     deviation="DEV-0031")
+     files=app("hapi.fhir.max_page_size: 1\n---\nspring.config.activate.on-cloud-platform: kubernetes\nhapi.fhir.default_page_size: 7\n"))
 for suffix, value in [("", "a b"), ("-b", "-x"), ("-c", "a/b"), ("-d", "x!"), ("-e", "a,,b"), ("-f", "a.b+c@d_e"), ("-g", " a , b ")]:
     case(f"config.profile.015{suffix}", "config.profile.015", env=env(SPRING_PROFILES_ACTIVE=value))
 case("config.profile.016", "config.profile.016", env=env(SPRING_PROFILES_ACTIVE="-x"), args=["--spring.profiles.validate=false"])
@@ -1230,15 +1234,15 @@ case("config.properties.012-c", ["config.properties.012", "config.coerce.028"],
 case("config.properties.012-d", "config.properties.012",
      files={"application.properties": "hapi.fhir.cr.cql.compiler.verify_only="})
 
-# config.profile.014, new clause (DEV-0031): whatever is detected or set in spring.main.cloud-platform.
+# config.profile.014: the platform detected or set in spring.main.cloud-platform (DEV-0031 item (3)
+# retired by the owner, 2026-12-18: HAPI's result is Frevo's).
 K8S_DOC = app("hapi.fhir.max_page_size: 1\n---\nspring.config.activate.on-cloud-platform: kubernetes\n"
               "hapi.fhir.default_page_size: 7\n")
-case("config.profile.014-b", "config.profile.014", files=K8S_DOC, args=["--spring.main.cloud-platform=kubernetes"],
-     deviation="DEV-0031")
-case("config.profile.014-c", "config.profile.014", env=env(DYNO="1"), deviation="DEV-0031",
+case("config.profile.014-b", "config.profile.014", files=K8S_DOC, args=["--spring.main.cloud-platform=kubernetes"])
+case("config.profile.014-c", "config.profile.014", env=env(DYNO="1"),
      files=app("hapi.fhir.max_page_size: 1\n---\nspring.config.activate.on-cloud-platform: heroku\n"
                "hapi.fhir.default_page_size: 7\n"))
-case("config.profile.014-d", "config.profile.014", deviation="DEV-0031",
+case("config.profile.014-d", "config.profile.014",
      files=app("spring.main.cloud-platform: kubernetes\nhapi.fhir.max_page_size: 1\n---\n"
                "spring.config.activate.on-cloud-platform: kubernetes\nhapi.fhir.default_page_size: 7\n"))
 
@@ -1632,6 +1636,507 @@ case("config.relaxed.007-d", "config.relaxed.007", deviation="DEV-0032",
      files=app("spring.ai.mcp.server.Enabled: false\nspring.ai.mcp.server.ENABLED: true\n"))
 
 # ==========================================================================================
+# add-server-skeleton task 29 (preamble): on-cloud-platform documents for a real platform.
+# DEV-0031 item (3) is retired (owner decision 2026-12-18): config.profile.014 and the cases
+# below are graded against HAPI's own result.
+# ==========================================================================================
+def plat(p: str, extra: str = "") -> dict:
+    return app("hapi.fhir.max_page_size: 1\n" + extra + "---\nspring.config.activate.on-cloud-platform: " + p
+               + "\nhapi.fhir.default_page_size: 7\n")
+
+
+def plats(*docs: tuple[str, str]) -> dict:
+    return app("hapi.fhir.max_page_size: 1\n" + "".join(
+        f"---\nspring.config.activate.on-cloud-platform: {p}\n{body}\n" for p, body in docs))
+
+
+K8S_VARS = dict(KUBERNETES_SERVICE_HOST="10.0.0.1", KUBERNETES_SERVICE_PORT="443")
+AZURE = dict(WEBSITE_SITE_NAME="s", WEBSITE_INSTANCE_ID="i", WEBSITE_RESOURCE_GROUP="g", WEBSITE_SKU="k")
+AZURE3 = {k: v for k, v in AZURE.items() if k != "WEBSITE_SKU"}
+
+case("config.profile.014-e", "config.profile.014", files=K8S_DOC)  # no platform: the document does not apply
+
+# ---- config.profile.028: each platform from its own variables
+for suffix, p, kw, args, files in [
+        ("a", "cloud_foundry", dict(VCAP_APPLICATION="{}"), [], None),
+        ("b", "cloud_foundry", dict(VCAP_SERVICES="{}"), [], None),
+        ("c", "heroku", dict(DYNO="1"), [], None),
+        ("d", "sap", dict(HC_LANDSCAPE="x"), [], None),
+        ("e", "nomad", dict(NOMAD_ALLOC_ID="x"), [], None),
+        ("f", "kubernetes", K8S_VARS, [], None),
+        ("g", "kubernetes", dict(FOO_SERVICE_HOST="10.0.0.2", FOO_SERVICE_PORT="80"), [], None),
+        ("h", "azure_app_service", AZURE, [], None),
+        ("i", "heroku", dict(DYNO=""), [], None),
+        ("j", "kubernetes", dict(KUBERNETES_SERVICE_HOST="10.0.0.1"), [], None),
+        ("k", "kubernetes", dict(FOO_SERVICE_HOST="10.0.0.2"), [], None),
+        ("l", "azure_app_service", AZURE3, [], None),
+        ("m", "heroku", K8S_VARS, [], None),
+        ("n", "KUBERNETES", K8S_VARS, [], None),
+        ("o", "Cloud-Foundry", dict(VCAP_APPLICATION="{}"), [], None),
+        ("p", "azure-app-service", AZURE, [], None),
+        ("q", "heroku", {}, ["--DYNO=1"], None),
+        ("r", "heroku", dict(JAVA_TOOL_OPTIONS="-DDYNO=1"), [], None),
+        ("s", "heroku", dict(SPRING_APPLICATION_JSON='{"DYNO":"1"}'), [], None),
+        ("t", "kubernetes", {}, ["--KUBERNETES_SERVICE_HOST=10.0.0.1", "--KUBERNETES_SERVICE_PORT=443"], None),
+        ("u", "heroku", {}, [], plat("heroku", "DYNO: 1\n"))]:
+    case(f"config.profile.028-{suffix}", "config.profile.028", env=env(**kw), args=args, files=files or plat(p))
+
+# ---- config.profile.029: several detected, the first in declaration order
+case("config.profile.029-a", "config.profile.029", env=env(DYNO="1", **K8S_VARS),
+     files=plats(("heroku", "hapi.fhir.default_page_size: 7"), ("kubernetes", "hapi.fhir.max_page_size: 8")))
+case("config.profile.029-b", "config.profile.029", env=env(VCAP_SERVICES="{}", **AZURE),
+     files=plats(("cloud_foundry", "hapi.fhir.default_page_size: 7"), ("azure_app_service", "hapi.fhir.max_page_size: 8")))
+case("config.profile.029-c", "config.profile.029", env=env(**K8S_VARS, **AZURE),
+     files=plats(("kubernetes", "hapi.fhir.default_page_size: 7"), ("azure_app_service", "hapi.fhir.max_page_size: 8")))
+
+# ---- config.profile.030: spring.main.cloud-platform enforces a platform
+HKN = plats(("heroku", "hapi.fhir.default_page_size: 7"), ("kubernetes", "hapi.fhir.max_page_size: 8"),
+            ("none", "hapi.fhir.default_page_size: 9"))
+for suffix, kw, args, files in [
+        ("a", {}, ["--spring.main.cloud-platform=heroku"], plat("heroku")),
+        ("b", K8S_VARS, ["--spring.main.cloud-platform=heroku"], HKN),
+        ("c", K8S_VARS, ["--spring.main.cloud-platform=none"], HKN),
+        ("d", {}, ["--spring.main.cloud-platform=HEROKU"], plat("heroku")),
+        ("e", {}, ["--spring.main.cloud-platform=Heroku"], plat("heroku")),
+        ("f", {}, ["--spring.main.cloud-platform=cloud_foundry"], plat("cloud_foundry")),
+        ("g", {}, ["--spring.main.cloud-platform=azure_app_service"], plat("azure_app_service")),
+        ("h", dict(VCAP_APPLICATION="{}"), ["--spring.main.cloud-platform=cloud-foundry"],
+         plats(("none", "hapi.fhir.default_page_size: 9"), ("cloud_foundry", "hapi.fhir.default_page_size: 7"))),
+        ("i", AZURE, ["--spring.main.cloud-platform=azure-app-service"],
+         plats(("none", "hapi.fhir.default_page_size: 9"), ("azure_app_service", "hapi.fhir.default_page_size: 7"))),
+        ("j", K8S_VARS, ["--spring.main.cloud-platform=k8s"],
+         plats(("none", "hapi.fhir.default_page_size: 9"), ("kubernetes", "hapi.fhir.default_page_size: 7"))),
+        ("k", dict(SPRING_MAIN_CLOUDPLATFORM="heroku"), [], plat("heroku")),
+        ("l", dict(SPRING_MAIN_CLOUD_PLATFORM="heroku"), [], plat("heroku")),
+        ("m", dict(JAVA_TOOL_OPTIONS="-Dspring.main.cloud-platform=heroku"), [], plat("heroku")),
+        ("n", dict(SPRING_APPLICATION_JSON='{"spring":{"main":{"cloud-platform":"heroku"}}}'), [], plat("heroku")),
+        ("o", {}, ["--spring.main.cloud-platform=heroku"],
+         app("spring.main.cloud-platform: kubernetes\nhapi.fhir.max_page_size: 1\n"
+             "---\nspring.config.activate.on-cloud-platform: heroku\nhapi.fhir.default_page_size: 7\n"
+             "---\nspring.config.activate.on-cloud-platform: kubernetes\nhapi.fhir.max_page_size: 8\n")),
+        ("p", K8S_VARS, ["--spring.main.cloud-platform=heroku"],
+         app("spring.main.cloud-platform: kubernetes\nhapi.fhir.max_page_size: 1\n"
+             "---\nspring.config.activate.on-cloud-platform: heroku\nhapi.fhir.default_page_size: 7\n"
+             "---\nspring.config.activate.on-cloud-platform: kubernetes\nhapi.fhir.max_page_size: 8\n"))]:
+    case(f"config.profile.030-{suffix}", "config.profile.030", env=env(**kw), args=args, files=files)
+
+# ---- config.profile.031: decided once, before any activated document
+HEROKU_DOC = "---\nspring.config.activate.on-cloud-platform: heroku\nhapi.fhir.default_page_size: 7\n"
+K8S_BODY = "spring.config.activate.on-cloud-platform: kubernetes\nhapi.fhir.default_page_size: 7\n"
+case("config.profile.031-a", "config.profile.031",
+     files={"application.yaml": "spring.config.import: platform.yaml\nhapi.fhir.max_page_size: 1\n" + HEROKU_DOC,
+            "platform.yaml": "spring.main.cloud-platform: heroku\n"})
+case("config.profile.031-b", "config.profile.031", env=env(SPRING_PROFILES_ACTIVE="p"),
+     files={"application.yaml": "hapi.fhir.max_page_size: 1\n" + HEROKU_DOC,
+            "application-p.yaml": "spring.main.cloud-platform: heroku\n"})
+case("config.profile.031-c", "config.profile.031", env=env(SPRING_PROFILES_ACTIVE="p"),
+     files=app("hapi.fhir.max_page_size: 1\n---\nspring.config.activate.on-profile: p\nspring.main.cloud-platform: heroku\n"))
+case("config.profile.031-d", "config.profile.031", env=env(**K8S_VARS),
+     files=app("hapi.fhir.max_page_size: 1\n---\n" + K8S_BODY + "spring.main.cloud-platform: heroku\n"))
+case("config.profile.031-e", "config.profile.031",
+     files=app("hapi.fhir.max_page_size: 1\n---\n" + K8S_BODY + "spring.main.cloud-platform: heroku\n"))
+case("config.profile.031-f", "config.profile.031", env=env(SPRING_PROFILES_ACTIVE="p", **K8S_VARS),
+     files={"application.yaml": "hapi.fhir.max_page_size: 1\n", "application-p.yaml": K8S_BODY})
+case("config.profile.031-g", "config.profile.031", env=env(SPRING_PROFILES_ACTIVE="p"),
+     files={"application.yaml": "hapi.fhir.max_page_size: 1\n", "application-p.yaml": K8S_BODY})
+case("config.profile.031-h", "config.profile.031", env=env(**K8S_VARS),
+     files={"application.yaml": "spring.config.import: more.yaml\nhapi.fhir.max_page_size: 1\n",
+            "more.yaml": "hapi.fhir.max_page_size: 2\n---\n" + K8S_BODY})
+case("config.profile.031-i", "config.profile.031", files=plat("heroku"), args=["--spring.main.cloud-platform=${nope}"])
+case("config.profile.031-j", "config.profile.031", files=plat("heroku", "spring.main.cloud-platform: ${nope}\n"))
+
+# ---- config.profile.032: none and a real platform never apply together
+NK = plats(("none", "hapi.fhir.default_page_size: 7"), ("kubernetes", "hapi.fhir.default_page_size: 8"))
+for suffix, kw, args, files in [
+        ("a", K8S_VARS, [], NK),
+        ("b", {}, [], NK),
+        ("c", K8S_VARS, ["--spring.main.cloud-platform=none"], NK),
+        ("d", K8S_VARS, ["--spring.main.cloud-platform=foo"], NK),
+        ("e", K8S_VARS, [], app("spring.main.cloud-platform: foo\n" + NK["application.yaml"])),
+        ("f", K8S_VARS, ["--spring.main.cloud-platform=heroku"], NK)]:
+    case(f"config.profile.032-{suffix}", "config.profile.032", env=env(**kw), args=args, files=files)
+BOTH = app("hapi.fhir.max_page_size: 1\n---\nspring.config.activate.on-cloud-platform: kubernetes\n"
+           "spring.config.activate.on-profile: p\nhapi.fhir.default_page_size: 7\n")
+case("config.profile.032-g", "config.profile.032", env=env(SPRING_PROFILES_ACTIVE="p", **K8S_VARS), files=BOTH)
+case("config.profile.032-h", "config.profile.032", env=env(**K8S_VARS), files=BOTH)
+case("config.profile.032-i", "config.profile.032", env=env(SPRING_PROFILES_ACTIVE="p"), files=BOTH)
+BAD_EXPR = app("hapi.fhir.max_page_size: 1\n---\nspring.config.activate.on-cloud-platform: kubernetes\n"
+               "spring.config.activate.on-profile: \"a & (\"\nhapi.fhir.default_page_size: 7\n")
+case("config.profile.032-j", "config.profile.032", files=BAD_EXPR)
+case("config.profile.032-k", "config.profile.032", env=env(**K8S_VARS), files=BAD_EXPR)
+IMP = plat("kubernetes").copy()
+IMP["application.yaml"] += "spring.config.import: missing.yaml\n"
+case("config.profile.032-l", "config.profile.032", files=IMP)
+case("config.profile.032-m", "config.profile.032", env=env(**K8S_VARS), files=IMP)
+INC = plat("kubernetes").copy()
+INC["application.yaml"] += "spring.profiles.include: x\n"
+case("config.profile.032-n", "config.profile.032", env=env(**K8S_VARS), files=INC)
+case("config.profile.032-o", "config.profile.032", files=INC)
+ACT = plat("kubernetes").copy()
+ACT["application.yaml"] += "spring.profiles.active: x\n"
+case("config.profile.032-p", "config.profile.032", files=ACT)
+case("config.profile.032-q", "config.profile.032", env=env(**K8S_VARS), files=ACT)
+
+# ==========================================================================================
+# add-server-skeleton: server.* (start-up failures, and configuration plus requests)
+# ==========================================================================================
+# A case with `wire` has requests.json: run.py issues the requests once the real Application has
+# started (server.oracle.005), from 127.0.0.1 with Host localhost:8080, never following a
+# redirect. Each request carries the wire normalisation rules its answer is compared with
+# (harness/normalize.py, WireNormalizer); the base is never stripped for these cases, so a
+# Content-Location or Location shows the base exactly (server.address.*).
+FHIR = ["request_id_generated", "date_header", "framing_headers", "powered_by_dev0040", "header_name_case"]
+# A live Application answers a CapabilityStatement of every provider HAPI wires: status and headers
+# only (DEV-0045); Content-Location must name the body's id.
+CAP = FHIR + ["headers_only", "content_location_capability"]
+WIRING = FHIR + ["headers_only"]
+SPRING = ["date_header", "framing_headers", "header_name_case", "spring_error_timestamp"]
+TOMCAT = ["date_header", "framing_headers", "header_name_case"]
+
+
+def req(target: str, method: str = "GET", headers=(), rules=None, log: bool = False, **extra) -> dict:
+    d = {"method": method, "target": target, "headers": [list(h) for h in headers],
+         "normalize": list(rules if rules is not None else FHIR)}
+    if log:
+        d["compare_access_log"] = True
+    d.update(extra)
+    return d
+
+
+def wire(*reqs, **kw) -> dict:
+    return {"requests": list(reqs), **kw}
+
+
+META = req("/fhir/metadata", rules=CAP)
+ERR = req("/fhir/Foo/$a/$b")
+REPLACED = ["--spring.config.location=file:./application.yaml"]
+
+# ---- server.start.002 (F-17): server.port that does not convert
+case("server.start.002-b", ["server.start.002", "server.start.022"], env=env(SERVER_PORT="abc"))
+case("server.start.002-c", ["server.start.002", "server.start.022"], args=REPLACED,
+     files=app("server:\n  port: not-a-number\nspring.main.allow-circular-references: true\nhapi.fhir.fhir_version: R4\n"))
+
+# ---- server.start.003: server.port values that convert
+case("server.start.003-a", "server.start.003", files=app('server.port: "0x1F90"\n'), wire=wire(META))
+case("server.start.003-b", "server.start.003", files=app("server.port: 0\n"))
+case("server.start.003-c", ["server.start.003", "server.listen.004"], files=app("server.port: -1\n"), wire=wire(META))
+case("server.start.003-d", "server.start.003", files=app("server.port: 70000\n"))
+case("server.start.003-e", "server.start.003", files=app("server.port: -2\n"))
+case("server.start.003-f", "server.start.003", files=app('server.port: " 8080 "\n'), wire=wire(META))
+
+# ---- server.start.004: server.address
+case("server.start.004-a", ["server.start.004", "server.listen.004"], files=app("server.address: 127.0.0.1\n"), wire=wire(META))
+case("server.start.004-b", ["server.start.004", "server.listen.004"], files=app('server.address: "::1"\n'), wire=wire(META))
+case("server.start.004-c", "server.start.004", files=app("server.address: not a host\n"))
+
+# ---- server.start.005: the context path is cleaned, then validated
+for suffix, value, ok in [("a", '"/"', "/fhir/metadata"), ("b", "x", None), ("c", '"/x/"', "/x/fhir/metadata"),
+                          ("d", "/x", "/x/fhir/metadata"), ("e", '"//"', None), ("f", '"/x//"', None),
+                          ("g", '" /x "', "/x/fhir/metadata")]:
+    covers = ["server.start.005"] + (["server.listen.001", "server.oracle.005"] if suffix == "d" else [])
+    reqs = []
+    if ok:
+        reqs = [req(ok, rules=CAP)]
+        if suffix == "d":
+            reqs.append(req("/fhir/metadata", rules=SPRING))
+    case(f"server.start.005-{suffix}", covers, files=app(f"server.servlet.context-path: {value}\n"),
+         wire=wire(*reqs) if reqs else None)
+
+# ---- server.start.006: every server.* key is bound and type-checked
+case("server.start.006-a", "server.start.006", files=app("server.tomcat.threads.max: abc\n"))
+case("server.start.006-b", "server.start.006", files=app("server.error.include-message: sometimes\n"))
+case("server.start.006-c", "server.start.006", files=app("server.max-http-request-header-size: 8XB\n"))
+case("server.start.006-d", "server.start.006", files=app("server.shutdown: bogus\n"))
+case("server.start.006-e", "server.start.006", files=app("server.no-such-key: 1\nserver.tomcat.no-such: x\n"), wire=wire(META))
+
+# ---- server.start.007: spring.main.* binding
+case("server.start.007-a", "server.start.007", files=app("spring.main.banner-mode: bogus\n"))
+case("server.start.007-b", "server.start.007", files=app("spring.main.web-application-type: bogus\n"))
+case("server.start.007-c", "server.start.007", files=app("spring.main.allow-circular-references: maybe\n"))
+case("server.start.007-d", "server.start.007", files=app("spring.main.lazy-initialization: 2\n"))
+case("server.start.007-e", "server.start.007", files=app("spring.main.no-such-key: 1\n"), wire=wire(META))
+
+# ---- server.start.008: web-application-type
+case("server.start.008-a", "server.start.008", files=app("spring.main.web-application-type: none\n"), wire=wire(META))
+case("server.start.008-b", "server.start.008", files=app("spring.main.web-application-type: reactive\n"))
+case("server.start.008-c", "server.start.008", files=app("spring.main.web-application-type: servlet\n"), wire=wire(META))
+
+# ---- server.start.009, .010
+case("server.start.009-a", ["server.start.009", "server.start.015"], files=app("spring.main.allow-circular-references: false\n"))
+case("server.start.010-a", "server.start.010", deviation="DEV-0043", files=app("spring.main.banner-mode: console\n"), wire=wire(META))
+case("server.start.010-b", "server.start.010", deviation="DEV-0043", files=app("spring.main.lazy-initialization: true\n"), wire=wire(META))
+
+# ---- server.start.011 (DEV-0044): transport settings Frevo does not implement
+case("server.start.011-a", "server.start.011", deviation="DEV-0044",
+     files=app("server.ssl.enabled: true\nserver.ssl.key-store: file:./keystore.p12\nserver.ssl.key-store-password: changeit\n"),
+     note="no key store file is shipped (no key material in the repository); the record is what HAPI does without one")
+case("server.start.011-b", "server.start.011", deviation="DEV-0044", files=app("server.compression.enabled: true\n"),
+     wire=wire(req("/fhir/metadata", headers=[["Accept-Encoding", "gzip"]], rules=CAP)))
+
+# ---- server.start.012 to .014 (F-1): custom classes
+case("server.start.012-a", ["server.start.012", "server.ext.003"], files=app("hapi.fhir.custom_interceptor_classes: [a.B, c.D]\n"))
+case("server.start.012-b", "server.start.012", deviation="DEV-0042",
+     files=app("hapi.fhir.custom_interceptor_classes: [ca.uhn.fhir.rest.server.interceptor.ResponseSizeCapturingInterceptor]\n"),
+     wire=wire(META))
+case("server.start.012-c", "server.start.012", files=app("hapi.fhir.custom_interceptor_classes: [\"\"]\n"))
+case("server.start.013-a", "server.start.013", files=app("hapi.fhir.custom_provider_classes: a.B\n"))
+case("server.start.014-a", "server.start.014", files=app(
+    "hapi.fhir.custom_provider_classes: p.Q\nhapi.fhir.custom_interceptor_classes: a.B\n"))
+
+# ---- server.start.015 (F-20): the bean cycle for every version gate
+for suffix, version in [("a", "DSTU2"), ("b", "DSTU3"), ("c", "R4B"), ("d", "R5")]:
+    case(f"server.start.015-{suffix}", ["server.start.015", "server.start.022"],
+         args=[*NO_FILES, f"--hapi.fhir.fhir_version={version}"])
+
+# ---- server.start.017 (DEV-0041): versions HAPI serves and this build does not
+for suffix, version in [("a", "DSTU2"), ("b", "DSTU3"), ("c", "R4B"), ("d", "R5"), ("e", '""')]:
+    case(f"server.start.017-{suffix}", "server.start.017", deviation="DEV-0041",
+         files=app(f"hapi.fhir.fhir_version: {version}\n"), wire=wire(META))
+
+# ---- server.start.018, .019 (F-3): the logger
+case("server.start.018-a", "server.start.018", files=app('hapi.fhir.logger.name: "  "\n'))
+case("server.start.019-a", "server.start.019", files=app('hapi.fhir.logger.format: ""\n'))
+case("server.start.019-b", "server.start.019", files=app('hapi.fhir.logger.error_format: ""\n'))
+case("server.start.019-c", "server.start.019", files=app('hapi.fhir.logger.format: " "\nhapi.fhir.logger.error_format: ""\n'))
+
+# ---- server.start.020: the order of the owned failures
+case("server.start.020-a", "server.start.020", args=REPLACED, files=app("server.port: abc\nhapi.fhir.fhir_version: R4\n"))
+case("server.start.020-b", "server.start.020", files=app('hapi.fhir.fhir_version: r-4\nhapi.fhir.logger.name: ""\n'))
+case("server.start.020-c", "server.start.020", args=REPLACED, files=app('hapi.fhir.fhir_version: R4\nhapi.fhir.logger.name: ""\n'))
+case("server.start.020-d", "server.start.020", files=app('hapi.fhir.logger.name: ""\nhapi.fhir.custom_interceptor_classes: a.B\n'))
+case("server.start.020-e", "server.start.020", files=app("spring.main.banner-mode: bogus\nserver.port: abc\n"))
+case("server.start.020-f", "server.start.020", files=app("spring.main.sources: a.B\nserver.port: abc\n"))
+case("server.start.020-g", "server.start.020", files=app("spring.main.sources: a.B\nserver.servlet.context-path: x\n"))
+case("server.start.020-h", "server.start.020", files=app("hapi.fhir.custom_provider_classes: a.B\nhapi.fhir.fhir_version: R5\n"))
+case("server.start.020-i", "server.start.020", files=app("server.servlet.context-path: x\nhapi.fhir.fhir_version: r-4\n"))
+
+# ---- server.start.023 (DEV-0047): server.* keys that change HAPI's answers
+case("server.start.023-a", "server.start.023", deviation="DEV-0047", files=app("server.error.include-message: always\n"),
+     wire=wire(req("/nope", rules=SPRING), req("/nope", headers=[["Accept", "text/html"]], rules=SPRING)))
+case("server.start.023-b", "server.start.023", deviation="DEV-0047",
+     files=app("server.servlet.encoding.charset: ISO-8859-1\nserver.servlet.encoding.force: true\n"),
+     wire=wire(ERR, req("/fhir/Foo/$a/$b", headers=[["Accept", "application/fhir+json; charset=utf-8"]])))
+case("server.start.023-c", "server.start.023", deviation="DEV-0047", files=app("server.tomcat.uri-encoding: ISO-8859-1\n"),
+     wire=wire(req("/fhir/F%E9o/$a/$b"), req("/fhir/$foo/$a?x=%E9", method="DELETE", rules=WIRING)))
+
+# ---- server.start.024 (DEV-0042): spring.main.sources
+case("server.start.024-a", "server.start.024", files=app("spring.main.sources: a.B\n"))
+case("server.start.024-b", "server.start.024", deviation="DEV-0042",
+     files=app("spring.main.sources: ca.uhn.fhir.jpa.starter.Application\n"), wire=wire(META))
+
+# ---- server.start.025: the owned failures without a web server
+NONE = "spring.main.web-application-type: none\n"
+case("server.start.025-a", "server.start.025", files=app(NONE + "hapi.fhir.custom_interceptor_classes: a.B\n"))
+case("server.start.025-b", "server.start.025", files=app(NONE + 'hapi.fhir.logger.name: ""\n'))
+case("server.start.025-c", "server.start.025", files=app(NONE + "hapi.fhir.fhir_version: r-4\n"))
+case("server.start.025-d", "server.start.025", args=REPLACED, files=app(NONE + "hapi.fhir.fhir_version: R4\n"))
+
+# ---- the listener
+case("server.listen.005-a", ["server.listen.005", "server.start.020"], wire=wire(hold_port=8080))
+case("server.listen.006-d", "server.listen.006", files=app('server.tomcat.relaxed-query-chars: "ab"\n'))
+case("server.listen.006-e", "server.listen.006", files=app('server.tomcat.relaxed-query-chars: ["{", "|"]\n'),
+     wire=wire(req("/fhir/metadata?x=a{b", rules=CAP), req("/fhir/metadata?x=a^b", rules=TOMCAT)))
+case("server.listen.007-b", "server.listen.007", files=app('server.tomcat.relaxed-path-chars: "{"\n'),
+     wire=wire(req("/fhir/Fo{o", rules=WIRING), req("/fhir/Fo{o/$a/$b"), req("/fhir/F^o", rules=TOMCAT)))
+IN_FLIGHT = {"method": "POST", "target": "/fhir/Foo/$a/$b?x=1",
+             "headers": [["Content-Type", "application/x-www-form-urlencoded"]],
+             "body": "a=" + "x" * 64 + "&b=2", "pause_s": 6, "term_after_s": 2, "normalize": FHIR}
+case("server.listen.009-a", "server.listen.009", wire=wire(sigterm_during_request=IN_FLIGHT))
+case("server.listen.009-b", "server.listen.009", files=app("spring.lifecycle.timeout-per-shutdown-phase: abc\n"))
+case("server.listen.009-c", "server.listen.009", files=app("server.shutdown: immediate\n"),
+     wire=wire(sigterm_during_request=IN_FLIGHT))
+case("server.listen.009-d", "server.listen.009", files=app("spring.lifecycle.timeout-per-shutdown-phase: 2s\n"),
+     wire=wire(sigterm_during_request={**IN_FLIGHT, "pause_s": 8}))
+SH = "server.server-header: frevo-x\n"
+case("server.listen.013-a", "server.listen.013", files=app(SH), wire=wire(META, ERR))
+case("server.listen.013-b", "server.listen.013", files=app(SH), wire=wire(req("/nope", rules=SPRING),
+                                                                          req("/fhir/metadata?x=a{b", rules=TOMCAT)))
+case("server.listen.013-c", "server.listen.013", files=app(SH), wire=wire(
+    req("/fhir/metadata", method="OPTIONS", headers=[["Origin", "http://x.example"], ["Access-Control-Request-Method", "FOO"]]),
+    req("/fhir/metadata", method="OPTIONS", headers=[["Origin", "http://x.example"], ["Access-Control-Request-Method", "GET"]])))
+case("server.listen.013-d", "server.listen.013", files=app('server.server-header: " "\n'), wire=wire(META, ERR))
+CTX = "server.servlet.context-path: /ctx\n"
+case("server.listen.014-a", "server.listen.014", files=app(CTX), wire=wire(req("/ctx", rules=TOMCAT)))
+case("server.listen.014-b", "server.listen.014", files=app(CTX), wire=wire(req("/ctx?a=1&b", rules=TOMCAT)))
+case("server.listen.014-c", "server.listen.014", deviation="DEV-0045",
+     files=app(CTX + "server.tomcat.redirect-context-root: false\n"),
+     wire=wire(req("/ctx", rules=TOMCAT + ["headers_only"]), req("/ctx/", rules=TOMCAT + ["headers_only"])))
+case("server.listen.014-d", "server.listen.014", files=app(CTX + "server.tomcat.use-relative-redirects: true\n"),
+     wire=wire(req("/ctx", rules=TOMCAT)))
+case("server.listen.014-e", "server.listen.014", files=app(CTX), wire=wire(
+    req("/ctx", headers=[["Host", "example.org:80"]], rules=TOMCAT),
+    req("/ctx", headers=[["Host", "example.org:8443"]], rules=TOMCAT)))
+
+# ---- negotiation and errors with configuration
+case("server.negotiate.011-c", "server.negotiate.011", files=app("hapi.fhir.default_pretty_print: false\n"),
+     wire=wire(ERR, req("/fhir/Foo/$a/$b", headers=[["Accept", "application/fhir+json; pretty=true"]]),
+               req("/fhir/Foo/$a/$b?_pretty=true")))
+case("server.negotiate.005-d", ["server.negotiate.005", "server.negotiate.015"], deviation="DEV-0039",
+     files=app("hapi.fhir.default_encoding: XML\n"),
+     wire=wire(req("/fhir/Foo/$a/$b", headers=[["Accept", "application/fhir+json, application/fhir+xml"]]), ERR))
+case("server.error.006-a", "server.error.006", deviation="DEV-0045", files=app("hapi.fhir.narrative_enabled: true\n"),
+     wire=wire(ERR))
+
+# ---- the server base
+case("server.address.001-f", "server.address.001", files=app("server.servlet.context-path: /fhir\n"),
+     wire=wire(req("/fhir/fhir/metadata", headers=[["Cache-Control", "no-cache"]], rules=CAP)))
+case("server.address.001-g", "server.address.001", files=app("server.servlet.context-path: /a/fhir\n"),
+     wire=wire(req("/a/fhir/fhir/metadata", headers=[["Cache-Control", "no-cache"]], rules=CAP)))
+case("server.address.001-h", "server.address.001", files=app(CTX),
+     wire=wire(req("/ctx;x=1/fhir/metadata", headers=[["Cache-Control", "no-cache"]], rules=CAP)))
+FWD = [["Cache-Control", "no-cache"], ["X-Forwarded-Proto", "https"], ["X-Forwarded-Host", "ext.example"]]
+K8S = env(KUBERNETES_SERVICE_HOST="10.0.0.1", KUBERNETES_SERVICE_PORT="443")
+for suffix, kw in [
+        ("a", dict(env=K8S)),
+        ("b", dict(env=env(KUBERNETES_SERVICE_HOST="10.0.0.1"))),
+        ("c", dict(files=app("spring.main.cloud-platform: kubernetes\n"))),
+        ("d", dict(env=K8S, files=app("spring.main.cloud-platform: none\n"))),
+        ("e", dict(files=app("server.tomcat.remoteip.remote-ip-header: x-real-ip\n"))),
+        ("f", dict(files=app("server.forward-headers-strategy: native\n"))),
+        ("g", dict(env=K8S, files=app("server.forward-headers-strategy: none\n"))),
+        ("h", dict(env=env(DYNO="1"))),
+        ("i", dict(env=env(DB_SERVICE_HOST="10.0.0.2", DB_SERVICE_PORT="5432"))),
+        ("j", dict(env=[*K8S, ("SPRING_MAIN_CLOUD_PLATFORM", "foo")])),
+        ("k", dict(env=[*K8S, ("SPRING_MAIN_CLOUD_PLATFORM", "")])),
+        ("l", dict(env=[*K8S, ("SPRING_MAIN_CLOUD_PLATFORM", "cloud-foundry")])),
+        ("m", dict(files=app("DYNO: 1\n"))),
+        ("n", dict(env=K8S, files=app("spring.main.cloud-platform: foo\n"))),
+        ("o", dict(files=app("server.forward-headers-strategy: none\nserver.tomcat.remoteip.protocol-header: X-Forwarded-Proto\n"))),
+        ("p", dict(files=app("spring.main.cloud-platform: ${nope}\n"))),
+        ("q", dict(env=[("VCAP_APPLICATION", "{}")])),
+        ("r", dict(env=[("WEBSITE_SITE_NAME", "a"), ("WEBSITE_INSTANCE_ID", "b"), ("WEBSITE_RESOURCE_GROUP", "c"), ("WEBSITE_SKU", "d")])),
+        ("s", dict(env=[("WEBSITE_SITE_NAME", "a"), ("WEBSITE_INSTANCE_ID", "b")]))]:
+    case(f"server.address.007-{suffix}", "server.address.007",
+         wire=None if suffix == "p" else wire(req("/fhir/metadata", headers=FWD, rules=CAP)), **kw)
+
+RIP = "server.tomcat.remoteip.remote-ip-header: X-Forwarded-For\n"
+ADDR_LOG = ("hapi.fhir.logger.format: 'remote[${remoteAddr}] url[${requestUrl}] xff[${requestHeader.x-forwarded-for}] "
+            "xfb[${requestHeader.x-forwarded-by}] proto[${requestHeader.x-forwarded-proto}]'\n")
+case("server.address.008-a", "server.address.008", files=app(RIP), wire=wire(req("/fhir/metadata", headers=FWD, rules=CAP)))
+case("server.address.008-b", "server.address.008", files=app(RIP), wire=wire(
+    req("/fhir/metadata", headers=FWD + [["X-Forwarded-Port", "8443"]], rules=CAP)))
+case("server.address.008-c", ["server.address.008", "server.log.002"], files=app(RIP + ADDR_LOG), wire=wire(
+    req("/fhir/metadata", headers=[["X-Forwarded-For", "203.0.113.9, 198.51.100.7, 10.0.0.1"]], rules=CAP, log=True),
+    req("/fhir/metadata", headers=[["X-Forwarded-For", "203.0.113.9"], ["X-Forwarded-For", "10.0.0.5 ,10.0.0.6"]], rules=CAP, log=True)))
+case("server.address.008-d", "server.address.008",
+     files=app(RIP + ADDR_LOG + "server.tomcat.remoteip.internal-proxies: '192\\.168\\.0\\.1'\n"),
+     wire=wire(req("/fhir/metadata", headers=FWD + [["X-Forwarded-For", "203.0.113.9"]], rules=CAP, log=True)))
+case("server.address.008-e", "server.address.008", files=app(RIP),
+     wire=wire(req("/fhir/metadata", headers=[["Cache-Control", "no-cache"], ["X-Forwarded-Port", "8443"]], rules=CAP)))
+case("server.address.008-f", "server.address.008", files=app(RIP),
+     wire=wire(req("/fhir/metadata", headers=[["Cache-Control", "no-cache"], ["X-Forwarded-Host", "ext.example:9000"]], rules=CAP)))
+TRUST = "server.tomcat.remoteip.internal-proxies: '10\\.9\\.9\\.9'\nserver.tomcat.remoteip.trusted-proxies: '127\\.0\\.0\\.1'\n"
+case("server.address.008-g", "server.address.008", files=app(RIP + ADDR_LOG + TRUST),
+     wire=wire(req("/fhir/metadata", headers=[["X-Forwarded-For", "203.0.113.9"]], rules=CAP, log=True)))
+TRUST2 = ("server.tomcat.remoteip.internal-proxies: '10\\.9\\.9\\.9'\n"
+          "server.tomcat.remoteip.trusted-proxies: '127\\.0\\.0\\.1|198\\.51\\.100\\.7'\n")
+case("server.address.008-h", "server.address.008", files=app(RIP + ADDR_LOG + TRUST2),
+     wire=wire(req("/fhir/metadata", headers=[["X-Forwarded-For", "203.0.113.9, 198.51.100.7"]], rules=CAP, log=True)))
+case("server.address.008-i", "server.address.008", files=app(RIP), wire=wire(
+    req("/fhir/metadata", headers=[["Cache-Control", "no-cache"], ["X-Forwarded-Proto", "HTTPS,https"], ["X-Forwarded-Host", "ext.example"]], rules=CAP),
+    req("/fhir/metadata", headers=[["Cache-Control", "no-cache"], ["X-Forwarded-Proto", "https, http"]], rules=CAP)))
+case("server.address.009-a", "server.address.009",
+     files=app(RIP + ADDR_LOG + "server.tomcat.remoteip.internal-proxies: '10\\.9\\.9\\.9'\n"),
+     wire=wire(req("/fhir/metadata", headers=FWD + [["X-Forwarded-For", "203.0.113.9"]], rules=CAP, log=True)))
+
+# ---- CORS with configuration
+CORS_GOOD = "hapi.fhir.cors.allowed_origin: [http://good.example]\n"
+
+
+def pre(origin: str, method: str, hdrs: str | None = None) -> dict:
+    h = [["Origin", origin], ["Access-Control-Request-Method", method]]
+    if hdrs:
+        h.append(["Access-Control-Request-Headers", hdrs])
+    return req("/fhir/metadata", method="OPTIONS", headers=h)
+
+
+case("server.cors.001-a", "server.cors.001", args=REPLACED,
+     files=app("spring.main.allow-circular-references: true\nhapi.fhir.fhir_version: R4\n"),
+     wire=wire(req("/fhir/metadata", headers=[["Origin", "http://x.example"]], rules=CAP),
+               req("/fhir/metadata", method="OPTIONS", headers=[["Origin", "http://x.example"], ["Access-Control-Request-Method", "GET"]]),
+               req("/fhir", method="OPTIONS", headers=[["Origin", "http://x.example"], ["Access-Control-Request-Method", "GET"]], rules=CAP)))
+case("server.cors.005-d", "server.cors.005", files=app(CORS_GOOD), wire=wire(
+    req("/fhir/metadata", headers=[["Origin", "http://bad.example"]], log=True), pre("http://bad.example", "GET"),
+    req("/fhir/metadata", headers=[["Origin", "http://good.example"]], rules=CAP)))
+case("server.cors.006-a", "server.cors.006", files=app("hapi.fhir.cors.allowed_methods: [GET]\n"), wire=wire(
+    pre("http://x.example", "GET"), pre("http://x.example", "POST"), pre("http://x.example", "get"),
+    req("/fhir/Foo/$a/$b", method="DELETE", headers=[["Origin", "http://x.example"]])))
+case("server.cors.006-b", "server.cors.006", files=app("hapi.fhir.cors.allowed_methods: []\n"), wire=wire(
+    pre("http://x.example", "GET"), pre("http://x.example", "HEAD"), pre("http://x.example", "POST")))
+case("server.cors.006-c", "server.cors.006", files=app('hapi.fhir.cors.allowed_methods: ["*"]\n'), wire=wire(
+    pre("http://x.example", "FOO"), pre("http://x.example", "DELETE")))
+case("server.cors.006-d", "server.cors.006", files=app("hapi.fhir.cors.allowed_methods: [GET, bogus]\n"), wire=wire(
+    pre("http://x.example", "bogus"), pre("http://x.example", "BOGUS")))
+for suffix, pattern, yes, no in [("a", "http://*.example.com", "http://a.b.example.com", "http://example.com"),
+                                 ("b", "http://x.example:[8080,8081]", "http://x.example:8081", "http://x.example:8082"),
+                                 ("c", "https://*.example.com:[*]", "https://a.example.com:9999/", "http://a.example.com:9999")]:
+    case(f"server.cors.008-{suffix}", "server.cors.008", files=app(f'hapi.fhir.cors.allowed_origin: ["{pattern}"]\n'),
+         wire=wire(req("/fhir/Foo/$a/$b", headers=[["Origin", yes]]), req("/fhir/Foo/$a/$b", headers=[["Origin", no]])))
+case("server.cors.009-a", "server.cors.009", files=app(CORS_GOOD + "hapi.fhir.cors.allow_Credentials: true\n"), wire=wire(
+    req("/fhir/Foo/$a/$b", headers=[["Origin", "http://good.example"]]), pre("http://good.example", "GET")))
+case("server.cors.010-a", "server.cors.010", files=app("hapi.fhir.cors.exposed_headers: []\n"), wire=wire(
+    req("/fhir/Foo/$a/$b", headers=[["Origin", "http://x.example"]]), pre("http://x.example", "GET")))
+case("server.cors.010-b", "server.cors.010", files=app("hapi.fhir.cors.allowed_headers:\nhapi.fhir.cors.allowed_methods:\n"),
+     wire=wire(pre("http://x.example", "PATCH", "x-fhir-starter, prefer")))
+case("server.cors.010-c", "server.cors.010", files=app("hapi.fhir.cors.allowed_headers: []\n"),
+     wire=wire(pre("http://x.example", "GET", "accept"), pre("http://x.example", "GET")))
+case("server.cors.011-a", "server.cors.011", files=app("hapi.fhir.cors.allow_Credentials: true\n"), wire=wire(
+    req("/fhir/Foo/$a/$b", headers=[["Origin", "http://any.example"]])))
+case("server.cors.014-a", ["server.cors.014", "server.pipeline.002"], files=app(CORS_GOOD), wire=wire(
+    req("/fhir/Foo/$a/$b", headers=[["Origin", "http://bad.example"]], log=True)))
+
+# ---- the access log with configuration
+ALL_KEYS = ("hapi.fhir.logger.format: 'op[${operationType}] name[${operationName}] id[${id}] ior[${idOrResourceName}] "
+            "sp[${servletPath}] params[${requestParameters}] enc[${responseEncodingNoDefault}] url[${requestUrl}] "
+            "verb[${requestVerb}] rid[${requestId}] resid[${responseId}] accept[${requestHeader.accept}] "
+            "body[${requestBodyFhir}] ex[${exceptionMessage}] other[${nope}] esc[\\${x}] def[${exceptionMessage:-none}]'\n")
+ALL_ERR = ("hapi.fhir.logger.error_format: 'E op[${operationType}] name[${operationName}] id[${id}] ior[${idOrResourceName}] "
+           "params[${requestParameters}] enc[${responseEncodingNoDefault}] url[${requestUrl}] verb[${requestVerb}] "
+           "rid[${requestId}] body[${requestBodyFhir}] ex[${exceptionMessage}] other[${nope}]'\n")
+RID = ["X-Request-ID", "fixed-id-1"]
+case("server.log.002-a", "server.log.002", files=app(ALL_KEYS), wire=wire(
+    req("/fhir/metadata?_format=json&b=x%20y", headers=[RID, ["Accept", "application/fhir+json"]], rules=CAP, log=True),
+    req("/fhir/metadata", headers=[RID], rules=CAP, log=True)))
+case("server.log.002-b", "server.log.002", files=app(ALL_ERR), wire=wire(
+    req("/fhir/Foo/$a/$b?_format=json", method="POST", headers=[RID, ["Content-Type", "application/fhir+json"]],
+        body='{"resourceType":"Patient"}', log=True),
+    req("/fhir/Foo", method="PUT", headers=[RID, ["Content-Type", "text/plain"]], body="plain", rules=WIRING, log=True),
+    req("/fhir/OperationDefinition/x", headers=[RID], rules=WIRING, log=True),
+    req("/fhir/$foo?a=1", headers=[RID], rules=WIRING, log=True)))
+case("server.log.002-c", ["server.log.002", "server.pipeline.003"],
+     files=app("hapi.fhir.logger.format: 'T[${processingTimeMillis}] ${requestVerb}'\n"),
+     wire=wire(req("/fhir/metadata", rules=CAP, log=True, access_log_masks=[r"(?<=T\[)\d+(?=\])"])))
+case("server.log.002-d", "server.log.002",
+     files=app("hapi.fhir.logger.format: 'remote[${remoteAddr}] ua[${requestHeader.user-agent}] ua2[${requestHeader.User-Agent}]'\n"),
+     wire=wire(req("/fhir/metadata", headers=[["User-Agent", "u/1"], ["user-agent", "u/2"]], rules=CAP, log=True)))
+case("server.log.002-e", "server.log.002", files=app("hapi.fhir.logger.format: 'enc[${responseEncodingNoDefault}]'\n"),
+     wire=wire(req("/fhir/metadata?_format=xml", rules=WIRING, log=True),
+               req("/fhir/metadata", headers=[["Accept", "application/fhir+json"]], rules=CAP, log=True),
+               req("/fhir/metadata", headers=[["Content-Type", "application/fhir+json"]], rules=CAP, log=True),
+               req("/fhir/metadata?_format=ttl", rules=WIRING, log=True)))
+case("server.log.002-f", "server.log.002",
+     files=app("hapi.fhir.logger.format: '${requestHeader.x-a}|${requestHeader.x-b:-dflt}'\n"),
+     wire=wire(req("/fhir/metadata", headers=[["X-A", "${requestVerb}"]], rules=CAP, log=True),
+               req("/fhir/metadata", headers=[["X-A", "${requestHeader.x-a}"]], rules=CAP, log=True)))
+case("server.log.003-a", "server.log.003", env=env(requestVerb="X"),
+     files=app("hapi.fhir.logger.format: 'v[${requestVerb}] p[${servletPath}]'\n"), wire=wire(req("/fhir/metadata", rules=CAP, log=True)))
+case("server.log.004-a", "server.log.004", files=app("hapi.fhir.logger.log_exceptions: false\n"),
+     wire=wire(req("/fhir/Foo/$a/$b", log=True), req("/fhir/metadata", rules=CAP, log=True)))
+case("server.log.007-a", "server.log.007", deviation="DEV-0035", files=app("logging.level.fhirtest.access: off\n"),
+     wire=wire(req("/fhir/metadata", rules=CAP, log=True), req("/fhir/Foo/$a/$b", log=True)))
+case("server.log.008-a", "server.log.008", files=app("hapi.fhir.logger.name: my.access\n"),
+     wire=wire(req("/fhir/metadata", rules=CAP, log=True), req("/fhir/Foo/$a/$b", log=True), logger_name="my.access"))
+
+# ---- Java extension points
+case("server.ext.001-a", "server.ext.001", deviation="DEV-0042",
+     files=app("hapi.fhir.custom-bean-packages: ca.uhn.fhir.jpa.starter.custom\n"), wire=wire(META))
+case("server.ext.002-a", "server.ext.002", files=app(
+    "hapi.fhir.custom_interceptor_classes: []\nhapi.fhir.custom_provider_classes:\n"), wire=wire(META))
+case("server.ext.003-a", ["server.ext.003", "server.start.012"], files=app('hapi.fhir.custom_interceptor_classes: "a.B, c.D"\n'))
+case("server.ext.003-b", ["server.ext.003", "server.start.013"], files=app(
+    "hapi.fhir.custom_provider_classes[1]: c.D\nhapi.fhir.custom_provider_classes[0]: a.B\n"))
+
+# ==========================================================================================
 # writer
 # ==========================================================================================
 
@@ -1665,6 +2170,9 @@ def write():
             (d / "env").write_bytes("".join(f"{n}={v}\n" for n, v in c["env"]).encode("utf-8"))
         if c["args"]:
             (d / "args").write_bytes("".join(f"{a}\n" for a in c["args"]).encode("utf-8"))
+        if c["wire"]:
+            (d / "requests.json").write_bytes(
+                (json.dumps(c["wire"], indent=1, ensure_ascii=False) + "\n").encode("utf-8"))
     print(f"wrote {len(ALL)} cases to {CASES}")
 
 

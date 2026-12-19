@@ -1,0 +1,1 @@
+hapi.fhir.logger.format: 'remote[${remoteAddr}] ua[${requestHeader.user-agent}] ua2[${requestHeader.User-Agent}]'

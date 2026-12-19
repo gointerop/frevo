@@ -1,0 +1,4 @@
+server.tomcat.remoteip.remote-ip-header: X-Forwarded-For
+hapi.fhir.logger.format: 'remote[${remoteAddr}] url[${requestUrl}] xff[${requestHeader.x-forwarded-for}] xfb[${requestHeader.x-forwarded-by}] proto[${requestHeader.x-forwarded-proto}]'
+server.tomcat.remoteip.internal-proxies: '10\.9\.9\.9'
+server.tomcat.remoteip.trusted-proxies: '127\.0\.0\.1|198\.51\.100\.7'

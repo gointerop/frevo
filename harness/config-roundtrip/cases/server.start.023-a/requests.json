@@ -1,0 +1,31 @@
+{
+ "requests": [
+  {
+   "method": "GET",
+   "target": "/nope",
+   "headers": [],
+   "normalize": [
+    "date_header",
+    "framing_headers",
+    "header_name_case",
+    "spring_error_timestamp"
+   ]
+  },
+  {
+   "method": "GET",
+   "target": "/nope",
+   "headers": [
+    [
+     "Accept",
+     "text/html"
+    ]
+   ],
+   "normalize": [
+    "date_header",
+    "framing_headers",
+    "header_name_case",
+    "spring_error_timestamp"
+   ]
+  }
+ ]
+}

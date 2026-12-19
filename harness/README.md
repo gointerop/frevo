@@ -136,6 +136,14 @@ the live image would mean normalising away the very thing being built, so:
 
 The urllib corpora (`run.py`) still have no CapabilityStatement case.
 
+**Packed bodies.** A starter CapabilityStatement is several hundred kilobytes,
+and the server-probe and config-roundtrip records hold hundreds of them. Both
+records therefore store each response body longer than 2048 characters as
+`body_gz_b64` (or `body_gunzipped_gz_b64`): the exact UTF-8 text, gzipped with a
+zero timestamp and base64-encoded. This is storage, not normalisation: every
+reader unpacks it to the identical text first (`recordio.py`, and
+`unpack` in `crates/frevo-server/tests/common/wire.rs`).
+
 ## Datasets
 
 ```bash

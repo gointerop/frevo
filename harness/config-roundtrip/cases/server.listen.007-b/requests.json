@@ -1,0 +1,39 @@
+{
+ "requests": [
+  {
+   "method": "GET",
+   "target": "/fhir/Fo{o",
+   "headers": [],
+   "normalize": [
+    "request_id_generated",
+    "date_header",
+    "framing_headers",
+    "powered_by_dev0040",
+    "header_name_case",
+    "headers_only"
+   ]
+  },
+  {
+   "method": "GET",
+   "target": "/fhir/Fo{o/$a/$b",
+   "headers": [],
+   "normalize": [
+    "request_id_generated",
+    "date_header",
+    "framing_headers",
+    "powered_by_dev0040",
+    "header_name_case"
+   ]
+  },
+  {
+   "method": "GET",
+   "target": "/fhir/F^o",
+   "headers": [],
+   "normalize": [
+    "date_header",
+    "framing_headers",
+    "header_name_case"
+   ]
+  }
+ ]
+}

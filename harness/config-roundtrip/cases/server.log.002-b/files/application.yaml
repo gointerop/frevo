@@ -1,0 +1,1 @@
+hapi.fhir.logger.error_format: 'E op[${operationType}] name[${operationName}] id[${id}] ior[${idOrResourceName}] params[${requestParameters}] enc[${responseEncodingNoDefault}] url[${requestUrl}] verb[${requestVerb}] rid[${requestId}] body[${requestBodyFhir}] ex[${exceptionMessage}] other[${nope}]'

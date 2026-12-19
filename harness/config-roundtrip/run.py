@@ -63,6 +63,8 @@ CASES = HERE / "cases"
 PACKAGED = HERE / "packaged"
 TARGET = HERE / "target"
 RECORD = HERE / "hapi-8.12.0-results.json"
+sys.path.insert(0, str(HERE.parent))
+from recordio import pack, unpack  # noqa: E402  (long response bodies, server.* cases)
 DIAGNOSTIC = TARGET / "diagnostic-results.json"
 
 HAPI_IMAGE = "hapiproject/hapi:v8.12.0-2@sha256:0ff86aac4c7bd13a1ee226444a70263bb46ed1c28ef543c30a44f865b80ca04e"
@@ -650,8 +652,10 @@ def strip_random(doc, paths: list[str]):
 
 
 def dump_record(record: dict) -> str:
-    """Compact JSON, one case per line, so a re-record diffs case by case."""
-    record = dict(record)
+    """Compact JSON, one case per line, so a re-record diffs case by case; long response
+    bodies packed (harness/recordio.py)."""
+    import copy
+    record = pack(copy.deepcopy(record))
     cases = record.pop("cases")
     head = json.dumps(record, ensure_ascii=False, separators=(",", ":"))[:-1]
     lines = [head + ',"cases":{']
@@ -744,7 +748,7 @@ def cmd_record(diagnostic: bool, jobs: int, only: list[str] | None = None) -> in
     if only and out.exists():
         # `record <id> ...` re-records those cases into the existing record (add-server-skeleton):
         # every other case keeps its recorded result; the lists derived from cases are recomputed.
-        old = json.loads(out.read_text(encoding="utf-8"))
+        old = unpack(json.loads(out.read_text(encoding="utf-8")))
         merged = {**old["cases"], **results}
         record["cases"] = dict(sorted(merged.items()))
         record["system_properties"] = sysprops if sysprops is not None else old.get("system_properties")

@@ -1,0 +1,1 @@
+spring.main.sources: ca.uhn.fhir.jpa.starter.Application

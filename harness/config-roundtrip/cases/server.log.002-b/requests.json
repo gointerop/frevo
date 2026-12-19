@@ -1,0 +1,89 @@
+{
+ "requests": [
+  {
+   "method": "POST",
+   "target": "/fhir/Foo/$a/$b?_format=json",
+   "headers": [
+    [
+     "X-Request-ID",
+     "fixed-id-1"
+    ],
+    [
+     "Content-Type",
+     "application/fhir+json"
+    ]
+   ],
+   "normalize": [
+    "request_id_generated",
+    "date_header",
+    "framing_headers",
+    "powered_by_dev0040",
+    "header_name_case"
+   ],
+   "compare_access_log": true,
+   "body": "{\"resourceType\":\"Patient\"}"
+  },
+  {
+   "method": "PUT",
+   "target": "/fhir/Foo",
+   "headers": [
+    [
+     "X-Request-ID",
+     "fixed-id-1"
+    ],
+    [
+     "Content-Type",
+     "text/plain"
+    ]
+   ],
+   "normalize": [
+    "request_id_generated",
+    "date_header",
+    "framing_headers",
+    "powered_by_dev0040",
+    "header_name_case",
+    "headers_only"
+   ],
+   "compare_access_log": true,
+   "body": "plain"
+  },
+  {
+   "method": "GET",
+   "target": "/fhir/OperationDefinition/x",
+   "headers": [
+    [
+     "X-Request-ID",
+     "fixed-id-1"
+    ]
+   ],
+   "normalize": [
+    "request_id_generated",
+    "date_header",
+    "framing_headers",
+    "powered_by_dev0040",
+    "header_name_case",
+    "headers_only"
+   ],
+   "compare_access_log": true
+  },
+  {
+   "method": "GET",
+   "target": "/fhir/$foo?a=1",
+   "headers": [
+    [
+     "X-Request-ID",
+     "fixed-id-1"
+    ]
+   ],
+   "normalize": [
+    "request_id_generated",
+    "date_header",
+    "framing_headers",
+    "powered_by_dev0040",
+    "header_name_case",
+    "headers_only"
+   ],
+   "compare_access_log": true
+  }
+ ]
+}

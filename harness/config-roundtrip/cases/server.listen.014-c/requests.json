@@ -1,0 +1,26 @@
+{
+ "requests": [
+  {
+   "method": "GET",
+   "target": "/ctx",
+   "headers": [],
+   "normalize": [
+    "date_header",
+    "framing_headers",
+    "header_name_case",
+    "headers_only"
+   ]
+  },
+  {
+   "method": "GET",
+   "target": "/ctx/",
+   "headers": [],
+   "normalize": [
+    "date_header",
+    "framing_headers",
+    "header_name_case",
+    "headers_only"
+   ]
+  }
+ ]
+}

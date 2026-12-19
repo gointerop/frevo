@@ -1,0 +1,2 @@
+spring.config.import: more.yaml
+hapi.fhir.max_page_size: 1

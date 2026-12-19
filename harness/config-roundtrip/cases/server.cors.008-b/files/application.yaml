@@ -1,0 +1,1 @@
+hapi.fhir.cors.allowed_origin: ["http://x.example:[8080,8081]"]

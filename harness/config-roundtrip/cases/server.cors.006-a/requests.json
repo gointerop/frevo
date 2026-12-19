@@ -1,0 +1,84 @@
+{
+ "requests": [
+  {
+   "method": "OPTIONS",
+   "target": "/fhir/metadata",
+   "headers": [
+    [
+     "Origin",
+     "http://x.example"
+    ],
+    [
+     "Access-Control-Request-Method",
+     "GET"
+    ]
+   ],
+   "normalize": [
+    "request_id_generated",
+    "date_header",
+    "framing_headers",
+    "powered_by_dev0040",
+    "header_name_case"
+   ]
+  },
+  {
+   "method": "OPTIONS",
+   "target": "/fhir/metadata",
+   "headers": [
+    [
+     "Origin",
+     "http://x.example"
+    ],
+    [
+     "Access-Control-Request-Method",
+     "POST"
+    ]
+   ],
+   "normalize": [
+    "request_id_generated",
+    "date_header",
+    "framing_headers",
+    "powered_by_dev0040",
+    "header_name_case"
+   ]
+  },
+  {
+   "method": "OPTIONS",
+   "target": "/fhir/metadata",
+   "headers": [
+    [
+     "Origin",
+     "http://x.example"
+    ],
+    [
+     "Access-Control-Request-Method",
+     "get"
+    ]
+   ],
+   "normalize": [
+    "request_id_generated",
+    "date_header",
+    "framing_headers",
+    "powered_by_dev0040",
+    "header_name_case"
+   ]
+  },
+  {
+   "method": "DELETE",
+   "target": "/fhir/Foo/$a/$b",
+   "headers": [
+    [
+     "Origin",
+     "http://x.example"
+    ]
+   ],
+   "normalize": [
+    "request_id_generated",
+    "date_header",
+    "framing_headers",
+    "powered_by_dev0040",
+    "header_name_case"
+   ]
+  }
+ ]
+}

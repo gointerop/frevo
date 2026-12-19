@@ -1,0 +1,4 @@
+# config-roundtrip case server.start.011-a; written by make_cases.py, do not edit
+covers: server.start.011
+deviation: DEV-0044
+note: no key store file is shipped (no key material in the repository); the record is what HAPI does without one
