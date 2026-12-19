@@ -254,6 +254,52 @@ Spec gaps (proposer / oracle-builder):
     2.86/2.81 ms before, 2.87/2.90 ms after (baseline 2.73 ms, budget 5 ms, +10% limit
     3.00 ms); config-get 0.86-0.89 ns, 0 allocations. `bench/micro/results.json` untouched.
 
+## Task 16 (CapabilityStatement generation; box not ticked)
+
+Done: `crates/frevo-server/src/capability.rs`: the wiring registry (`Wiring::skeleton`, the
+conformance provider's `OperationDefinition` read), `Settings` (`allow_multiple_delete`), and
+`Generator`: every byte but `id` and `implementation.url` encoded once at start-up in the R4
+element order; a generation splices a fresh v4 UUID and the request's `server_address` and
+returns a `Generated` (`id` + `respond::Encoded`), which is what task 17's cache stores.
+`Generated::respond` writes the negotiated form and `Content-Location:
+<server_base()>/CapabilityStatement/<id>` (server.header.006; without it no body-compared
+CapabilityStatement case can match, so it is here rather than in task 17). The search
+parameters come from `frevo-model` (new dependency of `frevo-server`, as design.md section 2
+says). Measured (release, container, 2000 runs, not committed): one generation median 2.6 us,
+p99 3.0 us, at 3.9 KB compact without descriptions; `Generator::new` 29 us once.
+
+Still red, and the task that owns each:
+- **Every body-compared CapabilityStatement case** (server.metadata.001-p, 002-a, 003-a, 004-a,
+  007-a, 012-a, 014-a/-b, server.address.001-005, server.negotiate.012-p/.013-p/.014-*-p,
+  server.oracle.002): `searchParam[].documentation` is missing because `frevo-model`'s
+  search-parameter table has no `description` column (task 6). Verified by a throw-away local
+  experiment that read the descriptions from `harness/server-probe/operationdefinition-searchparams.json`:
+  with them, server.metadata.001-.004, .006-.014, .018, .019, server.address.001, .002, .003,
+  .005, server.negotiate.010-.017 and server.oracle.002 all pass. `capability::description` is
+  the one function task 6 replaces (`row.description`).
+- server.metadata.005 (005-a), .015, .016, .017, server.header.006-b, server.address.004-a:
+  the same `id` across requests, i.e. the cache (task 17).
+- server.route.010-a, server.address.006-a: the access line only (task 19).
+
+Spec gaps (proposer / oracle-builder):
+1. Registry insertion order (server.metadata.014 says "the registry's insertion order" without
+   defining it). Modelled as the order of `ReadOnlySearchParamCache` reading the structures
+   jar's `sp/search-parameters.json` bundle (not in `reference/`): parameters declared on
+   `Resource`/`DomainResource` first, then by first declared base, then by code. It reproduces
+   the record's four bucket collisions (code/instance, _lastUpdated/jurisdiction, title/type,
+   status/base); unverified for other types.
+2. Which parameters the registry holds: the record lacks `_text`, `_content`, `_query`;
+   implemented as "rows declaring no expression are not in the registry". Unverified beyond
+   `OperationDefinition`.
+3. `hapi.fhir.allow_multiple_delete: null`: HAPI fails at start (unboxing in
+   `FhirServerConfigCommon`'s log line); Frevo reads `false`. Belongs to server.start.*.
+4. A blank `implementation.url` (blank `server_address`, task 15 note 8) is omitted, as
+   `PrimitiveType.isEmpty` treats blank values; unrecorded.
+5. JSON escaping of control characters follows Jackson (`\u00XX`, upper-case hex); no record
+   contains one.
+6. `server.metadata.002`'s unit tests in `main.rs` now run against the generator through a
+   `#[cfg(test)] capability_statement()` (test code unchanged).
+
 ## Oracle-builder TODO (stale counts)
 
 `crates/frevo-config/src/failure/tests.rs` asserts 303 failing record cases; the record has 305 since 22ebcdd (008-d, 008-e); classify them. Counts after 10a: 1026 / 584 / 138.
