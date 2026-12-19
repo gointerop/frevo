@@ -20,15 +20,19 @@
 //!    binder, as `SpringApplication.bindToSpringApplication` binds it while the environment is
 //!    prepared: a failure is the failure analysis alone, with the process id and the
 //!    application fields (server.start.007, as HAPI's record holds it).
-//! 3. With `spring.main.web-application-type: none` no `server.*` property is bound or checked
-//!    (server.start.025).
+//!    Then `spring.main.sources`, while the context is prepared: Frevo has no class path, so
+//!    any entry fails (server.start.024).
+//! 3. With `spring.main.web-application-type: none` no `server.*` property is bound or checked:
+//!    the plain context's failure is reported (server.start.008, .025).
 //! 4. `server.port` as the springdoc (servlet) or Actuator (reactive) management-port
 //!    condition reads it, `environment.getProperty("server.port", Integer.class)`: a value
 //!    that does not convert fails with the `InvalidConfigurationPropertyValueException`
 //!    analysis while the configuration classes are processed (F-17, server.start.002).
+//!    With `reactive`, the reactive context's failure follows (server.start.008).
 //! 5. `server.*` bound to `ServerProperties` when the web server is created: a failure is
 //!    the binder's failure analysis after the `Unable to start web server` `WARN` line
-//!    (server.start.004, .006).
+//!    (server.start.004, .006); then the context path (server.start.005), the wiring
+//!    failures and Frevo's refusals ([`wiring`]; server.start.011-.019).
 //! 6. The connector's start, after every bean: a port above `65535` fails with the
 //!    `webServerStartStop` chain (server.start.003).
 
@@ -36,6 +40,7 @@ pub mod application;
 pub mod convert;
 pub mod report;
 pub mod server_properties;
+pub mod wiring;
 
 use std::net::IpAddr;
 use std::sync::Arc;
@@ -218,16 +223,16 @@ fn checks(inputs: &ProcessInputs, effective: Box<Effective>) -> Result<Started, 
     // 2. `spring.main.*` (server.start.007).
     let application = bind_application(&resolver).map_err(|e| lines.environment(bind_event(&e)))?;
 
-    // 3. `none`: no `server.*` failure (server.start.025); the context is not a web one.
+    // `spring.main.sources`, while the context is prepared (server.start.024).
+    if let Some(f) = wiring::sources(&lines, &application.sources()) {
+        return Err(f);
+    }
+
+    let gates = &effective.started.gates;
+    // 3. `none`: the plain context's failure, whatever else the configuration holds
+    //    (server.start.008, .025).
     if application.web_application_type() == WebApplicationType::None {
-        return Ok(Started {
-            effective,
-            application,
-            server: ServerSettings {
-                bean: BeanValue::new(&SERVER_PROPERTIES),
-                address: None,
-            },
-        });
+        return Err(wiring::none(&lines, gates));
     }
     let reactive = application.web_application_type() == WebApplicationType::Reactive;
 
@@ -253,13 +258,37 @@ fn checks(inputs: &ProcessInputs, effective: Box<Effective>) -> Result<Started, 
         ));
     }
 
+    // `reactive`: `ReactiveWebServerApplicationContext.onRefresh`, before any bean
+    // (server.start.008, .020).
+    if reactive {
+        return Err(wiring::reactive(&lines));
+    }
+
     // 5. `server.*` (server.start.004, .006).
     let unable =
         "org.springframework.context.ApplicationContextException: Unable to start web server";
     let server = bind_server(&resolver)
         .map_err(|e| lines.refresh(CONTEXT_LOGGER, unable, bind_event(&e)))?;
 
-    // 6. The connector (server.start.003).
+    // The context path (server.start.005), then the wiring failures of `restfulServer`
+    // (server.start.016, .015, .018, .019, .012, .013), then Frevo's own refusals
+    // (server.start.017, .011).
+    let failure = wiring::context_path(&lines, &server)
+        .or_else(|| {
+            wiring::restful_server(
+                &lines,
+                gates,
+                application.allow_circular_references(),
+                effective.started.properties.bean("hapi.fhir"),
+            )
+        })
+        .or_else(|| wiring::unsupported_version(&lines, gates))
+        .or_else(|| wiring::transport(&lines, &resolver, &server));
+    if let Some(f) = failure {
+        return Err(f);
+    }
+
+    // 6. The connector, after every bean (server.start.003, .020).
     if server.effective_port() > 65_535 {
         let chain = JavaException::new(
             "org.springframework.context.ApplicationContextException",

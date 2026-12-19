@@ -94,6 +94,32 @@ impl Lines {
         }
     }
 
+    /// A failure while the application context is prepared, before the refresh
+    /// (`SpringApplication.load`, server.start.024): the run-failed `ERROR` event alone, with
+    /// the process id and the application fields.
+    #[must_use]
+    pub fn context(&self, event: LogEvent) -> Failure {
+        Failure {
+            stage: Stage::Context,
+            pid: Some(self.pid),
+            application: self.application.clone(),
+            events: vec![event],
+        }
+    }
+
+    /// One of Frevo's own refusals (server.start.011, .017; `DEV-0041`, `DEV-0044`): the
+    /// failure-analysis `ERROR` event alone, with no `WARN` or `INFO` line, where HAPI would
+    /// have started.
+    #[must_use]
+    pub fn refusal(&self, event: LogEvent) -> Failure {
+        Failure {
+            stage: Stage::Refresh,
+            pid: Some(self.pid),
+            application: self.application.clone(),
+            events: vec![event],
+        }
+    }
+
     /// A refresh-time failure (config.error.008): the `WARN … cancelling refresh attempt`
     /// line of `logger` with `exception`, the condition-evaluation report's `INFO` line, then
     /// `last`.

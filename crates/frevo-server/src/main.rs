@@ -109,8 +109,6 @@ fn serve(started: &start::Started) -> ExitCode {
             return ExitCode::FAILURE;
         }
     };
-    // `spring.main.web-application-type: none` builds no web server (server.start.008, .025).
-    let web = started.application.web_application_type() != start::WebApplicationType::None;
     let port = started.server.effective_port();
     let address = started
         .server
@@ -123,7 +121,7 @@ fn serve(started: &start::Started) -> ExitCode {
                     .unwrap_or_else(|_| "info".into()),
             )
             .init();
-        let (true, Ok(port)) = (web, u16::try_from(port)) else {
+        let Ok(port) = u16::try_from(port) else {
             // `TomcatServletWebServerFactory`: auto-start only when the port is not negative.
             let _ = tokio::signal::ctrl_c().await;
             return Ok(());
