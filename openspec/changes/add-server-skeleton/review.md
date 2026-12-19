@@ -1,4 +1,299 @@
-APPROVED
+CHANGES_REQUESTED
+
+## Round 12 (2026-12-19), against `1c4145b` (the spec correction from implementation-notes.md, tasks 4 to 21): CHANGES_REQUESTED
+
+Scope: `git diff e5e5329..1c4145b -- openspec/changes/add-server-skeleton`.
+I checked it against `harness/config-roundtrip/hapi-8.12.0-results.json`
+(1026 cases), `harness/server-probe/hapi-8.12.0-results.json` (283 cases)
+and the pinned sources. I also read commits `68951a6` (task 12) and
+`f557ff2` (task 6), and the two oracle fixes `7dc1ace` and `d44c17c`.
+`openspec validate add-server-skeleton --strict` passes. No scenario heading
+was removed or renumbered, and there are no duplicate IDs (171 headings).
+
+What I confirmed in the records and sources:
+
+- **CONNECT, TRACE, FOO.** Record `server.route.013-c` is Tomcat's `501`
+  page with no FHIR headers and no access line. `-d` is `405` with
+  `Allow: HEAD, DELETE, POST, GET, OPTIONS, PUT` and an empty body. `-e`
+  is Spring's JSON `501` with `Connection: close`. server.route.001, .013,
+  server.header.007 and design.md section 3 now agree with each other.
+- **O-9.** Record `server.params.005-l` (`gates.tester` false, `started`
+  true) prints `[[q, b]]` for `PUT`, `PATCH` and `DELETE`. Records
+  `005-b`, `-j` and `-k` (tester on) print `[[q]]`. Records `005-e` to `-i`
+  and `006-f` to `-i` match the values the scenarios now quote.
+- **server.log.009.** `addLogAndSwallow(Throwable.class)` is at
+  `Pointcut.java:668-672`. Record `-a` has a `200`, an empty `access_log`
+  and the `BaseInterceptorService` `ERROR` line as quoted.
+  `SERVER_HANDLE_EXCEPTION` (`Pointcut.java:222-228`) declares no swallow
+  spec, so server.log.004's new clause is right.
+- **server.pipeline.001.** The registrations are at
+  `StarterJpaConfig.java:435` and `:477`, and
+  `DEFAULT_EXCEPTION_HANDLER.handleException` is at
+  `RestfulServer.java:1281`. Correct.
+- **Counts.** 1026 cases, 584 with `application.started`, 138
+  `application_failures`, as `crates/frevo-config/tests/oracle.rs:159`
+  asserts.
+- **Context-root redirect before the valve.** No recorded redirect
+  contradicts it: the only 302s are `server.listen.014-a`, `-b`, `-d` and
+  `-e`. It is UNVERIFIED with owed case `-f`. Acceptable.
+- **New scenarios checked against source.** server.route.019
+  (`ReadMethodBinding.java:124-160,168-195`; `_count` starts with `_`, so
+  the read matches and HAPI-0384 is thrown in `invokeServer`).
+  server.negotiate.018 (`RestfulServerUtils.java:528-531`, the strict map
+  built before the lenient entries in `EncodingEnum.java:85-103`).
+  server.error.008 (`ExceptionHandlingInterceptor.java:153-156`).
+  `BaseServerResponseException(int, Throwable)` takes `getMessage()`, so
+  the parser message is the diagnostics. server.start.011's SSL rule
+  (`Ssl.java:33`, `TomcatServletWebServerFactory.java:359`).
+
+**Point (4), codegen.output.006 and `\u{75}nsafe`: keep the escape and do
+not reword the scenario.** The scenario requires "no `unsafe` block" and the
+`forbid`. The test (`codegen_r4.rs:5232`) is stricter: it rejects any
+`unsafe` that is not `unsafe_code`. Tests may be stricter than their
+scenarios. Rewording it to "outside string literals" would loosen an
+archived oracle so that it accepts what the generator now emits, which is
+what constitution section 3 forbids. It would also need a MODIFIED `codegen`
+delta in a change that does not own that capability. The escape is a
+generator rule (section 4: fix the generator, not the output). The `&str`
+value is byte-identical, and `rustsrc.rs:242` has a unit test for it. It
+does not hide real unsafe code: `quote` escapes only inside string
+literals, so an `unsafe` keyword or block emitted anywhere else, doc
+comments included, still fails the test, and `#![forbid(unsafe_code)]`
+still rejects any unsafe code at compile time (section 5). Close
+register-entries.md section 5 item 5 this way. design.md's sentence
+"`codegen.output.006` forbids the word `unsafe`" describes the test, not
+the scenario.
+
+**Point (5), tests edited by implementers: nothing was weakened.**
+- `68951a6` moves `an_internal_error_with_no_message_has_no_diagnostics`
+  from a route added to `app()` to `app_with(handler)` on
+  `GET /fhir/metadata`. The assertion block is not in the diff, so it is
+  unchanged. The test's earlier doc comment already said it should move to
+  this seam.
+- `f557ff2` (task 6) removes no assertion: its removed lines are doc
+  comments, the old `supported_profiles` and `description` stubs, and
+  generator plumbing. `generated_code_contains_no_unsafe` is untouched.
+- `7dc1ace` sets `narrative_enabled: false`, the packaged value, in
+  `server.cors.001-a`.
+- `d44c17c` swaps one request in `server.log.002-b` and still compares
+  every field of the line.
+- The `format_by_dev0039` grader asserts that HAPI's `Content-Type` was XML
+  or Turtle and that the `Content-Location` id appears in HAPI's body
+  before it replaces either. Status, the other headers and the access line
+  stay compared.
+
+None of these narrows an oracle.
+
+**Point (3), scope.** These are needed, because each is reachable with
+this change's wiring and would otherwise produce an unexplained diff:
+server.route.019, server.negotiate.018 and task 10b (`005-l` is a recorded
+case that starts). server.error.008 and the additional-messages clause of
+server.error.001 cannot be reached in this change, but they are small and
+belong to the exception handler this change ports. Keeping them is fine.
+server.start.026 belongs here because `restfulServer`,
+`loggingInterceptor` and `corsInterceptor` are this change's beans.
+Tasks 18b and 19b are small. The exotic owed cases (the `\E` pattern,
+lookahead in `internal-proxies`, `protocol-header-https-value: null`, Host
+case) cost one config-roundtrip case each, which is cheaper than a debt
+entry, so they can stay. The scope problem is task 31 (finding 8), not the
+list of cases.
+
+**Point (6), owner items:** see findings 5 and 7. Items 2 and 4 to 9 are
+honest and give their options.
+
+1. **The requirement "CapabilityStatement generated from the wiring" was
+   deleted.** The diff replaces
+   `### Requirement: CapabilityStatement generated from the wiring` with
+   `#### Scenario: [server.error.008] …`. As a result:
+   - the requirement's SHALL paragraph ("Frevo SHALL answer
+     `GET <base>/metadata`, …", spec.md:2020-2024) now sits inside
+     server.error.008, after its oracle bullet;
+   - server.metadata.003 to .015 now belong to "Error responses";
+   - on archive, the requirement disappears from `openspec/specs/server/`
+     and its scenarios merge into the error requirement.
+
+   `openspec validate --strict` does not catch this, because the file is
+   still well formed. The heading list before the change had 16
+   requirements; after it, 15. Put the heading back between
+   server.error.008's oracle bullet and the SHALL paragraph.
+
+2. **Form bodies of `PUT`, `PATCH` and `DELETE` with gate `tester` off:
+   the decoding rules have no owed case, and the stated rule is probably
+   wrong.** server.params.005 says that such a body, "beyond this record
+   (its limits, `+`, a malformed escape), follows `POST`'s rules here,
+   UNVERIFIED". It names no owed case, and task 10b implements it.
+
+   Record `005-l` itself says the body comes from Spring's form filter, not
+   from Tomcat's `Parameters`. That filter decodes with
+   `FormHttpMessageConverter.read` (spring-web 6.2, not in `reference/`).
+   As I know that code, it differs from the container on every point the
+   clause names:
+   - `StringUtils.tokenizeToStringArray(body, "&")` trims each piece and
+     drops empty ones;
+   - `URLDecoder.decode` throws `IllegalArgumentException` on `%zz`. That
+     probably fails the request in the filter, before HAPI. It is not
+     dropped with Tomcat's `INFO` line;
+   - the filter reads the body stream itself, so neither
+     `max-http-form-post-size` nor `max-parameter-count` applies.
+
+   This is unrecorded, which is the point. If task 10b reuses `POST`'s
+   rules, each of these becomes an unexplained diff in a config-roundtrip
+   case.
+
+   Add owed config-roundtrip cases with the `005-l` file:
+   - `005-m`: `PUT`, body `a=%zz&b=1`;
+   - `005-n`: `PUT`, a form body over 2 MB;
+   - `005-o`: `PUT`, 10001 body parameters;
+   - `005-p`: `PUT`, body ` b =2&&c` (whitespace, an empty piece, a name
+     with no `=`).
+
+   Mark the rule UNVERIFIED with those cases, and make 10b depend on them,
+   implementing only `005-l` until they are recorded.
+
+   Only two recorded cases start with the tester gate off (`005-l` and
+   `server.cors.001-a`). Neither sends a request outside `/fhir`. Under the
+   same mechanism, `WebMvcAutoConfiguration` is active in that mode. Add
+   one owed request for server.listen.003 (`GET /nope`) to `005-l`'s
+   requests, so the record shows whether the non-FHIR answers depend on
+   the gate.
+
+3. **server.start.020: the new place of the "starter's beans" failures
+   against `server.*` binding has no owed case and goes against O-6.** The
+   corrected order puts "the configuration layer's failures in binding the
+   starter's beans" after `spring.main.sources` and before `server.*`
+   binding (server.start.002, …). Owed case `-j` only covers the
+   `spring.main` side of that place.
+
+   Oracle finding O-6 (oracle-findings.md:18) records that F-17 for an
+   unconvertible `server.port` is raised "during bean-factory
+   post-processing (configuration-class import), before `onRefresh`".
+   That is before any singleton exists. The starter's
+   `@ConfigurationProperties` beans bind when they are created, so on the
+   sources F-17 comes before a bean-binding failure. The same reasoning
+   applies to `spring.main.cloud-platform: ${nope}`, which is also raised
+   in condition evaluation.
+
+   Add owed case `server.start.020-n`
+   (`server.port: not-a-number` with an unconvertible
+   `hapi.fhir.default_page_size`). Either state the derived order (F-17
+   first) or mark the bean-binding place UNVERIFIED on both sides. Right
+   now the text asserts a place that only `-j` can decide, and `-j` does
+   not test it.
+
+4. **UNVERIFIED clauses that name no owed case.** The notation comment
+   added in this round says "Each names the owed case that decides it".
+   These do not:
+   - server.listen.009: an empty `timeout-per-shutdown-phase` keeps `30s`.
+     Recordable: a config-roundtrip case with
+     `spring.lifecycle.timeout-per-shutdown-phase: ""` and a `SIGTERM`
+     during a slow request, or at least the start.
+   - server.route.013: "`TRACE` outside the FHIR base is UNVERIFIED". Owe
+     `TRACE /nope`.
+   - server.negotiate.013: control characters in a string ("no record
+     contains one"). Owe a request whose OperationOutcome diagnostics
+     carries one. If server.params.009's sanitising removes it from
+     parameter names, use a path token (`GET /fhir/Foo%01`), or say why
+     none is recordable.
+   - server.log.002: "`${id}` of an id with a version and no resource
+     type … is not modelled". This is a stated difference from HAPI with
+     no case and no `DEV-`. Owe the request (for example
+     `GET /fhir/_history/1/_history/2`, whichever path reaches `setParts`
+     with a version and no type), or say why it is unreachable in this
+     change.
+   - server.params.005's tester-off decoding (finding 2).
+
+   An oracle-builder working from register-entries.md section 9 will not
+   record cases that are not listed. Add each to that list.
+
+5. **server.log.010 and DEV-0048 misstate when HAPI writes
+   `Failure during REST processing`, and the oracles of server.params.005
+   and server.log.010 contradict each other.**
+   `ExceptionHandlingInterceptor.createOperationOutcome` logs only when the
+   exception carries no OperationOutcome (`oo == null`, `:181`).
+   - Record `server.params.005-c` (a `400` from server.route.011, whose
+     exception carries its own issue) has no such line. The scenario's
+     "for an error below `500`, `WARN` …" is therefore wrong for every
+     server.route.011 answer.
+   - For an exception that is not a `BaseServerResponseException` (an
+     escaped runtime exception, a `DataFormatException`), the line is
+     `ERROR` `Failure during REST processing: <toString>` with the trace
+     (`:207`). The plain `ERROR Failure during REST processing` (`:186`) is
+     only for a thrown `InternalErrorException`.
+   - The list also omits Tomcat's `INFO`
+     `o.apache.coyote.http11.Http11Processor` "Error parsing HTTP request
+     header" lines and their stack trace (record `server.params.009-a`).
+
+   Fix log.010's bullet and register-entries.md section 5 item 2's "HAPI
+   8.12.0 behaviour" the same way. add-observability will build from this
+   text.
+
+   Also fix the contradiction between the two oracles:
+   - server.params.005's new THEN-style clause says "the container writes
+     two physical lines" and "the log lines are owed to an access-log style
+     comparison of the container's logger (server.log.010)";
+   - server.log.010 says Frevo writes none and its oracle "does not see
+     these lines".
+
+   A test written from server.params.005 could assert that Frevo writes
+   Tomcat's lines. State in server.params.005 that these are HAPI's lines,
+   which Frevo does not write (server.log.010), and drop the owed
+   comparison, or make log.010's oracle that comparison.
+
+   Constitution section 1 says every difference cites its `DEV-` entry.
+   server.log.010 and server.header.002 point at "register-entries.md
+   section 5, item 2/3". Cite them as `DEV-0048, proposed` and
+   `DEV-0049, proposed`, as the other proposed entries in this delta are.
+
+6. **server.error.001: additional messages are unconditional in the
+   scenario and conditional in HAPI.** The new clause says that an error
+   carrying `getAdditionalMessages()` gets one more issue per message. In
+   HAPI the loop (`ExceptionHandlingInterceptor.java:198-205`) is inside
+   the `oo == null` branch of `createOperationOutcome`. An exception that
+   carries its own OperationOutcome gets no extra issues, and neither does
+   a non-HAPI exception. The unit test this clause names would assert the
+   wrong thing for the first case. Add the condition: "an error with no
+   OperationOutcome of its own".
+
+7. **register-entries.md section 5, items 1 and 3: one consequence is
+   missing from each.**
+   - Item 1 (GAP-0002) does not say how the differential tests treat the
+     cases. Once task 30 re-tags them, `server.params.009-a` and `-b` make
+   `listen_006` (and today `params_009` and `error_003`) red. A known gap
+   "does not make a red gate green" (CLAUDE.md section 3). The GAP-0001
+   precedent is a test that names the case, cites the gap and requires
+   that it, and only it, differs. Say whether option (a) means that
+   mechanism, which is an oracle change the owner approves together with
+   the gap, or a red gate until `add-server-transport-options`. The owner
+   cannot weigh option (a) against (b) without knowing this.
+   - Item 3 (DEV-0049) omits the normalizer impact. The difference is
+     hidden today by `header_name_case`, which every rule set in
+     `harness/corpus/server-probe.yaml:22-23` and `make_cases.py:1788-1794`
+     applies, and which cites no `DEV-` entry. The entry has to name that
+     normalizer as its mechanism, and server.oracle.001 has to cite the
+     entry once it is accepted. Otherwise the normalizer keeps masking an
+     undocumented difference.
+
+8. **Task 31 lets the implementer change behaviour before the spec
+   states it.** Task 30 says "Any record that contradicts the spec goes
+   back to the proposer". Task 31 says "For each owed case once recorded:
+   … follow" the record. For a record that agrees with the spec, Frevo
+   already follows the spec, so there is nothing to do. For one that
+   disagrees, the implementer would build behaviour no scenario states,
+   and a test written from the spec would then fail. Constitution: no
+   `crates/` edit without an approved spec.
+
+   Reword task 31 so that:
+   - it depends on task 30;
+   - for each contradicting record it also depends on the proposer's
+     correction and a review round;
+   - it has a done condition: every owed case of section 9 is either
+     recorded with its scenario matching, or moved, with the owner's
+     decision, to `docs/known-gaps.md` or `docs/tech-debt.md`. Without one,
+     the change cannot be archived.
+
+   Do the same for 18b and 19b, which already say "once the owed case …
+   is recorded".
+
 
 ## Round 11 (2026-12-19), against `7583cf0` (the round 10 fix only): APPROVED
 
