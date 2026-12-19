@@ -104,13 +104,14 @@ COPY --from=builder /frevo /frevo
 # 65532 is distroless "nonroot".
 USER 65532:65532
 
+# The port is HAPI's server.port, 8080 in the packaged configuration; set
+# SERVER_PORT to change it.
 EXPOSE 8080
-ENV FREVO_PORT=8080 \
-    RUST_LOG=info
+ENV RUST_LOG=info
 
 # No shell in this image, so readiness is probed over HTTP from outside
-# (GET /healthz) by compose, Helm or the orchestrator, not by a shell command
-# in here.
+# (GET /fhir/metadata, as for HAPI) by compose, Helm or the orchestrator, not
+# by a shell command in here.
 
 ENTRYPOINT ["/frevo"]
 

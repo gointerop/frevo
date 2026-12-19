@@ -13,6 +13,11 @@
 # Durations: `iterations` requests at `concurrency`, after `warmup` requests
 # that are measured but discarded. Warmup matters a great deal against HAPI:
 # the JVM needs it, and a cold measurement would flatter Frevo unfairly.
+#
+# A request counts as ok when its status is 2xx, or, for a workload that sets
+# `expect_status`, exactly that status; anything else (including a transport
+# failure, status 0) counts as an error. A workload with no placeholder in its
+# path runs against a server with no data loaded.
 
 defaults:
   # 300, not 50. HAPI runs on the JVM, and the first few hundred requests
@@ -25,6 +30,35 @@ defaults:
   timeout: 120
 
 workloads:
+  # The server workloads of design.md section 10 in
+  # openspec/changes/add-server-skeleton/ (server.perf.001, .002). They need no
+  # dataset; measured on the CI runner, access logging enabled, packaged
+  # configuration. The budgets are in bench/targets.md.
+  - name: metadata
+    scenario: server.perf.001
+    stresses: >
+      GET /metadata, the CapabilityStatement served from the cache as stored
+      bytes: the whole per-request overhead of the HTTP stack, the pipeline,
+      negotiation and the access log, with no JSON work and no database.
+    method: GET
+    path: /metadata
+    iterations: 5000
+    concurrency: 16
+    budget: p99 <= 2 ms, >= 10,000 rps
+
+  - name: unknown-type
+    scenario: server.perf.002
+    stresses: >
+      GET /Foo, an unknown resource type answered with the HAPI-0302
+      OperationOutcome and status 404: the routing error path, which must cost
+      no more than a successful request.
+    method: GET
+    path: /Foo
+    expect_status: 404
+    iterations: 5000
+    concurrency: 16
+    budget: p99 <= 2 ms
+
   - name: read-by-id
     stresses: >
       The cheapest possible read. Dominated by one indexed primary-key lookup
