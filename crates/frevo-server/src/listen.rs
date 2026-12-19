@@ -50,7 +50,7 @@ use axum::Router;
 use axum::body::Body;
 use axum::extract::{ConnectInfo, Request, State};
 use axum::http::header::{
-    ALLOW, CONNECTION, CONTENT_LANGUAGE, CONTENT_TYPE, HOST, LOCATION, SERVER,
+    ALLOW, CONNECTION, CONTENT_LANGUAGE, CONTENT_TYPE, HOST, LOCATION, SERVER, VARY,
 };
 use axum::http::{HeaderValue, Method, StatusCode};
 use axum::middleware::{self, Next};
@@ -102,6 +102,12 @@ pub struct Listener {
     use_relative_redirects: bool,
 }
 
+/// The mark the gate leaves on a request when the application has Spring Boot's web MVC
+/// auto-configuration ([`mount_application`]): Spring Boot's error document then
+/// writes its `timestamp` in ISO-8601 (server.params.005).
+#[derive(Debug, Clone, Copy)]
+pub struct WebMvcAuto;
+
 impl Listener {
     /// The listener `server.*` configures.
     #[must_use]
@@ -146,18 +152,37 @@ pub fn mount(fhir: Router, listener: Listener) -> Router {
 /// ([`RemoteIpValve::configured`], server.address.007): the gate applies it to every request
 /// it passes to the FHIR servlet, before the servlet sees it (server.address.008, .009).
 pub fn mount_with_valve(fhir: Router, listener: Listener, valve: Option<RemoteIpValve>) -> Router {
+    mount_application(fhir, listener, valve, false)
+}
+
+/// [`mount_with_valve`] for an application that has Spring Boot's web MVC
+/// auto-configuration when `web_mvc_auto` is set, which gate `tester` off leaves in place
+/// (config.gate.016; records `server.params.005-l` to `-p`): Spring's form filter parses the
+/// form body of a `PUT`, `PATCH` or `DELETE` before the FHIR servlet
+/// ([`crate::params::form`]), Spring Boot's error document writes an ISO-8601 `timestamp`,
+/// and the dispatcher's `404` carries the three CORS `Vary` headers. With gate `tester` on
+/// (the packaged file) none of this applies.
+pub fn mount_application(
+    fhir: Router,
+    listener: Listener,
+    valve: Option<RemoteIpValve>,
+    web_mvc_auto: bool,
+) -> Router {
     let gate_state = Arc::new(Gate {
-        listener: listener.clone(),
+        listener,
         valve,
+        web_mvc_auto,
     });
     fhir.layer(middleware::from_fn_with_state(gate_state, gate))
 }
 
-/// What the gate holds: the listener's settings and the valve.
+/// What the gate holds: the listener's settings, the valve and whether the application has
+/// Spring Boot's web MVC auto-configuration.
 #[derive(Debug)]
 pub struct Gate {
     listener: Listener,
     valve: Option<RemoteIpValve>,
+    web_mvc_auto: bool,
 }
 
 /// The listener's decision for a request target.
@@ -376,8 +401,11 @@ fn invalid_host(request: &Request) -> bool {
 }
 
 /// The listener's gate (see the module documentation), then the `Server` header.
-pub async fn gate(State(gate): State<Arc<Gate>>, request: Request, next: Next) -> Response {
+pub async fn gate(State(gate): State<Arc<Gate>>, mut request: Request, next: Next) -> Response {
     let listener = &gate.listener;
+    if gate.web_mvc_auto {
+        request.extensions_mut().insert(WebMvcAuto);
+    }
     let uri = request.uri().clone();
     let path = uri.path();
     let query = uri.query();
@@ -414,9 +442,43 @@ pub async fn gate(State(gate): State<Arc<Gate>>, request: Request, next: Next) -
                 .insert(ALLOW, HeaderValue::from_static(SERVLET_ALLOW));
             response
         }
-        Decision::Spring => spring_error(&request, path, StatusCode::NOT_FOUND),
+        Decision::Spring => {
+            let mut response = spring_error(&request, path, StatusCode::NOT_FOUND);
+            if gate.web_mvc_auto {
+                // the dispatcher's CORS processing (record `server.params.005-l`, `GET /nope`)
+                let headers = response.headers_mut();
+                for vary in [
+                    "Origin",
+                    "Access-Control-Request-Method",
+                    "Access-Control-Request-Headers",
+                ] {
+                    headers.append(VARY, HeaderValue::from_static(vary));
+                }
+            }
+            response
+        }
         Decision::Fhir if !REQUEST_TYPES.contains(&request.method().as_str()) => {
             spring_error(&request, path, StatusCode::NOT_IMPLEMENTED)
+        }
+        Decision::Fhir
+            if gate.web_mvc_auto
+                && crate::params::form::applies(request.method(), request.headers()) =>
+        {
+            // Spring's form filter reads the body before the FHIR servlet; a malformed escape
+            // escapes it (record `server.params.005-m`)
+            let (parts, body) = request.into_parts();
+            let bytes = axum::body::to_bytes(body, usize::MAX)
+                .await
+                .unwrap_or_default();
+            let request = Request::from_parts(parts, Body::empty());
+            match crate::params::form::parse(&bytes) {
+                Ok(added) => {
+                    let mut request = servlet_request(listener, gate.valve.as_ref(), request);
+                    request.extensions_mut().insert(added);
+                    next.run(request).await
+                }
+                Err(_) => container_error(&request, path, StatusCode::INTERNAL_SERVER_ERROR),
+            }
         }
         Decision::Fhir => {
             next.run(servlet_request(listener, gate.valve.as_ref(), request))
@@ -581,9 +643,18 @@ fn spring_error(request: &Request, path: &str, status: StatusCode) -> Response {
         return response;
     }
     crate::respond::work::encoded();
+    let timestamp = if request.extensions().get::<WebMvcAuto>().is_some() {
+        // Spring Boot's `ObjectMapper`: `yyyy-MM-dd'T'HH:mm:ss.SSSXXX` in UTC, quoted
+        let millis = i64::try_from(now.as_millis()).unwrap_or(i64::MAX);
+        format!(
+            "\"{}\"",
+            crate::accesslog::iso_timestamp(millis).replace('Z', "+00:00")
+        )
+    } else {
+        now.as_millis().to_string()
+    };
     let body = format!(
-        "{{\"timestamp\":{},\"status\":{code},\"error\":\"{reason}\",\"path\":{}}}",
-        now.as_millis(),
+        "{{\"timestamp\":{timestamp},\"status\":{code},\"error\":\"{reason}\",\"path\":{}}}",
         serde_json::to_string(path).unwrap_or_else(|_| "\"\"".to_owned())
     );
     let mut response = Response::new(Body::from(body));

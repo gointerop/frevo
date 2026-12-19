@@ -32,6 +32,7 @@
 //! the map uses.
 
 pub mod decode;
+pub mod form;
 pub mod gzip;
 pub mod java_map;
 
@@ -259,6 +260,18 @@ pub fn build(
     headers: &HeaderMap,
     body: Option<&Body>,
 ) -> Result<Built, ParamError> {
+    build_with_form(method, query, headers, body, None)
+}
+
+/// [`build`] with the parameters Spring's form filter added to the container's map (gate
+/// `tester` off, [`form`]), which a copy of that map holds after the query's.
+pub fn build_with_form(
+    method: &Method,
+    query: Option<&str>,
+    headers: &HeaderMap,
+    body: Option<&Body>,
+    added: Option<&form::FormParams>,
+) -> Result<Built, ParamError> {
     let mut built = Built::default();
     let use_ = body_use(method, query, headers);
     let map = if hapi_parses_query(method, query) {
@@ -291,7 +304,7 @@ pub fn build(
             Some(Body::ContainerForm(b)) if use_ == BodyUse::ContainerForm => b.as_deref(),
             _ => None,
         };
-        container_copy(query, form)
+        container_copy(query, form, added)
     };
     built.params = sanitize(map)?;
     Ok(built)
@@ -354,8 +367,13 @@ fn ordered(entries: Vec<(String, Vec<String>)>, ids: &[usize]) -> Params {
 
 /// The container's parameters (server.params.005): the query's, then a form body's, in order
 /// of first appearance, each name and value decoded as UTF-8 with `+` a space and a malformed
-/// one dropped, at most [`MAX_PARAMETER_COUNT`] values; then `new HashMap<>(map)`.
-fn container_copy(query: Option<&str>, form: Option<&[u8]>) -> Params {
+/// one dropped, at most [`MAX_PARAMETER_COUNT`] values; then those the form filter added,
+/// with no limit (records `server.params.005-l` to `-p`); then `new HashMap<>(map)`.
+fn container_copy(
+    query: Option<&str>,
+    form: Option<&[u8]>,
+    added: Option<&form::FormParams>,
+) -> Params {
     let mut entries: Vec<(String, Vec<String>)> = Vec::new();
     let mut index: HashMap<String, usize> = HashMap::new();
     let mut count = 0;
@@ -382,6 +400,17 @@ fn container_copy(query: Option<&str>, form: Option<&[u8]>) -> Params {
                     index.insert(name.clone(), entries.len());
                     entries.push((name, vec![value]));
                 }
+            }
+        }
+    }
+    for (name, value) in added.map(|a| a.0.as_slice()).unwrap_or_default() {
+        // a piece with no `=` is a `null` value, which only the map's names show
+        let value = value.clone().unwrap_or_default();
+        match index.get(name) {
+            Some(&i) => entries[i].1.push(value),
+            None => {
+                index.insert(name.clone(), entries.len());
+                entries.push((name.clone(), vec![value]));
             }
         }
     }

@@ -412,11 +412,12 @@ impl Pipeline {
         body: Option<&params::Body>,
     ) -> Stage {
         // 2. parameters
-        match params::build(
+        match params::build_with_form(
             request.method(),
             request.uri().query(),
             request.headers(),
             body,
+            request.extensions().get::<params::form::FormParams>(),
         ) {
             Ok(built) => {
                 context.params = built.params;

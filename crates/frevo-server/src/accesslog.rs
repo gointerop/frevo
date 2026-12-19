@@ -492,6 +492,13 @@ fn now_millis() -> i64 {
         .map_or(0, |d| i64::try_from(d.as_millis()).unwrap_or(i64::MAX))
 }
 
+/// [`write_timestamp`] of `epoch_millis` as a string.
+pub(crate) fn iso_timestamp(epoch_millis: i64) -> String {
+    let mut out = String::with_capacity(24);
+    write_timestamp(&mut out, epoch_millis);
+    out
+}
+
 /// `yyyy-MM-dd'T'HH:mm:ss.SSSXXX` in UTC (config.error.011).
 fn write_timestamp(out: &mut String, epoch_millis: i64) {
     let days = epoch_millis.div_euclid(86_400_000);

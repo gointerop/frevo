@@ -185,7 +185,7 @@ fn serve(started: &start::Started) -> ExitCode {
         &started.lines.application,
         Some(writer.clone()),
     );
-    let router = listen::mount_with_valve(
+    let router = listen::mount_application(
         app(
             defaults,
             strategy,
@@ -195,6 +195,8 @@ fn serve(started: &start::Started) -> ExitCode {
         ),
         Listener::new(&started.server),
         started.valve.clone(),
+        // gate `tester` off leaves Spring Boot's web MVC auto-configuration (server.params.005)
+        !started.effective.started.gates.tester,
     );
     let status = runtime.block_on(async move {
         let Ok(port) = u16::try_from(port) else {

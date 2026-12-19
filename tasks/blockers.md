@@ -7316,3 +7316,24 @@ uses HAPI's construction (`UrlUtil.parseQueryString` itself, or `computeIfAbsent
 `put` copy), and grade the `GET` branch against it. Correct the wording of server.params.004 for
 `computeIfAbsent` and for the Java 21 copy sizing. Until then `params_order` stays red, and task
 10 stays unticked even after tasks 11 and 12 make route.011's diagnostics show the names.
+
+## 2026-12-19 - `add-server-skeleton` - task 31: three startup cases compare the wall-clock timestamp of Spring Boot's error document
+
+Frevo's answer now matches HAPI 8.12.0 in status, headers, access log and body for these three
+requests. The only difference left is the `timestamp` value, which is the clock at the moment of
+the answer and so cannot match a record:
+
+- `server.params.005-l`, request 3 (`GET /nope`): the request has `spring_error_timestamp`, but
+  that rule in `crates/frevo-server/tests/common/wire.rs` (and `harness/normalize.py`) masks
+  only an epoch-millisecond number (`"timestamp":\d{10,}`). With gate `tester` off, HAPI writes
+  the ISO-8601 string `"2026-12-19T17:10:40.291+00:00"`, which the rule does not match.
+- `server.params.005-m`, request 0 (the form body that will not decode): the request does not
+  have `spring_error_timestamp` at all, and its timestamp is again the ISO string.
+- `server.log.002-k`, request 1 (`POST /fhir/Foo/$a/$b`, a gzip body that will not decompress):
+  the request does not have `spring_error_timestamp`, and its timestamp is the epoch-millisecond
+  number.
+
+**Decision needed (oracle-builder):** add `spring_error_timestamp` to these requests in
+`harness/config-roundtrip/make_cases.py`, and make the rule mask a quoted
+`yyyy-MM-dd'T'HH:mm:ss.SSS+00:00` value as well, in both normalisers. The implementer must not
+change tests, so `params_005_l`, `params_005_m` and `log_002_k` stay red until then.
