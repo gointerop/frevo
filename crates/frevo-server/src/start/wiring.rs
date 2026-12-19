@@ -152,7 +152,8 @@ pub fn context_path(lines: &Lines, server: &ServerSettings) -> Option<Failure> {
 
 /// The wiring failures of the `restfulServer` bean, in the order its creation meets them
 /// (server.start.020): no version gate (F-18, .016), the bean cycle (F-20, .015), the logging
-/// interceptor (F-3, .018, .019), a blank `server_address` (server.start.026), the
+/// interceptor (F-3, .018, .019), an origin pattern Java refuses (server.cors.008), a blank
+/// `server_address` (server.start.026), the
 /// interceptor classes (F-1, .012) and the provider classes (.013).
 pub fn restful_server(
     lines: &Lines,
@@ -185,6 +186,20 @@ pub fn restful_server(
             UNABLE_TO_START,
             report::run_failed(&logger_chain(message)),
         ));
+    }
+    // `corsInterceptor` (parameter 15), with gate `cors` on: an origin pattern Java's
+    // `Pattern.compile` refuses (server.cors.008, record `server.cors.008-d`).
+    if gates.cors {
+        if let Some(message) = crate::cors::Cors::from_app(Some(app))
+            .as_ref()
+            .and_then(crate::cors::Cors::pattern_syntax_error)
+        {
+            return Some(lines.refresh(
+                CONTEXT_LOGGER,
+                UNABLE_TO_START,
+                report::run_failed(&cors_chain(message)),
+            ));
+        }
     }
     // `new HardcodedServerAddressStrategy(serverAddress)` for an address that is not null or
     // empty: `Validate.notBlank` (`StarterJpaConfig.java:445-447`,
@@ -300,11 +315,41 @@ fn java_whitespace(c: char) -> bool {
 }
 
 fn logger_chain(message: &str) -> JavaException {
+    dependency_chain(
+        12,
+        "loggingInterceptor",
+        "ca.uhn.fhir.rest.server.interceptor.LoggingInterceptor",
+        message,
+        JavaException::new(ILLEGAL_ARGUMENT, message),
+    )
+}
+
+/// `corsInterceptor`'s factory method failing with the `PatternSyntaxException` of an origin
+/// pattern (server.cors.008).
+fn cors_chain(message: &str) -> JavaException {
+    dependency_chain(
+        15,
+        "corsInterceptor",
+        "ca.uhn.fhir.rest.server.interceptor.CorsInterceptor",
+        message,
+        JavaException::new("java.util.regex.PatternSyntaxException", message),
+    )
+}
+
+/// The `restfulServer` bean failing on its dependency `bean` (method parameter `parameter`),
+/// whose factory method threw `cause` with `message`.
+fn dependency_chain(
+    parameter: u32,
+    bean: &str,
+    class: &str,
+    message: &str,
+    cause: JavaException,
+) -> JavaException {
     let creating = format!(
-        "Error creating bean with name 'loggingInterceptor' defined in {STARTER_JPA_CONFIG}: Failed to instantiate [ca.uhn.fhir.rest.server.interceptor.LoggingInterceptor]: Factory method 'loggingInterceptor' threw exception with message: {message}"
+        "Error creating bean with name '{bean}' defined in {STARTER_JPA_CONFIG}: Failed to instantiate [{class}]: Factory method '{bean}' threw exception with message: {message}"
     );
     let restful = format!(
-        "Error creating bean with name 'restfulServer' defined in {STARTER_JPA_CONFIG}: Unsatisfied dependency expressed through method 'restfulServer' parameter 12: {creating}"
+        "Error creating bean with name 'restfulServer' defined in {STARTER_JPA_CONFIG}: Unsatisfied dependency expressed through method 'restfulServer' parameter {parameter}: {creating}"
     );
     servlet_chain(
         &restful,
@@ -313,10 +358,10 @@ fn logger_chain(message: &str) -> JavaException {
                 JavaException::new(
                     BEAN_INSTANTIATION,
                     format!(
-                        "Failed to instantiate [ca.uhn.fhir.rest.server.interceptor.LoggingInterceptor]: Factory method 'loggingInterceptor' threw exception with message: {message}"
+                        "Failed to instantiate [{class}]: Factory method '{bean}' threw exception with message: {message}"
                     ),
                 )
-                .caused_by(JavaException::new(ILLEGAL_ARGUMENT, message)),
+                .caused_by(cause),
             ),
         ),
     )

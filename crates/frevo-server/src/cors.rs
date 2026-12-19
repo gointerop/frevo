@@ -154,9 +154,20 @@ pub struct Cors {
     /// `Access-Control-Expose-Headers`, when `exposedHeaders` is not empty.
     exposed: Option<HeaderValue>,
     credentials: bool,
+    /// The `PatternSyntaxException` message of the first origin pattern Java's
+    /// `Pattern.compile` refuses (server.cors.008): the bean cannot be created.
+    invalid: Option<String>,
 }
 
 impl Cors {
+    /// The message of the `PatternSyntaxException` that `corsInterceptor`'s creation throws
+    /// for an origin pattern Java's `Pattern.compile` refuses (server.cors.008); the server
+    /// does not start.
+    #[must_use]
+    pub fn pattern_syntax_error(&self) -> Option<&str> {
+        self.invalid.as_deref()
+    }
+
     /// The configuration `StarterJpaConfig.corsInterceptor` builds from `hapi.fhir.cors`, or
     /// `None` when gate `cors` is off (the bean is `null`, `OnCorsPresent`; server.cors.001).
     /// Each list takes its default when it is `null` (the getters' `defaultIfNull`) and stays
@@ -196,12 +207,19 @@ impl Cors {
         credentials: bool,
     ) -> Self {
         let mut patterns = Vec::new();
+        let mut invalid = None;
         for origin in origins.iter().flatten() {
             parse_comma_delimited_origin(origin, |value| {
-                patterns.push(OriginPattern::new(trim_trailing_slash(value)));
+                match OriginPattern::new(trim_trailing_slash(value)) {
+                    Ok(p) => patterns.push(p),
+                    Err(message) => {
+                        invalid.get_or_insert(message);
+                    }
+                }
             });
         }
         Self {
+            invalid,
             origins: patterns,
             methods: resolve_methods(methods),
             any_header: headers.iter().any(|h| h.as_deref() == Some(ALL)),
@@ -438,12 +456,16 @@ fn default_port(scheme: &str, port: i32) -> i32 {
 }
 
 /// `HttpHeaders.getAccessControlRequestHeaders`: every `Access-Control-Request-Headers` line,
-/// split at `,`, each piece trimmed, empty pieces dropped.
+/// split at `,`, each piece trimmed, a piece enclosed in double quotes taken without them, empty
+/// pieces dropped (record `server.cors.004-d`: `"accept"` is `accept`).
 fn request_headers(headers: &HeaderMap) -> Vec<String> {
     let mut out = Vec::new();
     for value in headers.get_all(ACCESS_CONTROL_REQUEST_HEADERS) {
         for piece in latin1(value.as_bytes()).split(',') {
-            let piece = java_trim(piece);
+            let mut piece = java_trim(piece);
+            if piece.len() >= 2 && piece.starts_with('"') && piece.ends_with('"') {
+                piece = &piece[1..piece.len() - 1];
+            }
             if !piece.is_empty() {
                 out.push(piece.to_owned());
             }
@@ -455,7 +477,13 @@ fn request_headers(headers: &HeaderMap) -> Vec<String> {
 impl OriginPattern {
     /// `OriginPattern.initPattern`: an optional port list `:[8080,8081]` or `:[*]` at the end,
     /// the rest quoted with each `*` standing for any characters but a line terminator.
-    fn new(declared: &str) -> Self {
+    ///
+    /// # Errors
+    ///
+    /// A pattern holding `\E` ends the quoting early and its remainder is Java regular
+    /// expression syntax ([`java_origin_regex`]): the message of the `PatternSyntaxException`
+    /// `Pattern.compile` throws for it.
+    fn new(declared: &str) -> Result<Self, String> {
         static PORTS: std::sync::OnceLock<Regex> = std::sync::OnceLock::new();
         let ports = PORTS.get_or_init(|| {
             Regex::new(&format!(r"^({JAVA_DOT}*):\[(\*|[0-9]+(?:,[0-9]+)*)\]$"))
@@ -468,6 +496,13 @@ impl OriginPattern {
             ),
             None => (declared, None),
         };
+        if body.contains("\\E") {
+            let pattern = java_origin_regex(body, port_list)?;
+            return Ok(Self {
+                declared: declared.to_owned(),
+                regex: Regex::new(&pattern).unwrap_or_else(|_| never()),
+            });
+        }
         let mut pattern = String::from("^(?:");
         let mut first = true;
         for piece in body.split('*') {
@@ -488,14 +523,170 @@ impl OriginPattern {
             None => {}
         }
         pattern.push_str(")$");
-        Self {
+        Ok(Self {
             declared: declared.to_owned(),
             // escaped literals and fixed syntax always compile; a pattern too large for the
             // regex engine matches nothing
-            regex: Regex::new(&pattern)
-                .unwrap_or_else(|_| Regex::new(r"[^\s\S]").unwrap_or_else(|e| unreachable!("{e}"))),
+            regex: Regex::new(&pattern).unwrap_or_else(|_| never()),
+        })
+    }
+}
+
+/// A regular expression that matches nothing.
+fn never() -> Regex {
+    Regex::new(r"[^\s\S]").unwrap_or_else(|e| unreachable!("{e}"))
+}
+
+/// The letters Java's `Pattern` refuses after a `\` (`Illegal/unsupported escape sequence`):
+/// those its documentation lists no construct for.
+const JAVA_ILLEGAL_ESCAPES: &[char] = &[
+    'C', 'E', 'F', 'I', 'J', 'K', 'L', 'M', 'O', 'T', 'U', 'Y', 'g', 'i', 'j', 'l', 'm', 'o', 'q',
+    'y',
+];
+
+/// `Pattern.compile` of `initPattern`'s expression for a `body` holding `\E`: `\Q<body>\E`
+/// with each `*` replaced by `\E.*\Q`, then the port list's group. Java's `Pattern` is not in
+/// `reference/`; its behaviour is reconstructed from the record and from compiling such
+/// expressions with Java 21: the quoting is rewritten as escapes before the expression is
+/// parsed (a quoted ASCII character that is neither a letter nor a digit gains a `\`, a quoted
+/// digit right after `\Q` is written `\x3<d>`), and an escape Java refuses fails with its
+/// message, the index counted in that rewritten expression, the pattern and a caret line
+/// (record `server.cors.008-d`). An
+/// expression Java accepts becomes the matching anchored Rust expression; Java syntax beyond
+/// escapes, `.` and what both engines read alike (classes, groups, quantifiers) is not
+/// modelled, and a Rust expression that does not compile matches nothing.
+fn java_origin_regex(body: &str, port_list: Option<&str>) -> Result<String, String> {
+    let mut java = format!("\\Q{body}\\E").replace('*', "\\E.*\\Q");
+    match port_list {
+        Some(ALL) => java.push_str("(:\\d+)?"),
+        Some(list) => {
+            java.push_str(":(");
+            java.push_str(&list.replace(',', "|"));
+            java.push(')');
+        }
+        None => {}
+    }
+    let unquoted = remove_qe_quoting(&java.chars().collect::<Vec<_>>());
+    let mut out = String::from("^(?:");
+    let mut i = 0;
+    while i < unquoted.len() {
+        let c = unquoted[i];
+        if c != '\\' {
+            if c == '.' {
+                out.push_str(JAVA_DOT);
+            } else {
+                out.push(c);
+            }
+            i += 1;
+            continue;
+        }
+        let Some(&e) = unquoted.get(i + 1) else {
+            return Err(pattern_syntax(
+                "Unexpected internal error",
+                &java,
+                unquoted.len(),
+            ));
+        };
+        if JAVA_ILLEGAL_ESCAPES.contains(&e) {
+            return Err(pattern_syntax(
+                "Illegal/unsupported escape sequence",
+                &java,
+                i + 1,
+            ));
+        }
+        match e {
+            _ if !e.is_ascii_alphanumeric() => out.push_str(&regex::escape(&e.to_string())),
+            // `Pattern`'s predefined classes without `UNICODE_CHARACTER_CLASS`: ASCII
+            'd' => out.push_str("[0-9]"),
+            'D' => out.push_str("[^0-9]"),
+            's' => out.push_str("[\\t\\n\\x0B\\x0C\\r ]"),
+            'S' => out.push_str("[^\\t\\n\\x0B\\x0C\\r ]"),
+            'w' => out.push_str("[a-zA-Z_0-9]"),
+            'W' => out.push_str("[^a-zA-Z_0-9]"),
+            'a' => out.push_str("\\x07"),
+            'e' => out.push_str("\\x1B"),
+            _ => {
+                out.push('\\');
+                out.push(e);
+            }
+        }
+        i += 2;
+    }
+    out.push_str(")$");
+    Ok(out)
+}
+
+/// The expression with its `\Q…\E` quoting replaced by escapes, as Java's `Pattern` rewrites
+/// it before parsing (see [`java_origin_regex`]).
+fn remove_qe_quoting(temp: &[char]) -> Vec<char> {
+    let len = temp.len();
+    let mut i = 0;
+    while i + 1 < len {
+        if temp[i] != '\\' {
+            i += 1;
+        } else if temp[i + 1] != 'Q' {
+            i += 2;
+        } else {
+            break;
         }
     }
+    if i + 1 >= len {
+        return temp.to_vec();
+    }
+    let mut out: Vec<char> = temp[..i].to_vec();
+    i += 2;
+    let mut in_quote = true;
+    let mut begin_quote = true;
+    while i < len {
+        let c = temp[i];
+        i += 1;
+        if !c.is_ascii() || c.is_ascii_alphabetic() {
+            out.push(c);
+        } else if c.is_ascii_digit() {
+            if begin_quote {
+                out.extend(['\\', 'x', '3']);
+            }
+            out.push(c);
+        } else if c != '\\' {
+            if in_quote {
+                out.push('\\');
+            }
+            out.push(c);
+        } else if in_quote {
+            // `\E` ends the quoting; any other quoted `\` is a literal backslash
+            if temp.get(i) == Some(&'E') {
+                i += 1;
+                in_quote = false;
+            } else {
+                out.extend(['\\', '\\']);
+            }
+        } else if temp.get(i) == Some(&'Q') {
+            i += 1;
+            in_quote = true;
+            begin_quote = true;
+            continue;
+        } else {
+            out.push(c);
+            if i != len {
+                out.push(temp[i]);
+                i += 1;
+            }
+        }
+        begin_quote = false;
+    }
+    out
+}
+
+/// `PatternSyntaxException.getMessage`: the description, ` near index <i>`, the pattern, and a
+/// caret under the index when it falls within the pattern.
+fn pattern_syntax(description: &str, pattern: &str, index: usize) -> String {
+    let mut message = format!("{description} near index {index}\n{pattern}");
+    if index < pattern.chars().count() {
+        message.push('\n');
+        message.push_str(&" ".repeat(index));
+        message.push('^');
+    }
+    message
 }
 
 /// Java's `.` without `DOTALL`: any character but a line terminator.
