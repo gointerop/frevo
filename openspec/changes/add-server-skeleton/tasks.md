@@ -230,7 +230,7 @@ open questions. Tasks that depend on one say so; the rest can proceed.
   matching `harness/server-probe/wiring.yaml`.
   Covers: server.pipeline.001.
 
-- [ ] **10b. Form bodies of `PUT`, `PATCH`, `DELETE` with gate `tester`
+- [x] **10b. Form bodies of `PUT`, `PATCH`, `DELETE` with gate `tester`
   off.** The container-map path adds a `PUT`, `PATCH` or `DELETE` form body
   after the query's parameters exactly when gate `tester` is off
   (config.gate.016), as config-roundtrip record `server.params.005-l`
@@ -262,7 +262,7 @@ open questions. Tasks that depend on one say so; the rest can proceed.
   approved scenario states. **Done when** `server.cors.008-d` is recorded and passes.
   Covers: server.cors.008.
 
-- [ ] **19b. A `PUT`'s `Content-Location` sets the request id.** As
+- [x] **19b. A `PUT`'s `Content-Location` sets the request id.** As
   `RestfulServer.java:1137-1144`, for `${id}` and `${idOrResourceName}`;
   and `requestBodyFhir` of an undecompressible gzip body.
   **Gating.** Depends on task 30 (the owed case recorded and its failing

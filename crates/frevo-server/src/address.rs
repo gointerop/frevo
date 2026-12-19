@@ -101,7 +101,8 @@ pub struct ServletRequest {
 
 impl ServletRequest {
     /// The request as the connector parses it: plain `http`, the server name and port from
-    /// `Host` (or an absolute-form target's authority, or the listener's address), the remote
+    /// `Host` (or an absolute-form target's authority, or `localhost` and the connector's local
+    /// port), the remote
     /// address of `connection` (the loopback address when the request did not come through a
     /// listener, as in-process tests send it).
     #[must_use]
@@ -116,7 +117,9 @@ impl ServletRequest {
                 (name.to_owned(), port.unwrap_or(80))
             }
             None => match connection {
-                Some(c) => (host_address(c.local.ip()), i32::from(c.local.port())),
+                // Tomcat's local name, `localhost`, and the connector's local port, not the
+                // bound address (server.address.001, record `server.address.001-i`)
+                Some(c) => ("localhost".to_owned(), i32::from(c.local.port())),
                 None => ("localhost".to_owned(), 80),
             },
         };
