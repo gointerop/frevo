@@ -1765,6 +1765,84 @@ Deviations are expected to concentrate in:
 - **Normalizer impact:** cases record HAPI's answer and assert Frevo's.
 - **Reviewed:** 2026-12-18, owner: approved with the `add-server-skeleton` proposal.
 
+### DEV-0048 — log lines other than the access line are not written
+
+- **Area:** server
+- **Scenario IDs:** server.log.009, server.log.010, server.params.005,
+  server.cors.001, server.listen.009
+- **HAPI 8.12.0 behaviour:** at run time HAPI writes, besides the access
+  lines, `ExceptionHandlingInterceptor`'s `WARN`/`ERROR`
+  `Failure during REST processing…` lines (with stack traces from `500`),
+  `ResourceBinding`'s `WARN No methods exist for resource: null`, Tomcat's
+  `org.apache.tomcat.util.http.Parameters` `INFO` lines (parameter limit,
+  decoding failures; first occurrence only), the interceptor service's
+  `ERROR` for a failing hook with its stack trace, the starter's
+  `CORS is enabled on this server` / `CORS allows the following origins: *`
+  start-up lines, and on `SIGTERM` Spring Boot's `GracefulShutdown` lines
+  (`Commencing graceful shutdown. Waiting for active requests to
+  complete`, `Graceful shutdown complete`) followed by the Quartz,
+  scheduler, JPA `EntityManagerFactory` and Hikari shutdown lines (records
+  `server.params.005-a`, `-c`, `-g`, `server.log.009-a`, and
+  `server.listen.009-a`'s `application.stdout` for the start-up and
+  shutdown lines).
+  Exactly: `ExceptionHandlingInterceptor.createOperationOutcome` logs only
+  when the exception carries no OperationOutcome (`:181`). For a HAPI error
+  below `500` it writes `WARN Failure during REST processing: <toString>`
+  (record `005-a`, HAPI-0302). From `500` it writes `WARN` with the stack
+  trace. For a thrown `InternalErrorException` it writes
+  `ERROR Failure during REST processing` with the trace (`:186`). For an
+  exception that is not a HAPI error it writes
+  `ERROR Failure during REST processing: <toString>` with the trace
+  (`:207`). server.route.011's error carries its own OperationOutcome and
+  writes none (record `005-c`). Tomcat also writes
+  `INFO o.apache.coyote.http11.Http11Processor : Error parsing HTTP request header`,
+  its "Note:" line, the `IllegalArgumentException: Invalid character found
+  in the request target …` and a stack trace for a refused request target
+  (record `server.params.009-a`).
+- **Specification requirement:** none.
+- **Chosen behaviour:** Frevo writes the access lines and the start-up
+  failure lines only (as `DEV-0033` does for start-up).
+- **Configuration flag:** none.
+- **Debt:** none
+- **Rationale:** the other lines belong to `add-observability` (the
+  out-of-scope row "start-up and runtime log lines other than the access
+  log" of the `add-server-skeleton` proposal); they are observable now, and
+  constitution section 1 makes an undocumented difference a bug.
+- **Normalizer impact:** none (server.oracle.004 compares the access logger
+  only).
+- **Reviewed:** 2026-12-19, owner: approved (`add-server-skeleton` spec
+  correction).
+
+### DEV-0049 — response header names are written in lower case
+
+- **Area:** server
+- **Scenario IDs:** server.header.002, server.oracle.001
+- **HAPI 8.12.0 behaviour:** Tomcat writes header names as set
+  (`X-Powered-By`, `Content-Type`, `Content-Location`, …); an echoed request
+  id is `x-request-id` (the request key as the container lowercases it), a
+  generated one `X-Request-ID` (records `server.header.002-*`).
+- **Specification requirement:** header names are case-insensitive (RFC 9110
+  section 5.1).
+- **Chosen behaviour:** Frevo writes every header name in lower case
+  (`hyper`'s HTTP/1 encoder). `hyper`'s `title_case_headers` would write
+  `X-Request-Id`, which is neither of HAPI's spellings; preserving per-header
+  case needs `hyper` internals that are not public in 1.x (UNVERIFIED).
+- **Configuration flag:** none.
+- **Debt:** none
+- **Rationale:** no client is entitled to the case of a header name (RFC
+  9110 section 5.1), and HAPI's spellings cannot be reproduced through
+  `hyper`'s public interface.
+- **Normalizer impact:** the `header_name_case` rule is this entry's
+  mechanism: it lower-cases header names on both sides
+  (`harness/normalize.py`, and `WIRE_RULES` in
+  `crates/frevo-server/tests/common/wire.rs`). Every rule set of
+  `harness/corpus/server-skeleton.yaml`, `harness/corpus/server-probe.yaml`
+  and `harness/config-roundtrip/make_cases.py` applies it, as do the inline
+  `normalize:` lists that use no rule set; server.oracle.001 cites this
+  entry as the rule's reason.
+- **Reviewed:** 2026-12-19, owner: approved (`add-server-skeleton` spec
+  correction).
+
 ### DEV-0050 — a request target with bytes the HTTP layer refuses gets an empty 400, not Tomcat's page
 
 - **Area:** server
