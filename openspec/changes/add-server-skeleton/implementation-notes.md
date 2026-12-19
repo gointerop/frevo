@@ -491,3 +491,28 @@ asserts `(494, 161)`, the record gives `(688, 161)`. Both literals date from #46
 cases, 514 starting); the record has 1026 cases since 22ebcdd/537e2ff (+159 `server.*`,
 +68 `config.*`, of which 146 and 61 start). The record-derived counts already equal the
 judged counts; only the hard-coded literals and their "799 cases" comments are stale.
+
+## server.cors.001-a: the narrative of the OPTIONS 405 (oracle fix)
+
+`startup::cors_001` failed on request 1 (`OPTIONS /fhir/metadata` with `Origin` and
+`Access-Control-Request-Method`, CORS gate off): the case's `application.yaml` replaces the
+packaged one, so `hapi.fhir.narrative_enabled` fell back to its default `true` and HAPI's
+`405 HAPI-0388` carried a `text` narrative Frevo does not generate (DEV-0045). The CORS part
+(no CORS header with the gate off) already matched.
+
+First tried the server.error.006-a mechanism: `deviation="DEV-0045"` on the case plus an
+`expected_by_deviation` arm grading request 1 against live `server.route.007-e` (the same 405,
+packaged config, narrative off; status, headers and body equal to the recorded answer except the
+`text` element). `startup::cors_001` passed, but the case-level `deviation:` is also read by
+`frevo-config` (`binder::tests::every_recorded_case_binds_as_hapi_binds_it` and
+`startup::tests`, `case_list(id, "deviation").is_empty()`): it took the case out of the judged
+starts (689 -> 688), i.e. it stopped checking the case's configuration binding against HAPI, a
+loosening beyond the narrative. So the mechanism does not apply cleanly here and was reverted.
+
+Done instead: `make_cases.py` adds `hapi.fhir.narrative_enabled: false` to the case file (the
+packaged value; it does not touch the CORS gate, `hapi.fhir.cors` stays null), and the case was
+re-recorded with `python harness/config-roundtrip/run.py record server.cors.001-a` (two runs,
+self-test agrees; only that case changed in the record, plus `probe_image`, the id of the probe
+image rebuilt by `record`). All three requests are now graded against the case's own record with
+the case's unchanged rules; no deviation, no grader change. frevo-config's judged counts are
+unchanged (689, 128).

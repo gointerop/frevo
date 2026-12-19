@@ -2061,8 +2061,12 @@ def pre(origin: str, method: str, hdrs: str | None = None) -> dict:
     return req("/fhir/metadata", method="OPTIONS", headers=h)
 
 
+# The case file replaces the packaged one; narrative_enabled: false keeps the packaged value,
+# so HAPI's 405 for the OPTIONS request carries no narrative (Frevo generates none, DEV-0045).
+# A case-level `deviation:` would also take the case out of frevo-config's judged cases.
 case("server.cors.001-a", "server.cors.001", args=REPLACED,
-     files=app("spring.main.allow-circular-references: true\nhapi.fhir.fhir_version: R4\n"),
+     files=app("spring.main.allow-circular-references: true\nhapi.fhir.fhir_version: R4\n"
+               "hapi.fhir.narrative_enabled: false\n"),
      wire=wire(req("/fhir/metadata", headers=[["Origin", "http://x.example"]], rules=CAP),
                req("/fhir/metadata", method="OPTIONS", headers=[["Origin", "http://x.example"], ["Access-Control-Request-Method", "GET"]]),
                req("/fhir", method="OPTIONS", headers=[["Origin", "http://x.example"], ["Access-Control-Request-Method", "GET"]], rules=CAP)))
