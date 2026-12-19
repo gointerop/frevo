@@ -246,7 +246,7 @@ open questions. Tasks that depend on one say so; the rest can proceed.
   `docs/known-gaps.md` or `docs/tech-debt.md`.
   Covers: server.params.005.
 
-- [ ] **18b. `\E` in an origin pattern.** Compile `allowed_origin` patterns
+- [x] **18b. `\E` in an origin pattern.** Compile `allowed_origin` patterns
   as `CorsConfiguration.OriginPattern` does (`\Q…\E` with `*` replaced),
   so a pattern containing `\E` ends the quoting as in HAPI.
   **Gating.** Depends on task 30 (the owed case recorded and its failing
