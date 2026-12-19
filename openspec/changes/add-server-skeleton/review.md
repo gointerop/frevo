@@ -1,5 +1,177 @@
 APPROVED
 
+## Round 16 (2026-12-19), against `f53c72d` (the spec corrected from the task 30 records): APPROVED
+
+Scope: `git diff cda24f2..f53c72d -- openspec/changes/add-server-skeleton`
+(design.md, proposal.md, register-entries.md, the server delta, tasks.md).
+I checked each new or changed claim about HAPI against the records myself
+(`harness/config-roundtrip/hapi-8.12.0-results.json`: the case's
+`application.yaml`, `config_lines`, `application.requests` and `sigterm`;
+`harness/server-probe/hapi-8.12.0-results.json`: the exchanges, the
+`access_log` and `stdout`). `openspec validate add-server-skeleton --strict`
+passes. `check-registries.sh` reports "registers agree" (47 deviations, 38
+debts). `scenario-coverage.sh` reports 1011 scenarios in scope, 1011
+covered, 0 uncovered and 0 unresolved tags. The `###`/`####` headings of the
+server delta are identical at `cda24f2` and `f53c72d` (187 lines). No id was
+removed or renumbered.
+
+### (1) The claims against the records: every case sampled agrees
+
+- **server.route.018-c**: `GET /f%68ir/metadata` gives `404`,
+  `HAPI-0302: Unknown resource type 'ir' - Server knows how to handle: []`,
+  access line `ERROR - GET http://localhost:8080/f%68ir/metadata`.
+  **route.010-g**: `HAPI-2245: OperationDefinition`, `404`, the error
+  access line. **route.013-f** (`trace`) and **-g** (`get`, `head`): `501`,
+  `application/json`, `Connection: close`, the Spring document with
+  epoch-ms `timestamp` (`head` has an empty body), and no access line.
+  **-h** (`TRACE /nope`, live corpus): `405`,
+  `Allow: HEAD, DELETE, POST, GET, OPTIONS, PUT`, `Content-Length: 0`, and
+  no access line.
+- **server.listen.011-b**: Tomcat's `400` page
+  (`text/html;charset=utf-8`, `Content-Language: en`, `Content-Length: 435`,
+  `Connection: close`), with no FHIR header and no access line. **-c**
+  (`OPTIONS *`): `200`, `Allow: GET, HEAD, POST, PUT, DELETE, OPTIONS`,
+  `Content-Length: 0`, and an empty body.
+- **server.address.003-h** (`Host: a_b`): the same `400` page. The `INFO`
+  line `Http11Processor : The host [a_b] is not valid`, the "Note:" line
+  and `IllegalArgumentException: The character [_] is never valid in a
+  domain name.` all match.
+- **server.cors.013-b** (`Origin: http://a:x`): `500` `Bad authority`,
+  `Connection: close`, the error access line, and the
+  `BaseInterceptorService` `ERROR` for `SERVER_INCOMING_REQUEST_PRE_PROCESSED`
+  raised from `RfcUriParser…captureHost`.
+- **server.log.002-k**: `GET /fhir/metadata` gives `200` with no access
+  line. `POST /fhir/Foo/$a/$b` gives `500` Spring JSON, `Connection:
+  close`, and no access line. The `ServletRequestDetails : Could not load
+  request resource` line is present in both. **log.004-c**: `500` Spring
+  JSON with no access line. The `SERVER_HANDLE_EXCEPTION` `ERROR` line
+  matches word for word (`Infinite loop in property interpolation of E
+  ${requestHeader.x-a}: requestHeader.x-a`).
+- **server.params.005-l** (`GET /nope`): `404` JSON with the ISO-8601
+  timestamp `2026-12-19T17:10:40.291+00:00` and the three `Vary` headers.
+  **-m**: `500` Spring JSON with an ISO timestamp, no access line, and the
+  container `ERROR` with `HttpMessageNotReadableException: Could not decode
+  HTTP form payload` (stack through `FormContentFilter`). **-n**:
+  `[[q, b]]`. **-o**: `[[q, a, b]]`. **-p**: `[[q, b , c]]`.
+- **server.route.003-b**: `500`, `Connection: close`, the
+  `theVersionIdPart` diagnostics, and the access line `E id[] ior[]
+  ex[…]` (an NPE from `Validate`).
+- **server.start.020, the order**:
+  - **-j**: the `spring.main.banner-mode` failure analysis.
+  - **-n**: `WARN` on `PartitionModeConfigurer.class`, then
+    `hapi.fhir.default-page-size`.
+  - **-o**: `WARN Unable to start web server`, then `server.address` /
+    `InetAddress`.
+  - **-p**: the `FhirServerConfigR4` import-candidates `WARN` and
+    `PlaceholderResolutionException`.
+  - **-k**: `restfulServer`, `Interceptor class was not found on
+    classpath: a.B`, `ClassNotFoundException: a.B`.
+  - **-l**: `WARN` on the springdoc
+    `SpringDocWebMvcActuatorDifferentConfiguration` condition, then the
+    `server.port` failure analysis (F-17).
+  - **-m**: logger field `onfigReactiveWebServerApplicationContext`, the
+    `HealthEndpointAutoConfiguration` condition, and the placeholder.
+  - **008-f, 025-g**: the `AppProperties` form, in the reactive and in
+    the plain contexts. **025-h**: the `FhirServerConfigR4` form.
+- **server.start.026, as rewritten**:
+  - **-a**: the `restfulServer` chain ending
+    `IllegalArgumentException: theValue must not be null or empty`.
+  - **-b, -c, -d, -e, -g**: `started: true` and `GET /fhir/metadata`
+    `200`.
+  - **-f**: `PartitionModeConfigurer` `WARN` plus
+    `ConverterNotFoundException … [java.lang.String] to
+    [AppProperties$Logger]`.
+  - **-h**: the empty class name.
+  - **-i**: `XmlBeanDefinitionStoreException` /
+    `SAXParseException … Content is not allowed in prolog.`, with no
+    `WARN` line.
+- **server.cors.008-d**: the `corsInterceptor` chain ending
+  `PatternSyntaxException: Illegal/unsupported escape sequence near index
+  13`. I recomputed the compiled `\Qhttp://a\E.\E.*\Q\E`, and index 13 is
+  the stray `\E`. **cors.010-d**: `Access-Control-Expose-Headers:
+  Location,`. The preflight for `accept, x-b` allows `accept`. `x-b` alone
+  gets `403` `Invalid CORS request`.
+- **server.address.008-j**: `remote[203.0.113.9]
+  url[https://ext.example/fhir/metadata]`. **-k**: `Content-Location`
+  `http://ext.example/…` with the headers and `http://localhost:8080/…`
+  without them.
+- **server.listen.003-e**: the Whitelabel page with
+  `text/html;charset=UTF-8`, `Content-Language: en`, and
+  `Sat Dec 19 17:07:51 GMT 2026`. **listen.006-f**: `?x=a{b` gives `200`
+  and `?x=a^b` gives Tomcat's `400`. **-g**: `Value: "94"` and the
+  `CharacterEditor` reason, word for word. **-h**: "were left unbound"
+  with both elements. **listen.005-b**: the `webServerStartStop` chain
+  ending `BindException: Cannot assign requested address`.
+  **listen.009-e**: exit `130`, in-flight request answered. **-f**: exit
+  `143`. **listen.014-f** and **-g**: `Location:
+  http://localhost:8080/ctx/`, and `-g` has `Connection: close`.
+- **server.start.011-c**: `WARN Unable to start web server`, then
+  `IllegalStateException: SSL is enabled but no trust material is
+  configured for the default host`, in the run-failed form.
+- **Also sampled, all in agreement**: route.001-h, route.019-a/-b,
+  negotiate.013-b (`a\u0001`, compact), negotiate.017-c,
+  negotiate.018-a/-b/-c, header.002-c/-d, params.006-j/-k/-l, params.009-d,
+  address.001-i, address.006-c, cors.004-d, cors.008-e, and log.002-j.
+
+### (2) UNVERIFIED
+
+What remains asserted without a record is marked UNVERIFIED and names its
+owed case. That covers the siblings of start.026 (-j to -m), params.006-m,
+negotiate.013-c, address.003-i and cors.013-c. The params.005 mechanism
+(`@EnableWebMvc`) and the long-standing non-recordable items are also
+marked. Comparing the spec's 17 `UNVERIFIED` lines with the owed lists, the
+round 16 list in register-entries.md section 5, item 9, matches the spec's
+eight new owed cases exactly. Withdrawing server.start.015-e is right: every
+`On<V>Condition` reads the single `hapi.fhir.fhir_version`.
+
+**Classification of the remaining UNVERIFIED items.** None is (a), a
+blocker. All eight new owed cases are (b): peripheral variants of a recorded
+behaviour, which the owner can turn into debt (one `DEBT-` candidate
+covering all of them) instead of reopening task 30.
+
+| Owed case | Why it is (b) |
+|---|---|
+| `server.start.026-j` | `use_apache_address_strategy_https: ~` is a `Boolean` leaf like `-b`, which starts |
+| `server.start.026-k` | `logger.log_exceptions: ~` is a `Boolean` leaf. The spec names no analogue for it (see note 5) |
+| `server.start.026-l` | `custom_provider_classes: [~]` is symmetric with `-h` (the same `restfulServer` loop, provider message) |
+| `server.start.026-m` | `spring.main.sources: [~]`: `-i` records `[""]`, and `~` is the empty string, as `-g`, cors.010-d and address.008-k show |
+| `server.params.006-m` | the second gzip member: `-j`, `-k` and `-l` record the main error and decoding paths |
+| `server.negotiate.013-c` | the case of the hex digits in `\u00XX`. `-b` records the escape form |
+| `server.address.003-i` | another form Tomcat's `Host` parser refuses. `-h` records the answer and the line |
+| `server.cors.013-c` | other `RfcUriParser` failures. `-a` and `-b` record the `Bad authority` path |
+
+### (3) and (4) Consistency
+
+DEV-0048, DEV-0049 and DEV-0050 are "approved" everywhere: the spec
+(`:987`, `:1654`, `:2075`, `:3237`, `:3361`), proposal.md `:341-344`, the
+table and items 1 to 3 of register-entries.md, and tasks.md task 33 with its
+commits. The `Reviewed: … owner: approved` lines of the three entries are in
+`docs/deviations.md`. design.md section 5 (steps 1, 3 and 6, start.026,
+params.005) and the "Per case" list of task 31 agree with the spec. The
+tests the list names exist (`differential.rs`, `startup.rs`).
+
+### Non-blocking notes (none changes behaviour; fix on the next pass)
+
+1. **Wrong oracle labels.** server.listen.011-c, server.cors.013-b and
+   server.route.013-h are in the live corpus (`server-skeleton.yaml`,
+   `target: live`). The spec labels them "server-probe" (`:1092`,
+   `:3001`, and the route.013 oracle at `:1382`). The tests
+   (`differential::listen_011_c`, `cors_013_b`, `route_013_h`) are right.
+2. **A stale "owed".** server.start.025's oracle clause (`:802-805`) still
+   says "owed: `-g` … and `-h`". Both are recorded, and server.start.020
+   says so.
+3. **A stale preamble.** register-entries.md section 5 opens with "Nothing
+   below is written to `docs/`", but DEV-0048, -0049 and -0050 are already
+   in `docs/deviations.md`. The table and the "Decided" headings are right.
+4. **negotiate.004.** Record `-h` and the `q=Infinity` request of `-i`
+   cannot tell the readings apart: JSON wins either way. The `0.5f` and
+   `0x1p-1` requests of `-i` do discriminate, since an unreadable `q`
+   would leave `1.0` and select XML. The space-as-separator reading is
+   therefore still unsupported by any record. It is peripheral, (b).
+5. **No analogue for start.026-k.** It says "taken to behave as the
+   recorded value they resemble" without naming that value. Say "as `-b`
+   (starts)" so that the implementer does not have to guess.
+
 ## Round 15 (2026-12-19), against `8fa5498` (the fix of the round 14 findings and the record of the owner's DEV-0050 decision): APPROVED
 
 Scope: `git diff 000356d..8fa5498 -- openspec/changes/add-server-skeleton`
