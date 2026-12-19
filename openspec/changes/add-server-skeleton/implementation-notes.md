@@ -197,6 +197,63 @@ oracle-findings.md). O-11: record counts 1026/584/138.
    config-get 0.85-0.88 ns, 0 allocations. On the Windows bind mount the same
    bench reads ~12.9 ms, a filesystem artefact.
 
+## Task 15 (server base; box not ticked)
+
+Done: `CloudPlatform::active` (frevo-config, the whole environment after config data,
+strict read of `spring.main.cloud-platform`) and `is_using_forward_headers`; in
+frevo-server `address.rs` (the three strategies, `ForwardedHeaderUtils`, the valve),
+`ServletRequest` (scheme, server name/port, remote address, raw request URI, context path)
+inserted by the listener, `RequestContext::servlet`, `server_address` (what
+`determineServerBase` returned; `implementation.url`) and `server_base()` (trailing `/`
+removed; the base of `Content-Location`). Tasks 16, 17, 18 and 19 read these.
+
+Still red, and the task that owns each (verified by a throw-away local experiment that
+added `Content-Location: <server_base>/CapabilityStatement/<id>` to the bootstrap handler:
+with it every case below passes except the access-log ones):
+- server.address.001-.005 (probe): the generated CapabilityStatement with
+  `implementation.url` (task 16).
+- server.address.001-f/-g, .007-a..-o/-q..-s, .008-a/-b/-e/-f/-i: `Content-Location` on
+  `/metadata` (server.header.006, task 17).
+- server.address.006-a, .008-c/-d/-g/-h, .009-a: the access line (task 19).
+- Passing now: server.address.001-h, .006-b, .007-p.
+
+Spec gaps (proposer / oracle-builder):
+1. Tomcat sends the context-root redirect from `CoyoteAdapter.postParseRequest`, before
+   the engine's valves run, so `RemoteIpValve` cannot rewrite its `Location`;
+   server.address.008 lists the redirect among what sees the rewritten values. Frevo follows
+   Tomcat (not rewritten). Unrecorded: record a `/ctx` redirect with the valve active.
+2. server.address.007-p fails in Actuator's `CloudFoundryEndpointExposureOutcomeContributor`
+   (record), never in the valve's check, which runs later over the same environment. Its
+   place relative to F-17 (server.port condition) and the reactive check is unrecorded;
+   implemented after F-17, before the reactive refusal, with the reactive context's logger
+   for `reactive`.
+3. `server.tomcat.remoteip.internal-proxies`/`trusted-proxies` are Java patterns: only the
+   `\p{POSIX}` classes and possessive quantifiers are mapped to the `regex` crate; any other
+   Java-only construct (lookaround, backreferences) does not compile and matches nothing,
+   where HAPI either matches or fails its start with `PatternSyntaxException`. Unrecorded.
+4. `protocol-header-https-value: null` makes Tomcat's valve throw (NPE); Frevo treats every
+   protocol as not secure. Unrecorded.
+5. `Host.parse` (Tomcat) is approximated: labels of letters, digits and `-`, `.` separators,
+   a bracketed IPv6 literal; `_` is refused. Unrecorded beyond `ext.example[:9000]`.
+6. No `Host` header (HTTP/1.0): the server name is the listener's IP address (spec);
+   Tomcat uses its local name (as task 7 note 6).
+7. `ServletServerHttpRequest.getURI` failing (`Could not resolve HttpServletRequest as URI`)
+   is modelled for path characters only; a `Host` `java.net.URI` reads as registry-based
+   (null host) is not. The `Content-Type` header moved last with `;charset=UTF-8` in the
+   server.address.006 message assumes Spring Boot's character-encoding filter
+   (`force-request`), unrecorded.
+8. Start-time failures not covered by server.start.*: `hapi.fhir.server_address` non-empty
+   but blank (`HardcodedServerAddressStrategy` refuses it), `use_apache_address_strategy`
+   or `_https` bound to `null` (NPE in `StarterJpaConfig`). Frevo uses the blank value and
+   treats `null` as `false`.
+9. The listener no longer nests the FHIR router under the context path: the FHIR request
+   path is cut from the raw path by the context path's length (`getRequestPath`), so
+   `/ctx;x=1/fhir/metadata` reaches HAPI's 404 (case 001-h; task 11 note 7). A context path
+   needing `escapedLength` (spaces) is still not modelled.
+10. Measured (container-local copies, 2 runs each): config-load-packaged median
+    2.86/2.81 ms before, 2.87/2.90 ms after (baseline 2.73 ms, budget 5 ms, +10% limit
+    3.00 ms); config-get 0.86-0.89 ns, 0 allocations. `bench/micro/results.json` untouched.
+
 ## Oracle-builder TODO (stale counts)
 
 `crates/frevo-config/src/failure/tests.rs` asserts 303 failing record cases; the record has 305 since 22ebcdd (008-d, 008-e); classify them. Counts after 10a: 1026 / 584 / 138.
