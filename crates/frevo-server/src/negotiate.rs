@@ -3,9 +3,12 @@
 // `determineResponseEncodingWithDefault`, `getEncodingForContentType`, `prettyPrintResponse`,
 // `ResponseEncoding`) and hapi-fhir/hapi-fhir-base/src/main/java/ca/uhn/fhir/rest/api/EncodingEnum.java
 // (`forContentType`, `forContentTypeStrict`, `getTypeWithoutCharset`, `isLegacy`) at
-// 7ab4c7c7c49281496faa1b3c2498a652457669ae.
-// Original work Copyright (C) 2014 - 2026 Smile CDR, Inc., licensed under the Apache License,
-// Version 2.0.
+// 7ab4c7c7c49281496faa1b3c2498a652457669ae, and
+// hapi-fhir-jpaserver-starter/src/main/java/ca/uhn/fhir/jpa/starter/common/StarterJpaConfig.java
+// (`restfulServer`: `setDefaultPrettyPrint`, `setDefaultResponseEncoding`) at
+// 377e6eba316920082e6a90551b488e4599a71eb8.
+// Original work Copyright (C) 2014 - 2026 Smile CDR, Inc., and Copyright 2014-present University
+// Health Network, licensed under the Apache License, Version 2.0.
 // Modified by the Frevo authors: restated in Rust as allocation-free functions over the
 // parameter map and the request headers; the content-type tables are a `match`-free slice
 // scan; Java's `Float.parseFloat` is restated for the `q` parameter; the answer for an

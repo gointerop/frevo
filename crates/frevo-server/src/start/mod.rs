@@ -1,7 +1,7 @@
 // Derived from spring-boot/spring-boot-project/spring-boot/src/main/java/org/springframework/boot/SpringApplication.java
 // (`run`, `prepareEnvironment`, `bindToSpringApplication`),
 // .../boot/context/properties/source/ConfigurationPropertySourcesPropertyResolver.java (`getProperty`),
-// .../boot/diagnostics/analyzer/InvalidConfigurationPropertyValueFailureAnalyzer.java and
+// .../boot/diagnostics/analyzer/{InvalidConfigurationPropertyValueFailureAnalyzer,PortInUseFailureAnalyzer}.java and
 // spring-boot/spring-boot-project/spring-boot-autoconfigure/src/main/java/org/springframework/boot/autoconfigure/web/ServerProperties.java
 // (`Servlet.setContextPath`) at 7d7b3ac12735161f9c096ce6cb415bdd9fc4a0f4.
 // Original work Copyright 2012-present the original author or authors, licensed under the

@@ -2,9 +2,12 @@
 // (`handleRequest`, `getOrCreateRequestId`, `newRequestId`, `addRequestIdToResponse`,
 // `addHeadersToResponse`, `createPoweredByHeader`) and
 // hapi-fhir/hapi-fhir-server/src/main/java/ca/uhn/fhir/rest/server/ServletRequestTracing.java
-// (`maybeGetRequestId`) at 7ab4c7c7c49281496faa1b3c2498a652457669ae.
-// Original work Copyright (C) 2014 - 2026 Smile CDR, Inc., licensed under the Apache License,
-// Version 2.0.
+// (`maybeGetRequestId`) at 7ab4c7c7c49281496faa1b3c2498a652457669ae, and
+// hapi-fhir-jpaserver-starter/src/main/java/ca/uhn/fhir/jpa/starter/common/StarterJpaConfig.java
+// (`restfulServer`: the interceptors' registration order) at
+// 377e6eba316920082e6a90551b488e4599a71eb8.
+// Original work Copyright (C) 2014 - 2026 Smile CDR, Inc., and Copyright 2014-present University
+// Health Network, licensed under the Apache License, Version 2.0.
 // Modified by the Frevo authors: `handleRequest` is restated as a fixed sequence of stage
 // functions over a request context; the product name of `X-Powered-By` is Frevo's
 // (DEV-0040); no Java code is translated.

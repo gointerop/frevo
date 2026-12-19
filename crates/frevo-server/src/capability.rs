@@ -6,7 +6,11 @@
 // hapi-fhir/hapi-fhir-server/src/main/java/ca/uhn/fhir/rest/server/RestfulServerConfiguration.java
 // (`collectMethodBindings`) and
 // hapi-fhir/hapi-fhir-server/src/main/java/ca/uhn/fhir/rest/server/util/ResourceSearchParams.java
-// (`makeCopy`) at 7ab4c7c7c49281496faa1b3c2498a652457669ae, and
+// (`makeCopy`),
+// hapi-fhir/hapi-fhir-jpaserver-searchparam/src/main/java/ca/uhn/fhir/jpa/searchparam/registry/ReadOnlySearchParamCache.java
+// (the registry's insertion order) and
+// hapi-fhir/hapi-fhir-base/src/main/java/ca/uhn/fhir/context/RuntimeResourceDefinition.java
+// (`getResourceProfile`) at 7ab4c7c7c49281496faa1b3c2498a652457669ae, and
 // hapi-fhir-jpaserver-starter/src/main/java/ca/uhn/fhir/jpa/starter/common/StarterJpaConfig.java
 // (`setImplementationDescription`) and .../common/FhirServerConfigCommon.java
 // (`setAllowMultipleDelete`) at 377e6eba316920082e6a90551b488e4599a71eb8.

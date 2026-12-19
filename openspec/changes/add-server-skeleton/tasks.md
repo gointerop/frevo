@@ -218,7 +218,7 @@ open questions. Tasks that depend on one say so; the rest can proceed.
   after numbers in the pull request.
   Covers: server.perf.001-.006.
 
-- [ ] **22. Provenance.** Headers on every derived file (design.md section 2)
+- [x] **22. Provenance.** Headers on every derived file (design.md section 2)
   and one row per file in `docs/provenance.md`.
 
 - [ ] **23. Inventory.** `docs/inventory.md`: the rows owned by this change

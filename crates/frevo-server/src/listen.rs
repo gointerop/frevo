@@ -4,11 +4,15 @@
 // .../autoconfigure/web/servlet/error/{BasicErrorController,ErrorMvcAutoConfiguration}.java
 // (the JSON error document and the Whitelabel page) and
 // spring-boot/spring-boot-project/spring-boot/src/main/java/org/springframework/boot/web/servlet/error/DefaultErrorAttributes.java
-// at 7d7b3ac12735161f9c096ce6cb415bdd9fc4a0f4; Tomcat 10.1's request-line checks, URI
+// at 7d7b3ac12735161f9c096ce6cb415bdd9fc4a0f4, and
+// hapi-fhir/hapi-fhir-server/src/main/java/ca/uhn/fhir/rest/server/RestfulServer.java
+// (`service`, `getRequestPath`) and
+// hapi-fhir/hapi-fhir-base/src/main/java/ca/uhn/fhir/rest/api/RequestTypeEnum.java (the method
+// names) at 7ab4c7c7c49281496faa1b3c2498a652457669ae; Tomcat 10.1's request-line checks, URI
 // decoding and normalisation, context mapping and error pages are reproduced from the
 // differential record (cases `server.listen.*`, `server.start.005-d`).
-// Original work Copyright 2012-present the original author or authors, licensed under the
-// Apache License, Version 2.0.
+// Original work Copyright 2012-present the original author or authors and Copyright (C) 2014 -
+// 2026 Smile CDR, Inc., licensed under the Apache License, Version 2.0.
 // Modified by the Frevo authors: what the servlet container and Spring Boot's error handling
 // answer before a request reaches the FHIR servlet is restated as one function of the raw
 // request target and the bound `server.*` values; no Java code is translated.

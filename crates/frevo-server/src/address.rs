@@ -2,13 +2,16 @@
 // and RestfulServer.java (`getServerBaseForRequest`) at 7ab4c7c7c49281496faa1b3c2498a652457669ae,
 // hapi-fhir-jpaserver-starter/src/main/java/ca/uhn/fhir/jpa/starter/common/StarterJpaConfig.java
 // (the choice of strategy) at 377e6eba316920082e6a90551b488e4599a71eb8,
-// spring-framework/spring-web/src/main/java/org/springframework/web/util/{ForwardedHeaderUtils,UriComponentsBuilder}.java
-// at 6214eae8bd02c2ed7ab382bb8d16a9cc6de49522, and
+// spring-framework/spring-web/src/main/java/org/springframework/web/util/{ForwardedHeaderUtils,UriComponentsBuilder}.java,
+// spring-framework/spring-web/src/main/java/org/springframework/http/server/ServletServerHttpRequest.java
+// (`getURI`, `getHeaders`) and spring-framework/spring-core/src/main/java/org/springframework/util/StringUtils.java
+// (`hasText`, `tokenizeToStringArray`) at 6214eae8bd02c2ed7ab382bb8d16a9cc6de49522, and
 // spring-boot/spring-boot-project/spring-boot-autoconfigure/src/main/java/org/springframework/boot/autoconfigure/web/embedded/TomcatWebServerFactoryCustomizer.java
 // (`customizeRemoteIpValve`, `getOrDeduceUseForwardHeaders`) at
-// 7d7b3ac12735161f9c096ce6cb415bdd9fc4a0f4. Tomcat 10.1.54's `RemoteIpValve.invoke` and
-// `Request.getRequestURL` (not in `reference/`) are restated from the upstream tag and the
-// differential record (cases `server.address.007-*` to `.009-*`).
+// 7d7b3ac12735161f9c096ce6cb415bdd9fc4a0f4. Tomcat 10.1.54's `RemoteIpValve.invoke`,
+// `StringUtils.splitCommaSeparated` and `Request.getRequestURL` (not in `reference/`) are
+// restated from the upstream tag and the differential record (cases `server.address.007-*`
+// to `.009-*`).
 // Original work Copyright (C) 2014 - 2026 Smile CDR, Inc., and Copyright 2002-present and
 // 2012-present the original author or authors, licensed under the Apache License, Version 2.0.
 // Modified by the Frevo authors: the servlet request is a value computed once per request;

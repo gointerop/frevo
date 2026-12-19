@@ -1,12 +1,18 @@
 // Derived from hapi-fhir/hapi-fhir-server/src/main/java/ca/uhn/fhir/rest/server/interceptor/LoggingInterceptor.java
 // (`handleException`, `processingCompletedNormally`, `MyLookup`) and
 // hapi-fhir/hapi-fhir-base/src/main/java/ca/uhn/fhir/interceptor/api/Pointcut.java
-// (`SERVER_PROCESSING_COMPLETED_NORMALLY`'s log-and-swallow) at
-// 7ab4c7c7c49281496faa1b3c2498a652457669ae, and
+// (`SERVER_PROCESSING_COMPLETED_NORMALLY`'s log-and-swallow),
+// hapi-fhir/hapi-fhir-base/src/main/java/ca/uhn/fhir/util/UrlUtil.java (`escapeUrlParam`) and
+// hapi-fhir/hapi-fhir-base/src/main/java/ca/uhn/fhir/model/primitive/IdDt.java
+// (`toUnqualified`, simplified) at 7ab4c7c7c49281496faa1b3c2498a652457669ae,
 // hapi-fhir-jpaserver-starter/src/main/java/ca/uhn/fhir/jpa/starter/common/StarterJpaConfig.java
-// (`loggingInterceptor`) at 377e6eba316920082e6a90551b488e4599a71eb8.
-// Original work Copyright (C) 2014 - 2026 Smile CDR, Inc. and Copyright 2014-present University
-// Health Network, licensed under the Apache License, Version 2.0.
+// (`loggingInterceptor`) at 377e6eba316920082e6a90551b488e4599a71eb8, and
+// org.hl7.fhir.core/org.hl7.fhir.r4/src/main/java/org/hl7/fhir/r4/model/IdType.java
+// (`setParts`, `getValue`) at 73c432b5f43ddbce979978a760ec4aa81e929094 (pinned in
+// `reference/PINS.md`; the path as `frevo-path`'s `src/eval/navigate.rs` cites it).
+// Original work Copyright (C) 2014 - 2026 Smile CDR, Inc., Copyright 2014-present University
+// Health Network, and Copyright HL7, Inc. and contributors, licensed under the Apache License,
+// Version 2.0.
 // Modified by the Frevo authors: the lookup reads the pipeline's request context; the
 // expansion restates the behaviour of commons-text `StringSubstitutor` with its defaults and
 // the console line restates Spring Boot's console pattern (config.error.011), neither of

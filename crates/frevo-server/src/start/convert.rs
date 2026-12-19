@@ -1,7 +1,11 @@
 // Derived from spring-boot/spring-boot-project/spring-boot/src/main/java/org/springframework/boot/convert/{InetAddressFormatter,StringToDataSizeConverter,NumberToDataSizeConverter}.java
 // at 7d7b3ac12735161f9c096ce6cb415bdd9fc4a0f4, and from
-// spring-framework/spring-core/src/main/java/org/springframework/util/unit/{DataSize,DataUnit}.java
-// at 6214eae8bd02c2ed7ab382bb8d16a9cc6de49522.
+// spring-framework/spring-core/src/main/java/org/springframework/util/unit/{DataSize,DataUnit}.java,
+// .../core/convert/support/{StringToCharsetConverter,NumberToCharacterConverter}.java,
+// .../core/convert/TypeDescriptor.java (`forObject`, `toString`) and
+// spring-framework/spring-beans/src/main/java/org/springframework/beans/propertyeditors/CharacterEditor.java
+// at 6214eae8bd02c2ed7ab382bb8d16a9cc6de49522. The JDK's `Charset.checkName` and
+// `Integer.parseInt` are restated from their specifications; no JDK code is translated.
 // Original work Copyright 2002-present the original author or authors, licensed under the
 // Apache License, Version 2.0.
 // Modified by the Frevo authors: the conversions are restated as functions returning the

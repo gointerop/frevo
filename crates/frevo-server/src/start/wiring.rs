@@ -9,9 +9,10 @@
 // (`load`), .../boot/BeanDefinitionLoader.java (`load(CharSequence)`),
 // .../boot/web/servlet/server/AbstractServletWebServerFactory.java (`checkContextPath`),
 // .../boot/web/reactive/context/ReactiveWebServerApplicationContext.java (`onRefresh`),
-// .../boot/diagnostics/analyzer/{BeanCurrentlyInCreationFailureAnalyzer,NoSuchBeanDefinitionFailureAnalyzer}.java
-// and .../boot/web/reactive/context/MissingWebServerFactoryBeanFailureAnalyzer.java at
-// 7d7b3ac12735161f9c096ce6cb415bdd9fc4a0f4.
+// .../boot/diagnostics/analyzer/BeanCurrentlyInCreationFailureAnalyzer.java,
+// .../boot/web/context/MissingWebServerFactoryBeanFailureAnalyzer.java and
+// spring-boot/spring-boot-project/spring-boot-autoconfigure/src/main/java/org/springframework/boot/autoconfigure/diagnostics/analyzer/NoSuchBeanDefinitionFailureAnalyzer.java
+// at 7d7b3ac12735161f9c096ce6cb415bdd9fc4a0f4.
 // Original work Copyright 2014-present University Health Network and 2012-present the original
 // author or authors, licensed under the Apache License, Version 2.0.
 // Modified by the Frevo authors: no bean is created; each failure HAPI 8.12.0's `Application`
