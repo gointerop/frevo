@@ -82,3 +82,24 @@ Spec gaps (proposer / oracle-builder, or owner for item 3):
    ADR 0008 silent.
 4. Placeholder until tasks 11/12: any FHIR path other than GET/HEAD
    metadata gets an empty 404 carrying both headers.
+
+## Task 10 (ac062a7)
+
+1. **Test/spec defect (blocks task 10's box):** `params_order.rs` grades GET
+   against the table's `insert` column (built with `HashMap.put`); HAPI's
+   `UrlUtil.parseQueryString` uses `computeIfAbsent` then copies with `put`,
+   so names sharing a bucket come out in reverse arrival order (record
+   server.params.004-d). Differs for 161 of 167 GET prefixes; DELETE (`copy`)
+   matches. Spec wording of server.params.004 has the same mistake. Needs a
+   probe column built HAPI's way and a corrected spec.
+2. Spec defect: `new HashMap<>(map)` sizing is `ceil(size/0.75)` on Java 21
+   (12 names -> 16 slots), not `tableSizeFor(size/0.75 + 1)`; record 004-c.
+3. Spec/design defect (server.params.005, design section 6): PUT/PATCH/DELETE
+   form bodies are NOT added (record 005-b); only POST bodies are parsed.
+4. Uncovered: BOM stripped from form body; form body over 2 MB or 10000
+   params dropped silently (DEV-0047 defaults); multipart gives no params;
+   leading `?` stripped.
+5. Unrecorded approximations: corrupt-deflate messages are flate2's;
+   bytes after a gzip member; lossy UTF-8; made-up `[Ljava.lang.String;@`
+   identities (masked); body read failure message.
+6. params_009-a/-b: raw `<` in the query rejected by hyper (task 7 item 3).
