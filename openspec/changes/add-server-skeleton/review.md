@@ -1,4 +1,69 @@
-CHANGES_REQUESTED
+APPROVED
+
+## Round 8 (2026-12-18), against `0c0d49a` (the round 7 fixes only): APPROVED
+
+Scope: commit `0c0d49a`, covering `specs/config/spec.md` (config.oracle.001),
+`specs/server/spec.md` (server.start.003, .008, .020), `design.md` section 5,
+`tasks.md` (2b, 5) and `proposal.md` (the O-findings summary). I checked it
+against `harness/config-roundtrip/hapi-8.12.0-results.json` and `reference/`.
+
+1. **Round 7 finding 1 (config.oracle.001) is resolved.**
+   - The record has 1020 cases. `application_failures` has 135 entries, and
+     583 cases have `application.started: true`. These match the text.
+   - The new AND clause grades every `server.*` case on its `"application"`
+     member. It names 003-d, 008-a and 025-a to -d, all of which are in
+     `application_failures`.
+   - The `config.*` cases that the server scenarios cite are
+     config.unknown.004, config.collection.006, config.gate.004 and -b,
+     config.yaml.008 and config.coerce.016-b, .017-b, -d and .026. All are
+     present and all are in `application_failures`, so grading them on
+     their failure lines is well defined.
+2. **Round 7 finding 2 (`reactive`) is resolved.**
+   - `ReactiveWebServerApplicationContext.java:84-91` wraps
+     `createWebServer()` in `onRefresh` and throws `Unable to start reactive
+     web server`. The citation is correct.
+   - In the servlet record, every listed wiring failure is raised inside
+     `onRefresh`. That covers 012-a, 013-a, 015-*, 018-a, 019-*, 020-b to -d
+     and -h, all under `Unable to start web server` /
+     `Unable to start embedded Tomcat`. The context-path, server.address
+     and other `server.*` binding failures (005-*, 004-c, 006-*) are raised
+     there too, when the `tomcatServletWebServerFactory` customizers run.
+   - Under `reactive`, no servlet factory is created, so all of these follow
+     the reactive failure. server.start.020 and design step 3 say this.
+   - The rule leaves one exception: post-processing failures can still
+     precede `reactive`. The only such failure in the order list is F-17,
+     which is a springdoc WebMvc condition and may not be evaluated in
+     reactive mode. It is correctly left to the owed case 008-e, not guessed.
+   - 008-d (`reactive` with an interceptor class) is the F-1 combination
+     that round 7 asked for.
+3. **Round 7 finding 3 (port range) is resolved.**
+   - server.start.020 now places the `>65535` failure at the connector's
+     start, alongside the port in use.
+   - Record 003-d's chain starts with `Failed to start bean
+     'webServerStartStop'`, which is consistent with `finishRefresh`.
+   - Design step 3 states that `server.port` binding does no range check,
+     and step 7 now carries the range failure.
+   - Case 003-g (`70000` with `custom_interceptor_classes: a.B`, expected
+     server.start.012) is owed.
+4. **Consistency.**
+   - Task 2b owes all five cases: 025-e, 025-f, 008-d, 008-e and 003-g.
+     It also covers .003, .008, .020 and .025.
+   - Task 5 now includes `reactive` (before the wiring failures) and the
+     port range (after them).
+   - The proposal's O-3 and `reactive` bullets agree with the spec and the
+     design.
+   - server.start.020-h (provider class with R5, reporting .013) and -i
+     (context path with `r-4`, reporting .005) are recorded as stated.
+     Their chains agree with the order.
+   - There are no scenario headings added, removed or renumbered: there
+     are 244 and none is duplicated.
+   - No new difference from HAPI is introduced, and none needs a `DEV-`
+     entry.
+
+This is a note, not a finding. Task 2b says that task 4 implements "the port
+range", but task 5's text is the one that carries it. Either task satisfies
+the spec, because the behaviour is fixed by server.start.003 and .020.
+
 
 ## Round 7 (2026-12-18), against `3ecdcc7` (the O-1 to O-5 correction only): CHANGES_REQUESTED
 
