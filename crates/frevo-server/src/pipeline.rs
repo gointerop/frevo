@@ -44,7 +44,8 @@
 //! FHIR server writes, success or error, carries both (server.header.001, .004, .005).
 //!
 //! The pipeline holds no per-request state between requests: each request has its own
-//! [`RequestContext`] and everything shared is read-only (server.pipeline.004).
+//! [`RequestContext`] and everything shared is read-only, but for the CapabilityStatement
+//! cache the conformance handler holds ([`crate::capability::Cache`]; server.pipeline.004).
 
 use std::sync::Arc;
 use std::time::{Duration, Instant};

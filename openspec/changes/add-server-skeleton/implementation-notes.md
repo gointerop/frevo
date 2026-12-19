@@ -300,6 +300,61 @@ Spec gaps (proposer / oracle-builder):
 6. `server.metadata.002`'s unit tests in `main.rs` now run against the generator through a
    `#[cfg(test)] capability_statement()` (test code unchanged).
 
+## Task 17 (CapabilityStatement cache)
+
+Done: `crates/frevo-server/src/capability/cache.rs`: `Cache`, one slot
+(`RwLock<Option<Arc<Generated>>>`) and its expiry (`AtomicU64`, wall-clock milliseconds as
+`System.currentTimeMillis`), 60 s (`ConformanceMethodBinding.myCacheMillis`). A request with a
+`Cache-Control` piece that is exactly `no-cache` after `String.trim` (every header line,
+split at `,`) generates on its task and stores; otherwise a stored statement is served as it
+is (an `Arc` and `Bytes` clone, no encode, parse or compression), and an expired one first
+has its expiry pushed 60 s on by compare-and-swap and a regeneration for that request's
+server address spawned on the runtime (`tokio::spawn`; a thread when there is no runtime);
+the first request generates synchronously. `main.rs`'s conformance handler (`GET`/`HEAD
+/metadata`, `OPTIONS` root) reads the cache; `Content-Location` stays per request
+(`Generated::respond`, task 16). Unit tests in `cache.rs`.
+
+Passing now: server.metadata.005, .015, .016, .017, .018, server.route.006,
+server.header.006, server.address.004 (all of the task's cases, including 015-b across the
+61 s expiry).
+
+**Regressions caused by the grader, not the cache (oracle-builder; tests not edited):**
+server.metadata.012 (012-a), server.metadata.014 (014-a) and server.negotiate.012 (012-p)
+passed before and fail now. Each runs in the same `frevo` as `server.metadata.004-a`
+(sorted first), which sends `Host: fhir.test:8080` with `no-cache` and is marked
+`reset_cache: true`. The corpus header says that after such a case "the runner (not the
+comparison) regenerates it with the default base", and `harness/server-probe/run.py` (line
+202) does so on the HAPI side by sending `GET /fhir/metadata` with `Cache-Control: no-cache`;
+`crates/frevo-server/tests/common/mod.rs` (`frevo_normalised` / `grade_cases`) does not, so
+the next case's `implementation.url` is `http://fhir.test:8080/fhir` on Frevo's side and
+`<base>` on HAPI's. HAPI itself, graded the same way, would fail identically. Fix: in
+`frevo_normalised`, after the exchanges of a case with `reset_cache`, send
+`{"method": "GET", "target": "/fhir/metadata", "headers": [["Cache-Control", "no-cache"]]}`
+(with the default `Host`) and discard the answer.
+
+Spec gaps (proposer / oracle-builder):
+1. HAPI's expiry check and reset are not atomic: two requests that see the slot expired at
+   once can both submit a regeneration, and the one-thread executor (queue of one,
+   `DiscardOldestPolicy`) may run two; the later one's base wins. Frevo starts one (the
+   compare-and-swap winner's base). Observable only with concurrent stale requests from
+   different bases; unrecorded.
+2. HAPI's background regeneration reads the server base from the triggering
+   `RequestDetails` after its answer was sent (Tomcat may have recycled the servlet
+   request); Frevo captures the request's server address when it spawns. 015-b's record
+   agrees with Frevo for one client; a recycled request answering differently is unrecorded.
+3. `@Metadata(cacheMillis)` and `HapiSystemProperties.isTestModeEnabled()` (cache off) are
+   not configurable in the starter; `Cache::with_millis` exists for unit tests only.
+4. Measured (release, container, this machine; access logging not yet implemented, task 19;
+   throw-away harness, not committed; `bench/micro/results.json` untouched):
+   - in-process `Pipeline::handle` of `GET /fhir/metadata`, 200,000 calls: before (generate
+     per request) median 10.99 us, p99 20.12 us; after (cached) median 0.76 us, p99 1.15 us
+     (budget server.perf.003: median <= 5 us);
+   - HTTP, the `frevo` binary, keep-alive, c=16: before 5,000 requests median 0.078-0.080 ms,
+     p99 0.181-0.196 ms, 168,700-176,800 rps; after median 0.061-0.064 ms, p99
+     0.140-0.167 ms, 210,200-226,800 rps (80,000 requests: before p99 0.184-0.189 ms,
+     174,000 rps; after p99 0.138 ms, 231,000-236,000 rps). Budget server.perf.001: p99 <= 2
+     ms, >= 10,000 rps.
+
 ## Task 6 (generator: descriptions and core profiles)
 
 Done: `frevo-codegen` reads `SearchParameter.description` and emits it as the

@@ -34,7 +34,8 @@
 //!   generator is built; a generation writes a fresh version-4 UUID and the request's server
 //!   address between those bytes and makes the [`Encoded`] forms, so what is served is bytes,
 //!   never a parsed or re-serialised resource (constitution section 6, principle 1). The
-//!   CapabilityStatement cache (task 17, server.metadata.015-.017) stores a [`Generated`].
+//!   CapabilityStatement cache ([`cache::Cache`], server.metadata.015-.018) stores a
+//!   [`Generated`].
 //!
 //! The document's members are written in the R4 resource's element order (server.metadata.004),
 //! which is the order HAPI's JSON encoder writes them in whatever order the provider sets
@@ -55,6 +56,10 @@ use frevo_model::r4::types::TABLES;
 use crate::params::java_map::JavaHashMap;
 use crate::pipeline::{self, RequestContext};
 use crate::respond::{self, Encoded};
+
+pub mod cache;
+
+pub use cache::Cache;
 
 /// `RestfulServerConfiguration.getServerName`, Frevo's (DEV-0040): HAPI's is
 /// `HAPI FHIR Server` (server.metadata.006, .009).

@@ -26,7 +26,7 @@ use axum::Router;
 use axum::extract::Request;
 #[cfg(test)]
 use axum::response::Response;
-use frevo_server::capability::{Generator, Settings, Wiring};
+use frevo_server::capability::{Cache, Generator, Settings, Wiring};
 use frevo_server::pipeline::{Handler, Pipeline, RequestContext};
 #[cfg(test)]
 use serde_json::{Value, json};
@@ -44,12 +44,14 @@ fn capability_statement() -> Value {
 }
 
 /// The conformance handler (`GET`/`HEAD [base]/metadata`, `OPTIONS [base]`): the
-/// CapabilityStatement generated for the request's server base and written as the request
-/// negotiated it, with its `Content-Location` (server.metadata.*, server.header.006). Task 17
-/// puts the CapabilityStatement cache in front of the generation.
-fn metadata_handler(generator: Generator) -> Handler {
-    Arc::new(move |context: &RequestContext, _: &Request| {
-        generator.generate(&context.server_address).respond(context)
+/// CapabilityStatement from the cache (generated for the request's server base when the cache
+/// holds none, has expired or `Cache-Control: no-cache` asks), written as the request
+/// negotiated it, with its `Content-Location` (server.metadata.*, server.header.006).
+fn metadata_handler(cache: Arc<Cache>) -> Handler {
+    Arc::new(move |context: &RequestContext, request: &Request| {
+        cache
+            .statement(&context.server_address, request.headers())
+            .respond(context)
     })
 }
 
@@ -57,7 +59,7 @@ fn metadata_handler(generator: Generator) -> Handler {
 /// negotiated with the configured defaults (server.negotiate.008, .011); the context path is
 /// the listener's ([`listen::mount`]).
 fn app(defaults: Defaults, address: AddressStrategy, generator: Generator) -> Router {
-    Pipeline::new(metadata_handler(generator))
+    Pipeline::new(metadata_handler(Arc::new(Cache::new(generator))))
         .with_defaults(defaults)
         .with_address_strategy(address)
         .router()

@@ -194,7 +194,7 @@ open questions. Tasks that depend on one say so; the rest can proceed.
   (server.metadata.014). Depends on decisions 1, 2.
   Covers: server.metadata.002-.014, .019, server.route.010.
 
-- [ ] **17. CapabilityStatement cache.** 60-second slot with encoded forms,
+- [x] **17. CapabilityStatement cache.** 60-second slot with encoded forms,
   stale-while-regenerate, `no-cache`, `HEAD`, `OPTIONS`.
   Covers: server.metadata.015-.018, server.route.006, server.header.006.
 
