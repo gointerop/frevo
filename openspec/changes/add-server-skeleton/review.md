@@ -1,4 +1,36 @@
-CHANGES_REQUESTED
+APPROVED
+
+## Round 11 (2026-12-19), against `7583cf0` (the round 10 fix only): APPROVED
+
+Scope: `git show 7583cf0` (design.md, the server delta and tasks.md; the
+review.md hunk in it is the round 10 text, unchanged).
+
+Round 10 finding 1 is resolved:
+
+- server.params.005 now says the packaged configuration's `PUT` form body
+  adds nothing, citing record `005-b` (`[[q]]`). `PATCH` and `DELETE` are
+  marked "not recorded (recordable, owed)", with sub-cases `-j` and `-k`
+  that use the same request shape.
+- The cause is stated as unexplained, and the scenario says the sources
+  predict the opposite (`OrderedFormContentFilter`). The `@EnableWebMvc`
+  explanation is labelled UNVERIFIED, and the scenario says its sources
+  are not in `reference/`.
+- Owed sub-case `005-l` (`005-b` with every `hapi.fhir.tester*` key removed)
+  has a stated outcome rule: either a conditioned THEN clause or a statement
+  that the behaviour does not depend on the tester keys. design.md section 6
+  says the same.
+- Task 10a lists `005-j`, `-k` and `-l` among the cases to record.
+- The server.metadata.014 and design.md section 7 wording now describes the
+  registry map as pre-sized (`new HashMap<>(myMap.size())`,
+  `ResourceSearchParams.java:66`). The equal-table claim is limited to
+  "no parameter filtered out, as in the record". That limit is needed: with
+  filtering, the registry table is sized by the unfiltered count and can
+  exceed the copy's, and then the order inside a bucket is no longer the
+  insertion order. Correct as written.
+- Scenario IDs: no heading added or removed; only sub-cases. No unlisted
+  difference from HAPI, and no new deviation needed.
+
+No findings.
 
 ## Round 10 (2026-12-19), against `bb523c7` (server.params.004-.006 correction from implementation-notes.md "Task 10" items 1-4, only): CHANGES_REQUESTED
 
