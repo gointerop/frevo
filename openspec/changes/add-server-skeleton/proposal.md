@@ -336,9 +336,11 @@ is asserted from memory. The corrections that change a stated outcome:
 New scenarios: server.start.026 (values the wiring refuses),
 server.route.019 (HAPI-0384), server.negotiate.018 (Binary's strict
 tables), server.error.008 (a parser error is a `400`), server.log.010 (log
-lines other than the access line). Items that need the owner (a known-gap
-candidate, deviation and debt candidates) are in register-entries.md
-section 5; none is written to `docs/` by this round.
+lines other than the access line). Items that need the owner are in
+register-entries.md section 5; none is written to `docs/` by this round.
+The owner decided item 1 on 2026-12-19: `DEV-0050` (a request target
+`hyper` refuses gets an empty `400`), graded per case; the deviation and
+debt candidates `DEV-0048`, `DEV-0049` and `DEBT-0039` are pending.
 
 ## Registers this change touches
 

@@ -61,10 +61,10 @@ reproduced from the differential record:
   body is the recorded one, stored as a constant. `httparse` itself
   refuses `<`, `>` and `` ` `` in the path and `"`, `<`, `>` in the query
   (implementation-notes.md, task 7 item 3), so those requests never reach
-  `listen.rs` and get `hyper`'s empty `400`; register-entries.md section
-  5, item 1 puts the options to the owner (a deviation with a per-case
-  grader, recommended; a known gap; a rejecting layer in front of
-  `hyper`).
+  `listen.rs` and get `hyper`'s empty `400`: `DEV-0050`, approved by the
+  owner on 2026-12-19 (register-entries.md section 5, item 1), graded per
+  case (tasks.md task 34); no rejecting layer is put in front of
+  `hyper`.
 - **`TRACE`, `CONNECT` and unknown methods** (server.route.013): fixed
   answers taken from the record. Tomcat answers `CONNECT` with its own
   `501` page before any servlet (record `server.route.013-c`), so,
@@ -114,7 +114,7 @@ request line, header bytes `httparse` refuses), the answer is `hyper`'s
 `docs/deviations.md` entry (constitution section 1) or, with the owner's
 approval, a `docs/known-gaps.md` entry (section 3). The cases
 found so far are `server.params.009-a` and `-b` (a raw `<` in the query),
-proposed to the owner (register-entries.md section 5, item 1).
+recorded against `DEV-0050` (owner-approved 2026-12-19; register-entries.md section 5, item 1).
 
 The FHIR request path is cut from the raw path by the lengths of the
 context path and of `/fhir` (`RestfulServer.getRequestPath`), not by
@@ -172,14 +172,15 @@ nothing after it runs (server.pipeline.002).
    (configuration data) exits here. A failure in its `Refresh` stage is
    held and reported in the phase of the context refresh where HAPI raises
    it (server.start.020): component scan (`AppProperties`, Elasticsearch,
-   the strict reads naming a scanned class; after step 2b), import
-   candidates (`custom-bean-packages`, beside F-17 and the
-   `cloud-platform` read), `onRefresh` (`scheduling_disabled`, beside the
+   the strict reads naming a scanned class, then the strict read of
+   `custom-bean-packages` in either of its two forms; after step 2b),
+   import candidates (beside F-17 and the `cloud-platform` read, after the
+   whole component scan), `onRefresh` (`scheduling_disabled`, beside the
    `server.*` binding of step 3) or singleton creation (the Cr, Cql and
    CDS Hooks property beans; after step 3 and before step 4). The phase of
    each failure is recorded (config.error.008's `WARN` exceptions); the
    order across phases is derived and owed to cases `server.start.020-j`,
-   `-n`, `-o`, `-p`, `server.start.008-f`, `.025-g`. Today `start()`
+   `-n`, `-o`, `-p`, `server.start.008-f`, `.025-g`, `.025-h`. Today `start()`
    returns every `Refresh`-stage failure before steps 2 to 7 run
    (`crates/frevo-server/src/start/mod.rs:394-397`); task 31 changes that.
 2. `spring.main.*` bound to an `ApplicationProperties` descriptor through

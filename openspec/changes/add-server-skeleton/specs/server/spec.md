@@ -553,19 +553,31 @@ HAPI's order, before any socket is bound.
   `custom_content_path`, `spring.ai.mcp.server.enabled`, `fhir_version`,
   `cr.enabled` and `cdshooks.enabled`, each `WARN` line ending
   `BeanDefinitionStoreException: Failed to read candidate component class: URL […/<class>]`
-  (config.error.008's table, `openspec/specs/config/spec.md:2768-2778`; 127
-  record cases, 90 of them naming `common/PartitionModeConfigurer.class`,
-  as `config.dump.006`); the mechanism is
-  `@Conditional(OnPartitionModeEnabled.class)` on that `@Component`
-  (`PartitionModeConfigurer.java:18-19`), which binds all of `hapi.fhir`
-  while the class path is scanned (`OnPartitionModeEnabled.java:12`,
-  `EnvironmentHelper.java:16-17`);
+  (config.error.008's table, `openspec/specs/config/spec.md:2768-2778`;
+  130 record cases hold such a line in some member, 92 of them naming
+  `common/PartitionModeConfigurer.class`, as `config.dump.006`); the
+  mechanism is `@Conditional(OnPartitionModeEnabled.class)` on that
+  `@Component` (`PartitionModeConfigurer.java:18-19`), which binds all of
+  `hapi.fhir` while the class path is scanned
+  (`OnPartitionModeEnabled.java:12`, `EnvironmentHelper.java:16-17`);
+  then, after every scanned class is read, the strict read of
+  `hapi.fhir.custom-bean-packages`, made when the scanned
+  `FhirServerConfig<V>` (`FhirServerConfigR4.java:12-21`) imports
+  `StarterJpaConfig`, whose
+  `@ComponentScan(basePackages = {"${hapi.fhir.custom-bean-packages:}"})`
+  (`StarterJpaConfig.java:109`) is parsed inside `Application`'s component
+  scan: with a version gate on, `BeanDefinitionStoreException: Failed to process import candidates for configuration class [ca.uhn.fhir.jpa.starter.common.FhirServerConfig<V>]: Could not resolve placeholder 'nope' in value "${nope}"`
+  (cases `config.read.007-e`, `-e-dstu2`, `-e-dstu3`, `-e-r4b`, `-e-r5`,
+  `config.gate.026-c`); with no version gate on,
+  `BeanDefinitionStoreException: Failed to parse configuration class [ca.uhn.fhir.jpa.starter.Application]`
+  caused by the `PlaceholderResolutionException` (cases
+  `config.gate.026-d`, `config.read.010`, `-b`; config.gate.026);
   (2) **import candidates**, the deferred auto-configuration imports and
-  their conditions: an unconvertible `server.port` (server.start.002, F-17,
-  oracle finding O-6), the strict read of `spring.main.cloud-platform`
-  (case `server.address.007-p`) and the strict read of
-  `custom-bean-packages` (`Failed to process import candidates for configuration class [ca.uhn.fhir.jpa.starter.common.FhirServerConfig<V>]`),
-  in an order among them not recorded;
+  their conditions, processed after `Application`'s whole parse
+  (`Failed to process import candidates for configuration class [ca.uhn.fhir.jpa.starter.Application]`):
+  an unconvertible `server.port` (server.start.002, F-17, oracle finding
+  O-6) and the strict read of `spring.main.cloud-platform` (case
+  `server.address.007-p`), in an order between them not recorded;
   (3) **`onRefresh`**: the reactive failure (server.start.008), else the web
   server's creation, where the other `server.*` binding failures
   (server.start.004, .006) and the strict read of `scheduling_disabled`
@@ -594,8 +606,9 @@ HAPI's order, before any socket is bound.
   `hapi.fhir.default_page_size: abc`: the `AppProperties` failure), `-o`
   (`server.address: not a host` with `hapi.fhir.cr.enabled: maybe`:
   server.start.004), `-p` (`custom-bean-packages: ${nope}` with
-  `server.port: not-a-number`: the order inside phase 2), and
-  `server.start.008-f`, `server.start.025-g` (below)
+  `server.port: not-a-number`: the `custom-bean-packages` failure of
+  phase 1, in its `FhirServerConfigR4` form), and `server.start.008-f`,
+  `server.start.025-g`, `-h` (below)
 - **AND** Frevo currently reports every `Refresh`-stage failure of the
   configuration layer before all of these, even before `spring.main.*`
   (server.start.001); tasks.md task 31 brings it to this order
@@ -654,9 +667,13 @@ HAPI's order, before any socket is bound.
   followed by the `INFO` line of config.error.013
 - **AND** with `spring.main.web-application-type: none` the failure after
   `spring.main.sources` is a component-scan failure of phase 1 when there
-  is one (a plain `AnnotationConfigApplicationContext` scans `Application`
-  too; UNVERIFIED, owed case `server.start.025-g`, `none` with
-  `hapi.fhir.default_page_size: abc`), else server.start.008's or .025's
+  is one, the strict read of `custom-bean-packages` included (a plain
+  `AnnotationConfigApplicationContext` scans `Application` too;
+  UNVERIFIED, owed cases `server.start.025-g`, `none` with
+  `hapi.fhir.default_page_size: abc`: the `AppProperties` failure, and
+  `-h`, `none` with `hapi.fhir.custom-bean-packages: ${nope}`: the
+  `custom-bean-packages` failure in its `FhirServerConfigR4` form), else
+  server.start.008's or .025's
   bean-creation failure: no `server.*` binding failure (case
   `server.start.025-f`: an unconvertible `server.port` gives
   server.start.008's lines), no context-path, wiring, unsupported-version,
@@ -674,7 +691,7 @@ HAPI's order, before any socket is bound.
   `fhir_version: r-4`, server.start.005 reported), recorded; and cases
   `server.start.003-g`, `.008-d`, `.008-e` and `.025-f` above, recorded;
   owed: `-j`, `-k`, `-l`, `-m`, `-n`, `-o`, `-p`, and
-  `server.start.008-f`, `.025-g` (above)
+  `server.start.008-f`, `.025-g`, `.025-h` (above)
 
 #### Scenario: [server.start.021] nothing listens before every check has passed
 
@@ -771,7 +788,8 @@ HAPI's order, before any socket is bound.
   config.oracle.003 compares them; `-e` (`none` with `fhir_version: R5`)
   and `-f` (`none` with `server.port: not-a-number`), recorded, each with
   server.start.008-a's lines; owed: `-g` (`none` with
-  `hapi.fhir.default_page_size: abc`, server.start.020)
+  `hapi.fhir.default_page_size: abc`) and `-h` (`none` with
+  `hapi.fhir.custom-bean-packages: ${nope}`), server.start.020
 
 #### Scenario: [server.start.026] values the starter's wiring does not accept
 
@@ -921,10 +939,12 @@ path no component serves, except the paths later changes own.
 - **AND** Frevo's HTTP parser (`hyper`, through `httparse`) refuses `<`,
   `>` and `` ` `` in the path and `"`, `<` and `>` in the query before
   Frevo's listener sees the request, and answers `400` with an empty body,
-  no `Content-Type` and no `Server` header; this differs from HAPI's page
-  and awaits the owner's decision (`DEV-0050`, proposed, recommended over
-  the known-gap candidate `GAP-0002`; register-entries.md section 5, item 1); the other characters are rejected by Frevo's
-  listener with HAPI's page
+  no `Content-Type` and no `Server` header, also when `relaxed-query-chars`
+  or `relaxed-path-chars` lists the character; this differs from HAPI
+  (`DEV-0050`, approved by the owner 2026-12-19, its text in
+  register-entries.md section 5, item 1, appended to `docs/deviations.md`
+  by task 33), and the cases are graded per case against it; the other
+  characters are rejected by Frevo's listener with HAPI's page
 - **AND** `relaxed-query-chars` binds as a list of characters
   (`java.util.List<java.lang.Character>`); an entry of more than one
   character fails to start in the failure-analysis form, as the record holds
