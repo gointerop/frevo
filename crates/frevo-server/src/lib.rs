@@ -2,7 +2,9 @@
 //! `add-server-skeleton` add them, its HTTP surface (design.md section 2).
 #![forbid(unsafe_code)]
 
+pub mod error;
 pub mod listen;
 pub mod params;
 pub mod pipeline;
+pub mod route;
 pub mod start;

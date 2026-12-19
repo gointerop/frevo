@@ -19,16 +19,16 @@
 //! | 1 | start time; request id (server.header.002, .003) | [`begin`] |
 //! | 2 | parameter map (server.params.*) | [`params::build`] |
 //! | 3 | incoming-request pre-processing (`SERVER_INCOMING_REQUEST_PRE_PROCESSED`) | [`pre_process`]: nothing registered (CORS, task 18) |
-//! | 4 | path parsing; server base (server.route.002-.005, server.address.*) | [`parse_path`] |
+//! | 4 | path parsing; server base (server.route.002-.005, .017, server.address.*) | [`route::parse`] |
 //! | 5 | `Accept-Encoding` (server.negotiate.014) | [`respond_gzip`] |
 //! | 6 | pre-handler selection (`SERVER_INCOMING_REQUEST_PRE_HANDLER_SELECTED`) | nothing registered |
 //! | 7 | request validation (`_elements`, server.params.008) | [`params::validate`] |
-//! | 8 | handler selection (server.route.*) | [`select`] |
+//! | 8 | handler selection (server.route.*) | [`route::select`] |
 //! | 9 | post-processing (`SERVER_INCOMING_REQUEST_POST_PROCESSED`) | nothing registered |
 //! | 10 | pre-handled (`SERVER_INCOMING_REQUEST_PRE_HANDLED`) | nothing registered |
 //! | 11 | the handler | [`Handler`] |
 //! | 12 | normal completion (`SERVER_PROCESSING_COMPLETED_NORMALLY`) | the access line, task 19 |
-//! | E1-E3 | an error: outgoing exception, exception handling, the OperationOutcome | task 12 |
+//! | E1-E3 | an error: outgoing exception, exception handling, the OperationOutcome | [`FhirError::respond`] (the rest is task 12) |
 //! | 13 | completion (`SERVER_PROCESSING_COMPLETED`) | nothing registered |
 //!
 //! A stage is a function call, not a hook registry: a stage with nothing registered costs
@@ -47,10 +47,12 @@ use axum::Router;
 use axum::body::{Body, Bytes};
 use axum::extract::Request;
 use axum::http::header::ACCEPT_ENCODING;
-use axum::http::{HeaderMap, HeaderName, HeaderValue, Method, StatusCode};
-use axum::response::{IntoResponse, Response};
+use axum::http::{HeaderMap, HeaderName, HeaderValue, Method};
+use axum::response::Response;
 
+use crate::error::FhirError;
 use crate::params::{self, BodyUse, ParamError, Params};
+use crate::route::{self, RequestPath, Route};
 
 /// `Constants.HEADER_REQUEST_ID`.
 pub const X_REQUEST_ID: HeaderName = HeaderName::from_static("x-request-id");
@@ -63,9 +65,6 @@ pub const REQUEST_ID_LENGTH: usize = 16;
 
 /// The `frevo` package version, in `X-Powered-By` (DEV-0040).
 pub const VERSION: &str = env!("CARGO_PKG_VERSION");
-
-/// The FHIR server mapping (`/fhir/*`) the listener routes to the pipeline.
-const FHIR_SERVLET: &str = "/fhir";
 
 /// `RestfulServer.createPoweredByHeader` with Frevo's product name and version (DEV-0040):
 /// `<product> <version> REST Server (FHIR Server; FHIR <version>/<enum name>)`. Only R4 starts
@@ -89,6 +88,8 @@ pub struct RequestContext {
     /// The raw request path beneath the FHIR servlet, its leading `/` removed
     /// (`RestfulServer.getRequestPath`): `metadata` for `/fhir/metadata`.
     pub request_path: String,
+    /// What the path names (stage 4, server.route.002).
+    pub path: RequestPath,
     /// The raw query string, if any.
     pub query: Option<String>,
     /// The parameter map (stage 2, server.params.*).
@@ -125,15 +126,6 @@ impl std::fmt::Debug for Pipeline {
             .field("powered_by", &self.powered_by)
             .finish_non_exhaustive()
     }
-}
-
-/// Handler selection's outcome (stage 8).
-enum Selected {
-    /// A bound handler.
-    Handler(Handler),
-    /// No handler serves the request. Until routing (task 11) and errors (task 12) give it
-    /// HAPI's OperationOutcome, it is answered `404` with no body.
-    Unrouted,
 }
 
 impl Pipeline {
@@ -216,6 +208,10 @@ impl Pipeline {
         }
         // 4. path parsing and server base
         context.request_path = parse_path(request.uri().path());
+        match route::parse(&context.request_path) {
+            Ok(path) => context.path = path,
+            Err(e) => return self.finish(&context, e.respond()),
+        }
         // 5. Accept-Encoding
         context.respond_gzip = respond_gzip(request.headers());
         // 6. pre-handler selection: nothing registered
@@ -224,26 +220,24 @@ impl Pipeline {
             return self.finish(&context, failed(&e));
         }
         // 8. handler selection
-        let selected = self.select(&context);
+        let selected = route::select(
+            &context.method,
+            &context.path,
+            &context.request_path,
+            &context.params,
+        );
         // 9, 10. post-processing, pre-handled: nothing registered
         // 11. the handler (and 12, normal completion: the access line, task 19)
         let response = match selected {
-            Selected::Handler(handler) => handler(&context, &request),
-            Selected::Unrouted => StatusCode::NOT_FOUND.into_response(),
+            Ok(Route::Conformance) => (self.metadata)(&context, &request),
+            Ok(Route::Paging) => route::paging().respond(),
+            Ok(Route::OperationDefinitionRead) => {
+                route::read_operation_definition(&context.path, &context.params).respond()
+            }
+            Err(e) => e.respond(),
         };
         // 13. completion: nothing registered
         self.finish(&context, response)
-    }
-
-    /// Stage 8: the handler for the request (server.route.*, task 11).
-    fn select(&self, context: &RequestContext) -> Selected {
-        if context.request_path == "metadata"
-            && (context.method == Method::GET || context.method == Method::HEAD)
-        {
-            Selected::Handler(Arc::clone(&self.metadata))
-        } else {
-            Selected::Unrouted
-        }
     }
 
     /// The headers `RestfulServer` adds to every answer the FHIR server writes:
@@ -261,10 +255,15 @@ impl Pipeline {
     }
 }
 
-/// An error of the parameter stages (2, 7). Until errors (task 12) give it HAPI's
-/// OperationOutcome, it is answered with its status and no body.
+/// An error of the parameter stages (2, 7), answered with its OperationOutcome: the decoder's
+/// and `Collectors.toMap`'s exceptions are internal errors, the others invalid requests.
 fn failed(error: &ParamError) -> Response {
-    error.status().into_response()
+    let message = error.message().to_owned();
+    match error {
+        ParamError::Decode(_) | ParamError::DuplicateKey(_) => FhirError::internal(message),
+        ParamError::Contents(_) | ParamError::Elements(_) => FhirError::invalid_request(message),
+    }
+    .respond()
 }
 
 /// Stage 1: the start time, then the request id (`RestfulServer.getOrCreateRequestId`).
@@ -275,6 +274,7 @@ fn begin(started: Instant, request: &Request) -> RequestContext {
         request_id,
         method: request.method().clone(),
         request_path: String::new(),
+        path: RequestPath::default(),
         query: request.uri().query().map(str::to_owned),
         params: Params::default(),
         contents: None,
@@ -288,11 +288,10 @@ fn pre_process(_context: &RequestContext, _request: &Request) -> Option<Response
     None
 }
 
-/// Stage 4: the request path beneath the FHIR servlet, its leading `/` removed. The routing
-/// of task 11 refines it (server.route.002-.005).
+/// Stage 4: the request path beneath the FHIR servlet, its leading `/` removed
+/// ([`route::request_path`]).
 fn parse_path(path: &str) -> String {
-    let within = path.strip_prefix(FHIR_SERVLET).unwrap_or(path);
-    within.strip_prefix('/').unwrap_or(within).to_owned()
+    route::request_path(path).to_owned()
 }
 
 /// Stage 5: `Accept-Encoding`, its first value trimmed and split at `\s*,\s*`, lists the exact
@@ -403,6 +402,8 @@ fn fallback_bytes(buf: &mut [u8]) {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use axum::http::StatusCode;
+    use axum::response::IntoResponse;
 
     fn headers(pairs: &[(&str, &[u8])]) -> HeaderMap {
         let mut h = HeaderMap::new();
@@ -587,10 +588,14 @@ mod tests {
                 b"_elements=a:b",
             ))
             .await;
-        assert_eq!(r.status(), StatusCode::NOT_FOUND);
+        assert_eq!(
+            r.status(),
+            StatusCode::METHOD_NOT_ALLOWED,
+            "HAPI-0388, not the body's _elements"
+        );
         // `handle` reads no body
         let r = pipeline.handle(post("/fhir/metadata", &[form], b"_elements=a:b"));
-        assert_eq!(r.status(), StatusCode::NOT_FOUND);
+        assert_eq!(r.status(), StatusCode::METHOD_NOT_ALLOWED);
     }
 
     #[test]

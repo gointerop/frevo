@@ -29,6 +29,13 @@
 //! 4. the servlet mapping `/fhir/*` (server.listen.001, .002): beneath it the FHIR server
 //!    answers; elsewhere Spring Boot's error document (server.listen.003).
 //!
+//! Then the methods (server.route.013): `CONNECT` is refused by Tomcat's HTTP processor
+//! (`501` page) once the request line has passed step 1; on the FHIR servlet, `TRACE` (any
+//! case) is refused by Tomcat (`405` with the servlet's `Allow`), and a method that is not a
+//! `RequestTypeEnum` name goes to `HttpServlet.service`, whose `501` Spring Boot's error
+//! handling answers. Neither reaches the FHIR server, so neither has its headers or an access
+//! line.
+//!
 //! `server.server-header` adds `Server` to every answer (server.listen.013).
 
 use std::sync::Arc;
@@ -37,8 +44,10 @@ use std::time::{SystemTime, UNIX_EPOCH};
 use axum::Router;
 use axum::body::Body;
 use axum::extract::{Request, State};
-use axum::http::header::{CONNECTION, CONTENT_LANGUAGE, CONTENT_TYPE, HOST, LOCATION, SERVER};
-use axum::http::{HeaderValue, StatusCode};
+use axum::http::header::{
+    ALLOW, CONNECTION, CONTENT_LANGUAGE, CONTENT_TYPE, HOST, LOCATION, SERVER,
+};
+use axum::http::{HeaderValue, Method, StatusCode};
 use axum::middleware::{self, Next};
 use axum::response::{IntoResponse, Response};
 
@@ -49,6 +58,21 @@ const TOMCAT_400: &str = "<!doctype html><html lang=\"en\"><head><title>HTTP Sta
 
 /// Tomcat's error page for a path outside the context (status `404`), as recorded.
 const TOMCAT_404: &str = "<!doctype html><html lang=\"en\"><head><title>HTTP Status 404 \u{2013} Not Found</title><style type=\"text/css\">body {font-family:Tahoma,Arial,sans-serif;} h1, h2, h3, b {color:white;background-color:#525D76;} h1 {font-size:22px;} h2 {font-size:16px;} h3 {font-size:14px;} p {font-size:12px;} a {color:black;} .line {height:1px;background-color:#525D76;border:none;}</style></head><body><h1>HTTP Status 404 \u{2013} Not Found</h1></body></html>";
+
+/// Tomcat's error page for a `CONNECT` request (status `501`), as recorded
+/// (server.route.013, case `server.route.013-c`).
+const TOMCAT_501: &str = "<!doctype html><html lang=\"en\"><head><title>HTTP Status 501 \u{2013} Not Implemented</title><style type=\"text/css\">body {font-family:Tahoma,Arial,sans-serif;} h1, h2, h3, b {color:white;background-color:#525D76;} h1 {font-size:22px;} h2 {font-size:16px;} h3 {font-size:14px;} p {font-size:12px;} a {color:black;} .line {height:1px;background-color:#525D76;border:none;}</style></head><body><h1>HTTP Status 501 \u{2013} Not Implemented</h1></body></html>";
+
+/// The `Allow` header of Tomcat's refusal of `TRACE` on the FHIR servlet: the methods the
+/// servlet class overrides, in the order `StandardWrapper.getServletMethods` gives them, as
+/// recorded (server.route.013, case `server.route.013-d`).
+const FHIR_SERVLET_ALLOW: &str = "HEAD, DELETE, POST, GET, OPTIONS, PUT";
+
+/// The names of HAPI's `RequestTypeEnum`, which `RestfulServer.service` sends to the FHIR
+/// server (server.route.013); `valueOf` is case-sensitive.
+const REQUEST_TYPES: [&str; 10] = [
+    "CONNECT", "DELETE", "GET", "HEAD", "OPTIONS", "PATCH", "POST", "PUT", "TRACE", "TRACK",
+];
 
 /// The FHIR servlet's mapping (`/fhir/*`) beneath the context path.
 const FHIR_SERVLET: &str = "/fhir";
@@ -214,7 +238,8 @@ fn strip_path_parameters(path: &str) -> String {
 }
 
 /// `UDecoder.convert(…, query = false, encodedSolidusHandling = REJECT)` with the URI
-/// charset UTF-8 (malformed sequences replaced): `None` for a malformed escape, an encoded
+/// charset UTF-8: `None` for a malformed escape, bytes that are not UTF-8 (case
+/// `server.start.023-c-live`: `/fhir/F%E9o/...` is Tomcat's `400`), an encoded
 /// `/`, an encoded `\` or a `NUL`.
 fn decode(path: &str) -> Option<String> {
     let bytes = path.as_bytes();
@@ -240,7 +265,7 @@ fn decode(path: &str) -> Option<String> {
     if out.contains(&0) {
         return None;
     }
-    Some(String::from_utf8_lossy(&out).into_owned())
+    String::from_utf8(out).ok()
 }
 
 /// `CoyoteAdapter.normalize`: `None` for a path that does not start with `/`, holds a `\`, or
@@ -293,9 +318,22 @@ pub async fn gate(State(listener): State<Arc<Listener>>, request: Request, next:
     let query = uri.query();
     let mut response = match decide(&listener, path, query) {
         Decision::Reject => tomcat_page(StatusCode::BAD_REQUEST, TOMCAT_400, true),
+        _ if request.method() == Method::CONNECT => {
+            tomcat_page(StatusCode::NOT_IMPLEMENTED, TOMCAT_501, true)
+        }
         Decision::OutsideContext => tomcat_page(StatusCode::NOT_FOUND, TOMCAT_404, false),
         Decision::RedirectContextRoot(location) => redirect(&listener, &request, &location, query),
-        Decision::Spring => spring_not_found(&request, path),
+        Decision::Spring => spring_error(&request, path, StatusCode::NOT_FOUND),
+        Decision::Fhir if request.method().as_str().eq_ignore_ascii_case("TRACE") => {
+            let mut response = StatusCode::METHOD_NOT_ALLOWED.into_response();
+            response
+                .headers_mut()
+                .insert(ALLOW, HeaderValue::from_static(FHIR_SERVLET_ALLOW));
+            response
+        }
+        Decision::Fhir if !REQUEST_TYPES.contains(&request.method().as_str()) => {
+            spring_error(&request, path, StatusCode::NOT_IMPLEMENTED)
+        }
         Decision::Fhir => next.run(request).await,
     };
     if let Some(server) = &listener.server_header {
@@ -384,10 +422,13 @@ fn without_default_port(authority: &str, scheme: &str) -> String {
     }
 }
 
-/// Spring Boot's answer to a path no component serves (server.listen.003): `BasicErrorController`
-/// with `DefaultErrorAttributes`, as JSON, or the Whitelabel page when the client prefers
-/// `text/html`.
-fn spring_not_found(request: &Request, path: &str) -> Response {
+/// Spring Boot's answer to an error status of the servlet (server.listen.003: a path no
+/// component serves, `404`; server.route.013: a method `HttpServlet` does not implement,
+/// `501`): `BasicErrorController` with `DefaultErrorAttributes`, as JSON, or the Whitelabel
+/// page when the client prefers `text/html`.
+fn spring_error(request: &Request, path: &str, status: StatusCode) -> Response {
+    let reason = status.canonical_reason().unwrap_or("");
+    let code = status.as_u16();
     let now = SystemTime::now()
         .duration_since(UNIX_EPOCH)
         .unwrap_or_default();
@@ -400,10 +441,10 @@ fn spring_not_found(request: &Request, path: &str) -> Response {
         .join(",");
     if prefers_html(&html) {
         let page = format!(
-            "<html><body><h1>Whitelabel Error Page</h1><p>This application has no explicit mapping for /error, so you are seeing this as a fallback.</p><div id='created'>{}</div><div>There was an unexpected error (type=Not Found, status=404).</div></body></html>",
+            "<html><body><h1>Whitelabel Error Page</h1><p>This application has no explicit mapping for /error, so you are seeing this as a fallback.</p><div id='created'>{}</div><div>There was an unexpected error (type={reason}, status={code}).</div></body></html>",
             java_date(now.as_secs())
         );
-        let mut response = (StatusCode::NOT_FOUND, page).into_response();
+        let mut response = (status, page).into_response();
         let headers = response.headers_mut();
         headers.insert(
             CONTENT_TYPE,
@@ -413,12 +454,12 @@ fn spring_not_found(request: &Request, path: &str) -> Response {
         return response;
     }
     let body = format!(
-        "{{\"timestamp\":{},\"status\":404,\"error\":\"Not Found\",\"path\":{}}}",
+        "{{\"timestamp\":{},\"status\":{code},\"error\":\"{reason}\",\"path\":{}}}",
         now.as_millis(),
         serde_json::to_string(path).unwrap_or_else(|_| "\"\"".to_owned())
     );
     let mut response = Response::new(Body::from(body));
-    *response.status_mut() = StatusCode::NOT_FOUND;
+    *response.status_mut() = status;
     response
         .headers_mut()
         .insert(CONTENT_TYPE, HeaderValue::from_static("application/json"));
