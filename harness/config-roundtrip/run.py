@@ -292,6 +292,7 @@ def run_container(case: dict, image: str, timeout: int | None = None) -> dict:
         stderr = logs.stderr.decode("utf-8", "replace")
         document = None
         system_properties = None
+        server_properties = None
         with tempfile.TemporaryDirectory() as tmp:
             r = docker("cp", f"{cid}:/tmp/config-roundtrip/.", tmp, check=False)
             if r.returncode == 0:
@@ -301,6 +302,9 @@ def run_container(case: dict, image: str, timeout: int | None = None) -> dict:
                 s = Path(tmp) / "system-properties.json"
                 if s.exists():
                     system_properties = json.loads(s.read_text(encoding="utf-8"))
+                sp = Path(tmp) / "server-properties.json"
+                if sp.exists():
+                    server_properties = json.loads(sp.read_text(encoding="utf-8"))
     finally:
         docker("rm", "-f", cid, check=False)
         if helper:
@@ -328,6 +332,7 @@ def run_container(case: dict, image: str, timeout: int | None = None) -> dict:
         },
         "config_lines": config_lines(out_lines) if exit_code not in (0, None) else [],
         "_system_properties": system_properties,
+        "_server_properties": server_properties,
         **({"requests": exchanges} if exchanges is not None else {}),
         **({"sigterm": sigterm} if sigterm is not None else {}),
     }
@@ -355,6 +360,17 @@ except Exception as e:
     out = {'status': 0, 'headers': [], 'body_b64': '', 'error': type(e).__name__ + ': ' + str(e)}
 print(json.dumps(out))
 """
+
+
+def expand_body_parts(req: dict) -> dict:
+    """A body too long to write out in requests.json (server.params.005-n, -o): `body_parts`,
+    [[text, times], ...], concatenated, as harness/server-probe/run.py does. The record holds
+    the request as sent, with the body (packed by harness/recordio.py)."""
+    if "body_parts" not in req:
+        return req
+    out = {k: v for k, v in req.items() if k != "body_parts"}
+    out["body"] = "".join(str(t) * int(n) for t, n in req["body_parts"])
+    return out
 
 
 def wire_send(helper: str, reqs: list[dict]) -> list[dict]:
@@ -426,6 +442,7 @@ def run_with_requests(cid: str, helper: str, wire: dict, timeout: int):
     for req in wire.get("requests", []):
         if req.get("wait_s"):
             time.sleep(req["wait_s"])
+        req = expand_body_parts(req)
         before = len(complete_lines_of(cid))
         resp = wire_send(helper, [{k: v for k, v in req.items() if k != "wait_s"}])[0]
         lines, quiet, until = complete_lines_of(cid), 0, time.monotonic() + 5
@@ -451,7 +468,8 @@ def run_with_requests(cid: str, helper: str, wire: dict, timeout: int):
         t.start()
         time.sleep(float(req.get("term_after_s", 2)))
         sent = time.monotonic()
-        docker("kill", "-s", "TERM", cid, check=False)
+        # `signal` (default TERM): the signal sent; INT for server.listen.009-e
+        docker("kill", "-s", req.get("signal", "TERM"), cid, check=False)
         exit_code = int(docker("wait", cid, text=True).stdout.strip())
         t.join()
         sigterm = {"request": req, "exit": exit_code,
@@ -521,6 +539,7 @@ def run_case(case: dict) -> dict:
     with APPLICATION_SLOTS:
         app = run_container_retrying(case, HAPI_IMAGE, timeout=APPLICATION_TIMEOUT)
     app.pop("_system_properties")
+    app.pop("_server_properties")
     started = app.pop("started")
     if probe["exit"] == 0:
         # The probe's run stays the case's record (document, reads, gates, properties). The
@@ -551,7 +570,8 @@ def run_case(case: dict) -> dict:
     app.pop("start_signal")
     probe_part = {k: probe[k] for k in ("exit", "stdout", "stderr", "stack_frame_lines", "config_lines")}
     return {"covers": covers, "runner": "application", "application_main": APPLICATION_MAIN,
-            **app, "probe": probe_part, "_system_properties": probe["_system_properties"]}
+            **app, "probe": probe_part, "_system_properties": probe["_system_properties"],
+            "_server_properties": probe["_server_properties"]}
 
 
 # ----------------------------------------------------------------------------------------
@@ -709,10 +729,17 @@ def cmd_record(diagnostic: bool, jobs: int, only: list[str] | None = None) -> in
                 and application_outcome(a) == application_outcome(b)):
             differing.append(c["id"])
     sysprops = None
+    serverprops = None
     for cid, r in results.items():
         if cid == "config.oracle.001":
             sysprops = r["_system_properties"]
+            # add-server-skeleton design.md section 5: ServerProperties bound from the packaged
+            # configuration, the defaults frevo-server's descriptor tables state
+            serverprops = r["_server_properties"]
         r.pop("_system_properties")
+        r.pop("_server_properties")
+    for r in second.values():
+        r.pop("_server_properties", None)
     disagreements = [cid for cid, r in results.items() if r.get("application_started")]
     for cid in disagreements:
         print(f"record: {cid}: the probe fails but the real Application starts", file=sys.stderr)
@@ -741,6 +768,7 @@ def cmd_record(diagnostic: bool, jobs: int, only: list[str] | None = None) -> in
         "diagnostic": diagnostic,
         "inspection": report,
         "system_properties": sysprops,
+        "server_properties": serverprops,
         "self_test": {"runs": 2, "cases": len(cases), "differing": differing},
         "cases": results,
     }
@@ -752,6 +780,7 @@ def cmd_record(diagnostic: bool, jobs: int, only: list[str] | None = None) -> in
         merged = {**old["cases"], **results}
         record["cases"] = dict(sorted(merged.items()))
         record["system_properties"] = sysprops if sysprops is not None else old.get("system_properties")
+        record["server_properties"] = serverprops if serverprops is not None else old.get("server_properties")
         record["runner_disagreements"] = [cid for cid, r in record["cases"].items() if r.get("application_started")]
         record["application_failures"] = [cid for cid, r in record["cases"].items()
                                           if r.get("application") and not r["application"]["started"]]

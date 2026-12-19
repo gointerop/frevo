@@ -12,6 +12,8 @@ import ca.uhn.fhir.jpa.starter.cr.CrProperties;
 import org.springframework.boot.SpringApplication;
 import org.springframework.boot.WebApplicationType;
 import org.springframework.boot.context.properties.EnableConfigurationProperties;
+import org.springframework.boot.autoconfigure.web.ServerProperties;
+import org.springframework.boot.context.properties.bind.Binder;
 import org.springframework.boot.context.properties.bind.DataObjectPropertyName;
 import org.springframework.context.ConfigurableApplicationContext;
 import org.springframework.context.annotation.Bean;
@@ -130,6 +132,18 @@ public class ConfigRoundtrip {
 			Files.createDirectories(OUT);
 			Files.writeString(OUT.resolve("document.json"), Json.write(doc), StandardCharsets.UTF_8);
 			Files.writeString(OUT.resolve("system-properties.json"), Json.write(sys), StandardCharsets.UTF_8);
+			// add-server-skeleton design.md section 5: Spring Boot's ServerProperties bound at
+			// "server" from this environment, as the web server factory customizers bind it, for
+			// the descriptor tables of frevo-server (`start/server_properties.rs`). A separate file:
+			// the document of config.dump.001 is unchanged. A binding failure is recorded, not thrown.
+			Map<String, Object> server = new LinkedHashMap<>();
+			try {
+				ServerProperties sp = Binder.get(env).bindOrCreate("server", ServerProperties.class);
+				server.put("server", ServerDump.bean(sp, "server", 0));
+			} catch (RuntimeException e) {
+				server.put("failure", e.toString());
+			}
+			Files.writeString(OUT.resolve("server-properties.json"), Json.write(server), StandardCharsets.UTF_8);
 		}
 	}
 
