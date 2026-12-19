@@ -181,7 +181,7 @@ the gates are the differential ones. There is no HL7 suite pass rate to meet.
 | `hapi.fhir.supported_resource_types` and `etag_support_enabled` | both act only on resource providers (`DaoRegistry.setSupportedResourceTypes`; ETags on read/vread/create/update), of which this change has none; `add-config-application-yaml`'s `keys.md` assigned them here | **`add-store-crud`** (proposed reassignment, register-entries.md section 4) |
 | `hapi.fhir.fhirpath_interceptor_enabled` (`FhirPathFilterInterceptor`, `_fhirpath`) | a response interceptor whose use is on resource responses; on `/metadata` alone it is not worth a slice of its own here | proposed new node **`add-fhirpath-filter-interceptor`** (phase 2, after `add-store-crud`) |
 | `_summary`, `_elements` (other than the `:` check of server.params.008), `_elements:exclude`, `_narrative`, `_count=0` on responses, and HAPI-0304 | they shape resource responses; HAPI applies them to the CapabilityStatement too, so until then Frevo's `/metadata` ignores them | `add-store-crud` |
-| XML, RDF/Turtle and NDJSON response bodies, and the `ResponseHighlighterInterceptor` HTML page (`_format=html/*`, browsers) | needs an XML and a Turtle writer in `frevo-model` and an HTML renderer; until then Frevo answers such requests in JSON (`DEV-0039`, proposed) | proposed new node **`add-xml-codec-r4`** (XML; phase 2, before `add-store-crud`); `add-tester-ui` (the highlighter, proposed); RDF has no node yet (`DEV-0039`) |
+| XML, RDF/Turtle and NDJSON response bodies, and the `ResponseHighlighterInterceptor` HTML page (`_format=html/*`, browsers) | needs an XML and a Turtle writer in `frevo-model` and an HTML renderer; until then Frevo answers such requests in JSON (`DEV-0039`, approved) | proposed new node **`add-xml-codec-r4`** (XML; phase 2, before `add-store-crud`); `add-tester-ui` (the highlighter, proposed); RDF has no node yet (`DEV-0039`) |
 | Narrative on error OperationOutcomes when `hapi.fhir.narrative_enabled` is true | narrative generation | `add-narrative` |
 | `OpenApiInterceptor` (`openapi_enabled`, `/fhir/api-docs`, `/fhir/swagger-ui/`, the browser redirect of `GET /fhir/`) | its own node | `add-openapi` |
 | The web tester UI at `/`, `/content/**`, `/web/**`, and Spring MVC's handling of non-`GET` requests outside `/fhir` | the tester owns the MVC surface | `add-tester-ui` |
@@ -194,7 +194,7 @@ the gates are the differential ones. There is no HL7 suite pass rate to meet.
 | Partitioning's tenant path segment (`request_tenant_partitioning_mode`) | changes the path tokenizer per tenant | `add-partitioning` |
 | Request bodies of resource interactions: their `Content-Encoding` decompression, the `Prefer` header, `Content-Location` on `PUT` as the target of an update | only matter to interactions with a body; the bodies this change reads, a form `POST` with a query string (gunzipped, or HAPI-0308, as HAPI does, server.params.006), a `PUT`/`PATCH`/`DELETE` form body with gate `tester` off (server.params.005) and a FHIR body printed by `${requestBodyFhir}` (server.log.002), are in scope; so is the effect of a `PUT`'s `Content-Location` on the request id the access line prints (server.log.002) | `add-store-crud` |
 | The database: Frevo still starts without PostgreSQL in this change | the schema and its connection are the store's (F-13) | `add-store-schema` |
-| Interceptor pointcuts reachable only from custom Java interceptors (`INTERCEPTOR_REGISTERED`, `SERVER_PROVIDER_METHOD_BOUND`, `SERVER_OUTGOING_WRITER_CREATED`, `SERVER_INCOMING_REQUEST_PRE_HANDLED` and the hook-level contract of the others) | Frevo has no Java class path (`DEV-0042`, proposed); the stages exist inside the pipeline (design.md section 4) for Frevo's own interceptors | `add-security-hooks` for the authorization and consent interceptors |
+| Interceptor pointcuts reachable only from custom Java interceptors (`INTERCEPTOR_REGISTERED`, `SERVER_PROVIDER_METHOD_BOUND`, `SERVER_OUTGOING_WRITER_CREATED`, `SERVER_INCOMING_REQUEST_PRE_HANDLED` and the hook-level contract of the others) | Frevo has no Java class path (`DEV-0042`, approved); the stages exist inside the pipeline (design.md section 4) for Frevo's own interceptors | `add-security-hooks` for the authorization and consent interceptors |
 
 ## Target crate
 
@@ -223,7 +223,7 @@ corpora and the access-log comparison are test infrastructure.
    mistake there shows up only with three or more parameters or with names
    sharing a bucket, so the corpus carries such cases.
 3. **The CapabilityStatement is cached per HAPI's rules**, including the base
-   URL of whichever request generated it (`DEBT-0033`, proposed). Matching it
+   URL of whichever request generated it (`DEBT-0033`, approved). Matching it
    is a hazard behind a proxy, reproduced as HAPI behaves.
 4. **`server-probe` is the authority for provider-dependent behaviour.** If
    removing a provider from HAPI's `RestfulServer` after construction does
@@ -348,11 +348,11 @@ three are in `docs/deviations.md`); `DEBT-0039` is pending.
 Append-ready text in [`register-entries.md`](register-entries.md); the
 proposer writes nothing outside this directory.
 
-- `docs/deviations.md`: `DEV-0039` to `DEV-0047` (proposed); `DEV-0035`
-  extended to the access line (proposed amendment); `DEV-0031` narrowed to
+- `docs/deviations.md`: `DEV-0039` to `DEV-0047` (approved); `DEV-0035`
+  extended to the access line (approved amendment); `DEV-0031` narrowed to
   `configtree:` and `.xml` (item (3) retired by the owner on 2026-12-18;
   replacement text in section 3 of `register-entries.md`).
-- `docs/tech-debt.md`: `DEBT-0033` to `DEBT-0038` (proposed); `DEBT-0029`
+- `docs/tech-debt.md`: `DEBT-0033` to `DEBT-0038` (approved); `DEBT-0029`
   and `DEBT-0024`, whose triggers name this change, answered (section 3 of
   `register-entries.md`).
 - `docs/provenance.md`: one row per ported file (tasks.md task 22).

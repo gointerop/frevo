@@ -244,6 +244,12 @@ open questions. Tasks that depend on one say so; the rest can proceed.
   of `005-l` recorded and passing, and `005-m` to `-p` are recorded and
   pass, or are moved with the owner's decision to
   `docs/known-gaps.md` or `docs/tech-debt.md`.
+  **State (2026-12-19).** Implemented (commit c39190d); `005-l` and `005-m`
+  to `-p` are recorded. The box stays open on an oracle defect: the
+  grader does not yet accept the ISO-8601 `timestamp` of the Spring error
+  documents gate `tester` off produces (`GET /nope` of `005-l`, the `500`
+  of `005-m`), which an oracle-builder is correcting; tick when that
+  correction lands and the tests pass.
   Covers: server.params.005.
 
 - [x] **18b. `\E` in an origin pattern.** Compile `allowed_origin` patterns
@@ -264,6 +270,10 @@ open questions. Tasks that depend on one say so; the rest can proceed.
   it contradicts the scenario, wait for the proposer's correction and an
   `APPROVED` review round of it; no `crates/` edit implements behaviour no
   approved scenario states. **Done when** `server.log.002-j` and `-k` are recorded and pass.
+  **State (2026-12-19).** Implemented (commit 271443d); both cases are
+  recorded. The box stays open on the same oracle defect as task 10b (the
+  ISO-8601 `timestamp` of Spring's error documents), which an
+  oracle-builder is correcting.
   Covers: server.log.002.
 
 ## Phase D — performance and records
@@ -406,6 +416,16 @@ open questions. Tasks that depend on one say so; the rest can proceed.
     `negotiate_018`, the `server.error.008` unit test in `pipeline.rs`.
   Which of these tests fail today is the gatekeeper's report, not this
   list; a test that already passes needs no change.
+  **State (2026-12-19).** Task 18b is closed (commit 23afaff); the
+  lookaround proxy patterns (177ed74), the listener's bind failure,
+  character lists and redirect (e998cae), the access-log ids, hook
+  failures and context cut (271443d) and the tester-off form bodies
+  (c39190d) are in. Still open: `server.address.001-i` (no `Host`:
+  `localhost` with the listening port, server.address.001), and every
+  test above whose oracle is blocked by the ISO-8601 timestamp defect of
+  tasks 10b and 19b. The orders the implementer found unrecorded are
+  `DEBT-0040` to `DEBT-0043` candidates (register-entries.md section 5,
+  item 10), not part of this task.
   **Gating.** Depends on task 30 (the owed case recorded and its failing
   test written). If the record agrees with the scenario, implement it. If
   it contradicts the scenario, wait for the proposer's correction and an

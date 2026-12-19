@@ -381,7 +381,7 @@ as HAPI does (server.route.017).
 from the request context with no allocation (server.perf.004): the
 `EncodingEnum` table is a `match` on the trimmed media type.
 
-Under `DEV-0039` (proposed) an encoding other than JSON is answered as JSON
+Under `DEV-0039` (approved) an encoding other than JSON is answered as JSON
 with the non-legacy JSON content type; the negotiated encoding is still
 computed, because `${responseEncodingNoDefault}` prints it (server.log.002).
 

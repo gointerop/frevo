@@ -15,7 +15,7 @@ needed from the owner" maps each to its question.
 | `DEBT-0033` to `DEBT-0038` | append to `docs/tech-debt.md` when decided |
 | `DEBT-0029`, `DEBT-0024` | amend: their triggers name this change (section 3) |
 | graph and inventory | section 4 |
-| spec correction of 2026-12-19: known-gap, deviation and debt candidates, reviewer and oracle-builder items | section 5 (`DEV-0048`, `DEV-0049`, `DEV-0050` owner-approved 2026-12-19 and in `docs/deviations.md`; `DEBT-0039` proposed) |
+| spec correction of 2026-12-19: known-gap, deviation and debt candidates, reviewer and oracle-builder items | section 5 (`DEV-0048`, `DEV-0049`, `DEV-0050` owner-approved 2026-12-19 and in `docs/deviations.md`; `DEBT-0039` to `DEBT-0043` proposed) |
 
 `DEV-0046` is the only entry of the first kind (HAPI and the specification
 disagree, HAPI chosen). The others are places where Frevo does not match
@@ -404,11 +404,14 @@ store concern and is proposed for `add-store-crud`.
 ## 5. Itens para o dono (items for the owner) — spec correction after tasks 4 to 21
 
 Raised by the spec correction of 2026-12-19 from `implementation-notes.md`
-and the gap report. **Nothing below is written to `docs/`**: each item is a
-proposal awaiting the owner (or, where marked, the spec-reviewer or the
-oracle-builder). Entry numbers are provisional (the next free ones on this
-branch: `DEV-0048`, `DEV-0049`, `DEV-0050`, `DEBT-0039`; `GAP-0002` is withdrawn); the coordinator renumbers them
-if others land first.
+and the gap report, and extended by the later rounds. The owner approved
+`DEV-0048`, `DEV-0049` and `DEV-0050` on 2026-12-19 and they are in
+`docs/deviations.md` (commits 26b2073, 8e89cd1); every other item below is
+a proposal awaiting the owner (or, where marked, the spec-reviewer or the
+oracle-builder) and is not in `docs/`: `DEBT-0039` (item 7) and
+`DEBT-0040` to `DEBT-0043` (item 10). `GAP-0002` is withdrawn. Entry
+numbers still proposed are provisional; the coordinator renumbers them if
+others land first.
 
 ### 1. Decided: `DEV-0050` — `hyper` refuses some request-target bytes before Frevo sees them
 
@@ -690,3 +693,78 @@ server.params.006-m (gzip members `b=2&` and `c=4`: whether the second
 member is read); server.negotiate.013-c (`a%251F`: the case of the hex
 digits); server.address.003-i (`Host: a..b`); server.cors.013-c
 (`Origin: http://a:{1}`).
+
+### 10. Debt candidates from the task 31 report (unrecorded combinations)
+
+The implementer of task 31 found four places where Frevo's behaviour rests
+on a combination no record holds. Each is peripheral: no owed case is added
+for it, and the spec marks it UNVERIFIED and cites the candidate below.
+Proposed for `docs/tech-debt.md`, numbers provisional; the owner decides.
+
+#### DEBT-0040 — three start-up orders are derived, not recorded
+
+- **Area:** server
+- **Origin:** `add-server-skeleton` (server.start.020, .011), task 31
+- **Owed:** record the pairs and follow them: a phase 4 bean-binding
+  failure (`hapi.fhir.cr.*`) with a `restfulServer` wiring failure
+  (`custom_interceptor_classes: a.B`); `server.ssl.protocol: TLS` alone
+  with a wiring failure; a strict `scheduling_disabled` read with a
+  phase 4 bean-binding failure.
+- **Why deferred:** no configuration sets two such failures at once in
+  practice; the source suggests the opposite of the spec for the first
+  (the wiring failures are wrapped in `onRefresh`'s
+  `Unable to start web server`), so the record may reorder it.
+- **Cost if unpaid:** with two failures at once Frevo may report the other
+  one first; it still fails to start.
+- **Trigger:** a differential case that holds such a pair, or an operator
+  report.
+- **Size:** small.
+- **Status:** open
+- **Reviewed:** proposed 2026-12-19, awaiting the owner.
+
+#### DEBT-0041 — the tester-off form decoding assumes UTF-8 and ASCII hex digits
+
+- **Area:** server
+- **Origin:** `add-server-skeleton` (server.params.005), task 31
+- **Owed:** record a `PUT` form body with `Content-Type:
+  application/x-www-form-urlencoded;charset=ISO-8859-1` and one whose
+  escape uses non-ASCII digits, with gate `tester` off, and follow them.
+- **Why deferred:** peripheral to the recorded decoding (`005-m` to `-p`).
+- **Cost if unpaid:** such a body may print other names or values than
+  HAPI's, or fail where HAPI does not.
+- **Trigger:** an operator report, or a change that reads form bodies.
+- **Size:** small.
+- **Status:** open
+- **Reviewed:** proposed 2026-12-19, awaiting the owner.
+
+#### DEBT-0042 — the tester-off error-document form is applied beyond its records
+
+- **Area:** server
+- **Origin:** `add-server-skeleton` (server.params.005, server.listen.003),
+  task 31
+- **Owed:** record the other Spring Boot error documents with gate `tester`
+  off (the `501` of a lower-case method, the Whitelabel page, the `500`s
+  of server.log.002-k and .004-c) and follow them.
+- **Why deferred:** the ISO-8601 timestamp and the three `Vary` headers are
+  recorded for the `404` and the form `500` only; the implementation
+  extends them to every document in that mode.
+- **Cost if unpaid:** a timestamp format or `Vary` headers that differ from
+  HAPI's on those answers.
+- **Trigger:** a differential case with gate `tester` off on one of them.
+- **Size:** small.
+- **Status:** open
+- **Reviewed:** proposed 2026-12-19, awaiting the owner.
+
+#### DEBT-0043 — an invalid `Host` is recognised by its characters only
+
+- **Area:** server
+- **Origin:** `add-server-skeleton` (server.address.003), task 31
+- **Owed:** record the owed case `server.address.003-i` (`Host: a..b`) and
+  follow Tomcat's `Host` grammar beyond the character set.
+- **Why deferred:** peripheral; `Host: a_b` is recorded and matched.
+- **Cost if unpaid:** a `Host` Tomcat refuses may get a FHIR answer from
+  Frevo instead of the `400` page.
+- **Trigger:** the record of `server.address.003-i`, or an operator report.
+- **Size:** small.
+- **Status:** open
+- **Reviewed:** proposed 2026-12-19, awaiting the owner.
