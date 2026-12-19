@@ -29,6 +29,8 @@ Ucum-java	https://github.com/FHIR/Ucum-java.git	1.0.10	db9d22ade3f0f4a667b45817b
 spring-boot	https://github.com/spring-projects/spring-boot.git	v3.5.14	7d7b3ac12735161f9c096ce6cb415bdd9fc4a0f4
 spring-framework	https://github.com/spring-projects/spring-framework.git	v6.2.19	6214eae8bd02c2ed7ab382bb8d16a9cc6de49522
 snakeyaml	https://bitbucket.org/snakeyaml/snakeyaml.git	snakeyaml-2.4	558c81a4893726c3c03f5c433fed69e79001899e
+jackson-core	https://github.com/FasterXML/jackson-core.git	jackson-core-2.21.6	2443bf1164ef8deac09c0942ac04eac1f31ca85d
+jackson-databind	https://github.com/FasterXML/jackson-databind.git	jackson-databind-2.21.6	5cf4246e1be4a579dbb64c83ef06a961381ca1a2
 TBL
 )
 
