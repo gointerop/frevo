@@ -25,7 +25,7 @@
   },
   {
    "method": "PUT",
-   "target": "/fhir/Foo",
+   "target": "/fhir/Foo/$a/$b",
    "headers": [
     [
      "X-Request-ID",

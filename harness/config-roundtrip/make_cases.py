@@ -2112,10 +2112,14 @@ RID = ["X-Request-ID", "fixed-id-1"]
 case("server.log.002-a", "server.log.002", files=app(ALL_KEYS), wire=wire(
     req("/fhir/metadata?_format=json&b=x%20y", headers=[RID, ["Accept", "application/fhir+json"]], rules=CAP, log=True),
     req("/fhir/metadata", headers=[RID], rules=CAP, log=True)))
+# Request 2 (PUT, a non-FHIR body, no _format) fails in RestfulServer's path parsing
+# (HAPI-0299, before any resource type is looked up), so its ${exceptionMessage} does not
+# depend on which resource providers are wired; PUT /fhir/Foo's HAPI-0302 lists them (146 in
+# this runner, none in Frevo's add-server-skeleton wiring, DEV-0045).
 case("server.log.002-b", "server.log.002", files=app(ALL_ERR), wire=wire(
     req("/fhir/Foo/$a/$b?_format=json", method="POST", headers=[RID, ["Content-Type", "application/fhir+json"]],
         body='{"resourceType":"Patient"}', log=True),
-    req("/fhir/Foo", method="PUT", headers=[RID, ["Content-Type", "text/plain"]], body="plain", rules=WIRING, log=True),
+    req("/fhir/Foo/$a/$b", method="PUT", headers=[RID, ["Content-Type", "text/plain"]], body="plain", rules=WIRING, log=True),
     req("/fhir/OperationDefinition/x", headers=[RID], rules=WIRING, log=True),
     req("/fhir/$foo?a=1", headers=[RID], rules=WIRING, log=True)))
 case("server.log.002-c", ["server.log.002", "server.pipeline.003"],
@@ -2124,11 +2128,16 @@ case("server.log.002-c", ["server.log.002", "server.pipeline.003"],
 case("server.log.002-d", "server.log.002",
      files=app("hapi.fhir.logger.format: 'remote[${remoteAddr}] ua[${requestHeader.user-agent}] ua2[${requestHeader.User-Agent}]'\n"),
      wire=wire(req("/fhir/metadata", headers=[["User-Agent", "u/1"], ["user-agent", "u/2"]], rules=CAP, log=True)))
+# Requests 1 and 4 select XML and Turtle, which Frevo answers as JSON (DEV-0039). The deviation
+# is the request's (`deviation:` in requests.json, read only by frevo-server's startup.rs), not the
+# case's: a case-level one would also take the case out of frevo-config's judged binding. The
+# grader keeps HAPI's status, headers and access line (enc[XML], enc[RDF]) and replaces only the
+# Content-Type label; CAP masks the CapabilityStatement id of Content-Location, as for 2 and 3.
 case("server.log.002-e", "server.log.002", files=app("hapi.fhir.logger.format: 'enc[${responseEncodingNoDefault}]'\n"),
-     wire=wire(req("/fhir/metadata?_format=xml", rules=WIRING, log=True),
+     wire=wire(req("/fhir/metadata?_format=xml", rules=CAP, log=True, deviation="DEV-0039"),
                req("/fhir/metadata", headers=[["Accept", "application/fhir+json"]], rules=CAP, log=True),
                req("/fhir/metadata", headers=[["Content-Type", "application/fhir+json"]], rules=CAP, log=True),
-               req("/fhir/metadata?_format=ttl", rules=WIRING, log=True)))
+               req("/fhir/metadata?_format=ttl", rules=CAP, log=True, deviation="DEV-0039")))
 case("server.log.002-f", "server.log.002",
      files=app("hapi.fhir.logger.format: '${requestHeader.x-a}|${requestHeader.x-b:-dflt}'\n"),
      wire=wire(req("/fhir/metadata", headers=[["X-A", "${requestVerb}"]], rules=CAP, log=True),

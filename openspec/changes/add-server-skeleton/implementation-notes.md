@@ -552,6 +552,8 @@ Still red:
   scope). Every other part of the line agrees. The request needs a wiring-independent error (as
   `server.log.002-b`'s other requests are), or an `expected_by_deviation` entry. Until then
   server.log.002 is red in startup.rs and task 19's box stays unticked.
+  Fixed by the oracle-builder (see "server.log.002-b and -e: wiring- and codec-independent
+  error and encoding lines" below).
 - differential `error_003` (`server.params.009-b`), `params_009`: hyper rejects a raw `<`
   (task 7 note 3, known-gap candidate, owner).
 - startup `params_005_l`: O-9 (task 10 follow-up).
@@ -603,3 +605,45 @@ Spec gaps (proposer / oracle-builder):
    a lock. A first version that sent one `String` per line over a bounded channel measured the
    same median but a p99 of 4.7-5.2 us (the line freed on the writer thread) and one allocation
    more. Budget server.perf.003: median <= 5 us.
+
+## server.log.002-b and -e: wiring- and codec-independent error and encoding lines (oracle fix)
+
+**server.log.002-b, request 1.** `PUT /fhir/Foo` (text/plain body) failed with HAPI-0302,
+whose message lists the resource types of the wired providers: 146 in the config-roundtrip
+runner (every provider), none in Frevo's add-server-skeleton wiring (DEV-0045). The request is
+now `PUT /fhir/Foo/$a/$b` with the same headers and body: `RestfulServer`'s path parsing throws
+HAPI-0299 ("URL Path contains two operations", `RestfulServer.java:1672-1674`) before any
+resource type is looked up, so the message is the same in both wirings. Every field the request
+covered is still compared on the error line: `verb[PUT]`, `body[]` for a non-FHIR
+`Content-Type`, `enc[]` and `params[]` with no `_format` or query, `ior[Foo]`, `url[...]`,
+`rid[...]`, `ex[...]` and `other[!VAL!]`; request 0 remains the POST/JSON one, so the HAPI-0299
+text itself is not new to the case. Re-recorded with `python harness/config-roundtrip/run.py
+record server.log.002-b` (status 400, line `... ior[Foo] params[] enc[] url[http://localhost:8080/fhir/Foo/$a/$b]
+verb[PUT] rid[fixed-id-1] body[] ex[HAPI-0299: URL Path contains two operations: Foo/$a/$b] other[!VAL!]`).
+
+**server.log.002-e, requests 0 and 3** (red behind -b: `grade` stops at the first failing case,
+so it was not visible before). `_format=xml` and `_format=ttl` on `/fhir/metadata`: the access
+lines agree (`enc[XML]`, `enc[RDF]`), but HAPI answers XML and Turtle and Frevo JSON (DEV-0039,
+approved), and the requests' rules (`WIRING`) did not mask Content-Location's CapabilityStatement
+UUID, which differs on every start, so the requests could never pass. No request selects XML or
+Turtle without HAPI answering in it, so the deviation is unavoidable here. A case-level
+`deviation:` would take the case out of frevo-config's judged binding (as 7dc1ace found for
+server.cors.001-a), so the deviation is the request's instead: `make_cases.py` writes
+`"deviation": "DEV-0039"` on the two requests in `requests.json` (read only by
+`crates/frevo-server/tests/startup.rs`; `run.py` sends only the wire keys) and gives them `CAP`
+rules, as requests 1 and 2 have. `startup.rs` `format_by_dev0039` grades such a request against
+HAPI's own recorded answer and access line, replacing only (a) the Content-Type, after asserting
+HAPI's was `application/fhir+xml;` or `application/x-turtle;`, by DEV-0039's documented
+`application/fhir+json;charset=UTF-8`, and (b) Content-Location's UUID by `<id>`, after asserting
+HAPI's body holds that id (Frevo's side is masked by `content_location_capability` against its
+JSON body's id). Status, every other header and the access line are compared unchanged.
+Re-recorded with `run.py record server.log.002-e`.
+
+The record changes only in `server.log.002-b`, `server.log.002-e` and `probe_image` (the probe
+image rebuilt by `record`). No case-level `deviation:` was added, so frevo-config's judged counts
+are unchanged: `cargo test -p frevo-config` passes in full (265 + the rest, (689, 128) and
+(688, 161) as asserted). `startup::log_002` passes; `oracle.rs` passes (6). Startup still red:
+`params_005_l` (O-9, unchanged). `cors_011` failed once in the full startup run ("APPLICATION
+FAILED TO START", `common/mod.rs:290`) and passes alone and in the previous full run; the files
+above do not reach it (only DEV-0039-tagged requests take the new path), so it looks like an
+intermittent start failure under the suite's parallel load, to be watched.

@@ -12,7 +12,8 @@
 //!   the request's wire rules (`requests.json`); a case whose HAPI started with no listener
 //!   (server.port `-1`, web-application-type `none`) must keep running without one;
 //! - a case naming a `DEV-nnnn` entry is graded against that entry's documented result
-//!   (`expected_by_deviation`).
+//!   (`expected_by_deviation`); so is a request naming one (`deviation` in `requests.json`,
+//!   DEV-0039 only), which leaves the case's binding judged by frevo-config.
 
 mod common;
 
@@ -257,6 +258,9 @@ fn as_live(
 /// For a case recorded against a deviation, Frevo's documented answer to request `i`
 /// (`None`: HAPI's own recorded answer is Frevo's).
 fn expected_by_deviation(c: &Case, i: usize, req: &Value) -> Option<Value> {
+    if req["deviation"] == "DEV-0039" {
+        return Some(format_by_dev0039(c, i, req));
+    }
     let dev = c.meta.deviation.as_deref()?;
     match (c.id.as_str(), dev) {
         // DEV-0045: no tester; server.listen.003's 404 for /ctx and /ctx/.
@@ -309,6 +313,47 @@ fn expected_by_deviation(c: &Case, i: usize, req: &Value) -> Option<Value> {
         }
         _ => None,
     }
+}
+
+/// A request-level DEV-0039 (`deviation` in the request of `requests.json`; the case's own
+/// binding stays judged by frevo-config): a `_format` HAPI answers as XML or Turtle, Frevo as
+/// JSON. HAPI's own recorded answer and access line are kept; only the `Content-Type` label is
+/// DEV-0039's, and `Content-Location`'s CapabilityStatement id, which
+/// `content_location_capability` cannot match against a non-JSON body, is masked once HAPI's
+/// body is checked to hold that id.
+fn format_by_dev0039(c: &Case, i: usize, req: &Value) -> Value {
+    let ex = c_exchange(c, i);
+    let body = wire::recorded(&ex["response"]).compared_body();
+    let body = String::from_utf8_lossy(&body).into_owned();
+    let mut own = hapi_exchange(req, &ex);
+    let uuid = regex::Regex::new(
+        r"/CapabilityStatement/([0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12})$",
+    )
+    .unwrap();
+    for h in own["headers"].as_array_mut().expect("headers") {
+        let name = h[0].as_str().unwrap_or("").to_ascii_lowercase();
+        let value = h[1].as_str().unwrap_or("").to_string();
+        if name == "content-type" {
+            assert!(
+                value.starts_with("application/fhir+xml;")
+                    || value.starts_with("application/x-turtle;"),
+                "case {}: request {i} is tagged DEV-0039 but HAPI answered {value}",
+                c.id
+            );
+            h[1] = json!("application/fhir+json;charset=UTF-8");
+        } else if name == "content-location" {
+            if let Some(m) = uuid.captures(&value) {
+                assert!(
+                    body.contains(&m[1]),
+                    "case {}: request {i}: HAPI's Content-Location id {} is not its body's",
+                    c.id,
+                    &m[1]
+                );
+                h[1] = json!(format!("{}<id>", &value[..value.len() - m[1].len()]));
+            }
+        }
+    }
+    own
 }
 
 fn c_exchange(c: &Case, i: usize) -> Value {

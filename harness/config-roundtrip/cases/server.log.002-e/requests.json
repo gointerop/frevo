@@ -10,9 +10,11 @@
     "framing_headers",
     "powered_by_dev0040",
     "header_name_case",
-    "headers_only"
+    "headers_only",
+    "content_location_capability"
    ],
-   "compare_access_log": true
+   "compare_access_log": true,
+   "deviation": "DEV-0039"
   },
   {
    "method": "GET",
@@ -64,9 +66,11 @@
     "framing_headers",
     "powered_by_dev0040",
     "header_name_case",
-    "headers_only"
+    "headers_only",
+    "content_location_capability"
    ],
-   "compare_access_log": true
+   "compare_access_log": true,
+   "deviation": "DEV-0039"
   }
  ]
 }
