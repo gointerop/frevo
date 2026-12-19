@@ -1,0 +1,144 @@
+{
+  "base": "http://127.0.0.1:<port>/fhir",
+  "commit": "1a3392062c10de8598fb0afb1d482e22e2f1b7c7",
+  "dataset": "none",
+  "environment": {
+    "arch": "x86_64",
+    "cpus": 24,
+    "os": "linux"
+  },
+  "generated_at": "2026-12-19T15:10:24Z",
+  "label": "frevo (crates/frevo-server/benches/server_http.rs)",
+  "method": "the frevo binary in its own process, packaged configuration, access log on (stdout to /dev/null); this process the client: per workload 11 runs, each the workload's warmup requests discarded then its iterations over `concurrency` keep-alive HTTP/1.1 connections, one thread each; p50/p95/p99/mean/rps are the medians of the runs' figures, run_* each run's; ok/errors/status_counts add up every run; see the bench's documentation",
+  "profile": "release",
+  "server": {
+    "first_metadata_ms": 11.1,
+    "rss_idle_mib": 9.3,
+    "rss_peak_mib": 11.4
+  },
+  "workloads": [
+    {
+      "bytes_mean": 30353,
+      "concurrency": 16,
+      "errors": 0,
+      "iterations": 5000,
+      "mean_ms": 0.069,
+      "method": "GET",
+      "name": "metadata",
+      "ok": 55000,
+      "p50_ms": 0.061,
+      "p95_ms": 0.119,
+      "p99_ms": 0.146,
+      "path": "/metadata",
+      "rps": 228619.9,
+      "rss_peak_mib": 11.2,
+      "run_p50_ms": [
+        0.06,
+        0.063,
+        0.068,
+        0.064,
+        0.062,
+        0.063,
+        0.061,
+        0.061,
+        0.061,
+        0.061,
+        0.061
+      ],
+      "run_p99_ms": [
+        0.974,
+        0.154,
+        0.19,
+        0.164,
+        0.146,
+        1.747,
+        0.139,
+        0.138,
+        0.145,
+        0.141,
+        0.138
+      ],
+      "run_rps": [
+        165958.9,
+        222172.4,
+        199943.9,
+        212957.1,
+        229371.8,
+        133696.6,
+        231712.0,
+        228773.7,
+        229804.3,
+        228619.9,
+        233242.7
+      ],
+      "runs": 11,
+      "scenario": "server.perf.001",
+      "status_counts": {
+        "200": 55000
+      },
+      "warmup": 300
+    },
+    {
+      "bytes_mean": 206,
+      "concurrency": 16,
+      "errors": 0,
+      "iterations": 5000,
+      "mean_ms": 0.056,
+      "method": "GET",
+      "name": "unknown-type",
+      "ok": 55000,
+      "p50_ms": 0.05,
+      "p95_ms": 0.101,
+      "p99_ms": 0.121,
+      "path": "/Foo",
+      "rps": 277088.3,
+      "rss_peak_mib": 11.4,
+      "run_p50_ms": [
+        0.05,
+        0.051,
+        0.048,
+        0.05,
+        0.049,
+        0.051,
+        0.05,
+        0.05,
+        0.05,
+        0.051,
+        0.051
+      ],
+      "run_p99_ms": [
+        0.12,
+        0.12,
+        0.121,
+        0.122,
+        0.117,
+        0.124,
+        0.121,
+        0.121,
+        0.127,
+        0.115,
+        0.119
+      ],
+      "run_rps": [
+        278114.5,
+        274992.6,
+        286301.5,
+        278286.4,
+        284096.9,
+        267175.2,
+        276191.1,
+        276509.3,
+        277750.8,
+        273539.9,
+        277088.3
+      ],
+      "runs": 11,
+      "scenario": "server.perf.002",
+      "status_counts": {
+        "404": 55000
+      },
+      "warmup": 300
+    }
+  ],
+  "worktree_dirty": false
+}

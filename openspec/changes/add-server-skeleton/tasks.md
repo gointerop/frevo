@@ -212,7 +212,7 @@ open questions. Tasks that depend on one say so; the rest can proceed.
 
 ## Phase D — performance and records
 
-- [ ] **21. Benchmarks.** The `server-pipeline` and `server-negotiate` micro
+- [x] **21. Benchmarks.** The `server-pipeline` and `server-negotiate` micro
   benches in `crates/frevo-server/benches/` writing to
   `bench/micro/results.json`; measure the HTTP workloads; report before and
   after numbers in the pull request.

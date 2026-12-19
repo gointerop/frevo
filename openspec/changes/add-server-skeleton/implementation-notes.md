@@ -673,3 +673,73 @@ handler first "in HAPI's registration order", but it is not registered; at run t
 `RestfulServer.java:1281`), which is what the pipeline does. (2) No two interceptors of this
 change share a pointcut, so their relative order is unobservable; it matters once a later change
 adds a second interceptor at stage 3, 12 or E2.
+
+## Task 21 (benchmarks)
+
+Done: `crates/frevo-server/benches/server_micro.rs` (`server-pipeline`, `server-negotiate`,
+merged into `bench/micro/results.json` and `baseline.json` through `bench/micro/record.rs`,
+five cold runs) and `crates/frevo-server/benches/server_http.rs` (`metadata`, `unknown-type`
+of `bench/workloads.yaml`, written to `bench/results-frevo.json` and
+`bench/baseline-frevo.json` in `run.py --json`'s form). `frevo_server::respond::work`:
+thread-local counters every JSON encoder of the crate increments (a generation, `pretty`, an
+OperationOutcome, the Whitelabel JSON body); the crate has no JSON parser on a request path, so
+`parsed()` has no caller yet. The conformance handler moved from `main.rs` to
+`capability::metadata_handler`, so the bench drives the binary's handler. Unit test
+`cache::tests::serving_a_stored_statement_encodes_no_json` (server.perf.003's "unit test
+counting encoder calls").
+
+Why a new HTTP client: `bench/run.py` opens one connection per request from Python threads
+and does not pass about 1,900 rps. `server_http` is a `std::net` keep-alive client (one
+connection and thread per unit of concurrency, `TCP_NODELAY`), in the bench process, against
+the `frevo` binary in its own process (`CARGO_BIN_EXE_frevo`, packaged configuration, empty
+environment and working directory, access log on with standard output to `/dev/null`). It reads
+the workloads, `defaults.warmup` and `expect_status` from `bench/workloads.yaml` and counts
+ok/errors as `run.py` does. No new dependency (`serde_json`, `yaml-rust2` are existing
+dev-dependencies). Each workload runs 11 times against one server (warm-up before each); the
+recorded figures are the medians of the runs' figures, every run's recorded beside them.
+
+Conditions: Docker Desktop on Windows 11 (WSL2 VM), `rust:1-bookworm`, 24 CPUs and 31 GiB
+visible to the container (not the 12-CPU reference VM of `bench/targets.md`), client and
+server on the same VM, other unrelated containers idle on the host; the repository on the
+Windows bind mount (these workloads do not touch the file system while timed); git metadata
+read from the main `.git` mounted read-only (`GIT_DIR`). Commit `e883f98` for the micro rows,
+`1a33920` for the HTTP files, worktree clean.
+
+| Workload | Budget | before (`c82fe1e`, same client) | results | baseline |
+|---|---|---:|---:|---:|
+| `metadata` p50 / p99 | p99 <= 2 ms | 0.061-0.062 / 0.143-0.145 ms | 0.061 / 0.146 ms | 0.063 / 0.148 ms |
+| `metadata` rps | >= 10,000 | 225,973-229,597 | 228,620 | 219,173 |
+| `unknown-type` p50 / p99 | p99 <= 2 ms | 0.050 / 0.118-0.119 ms | 0.050 / 0.121 ms | 0.050 / 0.119 ms |
+| `unknown-type` rps | - | 277,671-280,981 | 277,088 | 279,714 |
+| `server-pipeline` median (p99 of batch means) | <= 5 us, 0 JSON encodes/parses | 1.68-1.80 us (task 19 note 9, throw-away harness) | 1.854 us (1.991), 0 / 0, 21 allocations/request | 1.861 us (2.174), 0 / 0, 22 |
+| `server-negotiate` median | <= 1 us, 0 allocations | 14 ns (task 13 note 7) | 10.8 ns, 0 allocations; Accept-only 124.5 ns, 0 | 10.7 ns, 0; 123.7 ns, 0 |
+| server.perf.005 | first answer <= 1 s; RSS <= 64 / 256 MiB | - | 11.1 ms; 9.3 MiB idle, 11.4 MiB peak | 5.5 ms; 9.3 / 11.6 MiB |
+
+All of server.perf.001-.004 and .006 (`tests/bench.rs`) and .005 (`tests/perf.rs`) pass. The
+JSON counters cost nothing measurable: `before` is the binary of `c82fe1e` under the same
+client.
+
+Findings (not budget failures; for the owner of the bench and a later performance change):
+1. **The first `metadata` run after the start is slow**: with the workload's 300 warm-up
+   requests its p99 was 0.29-1.97 ms over 12 server starts (8 of them above 1.7 ms), against
+   about 0.14 ms for later runs;
+   with 5,000 warm-up requests (`--warmup 5000`, diagnosis only) it disappears. A single
+   `run.py`-style measurement right after the start would therefore read a p99 just under the
+   2 ms budget. `unknown-type` shows no such effect.
+2. **About one later `metadata` run in ten has a p99 of 1.55-1.78 ms** (at `c82fe1e` too, so
+   not caused by this task); `unknown-type` never did (p99 0.112-0.129 ms in every run). Unexplained: the pretty
+   body is 30 KB (Bytes clone, no copy) where `/Foo`'s is 206 bytes; candidates are the
+   socket path for the larger body or the shared `Arc`/`RwLock` of the cache. With five runs
+   one such run moved the median p99 by about a third (0.167 -> 0.220 ms), beyond the 10%
+   regression policy, which is why `server_http` takes eleven.
+3. `server-negotiate` as specified (`_format=json` plus `Accept`) never reads `Accept`:
+   `_format` decides first (`determineResponseEncodingNoDefault`). The Accept-only figure is
+   recorded beside it, ungraded; the spec's fixture may want to drop `_format` if the
+   intent was to cost the `q` parsing.
+4. `server-pipeline` serves the stored **pretty** form under the packaged configuration
+   (`default_pretty_print` is not set there, class default `true`), where the workload's
+   description says "compact"; stored bytes either way.
+5. The bench-only counting allocator still has no ADR (`tasks/blockers.md`, decision 3 of
+   the config change; a `chore/*` branch). `server_micro` reuses `config_micro`'s.
+6. The authoritative figures are CI's or the reference environment's (`bench/targets.md`);
+   these are this machine's. The `config-*` rows are unchanged.
