@@ -3,11 +3,13 @@
 // and .../starter/validation/VersionedUrlFallbackConfig.java at
 // 377e6eba316920082e6a90551b488e4599a71eb8; from
 // hapi-fhir/hapi-fhir-server/src/main/java/ca/uhn/fhir/rest/server/interceptor/LoggingInterceptor.java
-// (`setLoggerName`, `setMessageFormat`, `setErrorMessageFormat`) at
+// (`setLoggerName`, `setMessageFormat`, `setErrorMessageFormat`) and
+// .../rest/server/HardcodedServerAddressStrategy.java (the constructor's `Validate.notBlank`) at
 // 7ab4c7c7c49281496faa1b3c2498a652457669ae; from
 // spring-boot/spring-boot-project/spring-boot/src/main/java/org/springframework/boot/SpringApplication.java
 // (`load`), .../boot/BeanDefinitionLoader.java (`load(CharSequence)`),
 // .../boot/web/servlet/server/AbstractServletWebServerFactory.java (`checkContextPath`),
+// .../boot/web/server/WebServerSslBundle.java (`get`, `createKeyStore`, `createTrustStore`),
 // .../boot/web/reactive/context/ReactiveWebServerApplicationContext.java (`onRefresh`),
 // .../boot/diagnostics/analyzer/BeanCurrentlyInCreationFailureAnalyzer.java,
 // .../boot/web/context/MissingWebServerFactoryBeanFailureAnalyzer.java and
@@ -27,6 +29,7 @@
 //! (server.start.020).
 
 use frevo_config::binder::{BeanValue, Bound};
+use frevo_config::config::app as keys;
 use frevo_config::config_data::FailureAnalysis;
 use frevo_config::convert::Converted;
 use frevo_config::exception::JavaException;
@@ -57,8 +60,26 @@ const SERVLET_REGISTRATION: &str = "Error creating bean with name 'hapiServletRe
 /// `SpringApplication.load`: each `spring.main.sources` entry is loaded as a class, a
 /// resource or a package; Frevo has no class path, so the first entry fails
 /// (server.start.024, `DEV-0042`).
+///
+/// The empty name is not a class, and is the class path's root as a resource, which
+/// `BeanDefinitionLoader.load(CharSequence)` hands to the XML reader: its parse fails
+/// (server.start.026, record `server.start.026-i`).
 pub fn sources(lines: &Lines, sources: &[String]) -> Option<Failure> {
     let first = sources.first()?;
+    if first.is_empty() {
+        return Some(lines.context(report::run_failed(
+            &JavaException::new(
+                "org.springframework.beans.factory.xml.XmlBeanDefinitionStoreException",
+                "Line 1 in XML document from class path resource [] is invalid",
+            )
+            .caused_by(JavaException {
+                // `SAXParseException.toString()`, which has no `: ` before its message
+                class: "org.xml.sax.SAXParseException; lineNumber: 1; columnNumber: 1; Content is not allowed in prolog.".to_owned(),
+                message: None,
+                cause: None,
+            }),
+        )));
+    }
     Some(lines.context(report::run_failed(&JavaException::new(
         ILLEGAL_ARGUMENT,
         format!("Invalid source '{first}'"),
@@ -131,8 +152,8 @@ pub fn context_path(lines: &Lines, server: &ServerSettings) -> Option<Failure> {
 
 /// The wiring failures of the `restfulServer` bean, in the order its creation meets them
 /// (server.start.020): no version gate (F-18, .016), the bean cycle (F-20, .015), the logging
-/// interceptor (F-3, .018, .019), the interceptor classes (F-1, .012) and the provider classes
-/// (.013).
+/// interceptor (F-3, .018, .019), a blank `server_address` (server.start.026), the
+/// interceptor classes (F-1, .012) and the provider classes (.013).
 pub fn restful_server(
     lines: &Lines,
     gates: &Gates,
@@ -163,6 +184,23 @@ pub fn restful_server(
             CONTEXT_LOGGER,
             UNABLE_TO_START,
             report::run_failed(&logger_chain(message)),
+        ));
+    }
+    // `new HardcodedServerAddressStrategy(serverAddress)` for an address that is not null or
+    // empty: `Validate.notBlank` (`StarterJpaConfig.java:445-447`,
+    // `HardcodedServerAddressStrategy.java:37-39`; record `server.start.026-a`).
+    if app
+        .read(keys::SERVER_ADDRESS)
+        .is_some_and(|a| !a.is_empty() && a.chars().all(java_whitespace))
+    {
+        let message = "theValue must not be null or empty";
+        return Some(lines.refresh(
+            CONTEXT_LOGGER,
+            UNABLE_TO_START,
+            report::run_failed(&factory_chain(
+                message,
+                JavaException::new(ILLEGAL_ARGUMENT, message),
+            )),
         ));
     }
     for (property, kind) in [
@@ -288,6 +326,22 @@ fn logger_chain(message: &str) -> JavaException {
 /// entry fails (server.start.012, .013; `DEV-0042`).
 fn class_chain(kind: &str, class: &str) -> JavaException {
     let message = format!("{kind} class was not found on classpath: {class}");
+    factory_chain(
+        &message,
+        JavaException::new(
+            "ca.uhn.fhir.context.ConfigurationException",
+            message.clone(),
+        )
+        .caused_by(JavaException::new(
+            "java.lang.ClassNotFoundException",
+            class,
+        )),
+    )
+}
+
+/// The `restfulServer` factory method throwing `cause`, whose message is `message`, while
+/// `hapiServletRegistration` is created.
+fn factory_chain(message: &str, cause: JavaException) -> JavaException {
     let instantiate = format!(
         "Failed to instantiate [ca.uhn.fhir.rest.server.RestfulServer]: Factory method 'restfulServer' threw exception with message: {message}"
     );
@@ -296,15 +350,8 @@ fn class_chain(kind: &str, class: &str) -> JavaException {
     );
     servlet_chain(
         &restful,
-        JavaException::new(BEAN_CREATION, restful.clone()).caused_by(
-            JavaException::new(BEAN_INSTANTIATION, instantiate).caused_by(
-                JavaException::new("ca.uhn.fhir.context.ConfigurationException", message)
-                    .caused_by(JavaException::new(
-                        "java.lang.ClassNotFoundException",
-                        class,
-                    )),
-            ),
-        ),
+        JavaException::new(BEAN_CREATION, restful.clone())
+            .caused_by(JavaException::new(BEAN_INSTANTIATION, instantiate).caused_by(cause)),
     )
 }
 
@@ -352,6 +399,27 @@ pub fn unsupported_version(lines: &Lines, gates: &Gates) -> Option<Failure> {
     })))
 }
 
+/// Whether the bound `server.ssl` names an SSL bundle or holds key or trust material, as
+/// `WebServerSslBundle.get` and `createKeyStore`/`createTrustStore` look for it: a PEM
+/// certificate (with or without its private key: server.start.011 refuses either), a key store (or a `PKCS11` key store type), a trust
+/// certificate, a trust store (or a `PKCS11` trust store type).
+fn ssl_material(server: &BeanValue) -> bool {
+    let Some(ssl) = server.get("ssl").and_then(Bound::as_bean) else {
+        return false;
+    };
+    let text = |name: &str| match ssl.get(name) {
+        Some(Bound::Value(Converted::String(s))) => Some(s.as_str()),
+        _ => None,
+    };
+    text("bundle").is_some_and(|b| b.chars().any(|c| !c.is_whitespace()))
+        || text("certificate").is_some()
+        || text("key-store").is_some()
+        || text("key-store-type") == Some("PKCS11")
+        || text("trust-certificate").is_some()
+        || text("trust-store").is_some()
+        || text("trust-store-type") == Some("PKCS11")
+}
+
 /// Transport settings this build does not implement (server.start.011, `DEV-0044`): the first
 /// of `server.ssl.*` (SSL on: `enabled`, else a key store or a certificate),
 /// `server.http2.enabled`, `server.compression.enabled`, `server.forward-headers-strategy:
@@ -371,6 +439,17 @@ pub fn transport(
             Some(Bound::Value(Converted::Boolean(true)))
         )
     };
+    if enabled("ssl") && !ssl_material(bean) {
+        // `WebServerSslBundle.WebServerSslStoreBundle`: `Ssl.isEnabled` with neither key nor
+        // trust material, while `TomcatServletWebServerFactory.customizeSsl` configures the
+        // connector (record `server.start.011-c`, `server.ssl.protocol: TLS` alone).
+        let chain = JavaException::new(APPLICATION_CONTEXT_EXCEPTION, "Unable to start web server")
+            .caused_by(JavaException::new(
+                "java.lang.IllegalStateException",
+                "SSL is enabled but no trust material is configured for the default host",
+            ));
+        return Some(lines.refresh(CONTEXT_LOGGER, UNABLE_TO_START, report::run_failed(&chain)));
+    }
     let mut candidates: Vec<&str> = Vec::new();
     if enabled("ssl") {
         candidates.extend([

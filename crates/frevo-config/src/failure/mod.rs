@@ -75,7 +75,7 @@ use crate::java_text::civil_from_days;
 use crate::placeholder::{PlaceholderError, PropertySources};
 use crate::sources::mapped::AmbiguousPropertyError;
 use crate::sources::{self, ProcessInputs, PropertySource, SourceFailure};
-use crate::startup::{self, RefreshFailure, Started, StartupFailure};
+use crate::startup::{self, RefreshFailure, RefreshPhase, Started, StartupFailure};
 use crate::value::JavaValue;
 use crate::yaml::YamlError;
 
@@ -334,16 +334,34 @@ pub struct Launch {
     pub stderr: Vec<String>,
     /// The effective configuration, or the failure to print.
     pub outcome: Result<Box<Effective>, Failure>,
+    /// For a failure in [`Stage::Refresh`] other than `DEV-0032`'s: the environment it
+    /// failed in and the phase of the context refresh in which HAPI raises it, so that a
+    /// caller that models the rest of the refresh reports it in that phase
+    /// (add-server-skeleton, server.start.020).
+    pub held: Option<Box<Held>>,
+}
+
+/// A [`Stage::Refresh`] failure's environment and phase ([`Launch::held`]).
+#[derive(Clone, Debug)]
+pub struct Held {
+    /// The environment once configuration data is applied.
+    pub environment: ConfigDataEnvironment,
+    /// The phase of the context refresh in which HAPI raises the failure.
+    pub phase: RefreshPhase,
 }
 
 /// Starts HAPI's configuration layer over the process inputs, as HAPI 8.12.0 starts.
 #[must_use]
 pub fn launch(inputs: &ProcessInputs, context: &LoadContext) -> Launch {
     let assembled = sources::assemble(inputs);
-    let outcome = start(inputs, context, assembled.outcome);
+    let (outcome, held) = match start(inputs, context, assembled.outcome) {
+        Ok(effective) => (Ok(effective), None),
+        Err((failure, held)) => (Err(failure), held),
+    };
     Launch {
         stderr: assembled.stderr,
         outcome,
+        held,
     }
 }
 
@@ -351,33 +369,38 @@ fn start(
     inputs: &ProcessInputs,
     context: &LoadContext,
     sources: Result<Vec<Arc<PropertySource>>, SourceFailure>,
-) -> Result<Box<Effective>, Failure> {
-    let sources = sources.map_err(|f| match f {
-        SourceFailure::Jvm => Failure {
-            stage: Stage::Jvm,
-            pid: None,
-            application: String::new(),
-            events: Vec::new(),
-        },
-        SourceFailure::RunFailed(e) => Failure::environment(LogEvent::run_failed(e.to_string())),
-        SourceFailure::Ambiguous(a) => Failure::environment(ambiguous(&a)),
-    })?;
+) -> Result<Box<Effective>, (Failure, Option<Box<Held>>)> {
+    let unheld = |f: Failure| (f, None);
+    let sources = sources
+        .map_err(|f| match f {
+            SourceFailure::Jvm => Failure {
+                stage: Stage::Jvm,
+                pid: None,
+                application: String::new(),
+                events: Vec::new(),
+            },
+            SourceFailure::RunFailed(e) => {
+                Failure::environment(LogEvent::run_failed(e.to_string()))
+            }
+            SourceFailure::Ambiguous(a) => Failure::environment(ambiguous(&a)),
+        })
+        .map_err(unheld)?;
     let environment = config_data::load(&sources, context)
-        .map_err(|f| Failure::environment(config_data_event(&f)))?;
+        .map_err(|f| unheld(Failure::environment(config_data_event(&f))))?;
     let resolver = PropertySources::environment(&environment.sources)
-        .map_err(|e| Failure::environment(LogEvent::run_failed(e.to_string())))?;
+        .map_err(|e| unheld(Failure::environment(LogEvent::run_failed(e.to_string()))))?;
     let application =
-        logged_application(&resolver).map_err(|e| Failure::environment(thrown_event(e)))?;
+        logged_application(&resolver).map_err(|e| unheld(Failure::environment(thrown_event(e))))?;
     // `ContextIdApplicationContextInitializer.getApplicationId`, in `prepareContext`:
     // `environment.getProperty("spring.application.name")`, strict, so a placeholder that
     // the logging system left as written fails here (config.error.011-b).
     if let Err(e) = resolver.get_property("spring.application.name") {
-        return Err(Failure {
+        return Err(unheld(Failure {
             stage: Stage::Context,
             pid: Some(inputs.process.pid),
             application,
             events: vec![thrown_event(e.into())],
-        });
+        }));
     }
     let refresh = |events: Vec<LogEvent>| Failure {
         stage: Stage::Refresh,
@@ -385,13 +408,20 @@ fn start(
         application: application.clone(),
         events,
     };
-    match startup::start(&resolver) {
+    let outcome = startup::start(&resolver);
+    match outcome {
         Ok(started) => Ok(Box::new(Effective {
             environment,
             started,
         })),
-        Err(StartupFailure::Refresh(f)) => Err(refresh(refresh_events(&f))),
-        Err(StartupFailure::Ambiguous(a)) => Err(refresh(vec![ambiguous(&a)])),
+        Err(StartupFailure::Refresh(f)) => Err((
+            refresh(refresh_events(&f)),
+            Some(Box::new(Held {
+                environment,
+                phase: f.phase,
+            })),
+        )),
+        Err(StartupFailure::Ambiguous(a)) => Err(unheld(refresh(vec![ambiguous(&a)]))),
     }
 }
 

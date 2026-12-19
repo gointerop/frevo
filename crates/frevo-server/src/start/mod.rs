@@ -15,7 +15,10 @@
 //! [`start`] runs, in this order (server.start.020):
 //!
 //! 1. `frevo-config`'s whole configuration layer, unchanged; its failure is `frevo`'s
-//!    (server.start.001).
+//!    (server.start.001), except one of its `Refresh` stage, which is held and reported in
+//!    the phase of the context refresh where HAPI raises it (server.start.020): the component
+//!    scan before step 4, the bean definitions after it, `onRefresh` and the singletons after
+//!    the `server.*` binding of step 5; with `none`, by the plain context, at step 3.
 //! 2. `spring.main.*` bound to Spring Boot's `ApplicationProperties` through `frevo-config`'s
 //!    binder, as `SpringApplication.bindToSpringApplication` binds it while the environment is
 //!    prepared: a failure is the failure analysis alone, with the process id and the
@@ -57,12 +60,13 @@ use frevo_config::config_data::{FailureAnalysis, LoadContext};
 use frevo_config::convert::{self as config_convert, ConversionError, Converted, JavaType};
 use frevo_config::descriptor::BeanDescriptor;
 use frevo_config::exception::JavaException;
-use frevo_config::failure::{self, CONTEXT_LOGGER, Effective, Failure};
+use frevo_config::failure::{self, CONTEXT_LOGGER, Effective, Failure, Held, Level};
 use frevo_config::name::ConfigurationPropertyName;
 use frevo_config::origin::Origin;
 use frevo_config::placeholder::{PlaceholderError, PropertySources};
 use frevo_config::sources::mapped::ConfigurationProperty;
 use frevo_config::sources::{ProcessInputs, PropertySource};
+use frevo_config::startup::RefreshPhase;
 use frevo_config::value::JavaValue;
 
 use crate::address::RemoteIpValve;
@@ -190,7 +194,8 @@ impl LifecycleSettings {
                     )
                 }
             }
-            // `null` (an empty value): `DefaultLifecycleProcessor`'s own default
+            // `null` (an empty value): `LifecycleProperties`' own `30s` default, which the
+            // empty value leaves in place
             _ => std::time::Duration::from_secs(30),
         }
     }
@@ -392,15 +397,53 @@ pub fn start(
     context: &LoadContext,
 ) -> (Vec<String>, Result<Started, Failure>) {
     let launch = failure::launch(inputs, context);
-    let outcome = match launch.outcome {
-        Ok(effective) => checks(inputs, effective),
-        Err(f) => Err(f),
+    let outcome = match (launch.outcome, launch.held) {
+        (Ok(effective), _) => checks(inputs, Layer::Started(effective)),
+        (Err(f), Some(held)) => checks(inputs, Layer::Held(f, held)),
+        (Err(f), None) => Err(f),
     };
     (launch.stderr, outcome)
 }
 
-fn checks(inputs: &ProcessInputs, effective: Box<Effective>) -> Result<Started, Failure> {
-    let resolver = PropertySources::environment(&effective.environment.sources).map_err(|e| {
+/// What `frevo-config`'s configuration layer gave: the effective configuration, or a failure
+/// of its `Refresh` stage held to be reported in the phase of the context refresh where HAPI
+/// raises it (server.start.020).
+enum Layer {
+    Started(Box<Effective>),
+    Held(Failure, Box<Held>),
+}
+
+impl Layer {
+    fn sources(&self) -> &[Arc<PropertySource>] {
+        match self {
+            Self::Started(e) => &e.environment.sources,
+            Self::Held(_, h) => &h.environment.sources,
+        }
+    }
+
+    /// The held failure when it is raised in `phase` (or in any phase, for `None`), its
+    /// `WARN` line written by the context's `logger`, as HAPI writes it for the application
+    /// context it runs.
+    fn held_in(&self, phase: Option<RefreshPhase>, logger: &'static str) -> Option<Failure> {
+        let Self::Held(f, held) = self else {
+            return None;
+        };
+        if phase.is_some_and(|p| p != held.phase) {
+            return None;
+        }
+        let mut f = f.clone();
+        for event in &mut f.events {
+            if event.level == Level::Warn && event.logger == CONTEXT_LOGGER {
+                event.logger = logger;
+            }
+        }
+        Some(f)
+    }
+}
+
+#[allow(clippy::too_many_lines)]
+fn checks(inputs: &ProcessInputs, layer: Layer) -> Result<Started, Failure> {
+    let resolver = PropertySources::environment(layer.sources()).map_err(|e| {
         Lines {
             pid: inputs.process.pid,
             application: String::new(),
@@ -417,16 +460,33 @@ fn checks(inputs: &ProcessInputs, effective: Box<Effective>) -> Result<Started, 
         return Err(f);
     }
 
-    let gates = &effective.started.gates;
     // 3. `none`: the plain context's failure, whatever else the configuration holds
-    //    (server.start.008, .025).
+    //    (server.start.008, .025); a failure of the configuration layer, which the plain
+    //    context's refresh meets first (its component scan, server.start.025-g, -h), is
+    //    reported by that context.
     if application.web_application_type() == WebApplicationType::None {
-        return Err(wiring::none(&lines, gates));
+        return Err(match &layer {
+            Layer::Started(effective) => wiring::none(&lines, &effective.started.gates),
+            Layer::Held(..) => layer
+                .held_in(None, wiring::PLAIN_CONTEXT_LOGGER)
+                .expect("a held failure"),
+        });
     }
     let reactive = application.web_application_type() == WebApplicationType::Reactive;
+    let context_logger = if reactive {
+        REACTIVE_CONTEXT_LOGGER
+    } else {
+        CONTEXT_LOGGER
+    };
+
+    // The component scan of `Application`, `custom-bean-packages` last in it, before the
+    // deferred imports' conditions (server.start.020-n, -p, .008-f).
+    if let Some(f) = layer.held_in(Some(RefreshPhase::ComponentScan), context_logger) {
+        return Err(f);
+    }
 
     // 4. F-17 (server.start.002).
-    if let Some(analysis) = port_condition(&effective.environment.sources, &resolver) {
+    if let Some(analysis) = port_condition(layer.sources(), &resolver) {
         let (logger, condition) = if reactive {
             (
                 REACTIVE_CONTEXT_LOGGER,
@@ -451,17 +511,13 @@ fn checks(inputs: &ProcessInputs, effective: Box<Effective>) -> Result<Started, 
     // (`CloudFoundryEndpointExposureOutcomeContributor`), strictly: an unresolvable value
     // fails here (server.address.007). The platform read is the one the valve's check makes
     // later over the same environment, so it is read once.
-    let platform = CloudPlatform::active(&resolver).map_err(|e| {
-        cloud_platform_failure(
-            &lines,
-            if reactive {
-                REACTIVE_CONTEXT_LOGGER
-            } else {
-                CONTEXT_LOGGER
-            },
-            &e,
-        )
-    })?;
+    let platform = CloudPlatform::active(&resolver)
+        .map_err(|e| cloud_platform_failure(&lines, context_logger, &e))?;
+
+    // The bean definitions of the parsed configuration classes, before `onRefresh`.
+    if let Some(f) = layer.held_in(Some(RefreshPhase::BeanDefinitions), context_logger) {
+        return Err(f);
+    }
 
     // `reactive`: `ReactiveWebServerApplicationContext.onRefresh`, before any bean
     // (server.start.008, .020).
@@ -474,6 +530,14 @@ fn checks(inputs: &ProcessInputs, effective: Box<Effective>) -> Result<Started, 
         "org.springframework.context.ApplicationContextException: Unable to start web server";
     let server = bind_server(&resolver)
         .map_err(|e| lines.refresh(CONTEXT_LOGGER, unable, bind_event(&e)))?;
+
+    // The rest of `onRefresh` (`scheduling_disabled`), then the singletons: the Cr, Cql and
+    // CDS Hooks property beans (server.start.020-o).
+    let effective = match layer {
+        Layer::Started(effective) => effective,
+        Layer::Held(f, _) => return Err(f),
+    };
+    let gates = &effective.started.gates;
 
     // The context path (server.start.005), then the wiring failures of `restfulServer`
     // (server.start.016, .015, .018, .019, .012, .013), then Frevo's own refusals
