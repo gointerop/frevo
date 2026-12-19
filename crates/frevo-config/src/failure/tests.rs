@@ -20,7 +20,7 @@ use serde_json::Value;
 
 use super::*;
 use crate::config_data::FileSystem;
-use crate::config_data::tests::{hapi, image_process, record};
+use crate::config_data::tests::{graded_by_the_server, hapi, image_process, record};
 
 fn harness() -> PathBuf {
     Path::new(env!("CARGO_MANIFEST_DIR")).join("../../harness/config-roundtrip")
@@ -443,62 +443,183 @@ const STARTED_BY_THE_APPLICATION: [(&str, &str); 1] = [(
     "web-application-type: servlet: the probe has no servlet container; the Application starts",
 )];
 
-/// The failing cases HAPI fails in the reactive application context
-/// (`spring.main.web-application-type: reactive`, server.start.008 and .020): the context and
-/// its failure are `frevo-server`'s `start` module's, after the configuration layer this
-/// module renders has succeeded, and `crates/frevo-server/tests/startup.rs` grades their whole
-/// output (`start_008`, `start_020`). Each entry names the exception of HAPI's recorded `WARN`
-/// line, which [`rendered_by_the_server`] asserts with the reactive context's logger field.
-const RENDERED_BY_THE_SERVER: [(&str, &str, &str); 2] = [
+/// How HAPI's record begins a failure of [`RENDERED_BY_THE_SERVER`]: its first config-related
+/// line, timestamp and process id masked.
+#[derive(Clone, Copy)]
+enum Head {
+    /// The reactive application context's `WARN` line with this exception
+    /// (`spring.main.web-application-type: reactive`, server.start.008 and .020).
+    Reactive(&'static str),
+    /// The failure analysis reporter's `ERROR` line (`APPLICATION FAILED TO START`).
+    Analysis,
+    /// `SpringApplication`'s `Application run failed` line.
+    RunFailed,
+}
+
+impl Head {
+    fn line(self) -> String {
+        let fields = "<pid> --- [hapi-fhir-jpaserver-starter] [           main]";
+        match self {
+            Head::Reactive(exception) => format!(
+                "<ts>  WARN {fields} onfigReactiveWebServerApplicationContext : Exception \
+                 encountered during context initialization - cancelling refresh attempt: \
+                 {exception}"
+            ),
+            Head::Analysis => {
+                format!("<ts> ERROR {fields} o.s.b.d.LoggingFailureAnalysisReporter   : ")
+            }
+            Head::RunFailed => {
+                format!(
+                    "<ts> ERROR {fields} o.s.boot.SpringApplication               : Application run failed"
+                )
+            }
+        }
+    }
+}
+
+const UNABLE_TO_START_REACTIVE: Head = Head::Reactive(
+    "org.springframework.context.ApplicationContextException: Unable to start reactive web server",
+);
+
+/// The failing cases HAPI's real `Application` fails after the configuration layer this module
+/// renders has succeeded: `spring.main.*` bound to `ApplicationProperties`, `spring.main.sources`,
+/// and the reactive application context (design.md section 5, steps 2, 3 and 5). Their failure
+/// is `frevo-server`'s `start` module's, and `crates/frevo-server/tests/startup.rs` grades
+/// their whole output. Each entry names how HAPI's recorded config lines begin and one line
+/// they hold, which [`rendered_by_the_server`] asserts against the record.
+const RENDERED_BY_THE_SERVER: [(&str, &str, Head, &str); 12] = [
+    (
+        "server.start.007-a",
+        "spring.main.banner-mode: bogus fails to bind to ApplicationProperties (server.start.007)",
+        Head::Analysis,
+        "Failed to bind properties under 'spring.main.banner-mode' to \
+         org.springframework.boot.Banner$Mode:",
+    ),
+    (
+        "server.start.007-b",
+        "spring.main.web-application-type: bogus fails to bind to ApplicationProperties \
+         (server.start.007)",
+        Head::Analysis,
+        "Failed to bind properties under 'spring.main.web-application-type' to \
+         org.springframework.boot.WebApplicationType:",
+    ),
+    (
+        "server.start.007-c",
+        "spring.main.allow-circular-references: maybe fails to bind to ApplicationProperties \
+         (server.start.007)",
+        Head::Analysis,
+        "Failed to bind properties under 'spring.main.allow-circular-references' to boolean:",
+    ),
+    (
+        "server.start.007-d",
+        "spring.main.lazy-initialization: 2 fails to bind to ApplicationProperties \
+         (server.start.007)",
+        Head::Analysis,
+        "Failed to bind properties under 'spring.main.lazy-initialization' to boolean:",
+    ),
+    (
+        "server.start.008-b",
+        "web-application-type: reactive: HAPI has no reactive web server (server.start.008)",
+        UNABLE_TO_START_REACTIVE,
+        "Web application could not be started as there was no \
+         org.springframework.boot.web.reactive.server.ReactiveWebServerFactory bean defined in \
+         the context.",
+    ),
     (
         "server.start.008-d",
         "reactive with hapi.fhir.custom_interceptor_classes (F-1): the reactive refusal comes first \
          (server.start.008, .020)",
-        "org.springframework.context.ApplicationContextException: Unable to start reactive web server",
+        UNABLE_TO_START_REACTIVE,
+        "Web application could not be started as there was no \
+         org.springframework.boot.web.reactive.server.ReactiveWebServerFactory bean defined in \
+         the context.",
     ),
     (
         "server.start.008-e",
         "reactive with server.port: not-a-number: F-17 fails in the reactive context \
          (server.start.008, .020)",
-        "org.springframework.beans.factory.BeanDefinitionStoreException: Failed to process import \
-         candidates for configuration class [ca.uhn.fhir.jpa.starter.Application]: Error processing \
-         condition on org.springframework.boot.actuate.autoconfigure.web.server.\
-         ManagementContextAutoConfiguration$DifferentManagementContextConfiguration",
+        Head::Reactive(
+            "org.springframework.beans.factory.BeanDefinitionStoreException: Failed to process \
+             import candidates for configuration class [ca.uhn.fhir.jpa.starter.Application]: \
+             Error processing condition on org.springframework.boot.actuate.autoconfigure.web.\
+             server.ManagementContextAutoConfiguration$DifferentManagementContextConfiguration",
+        ),
+        "Failed to convert to type java.lang.Integer",
+    ),
+    (
+        "server.start.020-e",
+        "spring.main.banner-mode: bogus with server.port: abc: ApplicationProperties binds \
+         before ServerProperties (server.start.020)",
+        Head::Analysis,
+        "Failed to bind properties under 'spring.main.banner-mode' to \
+         org.springframework.boot.Banner$Mode:",
+    ),
+    (
+        "server.start.020-f",
+        "spring.main.sources: a.B with server.port: abc: the source fails before ServerProperties \
+         binds (server.start.020)",
+        Head::RunFailed,
+        "java.lang.IllegalArgumentException: Invalid source 'a.B'",
+    ),
+    (
+        "server.start.020-g",
+        "spring.main.sources: a.B with server.servlet.context-path: x: the source fails before \
+         the context path rule (server.start.020)",
+        Head::RunFailed,
+        "java.lang.IllegalArgumentException: Invalid source 'a.B'",
+    ),
+    (
+        "server.start.024-a",
+        "spring.main.sources: a.B: no such class (server.start.024)",
+        Head::RunFailed,
+        "java.lang.IllegalArgumentException: Invalid source 'a.B'",
+    ),
+    (
+        "server.start.024-b",
+        "spring.main.sources naming HAPI's Application: HAPI registers it twice; DEV-0042 grades \
+         it as server.start.024-a (server.start.024)",
+        Head::Analysis,
+        "The bean 'application' could not be registered. A bean with that name has already been \
+         defined and overriding is disabled.",
     ),
 ];
 
-/// A case of [`RENDERED_BY_THE_SERVER`]: HAPI's real `Application` fails it, its first
-/// config-related line is the reactive context's `WARN` line with the entry's exception, and
-/// `frevo-server`'s start-up tests grade it.
-fn rendered_by_the_server(id: &str, why: &str, warn: &str) -> Result<(), String> {
+/// A case of [`RENDERED_BY_THE_SERVER`]: HAPI's real `Application` fails it, its config-related
+/// lines begin with the entry's head and hold the entry's line, this module's configuration
+/// layer starts it, and `frevo-server`'s start-up tests grade it.
+fn rendered_by_the_server(id: &str, why: &str, head: Head, line: &str) -> Result<(), String> {
     let h = hapi(id);
     if h["exit"].as_i64() == Some(0) || h["runner"] != "application" {
         return Err(format!(
             "{id} is excluded ({why}) but it is not a failure of HAPI's real Application"
         ));
     }
-    let first = strings(&h["config_lines"])
-        .into_iter()
-        .next()
-        .unwrap_or_default();
-    let expected = format!(
-        "<ts>  WARN <pid> --- [hapi-fhir-jpaserver-starter] [           main] \
-         onfigReactiveWebServerApplicationContext : Exception encountered during context \
-         initialization - cancelling refresh attempt: {warn}"
-    );
-    if !first.starts_with(&expected) {
+    let lines = strings(&h["config_lines"]);
+    let first = lines.first().cloned().unwrap_or_default();
+    let expected = head.line();
+    let matches = match head {
+        Head::Reactive(_) => first.starts_with(&expected),
+        Head::Analysis | Head::RunFailed => first == expected,
+    };
+    if !matches {
         return Err(format!(
-            "{id} is excluded ({why}) but HAPI's first config line is {first:?}"
+            "{id} is excluded ({why}) but HAPI's first config line is {first:?}, not {expected:?}"
         ));
     }
-    let startup = Path::new(env!("CARGO_MANIFEST_DIR")).join("../frevo-server/tests/startup.rs");
-    let text = std::fs::read_to_string(&startup).map_err(|e| format!("{startup:?}: {e}"))?;
-    if !text.contains(&format!("\"{id}\"")) {
+    if !lines.iter().skip(1).any(|l| l == line) {
         return Err(format!(
-            "{id} is excluded ({why}) but crates/frevo-server/tests/startup.rs does not grade it"
+            "{id} is excluded ({why}) but HAPI's config lines do not hold {line:?}"
         ));
     }
-    Ok(())
+    // The configuration layer succeeds: the failure comes after it, in the server.
+    if let Err(f) = launch_case(id).outcome {
+        return Err(format!(
+            "{id} is excluded ({why}) but the configuration layer fails it at {:?}:\n{}",
+            f.stage,
+            f.stdout_at(0)
+        ));
+    }
+    graded_by_the_server(id).map_err(|e| format!("{id} is excluded ({why}) but {e}"))
 }
 
 /// The failing cases whose expectation waits for the owner (tasks/blockers.md).
@@ -539,12 +660,12 @@ fn every_failing_case_prints_hapis_config_lines() {
             "{id} is excluded ({why}) but HAPI does not fail it"
         );
     }
-    for (id, why, warn) in RENDERED_BY_THE_SERVER {
+    for (id, why, head, line) in RENDERED_BY_THE_SERVER {
         assert!(
             failing.iter().any(|f| *f == id),
             "{id} is excluded ({why}) but HAPI does not fail it"
         );
-        if let Err(e) = rendered_by_the_server(id, why, warn) {
+        if let Err(e) = rendered_by_the_server(id, why, head, line) {
             panic!("{e}");
         }
     }

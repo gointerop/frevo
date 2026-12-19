@@ -14,7 +14,9 @@ use std::path::Path;
 use serde_json::{Value, json};
 
 use super::*;
-use crate::config_data::tests::{hapi, image_process, record, try_load_case_as};
+use crate::config_data::tests::{
+    graded_by_the_server, hapi, image_process, record, try_load_case_as,
+};
 use crate::sources::PropertySource;
 
 /// Paths of `Set` properties, sorted before comparing (config.oracle.004).
@@ -343,6 +345,62 @@ const FAILS_BEFORE_BINDING: [(&str, &str); 18] = [
     ("config.source.033-e", "spring.config.on-not-found"),
 ];
 
+/// The cases HAPI fails with a binding failure analysis of a `spring.main.*` property: Spring
+/// Boot binds `spring.main` to `SpringApplication` while it prepares the environment, before
+/// any bean is bound, and `frevo-server`'s `start` module binds it to its
+/// `ApplicationProperties` descriptor (add-server-skeleton design.md section 5, step 2;
+/// server.start.007, .020), which `crates/frevo-server/tests/startup.rs` grades. Each entry
+/// names that property; [`bound_by_the_server`] asserts that HAPI's analysis names it, that
+/// this binder binds the beans (HAPI never reached them), and that the server's tests grade
+/// the case.
+const BOUND_BY_THE_SERVER: [(&str, &str); 5] = [
+    ("server.start.007-a", "spring.main.banner-mode"),
+    ("server.start.007-b", "spring.main.web-application-type"),
+    (
+        "server.start.007-c",
+        "spring.main.allow-circular-references",
+    ),
+    ("server.start.007-d", "spring.main.lazy-initialization"),
+    ("server.start.020-e", "spring.main.banner-mode"),
+];
+
+/// A case of [`BOUND_BY_THE_SERVER`].
+fn bound_by_the_server(id: &str, property: &str) -> Result<(), String> {
+    if hapi(id)["exit"] == json!(0) || hapi(id)["runner"] != "application" {
+        return Err(format!(
+            "{id}: excluded as bound by the server, but not a failure of HAPI's real Application"
+        ));
+    }
+    let Some(analysis) = hapi_analysis(id) else {
+        return Err(format!(
+            "{id}: excluded as bound by the server, but HAPI's record has no binding analysis"
+        ));
+    };
+    if !(property.starts_with("spring.main.")
+        && analysis[2].starts_with(&format!("Failed to bind properties under '{property}' ")))
+    {
+        return Err(format!(
+            "{id}: excluded as bound by the server ({property}), but HAPI's analysis is {:?}",
+            analysis[2]
+        ));
+    }
+    match bind_case(id) {
+        Outcome::Bound(_) => {}
+        Outcome::Failed(f) => {
+            return Err(format!(
+                "{id}: excluded as bound by the server, but the beans fail to bind:\n{}",
+                f.error
+            ));
+        }
+        Outcome::NotLoaded(e) => {
+            return Err(format!(
+                "{id}: excluded as bound by the server, but not loaded: {e}"
+            ));
+        }
+    }
+    graded_by_the_server(id)
+}
+
 // covers: config.dump.002, config.key.004, config.key.005, config.key.006, config.key.007
 // DEBT-0022
 #[test]
@@ -351,7 +409,16 @@ fn every_recorded_case_binds_as_hapi_binds_it() {
     let (mut started, mut failed) = (0, 0);
     let mut differ = BTreeMap::new();
     let mut before_binding = BTreeMap::new();
+    for (id, property) in BOUND_BY_THE_SERVER {
+        assert!(cases.contains_key(id), "{id} is in the record");
+        if let Err(e) = bound_by_the_server(id, property) {
+            differ.insert(id.to_owned(), e);
+        }
+    }
     for id in cases.keys() {
+        if BOUND_BY_THE_SERVER.iter().any(|(c, _)| c == id) {
+            continue;
+        }
         match agrees(id) {
             Ok(true) if hapi(id)["exit"] == json!(0) => started += 1,
             Ok(true) => failed += 1,
@@ -401,7 +468,7 @@ fn every_recorded_case_binds_as_hapi_binds_it() {
     }
     // Read from the record: every case HAPI starts (exit 0) that no deviation decides, and
     // every case HAPI fails with a binding failure analysis that no deviation decides and
-    // that is not in FAILS_BEFORE_BINDING.
+    // that is not in FAILS_BEFORE_BINDING or BOUND_BY_THE_SERVER.
     let starts = cases
         .iter()
         .filter(|(id, h)| h["exit"] == json!(0) && case_list(id, "deviation").is_empty())
@@ -413,6 +480,7 @@ fn every_recorded_case_binds_as_hapi_binds_it() {
                 && hapi_analysis(id).is_some()
                 && case_list(id, "deviation").is_empty()
                 && !FAILS_BEFORE_BINDING.iter().any(|(c, _)| c == id)
+                && !BOUND_BY_THE_SERVER.iter().any(|(c, _)| c == id)
         })
         .count();
     assert_eq!(

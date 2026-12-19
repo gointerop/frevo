@@ -35,6 +35,58 @@ pub(crate) fn hapi(id: &str) -> &'static Value {
     &record()["cases"][id]
 }
 
+/// Whether `crates/frevo-server/tests/startup.rs` grades a case the configuration layer
+/// leaves to `frevo-server` (design.md section 5): the case's id is quoted in the body of a
+/// `#[test]` whose `// covers:` line names a scenario the record lists for the case. A case
+/// excluded from this crate's comparisons with HAPI's record because the server renders it
+/// must be graded there, so that the exclusion moves the case rather than dropping it.
+pub(crate) fn graded_by_the_server(id: &str) -> Result<(), String> {
+    let covers: Vec<&str> = hapi(id)["covers"]
+        .as_array()
+        .map(|a| a.iter().filter_map(Value::as_str).collect())
+        .unwrap_or_default();
+    if covers.is_empty() {
+        return Err(format!(
+            "{id}: the record lists no scenario the case covers"
+        ));
+    }
+    let startup = Path::new(env!("CARGO_MANIFEST_DIR")).join("../frevo-server/tests/startup.rs");
+    let text = std::fs::read_to_string(&startup).map_err(|e| format!("{startup:?}: {e}"))?;
+    let quoted = format!("\"{id}\"");
+    // Each test with the scenarios of the `// covers:` lines just above its `#[test]`, and
+    // its body up to the closing brace of its function.
+    let mut tests: Vec<(Vec<&str>, String)> = Vec::new();
+    let mut tags: Vec<&str> = Vec::new();
+    let mut in_test = false;
+    for line in text.lines() {
+        if let Some(t) = line.strip_prefix("// covers: ") {
+            in_test = false;
+            tags.extend(t.split(',').map(str::trim));
+        } else if line == "#[test]" {
+            tests.push((std::mem::take(&mut tags), String::new()));
+            in_test = true;
+        } else if in_test && line == "}" {
+            in_test = false;
+        } else if in_test {
+            let body = &mut tests.last_mut().expect("a test").1;
+            body.push_str(line);
+            body.push('\n');
+        } else if !line.starts_with("//") {
+            tags.clear();
+        }
+    }
+    let graded = tests
+        .iter()
+        .any(|(tags, body)| covers.iter().any(|c| tags.contains(c)) && body.contains(&quoted));
+    if graded {
+        Ok(())
+    } else {
+        Err(format!(
+            "{id}: no #[test] of crates/frevo-server/tests/startup.rs covering {covers:?} grades it"
+        ))
+    }
+}
+
 fn copy_tree(from: &Path, to: &Path) {
     let Ok(entries) = std::fs::read_dir(from) else {
         return;
@@ -398,6 +450,17 @@ const SOURCE_CASES_DECIDED_BY_A_DEVIATION: [(&str, &str); 13] = [
         "DEV-0031: HAPI loads the .xml file, Frevo ignores or refuses it",
     ),
 ];
+
+/// The check that moves a case to `frevo-server`'s start-up tests finds a graded case under
+/// a test covering its scenario, and refuses a case no such test grades.
+#[test]
+fn a_case_is_graded_by_the_server_only_where_startup_rs_grades_it() {
+    assert_eq!(graded_by_the_server("server.start.007-a"), Ok(()));
+    assert_eq!(graded_by_the_server("server.start.024-b"), Ok(()));
+    for id in ["config.yaml.003", "config.read.010-c", "no-such-case"] {
+        assert!(graded_by_the_server(id).is_err(), "{id}");
+    }
+}
 
 /// Every `config.source` case: loaded as HAPI loads it, or failing as HAPI fails.
 // covers: config.source.002, config.source.003, config.source.004, config.source.005

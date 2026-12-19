@@ -393,3 +393,38 @@ Findings (proposer / oracle-builder / reviewer):
 ## Oracle-builder TODO (stale counts)
 
 `crates/frevo-config/src/failure/tests.rs` asserts 303 failing record cases; the record has 305 since 22ebcdd (008-d, 008-e); classify them. Counts after 10a: 1026 / 584 / 138.
+
+## frevo-config record tests: cases the server renders (oracle-builder)
+
+Decision: the `server.start.*` cases whose failure design.md section 5 assigns to
+`frevo-server`'s `start` module (step 2 `spring.main.*` into `ApplicationProperties`,
+`spring.main.sources`, step 3 the reactive context) are moved out of `frevo-config`'s
+record comparisons, each with explicit checks, never silently:
+
+- `failure::tests` `RENDERED_BY_THE_SERVER` (12): 007-a/-b/-c/-d, 008-b/-d/-e,
+  020-e/-f/-g, 024-a/-b. Each entry asserts against the record that HAPI's real
+  `Application` (runner `application`) fails it, the first config line (reactive `WARN`
+  with the exception; analysis reporter `ERROR`; `Application run failed`) and one line it
+  holds (the `spring.main.*` bind description, `Invalid source 'a.B'`, the
+  `ReactiveWebServerFactory` description, `Failed to convert to type java.lang.Integer`,
+  024-b's `bean 'application'` description, which DEV-0042 replaces); that
+  `frevo-config`'s launch succeeds; and that startup.rs grades it.
+- `binder::tests` `BOUND_BY_THE_SERVER` (5): 007-a..d, 020-e. HAPI's analysis names the
+  `spring.main.*` property, `frevo-config`'s beans bind, startup.rs grades it; excluded from
+  the record-derived `binding_failures` count.
+- `startup::tests` `RENDERED_BY_THE_SERVER` (3): 008-b/-d/-e. HAPI's `WARN` exception and the
+  reactive logger field, `frevo-config` starts, startup.rs grades it; excluded from `judged`.
+- `config_data::tests::graded_by_the_server`: the id must be quoted in the body of a
+  `#[test]` of `crates/frevo-server/tests/startup.rs` whose `// covers:` names a scenario
+  the record lists for the case (with its own unit test).
+
+Confirmed at 37c3d30: `cargo test -p frevo-server --test startup -- --exact start_007
+start_008 start_020 start_024` passes (4 tests).
+
+Still red, not caused by these cases (left for the owner of the counts, not changed):
+`binder::tests::every_recorded_case_binds_as_hapi_binds_it` asserts `(496, 128)` judged,
+the record now gives `(689, 128)`; `startup::tests::every_recorded_case_reads_gates_and_fails_as_hapi_does`
+asserts `(494, 161)`, the record gives `(688, 161)`. Both literals date from #46 (799
+cases, 514 starting); the record has 1026 cases since 22ebcdd/537e2ff (+159 `server.*`,
++68 `config.*`, of which 146 and 61 start). The record-derived counts already equal the
+judged counts; only the hard-coded literals and their "799 cases" comments are stale.
