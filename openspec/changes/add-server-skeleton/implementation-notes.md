@@ -178,3 +178,21 @@ oracle-findings.md). O-11: record counts 1026/584/138.
    call site (`respondGzip` at `streamResponseAsResource`); unrecorded.
 4. Measured (temporary): cached `write_encoded` median 59 ns; pretty 19.7 KB
    10 µs; gzip 49 µs.
+
+## Task 29 (2a6b312)
+
+1. The change is the matching rule of `Activate::is_active` alone
+   (`on_cloud_platform == decided platform`, `NONE` standing for no platform,
+   as in `ConfigDataProperties.Activate.isActive`); detection and its timing
+   are unchanged. No public full-environment entry point was added (task 15).
+2. `failure::tests::every_failing_case_prints_hapis_config_lines` asserts 303
+   failing record cases; the record has 305 since 22ebcdd (task 2b) added the
+   failing `server.start.008-d` and `-e`. Not task 29's; the count and the
+   case classification belong with task 5 (or an oracle-builder update).
+3. `DEV-0031`: besides the replacement text, "loads three things" and "these
+   three" became "two" (the 2026-11-22 ruling's quoted "one of the three" is
+   kept as the historical wording).
+4. Measured (container-local copy, 2 runs each): config-load-packaged median
+   2.85/2.76 ms before, 2.81/2.79 ms after (baseline 2.73 ms, budget 5 ms);
+   config-get 0.85-0.88 ns, 0 allocations. On the Windows bind mount the same
+   bench reads ~12.9 ms, a filesystem artefact.
