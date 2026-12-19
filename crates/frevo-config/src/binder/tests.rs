@@ -488,10 +488,16 @@ fn every_recorded_case_binds_as_hapi_binds_it() {
         (starts, binding_failures),
         "cases judged"
     );
-    // Of the 799 cases, HAPI starts 514 (18 of which a deviation decides instead) and fails
-    // 146 with a binding failure analysis that no deviation decides, 18 of them in
-    // FAILS_BEFORE_BINDING.
-    assert_eq!((started, failed), (496, 128), "cases judged");
+    // Of the record's 1026 cases, HAPI starts 721 (32 of which a deviation decides instead)
+    // and fails 151 with a binding failure analysis that no deviation decides, 18 of them in
+    // FAILS_BEFORE_BINDING and 5 in BOUND_BY_THE_SERVER: 721 - 32 = 689 and
+    // 151 - 18 - 5 = 128. Against the 799-case record of add-config-application-yaml
+    // (496, 128): 227 cases were added (159 server.*, 68 config.*), none removed; 189 of
+    // them are judged starts (128 server.*, 61 config.*), none a judged binding failure;
+    // config.profile.014 and 014-b to 014-d, starts HAPI's record still holds, lost their
+    // DEV-0031 tag (add-server-skeleton task 2) and are judged now. 496 + 189 + 4 = 689;
+    // no case of the old record changed its HAPI outcome.
+    assert_eq!((started, failed), (689, 128), "cases judged");
 }
 
 // covers: config.dump.002

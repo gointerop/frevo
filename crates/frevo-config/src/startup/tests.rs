@@ -489,10 +489,17 @@ fn every_recorded_case_reads_gates_and_fails_as_hapi_does() {
         (starts, refresh_failures),
         "cases compared (started, failed)"
     );
-    // 494 and 161 of the record's 799 cases.
+    // 688 and 161 of the record's 1026 cases. Against the 799-case record of
+    // add-config-application-yaml (494, 161): 227 cases were added (159 server.*, 68
+    // config.*), none removed; 190 of them are judged starts (129 server.*, 61 config.*;
+    // server.start.008-c through RUNNER_DISAGREEMENTS), none a judged refresh failure (the
+    // three of RENDERED_BY_THE_SERVER are excluded); config.profile.014 and 014-b to 014-d,
+    // starts HAPI's record still holds, lost their DEV-0031 tag (add-server-skeleton task
+    // 2) and are judged now. 494 + 190 + 4 = 688; no case of the old record changed its
+    // HAPI outcome.
     assert_eq!(
         (started, failed),
-        (494, 161),
+        (688, 161),
         "cases compared (started, failed)"
     );
     for (id, ..) in OUTSIDE_THIS_CHANGE.iter().chain(&RENDERED_BY_THE_SERVER) {
