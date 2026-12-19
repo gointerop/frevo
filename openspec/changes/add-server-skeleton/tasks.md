@@ -54,7 +54,7 @@ open questions. Tasks that depend on one say so; the rest can proceed.
   parameter list (server.metadata.014).
   Covers: server.oracle.005, .006.
 
-- [ ] **2b. Record the cases the O-findings correction owes.** Add and
+- [x] **2b. Record the cases the O-findings correction owes.** Add and
   record the config-roundtrip cases `server.start.025-e`
   (`spring.main.web-application-type: none` with
   `hapi.fhir.fhir_version: R5`) and `server.start.025-f` (`none` with

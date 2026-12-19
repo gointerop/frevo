@@ -1,0 +1,2 @@
+server.port: 70000
+hapi.fhir.custom_interceptor_classes: a.B

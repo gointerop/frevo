@@ -1823,6 +1823,9 @@ case("server.start.003-c", ["server.start.003", "server.listen.004"], files=app(
 case("server.start.003-d", "server.start.003", files=app("server.port: 70000\n"))
 case("server.start.003-e", "server.start.003", files=app("server.port: -2\n"))
 case("server.start.003-f", "server.start.003", files=app('server.port: " 8080 "\n'), wire=wire(META))
+# task 2b: the port range is checked at the connector's start, after every wiring failure (server.start.020)
+case("server.start.003-g", ["server.start.003", "server.start.020"],
+     files=app("server.port: 70000\nhapi.fhir.custom_interceptor_classes: a.B\n"))
 
 # ---- server.start.004: server.address
 case("server.start.004-a", ["server.start.004", "server.listen.004"], files=app("server.address: 127.0.0.1\n"), wire=wire(META))
@@ -1860,6 +1863,11 @@ case("server.start.007-e", "server.start.007", files=app("spring.main.no-such-ke
 case("server.start.008-a", "server.start.008", files=app("spring.main.web-application-type: none\n"), wire=wire(META))
 case("server.start.008-b", "server.start.008", files=app("spring.main.web-application-type: reactive\n"))
 case("server.start.008-c", "server.start.008", files=app("spring.main.web-application-type: servlet\n"), wire=wire(META))
+# task 2b: the reactive failure against F-1 and against F-17 (server.start.020)
+case("server.start.008-d", ["server.start.008", "server.start.020"],
+     files=app("spring.main.web-application-type: reactive\nhapi.fhir.custom_interceptor_classes: a.B\n"))
+case("server.start.008-e", ["server.start.008", "server.start.020"],
+     files=app("spring.main.web-application-type: reactive\nserver.port: not-a-number\n"))
 
 # ---- server.start.009, .010
 case("server.start.009-a", ["server.start.009", "server.start.015"], files=app("spring.main.allow-circular-references: false\n"))
@@ -1930,6 +1938,9 @@ case("server.start.025-a", "server.start.025", files=app(NONE + "hapi.fhir.custo
 case("server.start.025-b", "server.start.025", files=app(NONE + 'hapi.fhir.logger.name: ""\n'))
 case("server.start.025-c", "server.start.025", files=app(NONE + "hapi.fhir.fhir_version: r-4\n"))
 case("server.start.025-d", "server.start.025", args=REPLACED, files=app(NONE + "hapi.fhir.fhir_version: R4\n"))
+# task 2b: a version gate other than fhir-r4, and a server.* value that does not bind
+case("server.start.025-e", "server.start.025", files=app(NONE + "hapi.fhir.fhir_version: R5\n"))
+case("server.start.025-f", ["server.start.025", "server.start.020"], files=app(NONE + "server.port: not-a-number\n"))
 
 # ---- the listener
 case("server.listen.005-a", ["server.listen.005", "server.start.020"], wire=wire(hold_port=8080))

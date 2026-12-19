@@ -552,6 +552,8 @@ fn start_003() {
         "server.start.003-d",
         "server.start.003-e",
         "server.start.003-f",
+        // task 2b: 70000 with F-1; the port range is checked only at the connector's start
+        "server.start.003-g",
     ] {
         grade(id);
     }
@@ -620,6 +622,9 @@ fn start_008() {
         "server.start.008-a",
         "server.start.008-b",
         "server.start.008-c",
+        // task 2b: reactive with F-1, and reactive with server.port: not-a-number (F-17)
+        "server.start.008-d",
+        "server.start.008-e",
     ] {
         grade(id);
     }
@@ -734,6 +739,11 @@ fn start_020() {
         "server.start.020-g",
         "server.start.020-h",
         "server.start.020-i",
+        // task 2b: the pairs server.start.020 states with the port range, reactive and none
+        "server.start.003-g",
+        "server.start.008-d",
+        "server.start.008-e",
+        "server.start.025-f",
     ] {
         grade(id);
     }
@@ -782,6 +792,9 @@ fn start_025() {
         "server.start.025-b",
         "server.start.025-c",
         "server.start.025-d",
+        // task 2b: none with fhir_version R5, and none with server.port: not-a-number
+        "server.start.025-e",
+        "server.start.025-f",
     ] {
         grade(id);
     }
