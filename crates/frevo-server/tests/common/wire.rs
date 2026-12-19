@@ -536,6 +536,11 @@ impl Normalizer {
                 *t = rx!(r#"("timestamp":)(\d{10,})"#)
                     .replace_all(t, "${1}<timestamp>")
                     .into_owned();
+                // gate tester off: Jackson's ISO-8601 form of the same java.util.Date
+                // (server.params.005-l, -m); the quotes stay, so the member's type is compared
+                *t = rx!(r#"("timestamp":")\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d\.\d{3}\+00:00(")"#)
+                    .replace_all(t, "${1}<timestamp>${2}")
+                    .into_owned();
                 *t = rx!(r"(Mon|Tue|Wed|Thu|Fri|Sat|Sun) (Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec) \d\d \d\d:\d\d:\d\d [A-Z]{2,5} \d{4}")
                     .replace_all(t, "<timestamp>")
                     .into_owned();

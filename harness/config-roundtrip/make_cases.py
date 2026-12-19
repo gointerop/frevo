@@ -2253,7 +2253,8 @@ case("server.route.018-d", "server.route.018", files=app('server.servlet.context
 
 # ---- server.params.005-m to -p: PUT form bodies with gate tester off (server.params.005-l's file)
 FORM = [["Content-Type", "application/x-www-form-urlencoded"]]
-for suffix, body in [("m", dict(body="a=%zz&b=1")),
+# -m's answer is Spring Boot's JSON error document, its timestamp the ISO-8601 string
+for suffix, body in [("m", dict(body="a=%zz&b=1", rules=FHIR + ["spring_error_timestamp"])),
                      # over 2 MB: "b=2" and 2097152 "&" (server.params.006-h's body)
                      ("n", dict(body_parts=[["b=2", 1], ["&", 2097152]])),
                      # 10001 parameters: "a=1" ten thousand times, then "b=1" (server.params.005-g's)
@@ -2291,7 +2292,9 @@ case("server.log.002-k", "server.log.002",
      files=app("hapi.fhir.logger.format: 'body[${requestBodyFhir}]'\n"
                "hapi.fhir.logger.error_format: 'E body[${requestBodyFhir}]'\n"),
      wire=wire(req("/fhir/metadata", headers=GZ_FHIR, body="{}", rules=CAP, log=True),
-               req("/fhir/Foo/$a/$b", method="POST", headers=GZ_FHIR, body="{}", log=True)))
+               # the gzip body that will not decompress: Spring Boot's JSON error document
+               req("/fhir/Foo/$a/$b", method="POST", headers=GZ_FHIR, body="{}",
+                   rules=FHIR + ["spring_error_timestamp"], log=True)))
 case("server.log.004-c", "server.log.004", files=app("hapi.fhir.logger.error_format: 'E ${requestHeader.x-a}'\n"),
      wire=wire(req("/fhir/Foo/$a/$b", headers=[["X-A", "${requestHeader.x-a}"]], rules=FHIR + ["spring_error_timestamp"],
                    log=True)))

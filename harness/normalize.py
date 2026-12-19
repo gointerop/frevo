@@ -124,7 +124,9 @@ RULES: dict[str, str] = {
     ),
     "spring_error_timestamp": (
         "Spring Boot's error answer outside the FHIR base: the JSON member \"timestamp\" "
-        "(epoch milliseconds) becomes <timestamp>, and the Whitelabel page's date line "
+        "(epoch milliseconds, or with gate tester off Jackson's ISO-8601 string "
+        "yyyy-MM-dd'T'HH:mm:ss.SSS+00:00, whose quotes stay) becomes <timestamp>, and the "
+        "Whitelabel page's date line "
         "(java.util.Date.toString form) becomes <timestamp>; another form stays a diff. "
         "STOPS CHECKING: the instant of the error."
     ),
@@ -485,6 +487,9 @@ UUID4_RE = re.compile(r"[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]
 UUID4_STRICT = re.compile(r"^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$")
 CAPABILITY_DATE_RE = re.compile(r'("date"\s*:\s*")(\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d(?:\.\d{3})?(?:Z|[+-]\d\d:\d\d))(")')
 SPRING_TS_JSON_RE = re.compile(r'("timestamp":)(\d{10,})')
+# gate tester off: Jackson's ISO-8601 form of the same java.util.Date (server.params.005-l, -m);
+# the quotes stay, so the member's type is compared
+SPRING_TS_ISO_RE = re.compile(r'("timestamp":")\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d\.\d{3}\+00:00(")')
 SPRING_TS_HTML_RE = re.compile(r"(Mon|Tue|Wed|Thu|Fri|Sat|Sun) (Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec) \d\d \d\d:\d\d:\d\d [A-Z]{2,5} \d{4}")
 POWERED_BY_RE = re.compile(r"^(HAPI FHIR 8\.12\.0|Frevo \S+)( REST Server .*)$")
 FORMAT_RE = re.compile(r'("format"\s*:\s*)\[([^\]]*)\]')
@@ -576,6 +581,7 @@ class WireNormalizer:
         if text is not None and "headers_only" not in self.rules:
             if "spring_error_timestamp" in self.rules:
                 text = SPRING_TS_JSON_RE.sub(r"\1<timestamp>", text)
+                text = SPRING_TS_ISO_RE.sub(r"\1<timestamp>\2", text)
                 text = SPRING_TS_HTML_RE.sub("<timestamp>", text)
             if "base_url" in self.rules and self.base:
                 text = text.replace(self.base, "<base>")

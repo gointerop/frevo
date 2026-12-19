@@ -46,14 +46,16 @@ fn the_request_url_is_rebuilt_from_the_host_header() {
         servlet("[::1]:8080", "/fhir").request_url(),
         "http://[::1]:8080/fhir"
     );
-    // no Host: the listener's address
+    // no Host: Tomcat's local name (`localhost` for a loopback listener) and the connector's
+    // local port, not the bound address (record server.address.001-i, server-probe:
+    // `Content-Location: http://localhost:8080/...` for an HTTP/1.0 request with no Host)
     let uri: Uri = "/fhir/metadata".parse().unwrap();
     let c = Connection {
         remote: "10.1.2.3:5000".parse().unwrap(),
         local: "127.0.0.1:9090".parse().unwrap(),
     };
     let s = ServletRequest::new(&HeaderMap::new(), &uri, Some(&c));
-    assert_eq!(s.request_url(), "http://127.0.0.1:9090/fhir/metadata");
+    assert_eq!(s.request_url(), "http://localhost:9090/fhir/metadata");
     assert_eq!(s.remote_addr, "10.1.2.3");
 }
 

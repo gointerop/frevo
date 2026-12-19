@@ -43,7 +43,8 @@
     "date_header",
     "framing_headers",
     "powered_by_dev0040",
-    "header_name_case"
+    "header_name_case",
+    "spring_error_timestamp"
    ],
    "compare_access_log": true,
    "body": "{}"
