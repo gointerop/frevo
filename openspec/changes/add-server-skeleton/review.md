@@ -1,5 +1,48 @@
 APPROVED
 
+## Round 9 (2026-12-18), against `7301358` (the task 2b record, O-6 to O-8, only): APPROVED
+
+Scope: `git show 7301358` only, checked against
+`harness/config-roundtrip/hapi-8.12.0-results.json` (recorded in `22ebcdd`)
+and `oracle-findings.md` O-6, O-7, O-8.
+
+Checked against the record:
+
+- `server.start.008-e`: exit 1, `config_lines` hold F-17's analysis
+  (`Invalid value 'not-a-number' ... 'URL [file:application.yaml] - 2:14'`,
+  `Failed to convert to type java.lang.Integer`, one "Additionally" line,
+  the action). The `WARN` line quoted in server.start.020 matches the
+  recorded line character for character (logger field
+  `onfigReactiveWebServerApplicationContext`, Actuator's
+  `ManagementContextAutoConfiguration$DifferentManagementContextConfiguration`),
+  and it is followed by the `ConditionEvaluationReportLogger` `INFO` line,
+  as stated. The servlet form (`server.start.002-b`, `-c`) names springdoc's
+  condition, so the "different `WARN` line" clause added to .002 is right.
+- `server.start.008-d` config lines are identical to `-b`'s (reactive
+  failure with F-1 present).
+- `server.start.003-g` config lines are identical to `server.start.012-a`'s
+  (`70000` with F-1 reports F-1), `application.started` false.
+- `server.start.025-e` and `-f` config lines are identical to
+  `server.start.008-a`'s (`VersionedUrlFallbackConfig`, parameter 1); F-17
+  is not reported with `none`.
+- config.oracle.001: 1025 cases, `application_failures` 138 (includes
+  `003-g`, `025-e`, `025-f`), 583 with `application.started`;
+  `runner_disagreements` still only `server.start.008-c`.
+- Ordering rule (server.start.020), design.md section 5 step 3 and the
+  `none` paragraph, tasks.md 2b/5 and proposal.md agree with each other and
+  with the record. The added claim that `reactive` precedes the other
+  `server.*` binding failures (.004, .006) is a source inference, not a
+  recorded case; it is consistent with the servlet record (those failures
+  surface as `Unable to start web server` in `onRefresh`) and with
+  `ReactiveWebServerApplicationContext.onRefresh` failing on the factory
+  bean-name lookup before any customiser binds `ServerProperties`, and the
+  scenario's "the record wins" clause covers it. Not a finding.
+- Scenario IDs: the set of `Scenario: [...]` headings in the server delta is
+  unchanged; the config delta changes no heading.
+- No difference from HAPI is introduced; no new deviation is needed.
+
+No findings.
+
 ## Round 8 (2026-12-18), against `0c0d49a` (the round 7 fixes only): APPROVED
 
 Scope: commit `0c0d49a`, covering `specs/config/spec.md` (config.oracle.001),
