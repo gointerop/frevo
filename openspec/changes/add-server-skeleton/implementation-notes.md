@@ -70,3 +70,15 @@ Spec gaps (proposer / oracle-builder, or owner for item 3):
     hold the port with their own listener and pass `port: Some(port)`, so
     `Frevo::start` connects to it and returns Listening; fix by passing
     `--server.port` in `args` with `port: None`.
+
+## Task 9 (6dab14b)
+
+1. HAPI names the response request-id header after the request's own key
+   (Tomcat lowercases it): `x-request-id` when echoed, `X-Request-ID` when
+   generated. hyper writes lowercase; `header_name_case` hides it. Unmatched.
+2. Echoed request ids with non-ASCII ISO-8859-1 letters: "letter or digit"
+   taken as Unicode letters within U+0000-U+00FF plus 0-9. Unrecorded.
+3. OS random-source failure falls back to a clock+counter id; spec and
+   ADR 0008 silent.
+4. Placeholder until tasks 11/12: any FHIR path other than GET/HEAD
+   metadata gets an empty 404 carrying both headers.
