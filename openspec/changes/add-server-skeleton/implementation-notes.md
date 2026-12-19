@@ -132,3 +132,20 @@ oracle-findings.md). O-11: record counts 1026/584/138.
 8. Task 7 note 9 was wrong: Tomcat rejects malformed UTF-8 in a decoded path
    with 400 (`server.start.023-c-live`); fixed.
 9. `crates/frevo-server/src/error.rs` is minimal scaffolding for task 12.
+
+## Task 12 (68951a6)
+
+1. **Test edited by an implementer (reviewer/oracle-builder to confirm):**
+   `main.rs` test for server.error.007 moved from the `app()` router seam to
+   the pipeline's handler seam (`app_with`), as its own doc comment allowed;
+   assertions unchanged.
+2. Error log lines (`ERROR "Failure during REST processing"` with stack trace
+   for internal errors; WARN below 500, WARN with stack trace at 500+) are not
+   specified; Frevo writes none (Rust's panic hook prints to stderr).
+3. `resetOutputStreamIfPossible` keeps every header except Content-Encoding;
+   server.error.004 lists only some. Will matter when handlers set headers.
+4. Panic-payload-as-exception-message mapping is an unstated design choice
+   (design.md should state it).
+5. DataFormatException -> InvalidRequestException 400: no scenario.
+6. server.error.001: `getAdditionalMessages()` extra issues not described.
+7. error_003 params.009-b: hyper rejects raw `<` (task 7 item 3, owner).
