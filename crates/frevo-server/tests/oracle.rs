@@ -185,7 +185,7 @@ fn every_server_start_up_case_is_recorded_by_the_application_runner() {
 // covers: server.oracle.006
 #[test]
 fn every_scenario_has_a_case_or_a_test() {
-    let spec = read("openspec/changes/add-server-skeleton/specs/server/spec.md");
+    let spec = read("openspec/specs/server/spec.md");
     let ids: Vec<String> = regex::Regex::new(r"#### Scenario: \[(server\.[a-z]+\.\d{3})\]")
         .unwrap()
         .captures_iter(&spec)
