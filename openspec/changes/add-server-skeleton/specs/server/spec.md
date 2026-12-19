@@ -141,17 +141,35 @@ HAPI's order, before any socket is bound.
 #### Scenario: [server.start.003] server.port values that convert
 
 - **WHEN** `server.port` is a value config.coerce.* converts to a Java
-  `Integer` (for example `"0x1F90"`, ` 8081 `)
+  `Integer` (for example `"0x1F90"`, `" 8080 "`)
 - **THEN** it binds that integer: `0` listens on a free port the operating
-  system assigns, `-1` starts with no listener (the process keeps running
-  and answers nothing), and `1` to `65535` listen on that port
-- **AND** an integer outside `-1` to `65535` fails to start in the
-  run-failed form with the exception lines HAPI's record holds for
-  `server.port: 70000` and `server.port: -2`
-- **AND** oracle: config-roundtrip, cases `server.start.003-a` (`0x1F90`),
-  `-b` (`0`), `-c` (`-1`), `-d` (`70000`), `-e` (`-2`), recordable; the
-  "process keeps running" outcome of `-c` is graded on the record's
-  `started` member
+  system assigns, `1` to `65535` listen on that port, and every negative
+  value starts with no listener (the process keeps running and answers
+  nothing), because Spring Boot starts the connector only when the port is
+  not negative (`TomcatServletWebServerFactory.java:344,517`: the connector
+  is initialised with `Math.max(port, 0)` and auto-start is `port >= 0`); so
+  `-2` starts exactly as `-1` does, and no negative value fails
+- **AND** an integer above `65535` fails to start in the run-failed form
+  whose config-related lines are, in order, the `WARN` line of
+  `ConfigServletWebServerApplicationContext` ending
+  `cancelling refresh attempt: org.springframework.context.ApplicationContextException: Failed to start bean 'webServerStartStop'`,
+  the `INFO` line of config.error.013, the `ERROR` line
+  `o.s.boot.SpringApplication : Application run failed`, a blank line and
+  the chain
+  `org.springframework.context.ApplicationContextException: Failed to start bean 'webServerStartStop'`,
+  `Caused by: org.springframework.boot.web.server.WebServerException: Unable to start embedded Tomcat server`,
+  `Caused by: java.lang.IllegalArgumentException: standardService.connector.startFailed`,
+  `Caused by: org.apache.catalina.LifecycleException: Protocol handler start failed`,
+  `Caused by: java.lang.IllegalArgumentException: port out of range:<P>`,
+  `<P>` the bound value (`70000` in the record)
+- **AND** oracle: config-roundtrip, cases `server.start.003-a` (`0x1F90`,
+  starts on 8080 and answers `GET /fhir/metadata`), `-b` (`0`, starts),
+  `-c` (`-1`, starts; the request is refused, `start_signal` `running`),
+  `-d` (`70000`, fails with the lines above), `-e` (`-2`, starts, as
+  `-1`), `-f` (`" 8080 "`, starts and answers `GET /fhir/metadata`), all
+  recorded; the "process keeps running" outcome of `-c` and `-e` is graded
+  on the record's `application.started` member, and for `-c` Frevo must
+  also refuse the connection
 
 #### Scenario: [server.start.004] server.address binds as a java.net.InetAddress
 
@@ -238,17 +256,48 @@ HAPI's order, before any socket is bound.
   (`allow-circular-references: maybe`), `-d` (`lazy-initialization: 2`),
   recordable (owner item 5 of 2026-12-16)
 
-#### Scenario: [server.start.008] spring.main.web-application-type none starts without a listener
+#### Scenario: [server.start.008] spring.main.web-application-type decides the application context
 
-- **WHEN** `spring.main.web-application-type: none`
-- **THEN** Frevo binds no socket and keeps running until it is stopped, as
-  HAPI's record shows for the same configuration, provided no owned
-  failure applies (server.start.025)
+- **WHEN** `spring.main.web-application-type: none` with the packaged
+  configuration (a version gate on, `fhir-r4`)
+- **THEN** Frevo fails to start, binding no socket, with the lines HAPI's
+  record holds: HAPI builds a plain `AnnotationConfigApplicationContext`,
+  in which the starter's unconditional `@Configuration`
+  `VersionedUrlFallbackConfig` finds no `ValidationSupportChain` bean; the
+  config-related lines are, in order, the `WARN` line of
+  `s.c.a.AnnotationConfigApplicationContext`
+  `Exception encountered during context initialization - cancelling refresh attempt: org.springframework.beans.factory.UnsatisfiedDependencyException: Error creating bean with name 'versionedUrlFallbackConfig' defined in URL [jar:file:/app/main.war!/WEB-INF/classes!/ca/uhn/fhir/jpa/starter/validation/VersionedUrlFallbackConfig.class]: Unsatisfied dependency expressed through constructor parameter 1: No qualifying bean of type 'org.hl7.fhir.common.hapi.validation.support.ValidationSupportChain' available: expected at least 1 bean which qualifies as autowire candidate. Dependency annotations: {}`,
+  the `INFO` line of config.error.013, the `ERROR` line of
+  `o.s.b.d.LoggingFailureAnalysisReporter` and the failure analysis whose
+  description is
+  `Parameter 1 of constructor in ca.uhn.fhir.jpa.starter.validation.VersionedUrlFallbackConfig required a bean of type 'org.hl7.fhir.common.hapi.validation.support.ValidationSupportChain' that could not be found.`,
+  two blank lines, `Action:`, a blank line and
+  `Consider defining a bean of type 'org.hl7.fhir.common.hapi.validation.support.ValidationSupportChain' in your configuration.`
+- **AND** there is no "runs with no listener" outcome for `none`: HAPI
+  8.12.0 cannot start without a web server; the failure with other
+  configurations is server.start.025's
 - **WHEN** it is `reactive`
-- **THEN** Frevo fails to start with the output HAPI's record holds
-- **AND** `servlet` behaves as the absent key
-- **AND** oracle: config-roundtrip, cases `server.start.008-a` (`none`),
-  `-b` (`reactive`), `-c` (`servlet`), recordable
+- **THEN** Frevo fails to start with the output HAPI's record holds: the
+  `WARN` line whose logger field is `onfigReactiveWebServerApplicationContext`
+  (the 40-character field of config.error.008), ending
+  `org.springframework.context.ApplicationContextException: Unable to start reactive web server`,
+  the `INFO` line, the `ERROR` line of
+  `o.s.b.d.LoggingFailureAnalysisReporter` and the failure analysis whose
+  description is
+  `Web application could not be started as there was no org.springframework.boot.web.reactive.server.ReactiveWebServerFactory bean defined in the context.`
+  and whose action is the two lines
+  `Check your application's dependencies for a supported reactive web server.`
+  and `Check the configured web application type.`
+- **AND** `servlet` behaves as the absent key: Frevo starts and answers
+  `GET /fhir/metadata` as with the packaged configuration
+- **AND** oracle: config-roundtrip, cases `server.start.008-a` (`none`,
+  recorded failure), `-b` (`reactive`, recorded failure), `-c` (`servlet`,
+  recorded start and `200` answer); `-c` is the one case the probe runner
+  cannot run (it exits 1 with no servlet container) while the
+  `Application` starts, so the record lists it in `runner_disagreements`
+  with `application_started: true` and Frevo is graded on its
+  `application` member (config.oracle.001 as modified by the `config`
+  delta of this change)
 
 #### Scenario: [server.start.009] spring.main.allow-circular-references decides the bean-cycle failure
 
@@ -444,6 +493,12 @@ HAPI's order, before any socket is bound.
   classes (server.start.012), provider classes (server.start.013), an
   unsupported version (server.start.017), unimplemented transport settings
   (server.start.011), the port in use (server.listen.005)
+- **AND** with `spring.main.web-application-type: none` the failure after
+  `spring.main.sources` is server.start.008's or .025's: none of the
+  wiring failures (server.start.016, .015, .018, .019, .012, .013) nor the
+  unsupported-version refusal (.017) is reported, and the `server.*`,
+  context-path, transport and port-in-use failures are as server.start.025
+  states
 - **AND** where HAPI's record of a pair disagrees with this order the record
   wins and this scenario is corrected
 - **AND** oracle: config-roundtrip, cases `server.start.020-a` (F-17 with
@@ -505,18 +560,57 @@ HAPI's order, before any socket is bound.
   `-b` (`ca.uhn.fhir.jpa.starter.Application`, which HAPI starts with;
   `DEV-0042`), recordable
 
-#### Scenario: [server.start.025] the owned failures without a web server
+#### Scenario: [server.start.025] the start-up failures with web-application-type none
 
-- **WHEN** `spring.main.web-application-type: none` and one of F-1, F-3,
-  F-18 or F-20 applies
-- **THEN** Frevo fails to start with the output HAPI's record holds for
-  that combination: the servlet registration bean is created as an ordinary
-  singleton, so the lines carry no `Unable to start web server` and no
-  `WebServerException: Unable to start embedded Tomcat` wrapper, and the
-  `WARN` line names the failing bean's own exception
-- **AND** the order of server.start.020 is unchanged
+- **WHEN** `spring.main.web-application-type: none` and the configuration
+  layer (server.start.001), `spring.main.*` binding (server.start.007) and
+  `spring.main.sources` (server.start.024) pass
+- **THEN** Frevo fails to start, binding no socket, with one of two
+  failures, as HAPI's record holds:
+  - with a version gate on, server.start.008's `VersionedUrlFallbackConfig`
+    failure, whatever else the configuration holds: with F-1
+    (`custom_interceptor_classes: a.B`), F-3 (`logger.name: ""`) or F-20
+    (the packaged file replaced, `fhir_version: R4`) HAPI reports this
+    failure and not the owned one, which is never reached; with the
+    packaged file replaced the lines carry no application-name field
+    (server.start.022);
+  - with no version gate (F-18, `fhir_version: r-4`), the `WARN` line of
+    `s.c.a.AnnotationConfigApplicationContext`
+    `Exception encountered during context initialization - cancelling refresh attempt: org.springframework.beans.factory.UnsatisfiedDependencyException: Error creating bean with name 'entityManagerFactory' defined in class path resource [ca/uhn/fhir/jpa/starter/common/StarterJpaConfig.class]: Unsatisfied dependency expressed through method 'entityManagerFactory' parameter 4: No qualifying bean of type 'ca.uhn.fhir.context.FhirContext' available: expected at least 1 bean which qualifies as autowire candidate. Dependency annotations: {}`,
+    the `INFO` line, the `ERROR` line of
+    `o.s.b.d.LoggingFailureAnalysisReporter` and the failure analysis whose
+    description is
+    `Parameter 4 of method entityManagerFactory in ca.uhn.fhir.jpa.starter.common.StarterJpaConfig required a bean of type 'ca.uhn.fhir.context.FhirContext' that could not be found.`,
+    two blank lines, `Action:`, a blank line and
+    `Consider defining a bean of type 'ca.uhn.fhir.context.FhirContext' in your configuration.`
+- **AND** so with `none`, server.start.012, .013, .015, .016, .018 and .019
+  are never reported, and neither is Frevo's own refusal of a non-R4
+  version (server.start.017, `DEV-0041`, which applies only where HAPI
+  starts): a version gate other than `fhir-r4` with `none` is expected,
+  from the sources, to give the `VersionedUrlFallbackConfig` failure too
+  (the class is unconditional and version-independent, and its parameter 0,
+  `FhirContext`, exists whenever a version gate is on, as the F-18 case
+  shows by failing on it instead); this is recordable, case
+  `server.start.025-e` (`none` with `fhir_version: R5`), and its record
+  corrects this sentence if it differs
+- **AND** a `server.*` value that does not bind (server.start.002, .004,
+  .006), the context path (server.start.005), Frevo's transport refusal
+  (server.start.011) and the port in use (server.listen.005) concern the
+  web server, which `none` does not create: Spring Boot binds
+  `ServerProperties` only in auto-configurations conditional on a web
+  application (`ServletWebServerFactoryAutoConfiguration`,
+  `EmbeddedWebServerFactoryCustomizerAutoConfiguration`,
+  `HttpEncodingAutoConfiguration`, `ErrorMvcAutoConfiguration`, all
+  `@ConditionalOnWebApplication`) and the starter binds none itself; whether
+  the springdoc condition that raises F-17 (server.start.002) is still
+  evaluated is outside the pinned sources. These combinations are
+  recordable, case `server.start.025-f` (`none` with
+  `server.port: not-a-number`); Frevo reports what that record holds, and
+  this sentence is completed from it (task 2b) before task 5 implements it
 - **AND** oracle: config-roundtrip, cases `server.start.025-a` (F-1),
-  `-b` (F-3), `-c` (F-18), `-d` (F-20), recordable
+  `-b` (F-3), `-c` (F-18), `-d` (F-20), recorded with the failures above
+  and graded on the `application` member's config-related lines as
+  config.oracle.003 compares them; `-e` and `-f` recordable
 
 ### Requirement: The listener and the FHIR base
 
@@ -578,7 +672,8 @@ path no component serves, except the paths later changes own.
 - **THEN** it accepts connections on port `P` of every local interface
 - **AND** with `server.address: A` it accepts connections only on `A`
 - **AND** with `server.port: 0` it listens on a port the operating system
-  assigns, and with `-1` it opens no listener (server.start.003)
+  assigns, and with a negative value (`-1`, `-2`) it opens no listener
+  (server.start.003)
 - **AND** oracle: integration tests of `frevo` (a connection to another
   interface is refused); the HAPI side of `0` and `-1` is recorded by
   config-roundtrip (server.start.003)
@@ -1516,16 +1611,23 @@ so that each later change extends it only by wiring more.
 #### Scenario: [server.metadata.007] the date
 
 - **WHEN** a CapabilityStatement is generated
-- **THEN** `date` is the instant of generation with millisecond precision
-  and the process time zone's offset, as HAPI's `InstantDt` writes it
-  (`2026-12-18T10:11:12.345+00:00` in UTC), unless the record shows HAPI's
-  image supplying a manifest `Build-Time`, in which case it is that
-  constant and Frevo writes its own build time in the same form
-- **AND** the offset spelling follows owner item 4 of 2026-12-16 (time
-  zone) when it is decided
-- **AND** oracle: server-probe, masked by the `capability_date` rule
-  (server.oracle.002) after a format check; whether it is a constant is
-  recorded (case `server.metadata.007-a`, two generations a minute apart)
+- **THEN** `date` is the constant `2026-10-02T19:32:18Z`, identical in every
+  generation: HAPI's `RestfulServer.createConfiguration` reads the
+  `Build-Time` attribute of the `/META-INF/MANIFEST.MF` its class loader
+  finds and sets it as the conformance date through `new InstantDt(value)`,
+  which keeps the attribute's second precision and `Z`; the pinned image
+  supplies that manifest, so the generation-time fallback of HAPI's
+  provider never applies
+- **AND** Frevo writes the same constant in the same form (second
+  precision, `Z`), independent of the process time zone and of when it was
+  built or started; whether Frevo should write its own build time instead
+  is an open question for the owner (proposal.md "Decisions needed from the
+  owner", item 11), which would need a deviation and a normalisation rule
+- **AND** oracle: server-probe, case `server.metadata.007-a` (two
+  generations 61 s apart, `Cache-Control: no-cache`), compared without the
+  `capability_date` rule, so the value is compared exactly; every other
+  CapabilityStatement case masks it by `capability_date` after a format
+  check (server.oracle.002)
 
 #### Scenario: [server.metadata.008] publisher, status, kind, fhirVersion
 
@@ -1587,7 +1689,7 @@ so that each later change extends it only by wiring more.
 - **WHEN** a CapabilityStatement is generated in this change
 - **THEN** `rest[0].resource[0]` has `type` `OperationDefinition`, `profile`
   `http://hl7.org/fhir/StructureDefinition/OperationDefinition`,
-  `supportedProfile`, `interaction` `[{"code":"read"}]`, `versioning`
+  `interaction` `[{"code":"read"}]`, `versioning`
   `versioned-update`, `conditionalDelete` `single` (or `multiple` when
   `hapi.fhir.allow_multiple_delete` is `true`), and `searchParam`
 - **AND** `searchParam` holds exactly the JPA search-parameter registry's
@@ -1602,13 +1704,16 @@ so that each later change extends it only by wiring more.
   is itself a `HashMap` built by insertion whose table is never larger than
   the copy's, `ResourceSearchParams.toFilteredForContext`, so the copy
   meets each bucket's names in that order)
-- **AND** `supportedProfile` lists, sorted, the URLs of the
-  resource-kind StructureDefinitions on `OperationDefinition` whose base is
-  not `DomainResource` or `Resource`, among those the validation-support
-  chain's `fetchAllNonBaseStructureDefinitions()` returns; with the
-  packaged configuration, which installs no implementation guide, that
-  chain holds the R4 core package only, and later changes that load
-  packages extend it
+- **AND** there is no `supportedProfile` member: HAPI lists, sorted, the
+  URLs of the resource-kind StructureDefinitions on `OperationDefinition`
+  whose base is not `DomainResource` or `Resource`, among those the
+  validation-support chain's `fetchAllNonBaseStructureDefinitions()`
+  returns, and omits the member when that list is empty; with the packaged
+  configuration, which installs no implementation guide, the chain holds
+  the R4 core package only, which has no such StructureDefinition on
+  `OperationDefinition`, so the list is empty (cases `-a`, `-b`); later
+  changes that load packages extend the chain, and the member appears
+  exactly when the list is not empty
 - **AND** there is no resource-count extension (no resources are stored in
   this change)
 - **AND** oracle: server-probe, cases `server.metadata.014-a` (packaged),
@@ -2319,7 +2424,8 @@ access log.
 - **AND** its comparisons are server.oracle.001's plus: the
   CapabilityStatement `id` (UUID pattern; equal within a case where the
   scenario says so, and tied to `Content-Location`) and `date` (format) are
-  masked
+  masked, except in the case of server.metadata.007, which compares `date`
+  exactly
 - **AND** besides unregistering, the bean sets `RestfulServer`'s paging
   provider to none (`wiring.yaml`: `paging_provider: none`), because the
   `_getpages` binding HAPI always registers (`RestfulServer.init`) answers

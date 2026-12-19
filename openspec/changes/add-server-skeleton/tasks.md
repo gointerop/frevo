@@ -14,7 +14,7 @@ outputs; for tasks 8, 15 and 29, `crates/frevo-config/**`). No task after 3 star
 before its scenarios have failing tests, and no file under `crates/` is
 edited before `review.md` reads `APPROVED`.
 
-**Decisions.** proposal.md "Decisions needed from the owner" lists ten
+**Decisions.** proposal.md "Decisions needed from the owner" lists eleven
 open questions. Tasks that depend on one say so; the rest can proceed.
 
 ---
@@ -33,7 +33,7 @@ open questions. Tasks that depend on one say so; the rest can proceed.
   the image's `spring-web` jar is 6.2.19. The config-roundtrip runner also
   gains: `hold_port` (server.listen.005), `sigterm_during_request` with the
   exit status and the in-flight answer (server.listen.009), and the
-  `running` outcome with no readiness URL (server.start.003-c, .008-a).
+  `running` outcome with no readiness URL (server.start.003-c).
   The probe unsets the paging provider (server.route.016). The runner's
   requests never follow redirects (server.oracle.005, server.listen.014),
   and the runner can set environment variables for a case (cloud-platform
@@ -54,6 +54,15 @@ open questions. Tasks that depend on one say so; the rest can proceed.
   parameter list (server.metadata.014).
   Covers: server.oracle.005, .006.
 
+- [ ] **2b. Record the cases the O-findings correction owes.** Add and
+  record the config-roundtrip cases `server.start.025-e`
+  (`spring.main.web-application-type: none` with
+  `hapi.fhir.fhir_version: R5`) and `server.start.025-f` (`none` with
+  `server.port: not-a-number`), and add them to the `server.start.025`
+  test. Report the recorded failures to the proposer, who completes
+  server.start.025 from them before task 5 implements the `none` failures.
+  Covers: server.start.025.
+
 - [x] **3. Failing tests.** In `crates/frevo-server/tests/`: one test per
   scenario not graded by a corpus case alone, each with
   `// covers: <id>`; the corpus runner wired into `cargo nextest` as the
@@ -71,7 +80,11 @@ open questions. Tasks that depend on one say so; the rest can proceed.
 
 - [ ] **5. Owned wiring failures and their order.** The F-17, F-18, F-20, F-3
   and F-1 templates, logger format checks, provider classes, the
-  unsupported-version and transport refusals, the order of server.start.020.
+  unsupported-version and transport refusals, the `web-application-type`
+  failures (`none`: the `VersionedUrlFallbackConfig` and
+  `entityManagerFactory` templates of server.start.008 and .025;
+  `reactive`), the order of server.start.020. The `none` part depends on
+  task 2b.
   Depends on decisions 3, 4, 6.
   Covers: server.start.001, .005, .008-.021, .023-.025, server.ext.001-.003.
 
@@ -146,7 +159,9 @@ open questions. Tasks that depend on one say so; the rest can proceed.
 
 - [ ] **16. CapabilityStatement generation.** Wiring registry, the
   generator, `OperationDefinition` entry, `format`, `patchFormat`, identity
-  strings, the `OperationDefinition` read binding. Depends on decisions 1, 2.
+  strings, the `OperationDefinition` read binding, the constant `date`
+  (server.metadata.007; decision 11), no `supportedProfile` when empty
+  (server.metadata.014). Depends on decisions 1, 2.
   Covers: server.metadata.002-.014, .019, server.route.010.
 
 - [ ] **17. CapabilityStatement cache.** 60-second slot with encoded forms,

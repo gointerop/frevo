@@ -136,6 +136,7 @@ the pinned commit (`clone.sh` verified each SHA). No pin changes.
 | server.perf.* | `bench/workloads.yaml` new workload `metadata`; `bench/micro/workloads.yaml` new workloads `server-pipeline`, `server-negotiate`, `server-pretty` | — |
 | server.oracle.* | the harness's own self-test | — |
 | config.source.020, config.profile.014, .019, .028-.032 (the `config` delta) | **`config-roundtrip`**, probe runner (config.oracle.001), effective configuration compared by equality | cases `covers: config.profile.<nnn>`; `config.profile.014`, `-b`, `-c`, `-d` and `config.profile.019` to `-u` are recorded (HAPI reports `default-page-size` = `7` for every 014 case); the cases task 29 owes are recordable |
+| config.oracle.001 (the `config` delta, restated for oracle finding O-5) | the `config-roundtrip` record itself: its `runner_disagreements` member is exactly `["server.start.008-c"]` | the record file |
 
 No vendored HL7 suite covers this surface (Inferno's kits need resources);
 the gates are the differential ones. There is no HL7 suite pass rate to meet.
@@ -165,8 +166,8 @@ the gates are the differential ones. There is no HL7 suite pass rate to meet.
    (server.listen.005); sending `SIGTERM` with a request in flight and
    recording the exit status and that request's answer (server.listen.009);
    and a `running` outcome for a process that logs its start line and is
-   still alive after 15 s with no readiness URL (server.start.003-c,
-   .008-a). Without them those cases are not recordable.
+   still alive after 15 s with no readiness URL (server.start.003-c).
+   Without them those cases are not recordable.
 6. **ADR 0008** (two crates: `flate2` with its pure-Rust backend for gzip, and
    `getrandom` for request ids and CapabilityStatement ids) is proposed in
    [`docs/adr/0008-http-support-crates.md`](../../../docs/adr/0008-http-support-crates.md) for
@@ -255,11 +256,39 @@ the owner decides). Each has proposed text in
 | 8 | Graph edits: new nodes `add-xml-codec-r4`, `add-fhirpath-filter-interceptor`, `add-server-transport-options`; keys moved to `add-store-crud`; the highlighter to `add-tester-ui` | as proposed | — | register-entries.md section 4 |
 | 9 | `FREVO_PORT` and `/healthz` (bootstrap) are not HAPI's: remove both; the image, compose and CI probe `GET /fhir/metadata` | a `chore/*` follow-up for `Dockerfile`, `docker-compose.yml` and `.github/workflows/ci.yml` | server.listen.012 | none (HAPI-matching) |
 | 10 | ADR 0008, two crates | accept | — | ADR 0008 |
+| 11 | The CapabilityStatement `date`: HAPI 8.12.0 writes the constant `2026-10-02T19:32:18Z`, the `Build-Time` of its image's manifest (oracle finding O-1), not the generation instant the proposal first assumed. Matching it means Frevo claims HAPI's build time; writing Frevo's own build time instead would be a new difference from HAPI, in the spirit of `DEV-0040` but not covered by it | match HAPI: write the constant (server.metadata.007 as now written); the alternative needs a new `DEV-` entry and a `capability_date` mask on case `server.metadata.007-a`, and is not proposed as a deviation here | server.metadata.007 | none unless the owner chooses the alternative |
 
 Still open from `add-config-application-yaml` and not decided here: owner item
 4 of 2026-12-16 (timestamps written in UTC where HAPI uses `TZ`), which now
-also governs the CapabilityStatement `date` offset (server.metadata.007) and
-the access-log timestamp (server.log.001).
+also governs the access-log timestamp (server.log.001). It no longer governs
+the CapabilityStatement `date` (server.metadata.007): the record shows a
+constant written with `Z`, independent of the time zone (oracle finding O-1).
+
+### Corrections from the HAPI 8.12.0 record (oracle findings O-1 to O-5)
+
+`oracle-findings.md` lists five places where the record contradicted the
+spec as first proposed; the spec now states what the record shows. For the
+owner, the ones that change what Frevo does:
+
+- **O-4, `spring.main.web-application-type: none`.** The proposal said
+  Frevo would run with no listener; HAPI 8.12.0 cannot start this way with
+  the packaged configuration (exit 1, `VersionedUrlFallbackConfig` needs a
+  `ValidationSupportChain` bean), and with F-1, F-3 or F-20 it reports that
+  same failure instead of the owned one, while F-18 gives an
+  `entityManagerFactory` failure (server.start.008, .025). Frevo now
+  reproduces these failures; no deviation. Two combinations the record does
+  not hold are owed as cases (`server.start.025-e`, `none` with R5, and
+  `-f`, `none` with an unbindable `server.port`; task 2b), and the scenario
+  is completed from them before task 5.
+- **O-3, `server.port: -2`.** Every negative port starts with no listener,
+  as `-1` does; only values above `65535` fail (server.start.003).
+- **O-1, the `date`.** Decision 11 above.
+- **O-2, `supportedProfile`** is absent for `OperationDefinition`
+  (server.metadata.014); **O-5** is a harness fact recorded in
+  config.oracle.001 (the `config` delta).
+
+None of these introduces a difference from HAPI; decision 11 asks whether
+the owner wants one.
 
 ## Registers this change touches
 

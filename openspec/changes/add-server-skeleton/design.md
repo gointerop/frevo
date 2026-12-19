@@ -157,6 +157,19 @@ nothing after it runs (server.pipeline.002).
    transport settings (`DEV-0044`).
 7. Bind the listener; a bind error renders server.listen.005.
 
+With `spring.main.web-application-type: none`, HAPI 8.12.0 never starts
+(oracle finding O-4): after step 2 and `spring.main.sources`, `main`
+renders the recorded `AnnotationConfigApplicationContext` failure instead
+of steps 3 to 7 (server.start.008, .025): the `VersionedUrlFallbackConfig`
+failure when a version gate is on, the `entityManagerFactory` failure
+when none is. It is one more failure template, selected by a function of
+the effective configuration and gates, rendered in the same stage as the
+wiring checks; it never binds a socket. `reactive` renders its own
+recorded failure (server.start.008). What `none` does with a `server.*`
+binding failure is taken from case `server.start.025-f` once recorded.
+A negative `server.port` binds and opens no listener (server.start.003);
+only a value above `65535` fails, with the `webServerStartStop` chain.
+
 The failure texts are data: one template per failure group with the slots
 the record shows varying (the class name, the version suffix, the port).
 They are rendered by `frevo-config`'s `failure` module (`launch`,
@@ -296,8 +309,16 @@ proposed deviation in the task that finds it. Their order is the iteration
 order of `new HashMap<>(registryMap)` (`ResourceSearchParams.makeCopy`),
 computed with the copy rule of section 6. `supportedProfile` comes from the
 validation-support chain, which with the packaged configuration holds only
-the core package; later changes that load packages extend the table's
-input.
+the core package; the member is omitted when the list is empty, which it is
+for `OperationDefinition` with the core package (server.metadata.014, oracle
+finding O-2), so in this change the core-profile table contributes no entry
+to the statement; later changes that wire other resource types, or load
+packages, extend the table's use and input.
+
+`date` is the constant `2026-10-02T19:32:18Z` (server.metadata.007, oracle
+finding O-1): HAPI writes the `Build-Time` of the image's manifest, not the
+generation instant, so Frevo writes that constant string and computes no
+time for it.
 
 **Cache** (server.metadata.015-.017). One slot holding the statement's
 compact bytes, pretty bytes and lazily their gzip forms, plus its expiry.
@@ -343,7 +364,7 @@ only shared mutable state of the pipeline (server.pipeline.004).
   (server.listen.005); a `sigterm_during_request` step recording the exit
   status and the in-flight request's answer (server.listen.009); and a
   `running` outcome, the start line seen and the process alive after 15 s
-  with no readiness URL (server.start.003-c, .008-a), so configuration-dependent behaviour
+  with no readiness URL (server.start.003-c), so configuration-dependent behaviour
   (CORS settings, logger formats, context path) is graded on HAPI's real
   `Application`.
 - **access-log**: the runner captures each side's standard output around

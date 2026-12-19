@@ -6,10 +6,15 @@ Retires item (3) of `DEV-0031` (owner decision of 2026-12-18):
 `spring.config.activate.on-cloud-platform` documents for a real platform
 activate as HAPI 8.12.0 activates them, from Spring Boot 3.5.14's
 `CloudPlatform` detection or from `spring.main.cloud-platform`, reusing the
-detection `frevo-config` already runs for `on-cloud-platform: none`. The two
+detection `frevo-config` already runs for `on-cloud-platform: none`. The first two
 requirements below are restated whole; only config.source.020,
 config.profile.014 and config.profile.019 change, and config.profile.028 to
 .032 are new.
+
+The third, the config-roundtrip oracle, is restated whole because recording
+this change's cases found one documented runner disagreement
+(`server.start.008-c`, oracle finding O-5): only config.oracle.001 changes,
+and only in what it says about `runner_disagreements`.
 
 ## MODIFIED Requirements
 
@@ -1066,3 +1071,142 @@ documents activate when their platform is active, as below.
   bound whether or not it applies (config.profile.021)
 - **AND** oracle: `config-roundtrip`, probe runner, recordable; cases owed
   (add-server-skeleton task 29)
+
+### Requirement: The config-roundtrip oracle
+
+The `config-roundtrip` oracle SHALL run each case against Spring Boot 3.5.14
+with the starter's nine properties classes and gates, on Linux, and produce the
+same effective-configuration document, so that every `config.*` scenario with a
+fixture is judged against HAPI rather than against this text.
+
+#### Scenario: [config.oracle.001] the HAPI side is the starter's own classes in the image's launcher
+
+- **WHEN** the HAPI side of a case runs
+- **THEN** it runs inside the pinned image with the image's own launcher
+  (`org.springframework.boot.loader.PropertiesLauncher` with the ENTRYPOINT's
+  `-Dloader.path=main.war!/WEB-INF/classes/,main.war!/WEB-INF/,/app/extra-classes`),
+  so the class path, its order and `/app/extra-classes/` are HAPI's, with the
+  case's working directory (`/app`), environment and arguments, in one of two
+  runners
+- **AND** every case first runs the `probe` runner: a Spring Boot 3.5.14
+  application (Spring Framework 6.2.19, SnakeYAML 2.4, as the image ships
+  them) with `WebApplicationType.NONE`, the nine properties classes compiled
+  from `hapi-fhir-jpaserver-starter@377e6eba`, the starter's condition
+  classes, the packaged resources and the packaged `logback.xml`, started
+  through `loader.main` from `/app/loader.properties`; a case the probe does
+  not fail is recorded from it: its document, reads, gates and system
+  properties
+- **AND** every case is also run by the `application` runner: a fresh
+  container of the **unchanged** pinned image with the same files,
+  environment and arguments and no `loader.properties`, so the launcher
+  starts the war's own `Start-Class`, `ca.uhn.fhir.jpa.starter.Application`
+- **AND** for a case the probe fails, that run's exit status, standard
+  output, standard error and config-related lines are the case's record, and
+  the probe's run is kept beside it
+- **AND** for a case the probe does not fail, the record stays the probe's,
+  and the real `Application`'s outcome is kept beside it as the case's
+  `"application"` member: `main`, `started`, `start_signal`, `exit` (`null`
+  when started), `config_lines`, `stack_frame_lines`, `stderr`, and `stdout`
+  for a failure. It has started when it prints Spring Boot's
+  `Started Application in …` line and is still running 15 s later
+  (`start_signal` `"start line"`), or is still running after 600 s
+  (`"timeout"`); it is then stopped
+- **AND** a probe exit status `0` means that HAPI's configuration layer
+  accepts the case (its locations, parsing, binding, placeholders,
+  conversion, reads and gates), not that HAPI starts: the record's
+  `application_failures` member lists every case the probe passes and the
+  real `Application` does not start (89 cases in the record of 799, against
+  425 that start), and [design.md](../../changes/archive/2026-12-18-add-config-application-yaml/design.md) section 7 classifies each of its groups,
+  with the change that owes it. For a case of a group that is a wiring or
+  subsystem failure this change does not own, Frevo is graded on the probe's
+  document, and the `"application"` member is not compared with Frevo; the
+  one group in scope (F-24, config.gate.026-c and -d: a strict read of a
+  configuration value that the probe does not make) is graded on the
+  `"application"` member
+- **AND** each recorded case names its runner (`"runner": "probe"` or
+  `"application"`, with `"application_main":
+  "ca.uhn.fhir.jpa.starter.Application"` for the latter); every case whose
+  exit status is not `0` has the runner `application`, except a runner
+  disagreement; the record's `runners` member describes both, and its
+  `runner_disagreements` member lists every case where the probe fails and
+  the real `Application` starts the server instead
+- **AND** that list is exactly `["server.start.008-c"]`
+  (`spring.main.web-application-type: servlet`, add-server-skeleton): the
+  setting makes the probe build a servlet context, and the probe has no
+  servlet container, so it exits 1 with the description
+  `Web application could not be started as there was no org.springframework.boot.web.servlet.server.ServletWebServerFactory bean defined in the context.`,
+  while the `Application` starts normally. Such a case keeps `"runner":
+  "probe"` with the probe's exit status and lines, is flagged
+  `"application_started": true`, and carries the `Application`'s outcome
+  under `"application"`; Frevo is graded on that member, not on the probe's
+  failure. Any other case where the two runners disagree this way is a
+  harness defect until it is added here with its cause
+- **AND** its jar versions are those inside the pinned image (`spring-boot`
+  3.5.14, `spring-core`, `-beans`, `-context`, `-aop` and `-expression`
+  6.2.19, `snakeyaml` 2.4, `slf4j-api` 2.0.16, and no `spring-jcl` jar; the
+  run refuses to record otherwise), the probe is compiled with `javac`
+  against the image's own `WEB-INF/lib` and `WEB-INF/classes`, and no
+  `WEB-INF/lib` jar carries `application*.{properties,xml,yml,yaml}` or
+  `config/application*`
+
+#### Scenario: [config.oracle.002] self-test
+
+- **WHEN** the HAPI side runs the whole case corpus twice
+- **THEN** both runs produce byte-identical documents, except for values a case
+  marks as random (config.placeholder.010)
+- **AND** for a failing case both runs produce identical compared lines after
+  the masks of config.oracle.003, the `Bindable@<hex>` identity hash among
+  them, which differs between HAPI runs when unmasked (config.collection.002)
+- **AND** the one accepted exception is `config.placeholder.016-d`
+  (`GAP-0001` in `docs/known-gaps.md`, approved by the owner on 2026-12-18):
+  its standard error is the JVM's `StackOverflowError` trace, which differs
+  between runs, so the self-test names that case, cites `GAP-0001`, and
+  requires that it and only it differs
+
+#### Scenario: [config.oracle.003] failures are compared on the config-related lines
+
+- **WHEN** the HAPI side fails to start for a case
+- **THEN** the case passes only if Frevo also fails to start and these lines
+  of the two standard outputs are equal, in order:
+  - the `ERROR` line of config.error.002 or .007 (level, logger, thread and
+    message), and every line after it up to the end of output, with Java
+    stack-frame lines removed (the analysis block, or the exception chain
+    with each class, message, SnakeYAML position and caret line, Jackson's
+    location line, and each `Caused by:` line);
+  - the `WARN … cancelling refresh attempt` line and the
+    `ConditionEvaluationReportLogger` `INFO` line with its message lines,
+    when HAPI has them (level, application name, thread, logger and message
+    compared: the record is HAPI's own `Application`, config.oracle.001, so
+    the logger field is HAPI's, `ConfigServletWebServerApplicationContext`
+    and `.s.b.a.l.ConditionEvaluationReportLogger`, as config.error.008
+    states)
+- **AND** a Java stack-frame line is exactly a line led by one or more tabs
+  and then `at `, `... <N> more` or `... <N> common frames omitted`
+  (config.error.009); a line led by a space is never a frame, so Jackson's
+  ` at [Source: …]` line is compared
+- **AND** in each compared log line the timestamp and the process id are
+  masked; the application-name field is compared
+- **AND** in every compared line the hexadecimal number of `Bindable@<hex>`
+  is masked on both sides, because it is a Java identity hash that is not
+  stable across HAPI processes (config.collection.002)
+- **AND** nothing else is masked or shortened: the `WARN` line, including a
+  bean-creation wrapper's bean name, class and prefix (config.unknown.005,
+  .008), is compared in full
+- **AND** logback's own status lines (`HH:MM:SS,mmm |-<LEVEL> in …`) are
+  removed from both of HAPI's streams before anything is compared, and
+  counted in the record (config.dump.006); Frevo writes none
+- **AND** every other line of HAPI's output is stripped before comparing
+  (config.error.009); Frevo's output must contain no line outside the
+  compared set
+
+#### Scenario: [config.oracle.004] nothing is normalised but set order
+
+- **WHEN** two documents are compared
+- **THEN** sets are compared as sorted arrays and object member order is
+  ignored; every value, every `null` and every gate is compared exactly
+
+#### Scenario: [config.oracle.005] the case corpus covers the scenarios
+
+- **WHEN** the corpus under `harness/config-roundtrip/cases/` is listed
+- **THEN** every scenario in this capability that states a configuration and
+  its result has at least one case tagged `covers: <id>`
