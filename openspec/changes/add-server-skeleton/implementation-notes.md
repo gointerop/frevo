@@ -196,3 +196,7 @@ oracle-findings.md). O-11: record counts 1026/584/138.
    2.85/2.76 ms before, 2.81/2.79 ms after (baseline 2.73 ms, budget 5 ms);
    config-get 0.85-0.88 ns, 0 allocations. On the Windows bind mount the same
    bench reads ~12.9 ms, a filesystem artefact.
+
+## Oracle-builder TODO (stale counts)
+
+`crates/frevo-config/src/failure/tests.rs` asserts 303 failing record cases; the record has 305 since 22ebcdd (008-d, 008-e); classify them. Counts after 10a: 1026 / 584 / 138.
