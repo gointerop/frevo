@@ -260,9 +260,9 @@ pub struct RemoteIpValve {
     /// `portHeader` (`port-header`, default `X-Forwarded-Port`; `null` turns it off).
     port_header: Option<HeaderName>,
     /// `internalProxies` (`internal-proxies`; empty or `null` matches nothing).
-    internal_proxies: Option<Regex>,
+    internal_proxies: Option<Proxies>,
     /// `trustedProxies` (`trusted-proxies`, default none).
-    trusted_proxies: Option<Regex>,
+    trusted_proxies: Option<Proxies>,
 }
 
 impl RemoteIpValve {
@@ -325,7 +325,7 @@ impl RemoteIpValve {
     /// `internalProxies` or `trustedProxies`, the request and its headers rewritten
     /// (server.address.008); for any other client nothing (server.address.009).
     pub fn apply(&self, request: &mut ServletRequest, headers: &mut HeaderMap) {
-        let matches = |pattern: &Option<Regex>, address: &str| {
+        let matches = |pattern: &Option<Proxies>, address: &str| {
             pattern.as_ref().is_some_and(|p| p.is_match(address))
         };
         let original = request.remote_addr.clone();
@@ -527,15 +527,36 @@ fn parse_host(value: &str) -> Option<Option<usize>> {
     matches!(state, State::Alpha | State::Period).then_some(None)
 }
 
+/// A compiled proxies expression: the `regex` crate's when it compiles the pattern, else the
+/// backtracking matcher's (lookaround, backreferences; record `server.address.008-j`).
+#[derive(Debug, Clone)]
+enum Proxies {
+    Fast(Regex),
+    Java(crate::backtrack::JavaPattern),
+}
+
+impl Proxies {
+    fn is_match(&self, address: &str) -> bool {
+        match self {
+            Self::Fast(regex) => regex.is_match(address),
+            Self::Java(pattern) => pattern.is_match(address),
+        }
+    }
+}
+
 /// `Pattern.compile(pattern)` of a `RemoteIpValve` proxies expression, matched with
 /// `matcher(address).matches()`: `None` for an empty pattern, as Tomcat keeps `null`. Java's
 /// syntax is mapped to the `regex` crate's ([`java_regex`]); a pattern that does not compile
-/// then matches nothing.
-fn proxies_pattern(pattern: &str) -> Option<Regex> {
+/// there goes to the backtracking matcher ([`crate::backtrack`]), and one neither covers
+/// matches nothing.
+fn proxies_pattern(pattern: &str) -> Option<Proxies> {
     if pattern.is_empty() {
         return None;
     }
-    Regex::new(&format!(r"\A(?:{})\z", java_regex(pattern))).ok()
+    Regex::new(&format!(r"\A(?:{})\z", java_regex(pattern)))
+        .map(Proxies::Fast)
+        .ok()
+        .or_else(|| crate::backtrack::JavaPattern::new(pattern).map(Proxies::Java))
 }
 
 /// A Java regular expression in the `regex` crate's syntax, for the constructs the proxies
