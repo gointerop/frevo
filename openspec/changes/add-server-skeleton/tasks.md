@@ -222,19 +222,34 @@ open questions. Tasks that depend on one say so; the rest can proceed.
   after the query's parameters exactly when gate `tester` is off
   (config.gate.016), as config-roundtrip record `server.params.005-l`
   shows (oracle finding O-9); with it on, nothing, as now. Makes startup
-  `params_005_l` pass.
+  `params_005_l` pass. Implement only what `005-l` records; the decoding of
+  such a body (malformed escape, empty pieces, whitespace, the 2 MB and
+  10000-parameter limits) waits for the owed cases `server.params.005-m`
+  to `-p` and the `GET /nope` request of `005-l` (task 30), and, if they
+  contradict server.params.005, for the proposer's correction and its
+  review. **Done when** `params_005_l` passes and `005-m` to `-p` are
+  recorded and pass, or are moved with the owner's decision to
+  `docs/known-gaps.md` or `docs/tech-debt.md`.
   Covers: server.params.005.
 
 - [ ] **18b. `\E` in an origin pattern.** Compile `allowed_origin` patterns
   as `CorsConfiguration.OriginPattern` does (`\Q…\E` with `*` replaced),
-  so a pattern containing `\E` ends the quoting as in HAPI, once the owed
-  case `server.cors.008-d` is recorded.
+  so a pattern containing `\E` ends the quoting as in HAPI.
+  **Gating.** Depends on task 30 (the owed case recorded and its failing
+  test written). If the record agrees with the scenario, implement it. If
+  it contradicts the scenario, wait for the proposer's correction and an
+  `APPROVED` review round of it; no `crates/` edit implements behaviour no
+  approved scenario states. **Done when** `server.cors.008-d` is recorded and passes.
   Covers: server.cors.008.
 
 - [ ] **19b. A `PUT`'s `Content-Location` sets the request id.** As
-  `RestfulServer.java:1137-1144`, for `${id}` and `${idOrResourceName}`,
-  once the owed case `server.log.002-j` is recorded; and `requestBodyFhir`
-  of an undecompressible gzip body as the owed case `-k` records.
+  `RestfulServer.java:1137-1144`, for `${id}` and `${idOrResourceName}`;
+  and `requestBodyFhir` of an undecompressible gzip body.
+  **Gating.** Depends on task 30 (the owed case recorded and its failing
+  test written). If the record agrees with the scenario, implement it. If
+  it contradicts the scenario, wait for the proposer's correction and an
+  `APPROVED` review round of it; no `crates/` edit implements behaviour no
+  approved scenario states. **Done when** `server.log.002-j` and `-k` are recorded and pass.
   Covers: server.log.002.
 
 ## Phase D — performance and records
@@ -286,15 +301,25 @@ open questions. Tasks that depend on one say so; the rest can proceed.
   proposer.
   Covers: server.oracle.005, .006.
 
-- [ ] **31. Follow the owed records (implementer).** For each owed case
-  once recorded: the failures of server.start.026, the orders of
-  server.start.020 (`-j` to `-m`), the UNVERIFIED clauses of
-  server.listen.*, server.route.*, server.negotiate.*, server.cors.*,
-  server.log.*; HAPI-0384 (server.route.019, already implemented from
-  source) and the parser-error `400` (server.error.008). Correct the
-  comment in `crates/frevo-server/src/start/mod.rs` that attributes the
-  empty `timeout-per-shutdown-phase` default to `DefaultLifecycleProcessor`
-  (it is `LifecycleProperties`).
+- [ ] **31. Implement the owed records (implementer).** For each owed case
+  of register-entries.md section 5, item 9: the failures of
+  server.start.026, the orders of server.start.020 (`-j` to `-o`; with
+  `-n`, F-17 before the starter's bean-binding failures, which Frevo
+  currently reports first), the UNVERIFIED clauses of server.listen.*,
+  server.route.*, server.negotiate.*, server.cors.*, server.log.*;
+  HAPI-0384 (server.route.019, already implemented from source) and the
+  parser-error `400` (server.error.008). Correct the comment in
+  `crates/frevo-server/src/start/mod.rs` that attributes the empty
+  `timeout-per-shutdown-phase` default to `DefaultLifecycleProcessor` (it
+  is `LifecycleProperties`).
+  **Gating.** Depends on task 30 (the owed case recorded and its failing
+  test written). If the record agrees with the scenario, implement it. If
+  it contradicts the scenario, wait for the proposer's correction and an
+  `APPROVED` review round of it; no `crates/` edit implements behaviour no
+  approved scenario states. **Done when** every owed case of section 9 is either
+  recorded with its scenario matching the record and its test passing, or
+  moved, with the owner's decision, to `docs/known-gaps.md` or
+  `docs/tech-debt.md`. The change is not archived before then.
   Covers: server.start.020, .026, server.route.019, server.error.008.
 
 ## Chores (other branches, owner checkpoints)

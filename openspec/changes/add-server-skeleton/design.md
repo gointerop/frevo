@@ -168,10 +168,14 @@ nothing after it runs (server.pipeline.002).
 1. `frevo-config`'s load and bind, unchanged; any failure exits through its
    renderer (server.start.001). A failure in its `Environment` stage
    (configuration data) exits here; one in its `Refresh` stage (binding the
-   starter's beans) is reported only after steps 2 and 2b find nothing,
-   because HAPI binds `spring.main` in `prepareEnvironment`, before the
-   refresh in which the starter's beans bind (`SpringApplication.java:347-358`;
-   UNVERIFIED pair, owed case `server.start.020-j`).
+   starter's beans) is reported only after steps 2 and 2b and an
+   unconvertible `server.port` (F-17, step 3) find nothing, because HAPI
+   binds `spring.main` in `prepareEnvironment`, before the refresh in which
+   the starter's beans bind (`SpringApplication.java:347-358`), and raises
+   F-17 while configuration classes are processed, before any bean is
+   created (oracle finding O-6); both pairs are UNVERIFIED (owed cases
+   `server.start.020-j`, `-n`). The other `server.*` binding failures of
+   step 3 come after the starter's beans (UNVERIFIED, owed `-o`).
 2. `spring.main.*` bound to an `ApplicationProperties` descriptor through
    `frevo-config`'s `bind::<T>` (design.md section 10 of
    `add-config-application-yaml`), in the environment-preparation stage, so
@@ -450,9 +454,9 @@ the core package, the table is not used for it.
 `codegen.output.006` forbids the word `unsafe` in generated code; one R4
 search-parameter description quotes the code `unsafe-physical-environment`,
 so the generator writes that word inside string literals as `\u{75}nsafe`
-(the value is unchanged). Whether this satisfies the scenario's intent (no
-`unsafe` code) or the scenario should be reworded to exclude string
-literals is for the spec-reviewer (register-entries.md section 5).
+(the value is unchanged). The spec-reviewer kept the escape and the
+scenario as they are (review round 12, point 4): the test, which this
+sentence describes, is stricter than the scenario, and that is allowed.
 
 `date` is the constant `2026-10-02T19:32:18Z` (server.metadata.007, oracle
 finding O-1): HAPI writes the `Build-Time` of the image's manifest, not the
