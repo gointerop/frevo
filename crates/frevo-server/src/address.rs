@@ -133,13 +133,22 @@ impl ServletRequest {
     }
 
     /// The request path beneath the context, as `RestfulServer.getRequestPath` cuts it: the
-    /// raw request path without as many characters as the context path has (so a path
-    /// parameter after the context path's last segment stays, server.address.001).
+    /// raw request path without as many characters as `escapedLength` gives the context path,
+    /// its length with each space counted as three (`RestfulServer.java:2105-2114`), so a path
+    /// parameter after the context path's last segment stays (server.address.001) and a
+    /// context path holding a space is cut after its raw `%20` (server.route.018, record
+    /// `server.route.018-d`).
     #[must_use]
     pub fn path_within_context(&self) -> &str {
+        if self.context_path.is_empty() {
+            return &self.request_uri;
+        }
+        let length = self.context_path.encode_utf16().count()
+            + 2 * self.context_path.chars().filter(|&c| c == ' ').count();
         self.request_uri
-            .get(self.context_path.len()..)
-            .unwrap_or("")
+            .char_indices()
+            .nth(length)
+            .map_or("", |(at, _)| &self.request_uri[at..])
     }
 
     /// `Request.getRequestURL()`: scheme, `://`, the server name, `:port` unless it is the

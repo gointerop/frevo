@@ -83,6 +83,11 @@ pub struct RequestPath {
     pub secondary_operation: Option<String>,
     /// The compartment.
     pub compartment: Option<String>,
+    /// A `PUT`'s `Content-Location` header, which `RestfulServer.handleRequest` sets as the
+    /// request's id after the path and the server base (`id.setValue`,
+    /// `RestfulServer.java:1137-1144`): the id the access log prints (server.log.002, record
+    /// `server.log.002-j`).
+    pub content_location: Option<String>,
 }
 
 /// `RestfulServer.partIsOperation`.
@@ -153,7 +158,18 @@ pub fn parse(request_path: &str) -> Result<RequestPath, FhirError> {
                         "HAPI-0298: Don't know how to handle request path: {request_path}"
                     )));
                 }
-                out.version = Some(decode_again(&version)?);
+                let version = decode_again(&version)?;
+                // `IdType.setParts(null, resourceName, idPart, version)`: a version with no
+                // resource type (an operation token first) fails `Validate.notBlank`'s
+                // `NullPointerException`, an internal error (server.route.003, record
+                // `server.route.003-b`)
+                if out.resource_name.is_none() && !is_blank(&version) {
+                    return Err(FhirError::internal(
+                        "If theVersionIdPart is populated, theResourceType and theIdPart must be populated"
+                            .to_owned(),
+                    ));
+                }
+                out.version = Some(version);
             } else {
                 out.operation = Some(HISTORY.to_owned());
             }

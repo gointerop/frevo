@@ -539,6 +539,16 @@ fn without_default_port(authority: &str, scheme: &str) -> String {
     }
 }
 
+/// [`spring_error`] for an exception that escaped the FHIR servlet (server.log.004): the
+/// container closes the connection after it.
+pub(crate) fn container_error(request: &Request, path: &str, status: StatusCode) -> Response {
+    let mut response = spring_error(request, path, status);
+    response
+        .headers_mut()
+        .insert(CONNECTION, HeaderValue::from_static("close"));
+    response
+}
+
 /// Spring Boot's answer to an error status of the servlet (server.listen.003: a path no
 /// component serves, `404`; server.route.013: a method `HttpServlet` does not implement,
 /// `501`): `BasicErrorController` with `DefaultErrorAttributes`, as JSON, or the Whitelabel

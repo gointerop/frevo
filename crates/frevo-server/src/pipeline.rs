@@ -61,7 +61,7 @@ use axum::Router;
 use axum::body::{Body, Bytes};
 use axum::extract::Request;
 use axum::http::header::ACCEPT_ENCODING;
-use axum::http::{HeaderMap, HeaderName, HeaderValue, Method};
+use axum::http::{HeaderMap, HeaderName, HeaderValue, Method, StatusCode};
 use axum::response::Response;
 
 use crate::accesslog::{self, AccessLog, Facts};
@@ -379,13 +379,22 @@ impl Pipeline {
         // E1 (the default conversion is the error's own); E2. exception handling: the access
         // error line; E3. the OperationOutcome
         if let Some(access) = &self.access {
-            access.handle_exception(&progress.facts(
+            let logged = access.handle_exception(&progress.facts(
                 &context,
                 &request,
                 raw.as_ref(),
                 None,
                 Some(&error),
             ));
+            if !logged {
+                // the hook's failure escapes `handleRequest`: the container's error page,
+                // Spring Boot's `500` document, with no FHIR header (server.log.004)
+                return crate::listen::container_error(
+                    &request,
+                    request.uri().path(),
+                    StatusCode::INTERNAL_SERVER_ERROR,
+                );
+            }
         }
         let answer = error.respond_as(&context.negotiated);
         self.finish(&context, &cors, answer)
@@ -448,6 +457,13 @@ impl Pipeline {
         {
             Ok(determined) => context.server_address = determined,
             Err(e) => return Stage::Failed(FhirError::internal(e.0)),
+        }
+        // a `PUT`'s `Content-Location` is the request's id (`RestfulServer.java:1137-1144`)
+        if context.method == Method::PUT {
+            if let Some(location) = request.headers().get(axum::http::header::CONTENT_LOCATION) {
+                context.path.content_location =
+                    Some(location.as_bytes().iter().map(|&b| char::from(b)).collect());
+            }
         }
         // 5. Accept-Encoding
         context.respond_gzip = respond_gzip(request.headers());

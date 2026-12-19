@@ -177,32 +177,35 @@ impl AccessLog {
     /// Stage 12 (`processingCompletedNormally`): the normal line, unless its expansion fails
     /// (server.log.009).
     pub fn completed_normally(&self, facts: &Facts<'_>) {
-        self.log(&self.format, facts);
+        // `SERVER_PROCESSING_COMPLETED_NORMALLY` logs and swallows a failure
+        let _ = self.log(&self.format, facts);
     }
 
     /// Stage E2 (`handleException`): the error line when `log_exceptions` is on
-    /// (server.log.004).
-    pub fn handle_exception(&self, facts: &Facts<'_>) {
+    /// (server.log.004). `false` when expanding it fails: the exception escapes
+    /// `handleRequest`, since `SERVER_HANDLE_EXCEPTION` swallows nothing, and the container
+    /// answers instead of the FHIR server (records `server.log.004-c`, `server.log.002-k`).
+    pub fn handle_exception(&self, facts: &Facts<'_>) -> bool {
         if !self.log_exceptions {
-            return;
+            return true;
         }
-        // An expansion failure here escapes `handleRequest` in HAPI (the hook's exceptions are
-        // not swallowed); what the container then answers is unrecorded, and Frevo writes no
-        // line and keeps the error's answer (implementation-notes.md, task 19).
-        self.log(&self.error_format, facts);
+        self.log(&self.error_format, facts)
     }
 
-    /// Formats the line in this thread's buffer and hands its bytes to the writer.
-    fn log(&self, template: &str, facts: &Facts<'_>) {
+    /// Formats the line in this thread's buffer and hands its bytes to the writer; `false`
+    /// when expanding it fails, and nothing is written.
+    fn log(&self, template: &str, facts: &Facts<'_>) -> bool {
         LINE.with(|buffer| {
             let mut line = buffer.borrow_mut();
             line.clear();
-            if self.write_line(template, facts, &mut line) {
+            let written = self.write_line(template, facts, &mut line);
+            if written {
                 if let Some(w) = &self.writer {
                     w.write(line.as_bytes());
                 }
             }
-        });
+            written
+        })
     }
 
     /// The whole console line for `template`, `None` when expanding it fails.
@@ -222,14 +225,15 @@ impl AccessLog {
         line.push_str(&self.logger_field);
         let start = line.len();
         line.push_str(template);
+        let mut failed = false;
         let expanded = SCRATCH.with(|s| {
             let mut scratch = s.borrow_mut();
             expand(line, start, &mut scratch, &mut |key, out| {
-                lookup(facts, key, out)
+                lookup_checked(facts, key, out, &mut failed)
             })
         });
         line.push('\n');
-        expanded.is_ok()
+        expanded.is_ok() && !failed
     }
 
     /// The normal-line template.
@@ -681,6 +685,13 @@ fn offset_by(n: usize, change: isize) -> usize {
 /// `false` is Java's `null` (`exceptionMessage` on the normal line), which leaves the
 /// variable as it is unless it has a default.
 pub fn lookup(facts: &Facts<'_>, key: &str, out: &mut String) -> bool {
+    lookup_checked(facts, key, out, &mut false)
+}
+
+/// [`lookup`], setting `failed` when the value cannot be produced: `${requestBodyFhir}` of a
+/// body that does not decompress (`ServletRequestDetails.loadRequestContents` throws; record
+/// `server.log.002-k`).
+fn lookup_checked(facts: &Facts<'_>, key: &str, out: &mut String, failed: &mut bool) -> bool {
     let context = facts.context;
     match key {
         "operationType" => out.push_str(facts.operation.unwrap_or_default()),
@@ -708,7 +719,11 @@ pub fn lookup(facts: &Facts<'_>, key: &str, out: &mut String) -> bool {
         },
         "requestUrl" => context.servlet.write_request_url(out),
         "requestVerb" => out.push_str(method_name(&context.method)),
-        "requestBodyFhir" => write_body(facts, out),
+        "requestBodyFhir" => {
+            if !write_body(facts, out) {
+                *failed = true;
+            }
+        }
         "processingTimeMillis" => {
             let _ = write!(out, "{}", context.elapsed().as_millis());
         }
@@ -741,9 +756,15 @@ fn method_name(method: &Method) -> &str {
     method.as_str()
 }
 
-/// `RequestDetails.getId().getValue()`: `IdType.setParts(null, resourceName, id, version)`
-/// as written; `false` when the request has no id.
+/// `RequestDetails.getId().getValue()`: a `PUT`'s `Content-Location` as set, else
+/// `IdType.setParts(null, resourceName, id, version)` as written; `false` when the request
+/// has no id.
 fn write_id(context: &RequestContext, out: &mut String) -> bool {
+    // `id.setValue(contentLocation)`: the value as it was set
+    if let Some(value) = context.path.content_location.as_deref() {
+        out.push_str(value);
+        return true;
+    }
     let Some(id) = context.path.id.as_deref() else {
         return false;
     };
@@ -813,18 +834,26 @@ pub fn escape_url_param(s: &str, out: &mut String) {
 
 /// `${requestBodyFhir}`: the request contents as UTF-8 when the request's `Content-Type`,
 /// before any `;` and trimmed, is a FHIR content type (`EncodingEnum.forContentType`).
-fn write_body(facts: &Facts<'_>, out: &mut String) {
+/// `false` when the contents cannot be loaded: a `Content-Encoding: gzip` body that does not
+/// decompress.
+fn write_body(facts: &Facts<'_>, out: &mut String) -> bool {
     if !reads_body(facts.headers) {
-        return;
+        return true;
     }
-    let contents = facts.context.contents.clone().or_else(|| {
-        facts
-            .body
-            .and_then(|raw| params::request_contents(facts.headers, raw.clone()).ok())
-    });
+    let contents = match &facts.context.contents {
+        Some(contents) => Some(contents.clone()),
+        None => match facts.body {
+            Some(raw) => match params::request_contents(facts.headers, raw.clone()) {
+                Ok(contents) => Some(contents),
+                Err(_) => return false,
+            },
+            None => None,
+        },
+    };
     if let Some(contents) = contents {
         out.push_str(&String::from_utf8_lossy(&contents));
     }
+    true
 }
 
 /// Whether `${requestBodyFhir}` would load the request's contents: its `Content-Type`, before
