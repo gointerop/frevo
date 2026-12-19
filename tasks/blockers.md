@@ -7337,3 +7337,11 @@ the answer and so cannot match a record:
 `harness/config-roundtrip/make_cases.py`, and make the rule mask a quoted
 `yyyy-MM-dd'T'HH:mm:ss.SSS+00:00` value as well, in both normalisers. The implementer must not
 change tests, so `params_005_l`, `params_005_m` and `log_002_k` stay red until then.
+
+**Resolved (2026-12-19, oracle-builder, b8d8b3c):** `spring_error_timestamp` also masks the quoted
+ISO-8601 value `"yyyy-MM-ddTHH:mm:ss.SSS+00:00"` (quotes kept, so the member's type is still
+compared), in `crates/frevo-server/tests/common/wire.rs` and `harness/normalize.py` alike.
+`server.params.005-m` request 0 and `server.log.002-k` request 1 carry the rule in
+`make_cases.py`, and both cases were re-recorded (`run.py record`; self-test differing is still
+only GAP-0001's `config.placeholder.016-d`). A scan of both records finds no other Spring error
+document without the rule. `params_005_l`, `params_005_m` and `log_002_k` pass.
