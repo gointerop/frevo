@@ -30,6 +30,13 @@ Resolution method, so this table can be rebuilt from scratch:
    `spring-beans`, `spring-context`, `spring-aop` and `spring-expression` 6.2.19,
    and the image defines the reference. Spring Boot 3.5.14 and SnakeYAML 2.4 match
    the image; its `slf4j-api` is 2.0.16 and it has no `spring-jcl` jar.
+7. The pinned image `hapiproject/hapi:v8.12.0-2` ships `jackson-core` and `jackson-databind`
+   2.21.6 in `WEB-INF/lib`. They define the JSON parse errors and locations
+   `SPRING_APPLICATION_JSON` shows (`frevo-config` `src/sources/json.rs`) and the
+   `DefaultPrettyPrinter` layout HAPI writes (`frevo-server` `src/respond.rs`). Both
+   are Apache-2.0 (each tree's `LICENSE`). The pins are the upstream release tags;
+   the code `frevo-config` cites was read from the Maven Central sources jars of
+   the same version, and the jars were not compared byte for byte with the tags.
 
 | Repository | Ref | Commit SHA | Role |
 |---|---|---|---|
@@ -42,6 +49,8 @@ Resolution method, so this table can be rebuilt from scratch:
 | `spring-projects/spring-boot` | `v3.5.14` | `7d7b3ac12735161f9c096ce6cb415bdd9fc4a0f4` | Configuration binding, relaxed names, placeholder resolution and `application.yaml` loading (Apache-2.0) |
 | `spring-projects/spring-framework` | `v6.2.19` | `6214eae8bd02c2ed7ab382bb8d16a9cc6de49522` | `Environment`, property sources, `PropertyResolver` placeholder and conversion-service behaviour (Apache-2.0) |
 | `snakeyaml/snakeyaml` | `snakeyaml-2.4` | `558c81a4893726c3c03f5c433fed69e79001899e` | YAML parser under Spring Boot's YAML loading (Apache-2.0); hosted on Bitbucket, not GitHub |
+| `FasterXML/jackson-core` | `jackson-core-2.21.6` | `2443bf1164ef8deac09c0942ac04eac1f31ca85d` | JSON parser and pretty printer in the pinned image (`jackson-core-2.21.6.jar`): the `SPRING_APPLICATION_JSON` parse errors and locations of `frevo-config` and the pretty layout of `frevo-server` (Apache-2.0; `NOTICE` carries its notice) |
+| `FasterXML/jackson-databind` | `jackson-databind-2.21.6` | `5cf4246e1be4a579dbb64c83ef06a961381ca1a2` | Map and untyped-object deserialisers behind Spring Boot's JSON parser in the pinned image (Apache-2.0) |
 
 > `image/v8.12.0-2` is an **annotated** tag: its tag-object SHA is
 > `787185517037226c5355018f6bf5a902d830ecae`, and the commit it points at is
@@ -49,7 +58,10 @@ Resolution method, so this table can be rebuilt from scratch:
 > is what `git rev-parse HEAD` reports in a clone and what provenance headers
 > must cite. `snakeyaml-2.4` is likewise annotated: its tag-object SHA is
 > `e39a974bff7f1f75e5af32d172d063b39453d08c` and its commit is
-> `558c81a4893726c3c03f5c433fed69e79001899e`. The other tags are lightweight,
+> `558c81a4893726c3c03f5c433fed69e79001899e`. The Jackson tags are annotated too: the tag objects are
+> `2b23936a1af676df9e1490f439ede28db9778d5d` (`jackson-core-2.21.6`) and
+> `cb9b6016df2f06501382cb40882cfc8ffa548a28` (`jackson-databind-2.21.6`); the table records
+> the commits they point at. The other tags are lightweight,
 > so tag and commit coincide.
 
 ## Version note
