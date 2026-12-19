@@ -647,3 +647,29 @@ are unchanged: `cargo test -p frevo-config` passes in full (265 + the rest, (689
 FAILED TO START", `common/mod.rs:290`) and passes alone and in the previous full run; the files
 above do not reach it (only DEV-0039-tagged requests take the new path), so it looks like an
 intermittent start failure under the suite's parallel load, to be watched.
+
+## Task 20 (wiring list and pipeline order)
+
+Done: `crates/frevo-server/src/pipeline.rs`: `Interceptor` (the default exception handler,
+`LoggingInterceptor`, `CorsInterceptor`, each with its HAPI class name and whether
+`restfulServer` registers it) and `Pipeline::interceptors`, the list in effect in HAPI's
+registration order (`StarterJpaConfig.restfulServer` registers the logger at line 435, CORS at
+line 477; the default handler is `RestfulServer.DEFAULT_EXCEPTION_HANDLER`, never registered).
+Unit test `the_interceptors_in_effect_are_the_probes` checks the registered ones against
+`harness/server-probe/wiring.yaml`'s `interceptors` list and `exception_handler: default`, and
+that gate `cors` off drops CORS. No request-path code changed (`interceptors()` is not called
+per request; the `Pipeline` struct is unchanged), so server.perf.003 was not re-measured.
+
+Passing: differential `pipeline_001` (case `server.metadata.002-a` of the probe corpus; it
+already passed before this task, through tasks 16-19). Also confirmed at this commit: every
+`server.cors.*` test (differential `cors_002`-`cors_013`, startup `cors_001`, `cors_005`,
+`cors_006`, `cors_008`-`cors_011`, `cors_014`) and, after d44c17c, startup `log_002`; tasks 18
+and 19 are ticked with task 20.
+
+Spec gaps (proposer): none new. Two observations: (1) the spec lists the default exception
+handler first "in HAPI's registration order", but it is not registered; at run time
+`LoggingInterceptor`'s `SERVER_HANDLE_EXCEPTION` hook (E2) runs before
+`DEFAULT_EXCEPTION_HANDLER.handleException` writes the OperationOutcome (E3,
+`RestfulServer.java:1281`), which is what the pipeline does. (2) No two interceptors of this
+change share a pointcut, so their relative order is unobservable; it matters once a later change
+adds a second interceptor at stage 3, 12 or E2.

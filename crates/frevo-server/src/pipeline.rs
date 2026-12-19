@@ -31,6 +31,10 @@
 //! | E1-E3 | an error: outgoing exception, exception handling (the access error line, [`AccessLog::handle_exception`], server.log.004), the OperationOutcome | [`FhirError::respond`]; a panic of any stage is an internal error ([`FhirError::from_panic`]) |
 //! | 13 | completion (`SERVER_PROCESSING_COMPLETED`) | nothing registered |
 //!
+//! The interceptors in effect (server.pipeline.001; `harness/server-probe/wiring.yaml`) are
+//! [`Pipeline::interceptors`]: the default exception handler, `LoggingInterceptor` and, with
+//! gate `cors` on, `CorsInterceptor`, each run at its stage above.
+//!
 //! Every answer the FHIR server writes, success or error, is negotiated from the request
 //! ([`RequestContext::negotiated`], [`crate::negotiate`]; server.negotiate.017): from the
 //! headers alone until stage 2 built the parameter map (HAPI's `getParameters()` is then
@@ -153,6 +157,44 @@ pub struct Pipeline {
     access: Option<Arc<AccessLog>>,
 }
 
+/// An interceptor in effect on the FHIR server (server.pipeline.001), named by the HAPI class
+/// the starter's `restfulServer` bean registers (`harness/server-probe/wiring.yaml`). Every
+/// other interceptor the starter registers is absent until its owning change wires it
+/// (`DEV-0045`).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub enum Interceptor {
+    /// `RestfulServer`'s static `ExceptionHandlingInterceptor`, used when no registered
+    /// interceptor handles an exception (stages E1-E3, server.error.*). It is not registered,
+    /// so it is in effect on every server and cannot be removed.
+    DefaultExceptionHandler,
+    /// `LoggingInterceptor` (server.log.*): stages 12 and E2.
+    Logging,
+    /// `CorsInterceptor` (server.cors.*): stage 3, when gate `cors` is on.
+    Cors,
+}
+
+impl Interceptor {
+    /// The HAPI class.
+    #[must_use]
+    pub const fn class_name(self) -> &'static str {
+        match self {
+            Self::DefaultExceptionHandler => {
+                "ca.uhn.fhir.rest.server.interceptor.ExceptionHandlingInterceptor"
+            }
+            Self::Logging => "ca.uhn.fhir.rest.server.interceptor.LoggingInterceptor",
+            Self::Cors => "ca.uhn.fhir.rest.server.interceptor.CorsInterceptor",
+        }
+    }
+
+    /// Whether `restfulServer` registers it (`registerInterceptor`), i.e. whether
+    /// `wiring.yaml` lists it under `interceptors`; the default exception handler is not
+    /// registered (`exception_handler: default`).
+    #[must_use]
+    pub const fn registered(self) -> bool {
+        !matches!(self, Self::DefaultExceptionHandler)
+    }
+}
+
 impl std::fmt::Debug for Pipeline {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         f.debug_struct("Pipeline")
@@ -179,6 +221,22 @@ impl Pipeline {
             cors: None,
             access: None,
         }
+    }
+
+    /// The interceptors in effect (server.pipeline.001), in HAPI's registration order: the
+    /// default exception handler, then `LoggingInterceptor`, then `CorsInterceptor` when gate
+    /// `cors` is on (`StarterJpaConfig.restfulServer` registers the logger before CORS). The stages run each at its pointcut (module
+    /// documentation); no two of them share one, so this order decides nothing at run time.
+    #[must_use]
+    pub fn interceptors(&self) -> Vec<Interceptor> {
+        let mut out = vec![Interceptor::DefaultExceptionHandler];
+        if self.access.is_some() {
+            out.push(Interceptor::Logging);
+        }
+        if self.cors.is_some() {
+            out.push(Interceptor::Cors);
+        }
+        out
     }
 
     /// The pipeline with the starter's `LoggingInterceptor` (server.log.*): its normal line at
@@ -902,5 +960,83 @@ mod tests {
         assert_eq!(parse_path("/fhir"), "");
         assert_eq!(parse_path("/fhir/"), "");
         assert_eq!(parse_path("/fhir/Foo/$a/$b"), "Foo/$a/$b");
+    }
+
+    /// `harness/server-probe/wiring.yaml`'s `interceptors` list, in its order.
+    fn probe_interceptors() -> (String, Vec<String>) {
+        let path = concat!(
+            env!("CARGO_MANIFEST_DIR"),
+            "/../../harness/server-probe/wiring.yaml"
+        );
+        let text = std::fs::read_to_string(path).expect("wiring.yaml");
+        let mut handler = String::new();
+        let mut list = Vec::new();
+        let mut inside = false;
+        for line in text.lines() {
+            if let Some(v) = line.strip_prefix("exception_handler:") {
+                handler = v.trim().to_owned();
+            }
+            if line.starts_with("interceptors:") {
+                inside = true;
+                continue;
+            }
+            if inside {
+                match line.strip_prefix("  - ") {
+                    Some(class) => list.push(class.trim().to_owned()),
+                    None => inside = false,
+                }
+            }
+        }
+        (handler, list)
+    }
+
+    // covers: server.pipeline.001
+    #[test]
+    fn the_interceptors_in_effect_are_the_probes() {
+        let handler: Handler = Arc::new(|_: &RequestContext, _: &Request| -> Response {
+            StatusCode::OK.into_response()
+        });
+        let access = || {
+            AccessLog::new(
+                accesslog::DEFAULT_NAME,
+                accesslog::DEFAULT_FORMAT,
+                accesslog::DEFAULT_ERROR_FORMAT,
+                true,
+                1,
+                "",
+                None,
+            )
+        };
+        let cors = Cors::new(&[Some("*".to_owned())], &[], &[], &[], false);
+        // the packaged configuration: the access log always, CORS with gate `cors` on
+        let packaged = Pipeline::new(Arc::clone(&handler))
+            .with_access_log(Some(access()))
+            .with_cors(Some(cors));
+        assert_eq!(
+            packaged.interceptors(),
+            [
+                Interceptor::DefaultExceptionHandler,
+                Interceptor::Logging,
+                Interceptor::Cors
+            ]
+        );
+        let (default, registered) = probe_interceptors();
+        assert_eq!(
+            default, "default",
+            "the probe keeps the default exception handler"
+        );
+        let ours: Vec<&str> = packaged
+            .interceptors()
+            .into_iter()
+            .filter(|i| i.registered())
+            .map(Interceptor::class_name)
+            .collect();
+        assert_eq!(ours, registered, "wiring.yaml's interceptors, in order");
+        // gate `cors` off: no CORS processor
+        let no_cors = Pipeline::new(handler).with_access_log(Some(access()));
+        assert_eq!(
+            no_cors.interceptors(),
+            [Interceptor::DefaultExceptionHandler, Interceptor::Logging]
+        );
     }
 }

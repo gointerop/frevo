@@ -198,15 +198,15 @@ open questions. Tasks that depend on one say so; the rest can proceed.
   stale-while-regenerate, `no-cache`, `HEAD`, `OPTIONS`.
   Covers: server.metadata.015-.018, server.route.006, server.header.006.
 
-- [ ] **18. CORS.** Gate, origin patterns, methods, headers, preflight,
+- [x] **18. CORS.** Gate, origin patterns, methods, headers, preflight,
   rejection, credentials, configuration defaults.
   Covers: server.cors.001-.014.
 
-- [ ] **19. Access log.** Template compilation, keys, escaping, the console
+- [x] **19. Access log.** Template compilation, keys, escaping, the console
   line, the writer thread, `log_exceptions`, custom names.
   Covers: server.log.001-.009, server.pipeline.003.
 
-- [ ] **20. Wiring list and pipeline order.** The interceptors in effect,
+- [x] **20. Wiring list and pipeline order.** The interceptors in effect,
   matching `harness/server-probe/wiring.yaml`.
   Covers: server.pipeline.001.
 
