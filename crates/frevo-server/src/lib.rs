@@ -3,6 +3,7 @@
 #![forbid(unsafe_code)]
 
 pub mod address;
+pub mod capability;
 pub mod error;
 pub mod listen;
 pub mod negotiate;

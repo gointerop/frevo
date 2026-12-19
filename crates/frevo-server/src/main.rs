@@ -24,55 +24,40 @@ use std::sync::Arc;
 
 use axum::Router;
 use axum::extract::Request;
-use axum::http::StatusCode;
 #[cfg(test)]
 use axum::response::Response;
+use frevo_server::capability::{Generator, Settings, Wiring};
 use frevo_server::pipeline::{Handler, Pipeline, RequestContext};
-use frevo_server::respond::{self, Encoded};
+#[cfg(test)]
 use serde_json::{Value, json};
 
-/// Software version reported in the CapabilityStatement.
+/// Software version reported in the startup log line.
 const VERSION: &str = env!("CARGO_PKG_VERSION");
 
-/// Minimal, deliberately honest CapabilityStatement: it advertises no resources,
-/// because none are implemented yet.
+/// The CapabilityStatement this change's wiring generates, as a JSON value (the unit tests'
+/// view of [`Generator`]; the server writes its bytes).
+#[cfg(test)]
 fn capability_statement() -> Value {
-    json!({
-        "resourceType": "CapabilityStatement",
-        "status": "active",
-        "date": "2026-11-08",
-        "publisher": "The Frevo authors",
-        "kind": "instance",
-        "software": { "name": "Frevo", "version": VERSION },
-        "implementation": {
-            "description": "Frevo - a high-performance HL7 FHIR server in Rust (bootstrap build, no FHIR capabilities enabled)"
-        },
-        "fhirVersion": "4.0.1",
-        "format": ["application/fhir+json"],
-        "rest": [{ "mode": "server", "resource": [] }]
-    })
+    let generated = Generator::new(&Wiring::skeleton(), Settings::default())
+        .generate("http://localhost:8080/fhir");
+    serde_json::from_slice(generated.encoded().compact()).unwrap_or(Value::Null)
 }
 
-/// The bootstrap conformance handler, its forms encoded once (task 16 replaces it with the
-/// generated CapabilityStatement, task 17 with its cache): written as the request negotiated
-/// it, compact or pretty, gzip when accepted (server.negotiate.009, .012-.014).
-fn metadata_handler() -> Handler {
-    let encoded = Encoded::new(serde_json::to_vec(&capability_statement()).unwrap_or_default());
+/// The conformance handler (`GET`/`HEAD [base]/metadata`, `OPTIONS [base]`): the
+/// CapabilityStatement generated for the request's server base and written as the request
+/// negotiated it, with its `Content-Location` (server.metadata.*, server.header.006). Task 17
+/// puts the CapabilityStatement cache in front of the generation.
+fn metadata_handler(generator: Generator) -> Handler {
     Arc::new(move |context: &RequestContext, _: &Request| {
-        respond::write_encoded(
-            StatusCode::OK,
-            &encoded,
-            &context.negotiated,
-            context.respond_gzip,
-        )
+        generator.generate(&context.server_address).respond(context)
     })
 }
 
 /// The FHIR servlet: every request beneath `/fhir` runs the pipeline (design.md section 4),
 /// negotiated with the configured defaults (server.negotiate.008, .011); the context path is
 /// the listener's ([`listen::mount`]).
-fn app(defaults: Defaults, address: AddressStrategy) -> Router {
-    Pipeline::new(metadata_handler())
+fn app(defaults: Defaults, address: AddressStrategy, generator: Generator) -> Router {
+    Pipeline::new(metadata_handler(generator))
         .with_defaults(defaults)
         .with_address_strategy(address)
         .router()
@@ -175,8 +160,9 @@ fn serve(started: &start::Started) -> ExitCode {
     let app_properties = started.effective.started.properties.bean("hapi.fhir");
     let defaults = Defaults::from_app(app_properties);
     let strategy = AddressStrategy::from_app(app_properties);
+    let generator = Generator::new(&Wiring::skeleton(), Settings::from_app(app_properties));
     let router = listen::mount_with_valve(
-        app(defaults, strategy),
+        app(defaults, strategy, generator),
         Listener::new(&started.server),
         started.valve.clone(),
     );

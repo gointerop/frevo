@@ -469,7 +469,7 @@ fn is_java_whitespace(c: char) -> bool {
 
 /// The ISO-8859-1 bytes of a string whose characters are all within U+0000-U+00FF (an echoed
 /// request id).
-fn latin1(s: &str) -> Vec<u8> {
+pub(crate) fn latin1(s: &str) -> Vec<u8> {
     s.chars()
         .map(|c| u8::try_from(u32::from(c)).unwrap_or(b'?'))
         .collect()
@@ -503,7 +503,7 @@ pub fn new_request_id() -> String {
 
 /// Bytes from the clock and a process-wide counter, for the case the operating system's
 /// random source fails.
-fn fallback_bytes(buf: &mut [u8]) {
+pub(crate) fn fallback_bytes(buf: &mut [u8]) {
     use std::sync::atomic::{AtomicU64, Ordering};
     static COUNTER: AtomicU64 = AtomicU64::new(0x9E37_79B9_7F4A_7C15);
     let nanos = std::time::SystemTime::now()

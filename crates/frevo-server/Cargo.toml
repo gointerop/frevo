@@ -18,6 +18,9 @@ path = "src/main.rs"
 
 [dependencies]
 frevo-config.workspace = true
+# The generated R4 tables: the search parameters and base types the CapabilityStatement
+# lists (design.md sections 2 and 8).
+frevo-model.workspace = true
 axum.workspace = true
 tokio.workspace = true
 serde_json.workspace = true

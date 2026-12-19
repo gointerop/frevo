@@ -226,6 +226,7 @@ dependencies = [
  "axum",
  "flate2",
  "frevo-config",
+ "frevo-model",
  "getrandom",
  "regex",
  "serde_json",
