@@ -143,7 +143,16 @@ impl ServletRequest {
     /// scheme's default (a negative port counting as `80`), then the raw request path.
     #[must_use]
     pub fn request_url(&self) -> String {
-        let request_uri = self.request_uri.as_str();
+        let mut url = String::with_capacity(
+            self.scheme.len() + self.server_name.len() + self.request_uri.len() + 10,
+        );
+        self.write_request_url(&mut url);
+        url
+    }
+
+    /// [`ServletRequest::request_url`], appended to `out`.
+    pub fn write_request_url(&self, out: &mut String) {
+        use std::fmt::Write as _;
         let port = if self.server_port < 0 {
             80
         } else {
@@ -151,18 +160,13 @@ impl ServletRequest {
         };
         let default =
             (self.scheme == "http" && port == 80) || (self.scheme == "https" && port == 443);
-        let mut url = String::with_capacity(
-            self.scheme.len() + self.server_name.len() + request_uri.len() + 10,
-        );
-        url.push_str(self.scheme);
-        url.push_str("://");
-        url.push_str(&self.server_name);
+        out.push_str(self.scheme);
+        out.push_str("://");
+        out.push_str(&self.server_name);
         if !default {
-            url.push(':');
-            url.push_str(&port.to_string());
+            let _ = write!(out, ":{port}");
         }
-        url.push_str(request_uri);
-        url
+        out.push_str(&self.request_uri);
     }
 }
 

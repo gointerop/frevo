@@ -187,7 +187,7 @@ open questions. Tasks that depend on one say so; the rest can proceed.
   detection of its own.
   Covers: server.address.001-.009.
 
-- [ ] **16. CapabilityStatement generation.** Wiring registry, the
+- [x] **16. CapabilityStatement generation.** Wiring registry, the
   generator, `OperationDefinition` entry, `format`, `patchFormat`, identity
   strings, the `OperationDefinition` read binding, the constant `date`
   (server.metadata.007; decision 11), no `supportedProfile` when empty

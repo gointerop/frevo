@@ -193,6 +193,21 @@ pub enum Route {
     OperationDefinitionRead,
 }
 
+impl Route {
+    /// `IMethodBinding.getRestOperationType`'s code (`RestOperationTypeEnum`), which the
+    /// access log's `${operationType}` prints (server.log.002): `metadata` for the
+    /// conformance binding, `get-page` for the paging binding, `read` for a read without
+    /// version support.
+    #[must_use]
+    pub fn operation_type(self) -> &'static str {
+        match self {
+            Self::Conformance => "metadata",
+            Self::Paging => "get-page",
+            Self::OperationDefinitionRead => "read",
+        }
+    }
+}
+
 /// `RestfulServer.determineResourceMethod` over this change's wiring (stage 8;
 /// server.route.001, .006-.011, .016): the conformance binding, then the server binding (no
 /// resource type) or the resource type's binding, else the routing errors in HAPI's order.

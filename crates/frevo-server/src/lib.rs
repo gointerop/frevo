@@ -2,6 +2,7 @@
 //! `add-server-skeleton` add them, its HTTP surface (design.md section 2).
 #![forbid(unsafe_code)]
 
+pub mod accesslog;
 pub mod address;
 pub mod capability;
 pub mod cors;

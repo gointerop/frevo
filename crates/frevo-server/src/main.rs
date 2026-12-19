@@ -15,6 +15,7 @@ use std::process::ExitCode;
 use frevo_config::config_data::LoadContext;
 use frevo_config::failure::Failure;
 use frevo_config::sources::{ProcessInfo, ProcessInputs};
+use frevo_server::accesslog::{AccessLog, Writer};
 use frevo_server::address::{AddressStrategy, Connection};
 use frevo_server::listen::{self, Listener};
 use frevo_server::negotiate::Defaults;
@@ -58,17 +59,20 @@ fn metadata_handler(cache: Arc<Cache>) -> Handler {
 
 /// The FHIR servlet: every request beneath `/fhir` runs the pipeline (design.md section 4),
 /// negotiated with the configured defaults (server.negotiate.008, .011), with CORS when gate
-/// `cors` is on (server.cors.*); the context path is the listener's ([`listen::mount`]).
+/// `cors` is on (server.cors.*) and the access log (server.log.*); the context path is the
+/// listener's ([`listen::mount`]).
 fn app(
     defaults: Defaults,
     address: AddressStrategy,
     generator: Generator,
     cors: Option<Cors>,
+    access: Option<AccessLog>,
 ) -> Router {
     Pipeline::new(metadata_handler(Arc::new(Cache::new(generator))))
         .with_defaults(defaults)
         .with_address_strategy(address)
         .with_cors(cors)
+        .with_access_log(access)
         .router()
 }
 
@@ -149,8 +153,16 @@ async fn termination() -> u8 {
 /// nothing (server.start.003). A bind failure is the connector's start failure
 /// (server.listen.005).
 fn serve(started: &start::Started) -> ExitCode {
+    let port = started.server.effective_port();
+    // Tomcat's request threads are `http-nio-<port>-exec-<n>`; the access line's thread
+    // field shows them (server.log.001)
+    let exec = std::sync::atomic::AtomicUsize::new(1);
     let runtime = match tokio::runtime::Builder::new_multi_thread()
         .enable_all()
+        .thread_name_fn(move || {
+            let n = exec.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+            format!("http-nio-{port}-exec-{n}")
+        })
         .build()
     {
         Ok(r) => r,
@@ -159,7 +171,6 @@ fn serve(started: &start::Started) -> ExitCode {
             return ExitCode::FAILURE;
         }
     };
-    let port = started.server.effective_port();
     let address = started
         .server
         .address()
@@ -170,12 +181,29 @@ fn serve(started: &start::Started) -> ExitCode {
     let defaults = Defaults::from_app(app_properties);
     let strategy = AddressStrategy::from_app(app_properties);
     let generator = Generator::new(&Wiring::skeleton(), Settings::from_app(app_properties));
+    let writer = match Writer::stdout() {
+        Ok(w) => w,
+        Err(e) => {
+            let _ = writeln!(
+                std::io::stderr(),
+                "frevo: cannot start the access-log writer: {e}"
+            );
+            return ExitCode::FAILURE;
+        }
+    };
+    let access = AccessLog::from_app(
+        app_properties,
+        started.lines.pid,
+        &started.lines.application,
+        Some(writer.clone()),
+    );
     let router = listen::mount_with_valve(
         app(
             defaults,
             strategy,
             generator,
             Cors::from_app(app_properties),
+            Some(access),
         ),
         Listener::new(&started.server),
         started.valve.clone(),
@@ -228,6 +256,8 @@ fn serve(started: &start::Started) -> ExitCode {
     });
     match status {
         Ok(code) => {
+            // the access lines of the requests answered so far
+            writer.flush(std::time::Duration::from_secs(5));
             let _ = std::io::stdout().flush();
             // the connections still open are closed with the process, as the JVM closes them
             std::process::exit(i32::from(code));

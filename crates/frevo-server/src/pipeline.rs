@@ -27,8 +27,8 @@
 //! | 9 | post-processing (`SERVER_INCOMING_REQUEST_POST_PROCESSED`) | nothing registered |
 //! | 10 | pre-handled (`SERVER_INCOMING_REQUEST_PRE_HANDLED`) | nothing registered |
 //! | 11 | the handler | [`Handler`] |
-//! | 12 | normal completion (`SERVER_PROCESSING_COMPLETED_NORMALLY`) | the access line, task 19 |
-//! | E1-E3 | an error: outgoing exception, exception handling, the OperationOutcome | [`FhirError::respond`]; a panic of any stage is an internal error ([`FhirError::from_panic`]) |
+//! | 12 | normal completion (`SERVER_PROCESSING_COMPLETED_NORMALLY`) | the access line ([`AccessLog::completed_normally`], server.log.001) |
+//! | E1-E3 | an error: outgoing exception, exception handling (the access error line, [`AccessLog::handle_exception`], server.log.004), the OperationOutcome | [`FhirError::respond`]; a panic of any stage is an internal error ([`FhirError::from_panic`]) |
 //! | 13 | completion (`SERVER_PROCESSING_COMPLETED`) | nothing registered |
 //!
 //! Every answer the FHIR server writes, success or error, is negotiated from the request
@@ -57,6 +57,7 @@ use axum::http::header::ACCEPT_ENCODING;
 use axum::http::{HeaderMap, HeaderName, HeaderValue, Method};
 use axum::response::Response;
 
+use crate::accesslog::{self, AccessLog, Facts};
 use crate::address::{self, AddressStrategy, ServletRequest};
 use crate::cors::{Cors, CorsHeaders, Outcome};
 use crate::error::FhirError;
@@ -149,6 +150,7 @@ pub struct Pipeline {
     defaults: Defaults,
     address: AddressStrategy,
     cors: Option<Arc<Cors>>,
+    access: Option<Arc<AccessLog>>,
 }
 
 impl std::fmt::Debug for Pipeline {
@@ -158,6 +160,7 @@ impl std::fmt::Debug for Pipeline {
             .field("defaults", &self.defaults)
             .field("address", &self.address)
             .field("cors", &self.cors)
+            .field("access", &self.access)
             .finish_non_exhaustive()
     }
 }
@@ -174,7 +177,16 @@ impl Pipeline {
             defaults: Defaults::default(),
             address: AddressStrategy::default(),
             cors: None,
+            access: None,
         }
+    }
+
+    /// The pipeline with the starter's `LoggingInterceptor` (server.log.*): its normal line at
+    /// stage 12 and its error line at stage E2. [`Pipeline::new`] writes no access line.
+    #[must_use]
+    pub fn with_access_log(mut self, access: Option<AccessLog>) -> Self {
+        self.access = access.map(Arc::new);
+        self
     }
 
     /// The pipeline with the CORS configuration of `hapi.fhir.cors` at stage 3
@@ -222,7 +234,15 @@ impl Pipeline {
         let started = Instant::now();
         let use_ = params::body_use(request.method(), request.uri().query(), request.headers());
         if use_ == BodyUse::None {
-            return self.run(started, request, None);
+            if self.access.is_some() && accesslog::reads_body(request.headers()) {
+                // `${requestBodyFhir}` may load the contents (server.log.002); the handler
+                // gets them again
+                let (parts, body) = request.into_parts();
+                let raw = axum::body::to_bytes(body, usize::MAX).await.ok();
+                let left = raw.clone().map_or_else(Body::empty, Body::from);
+                return self.run(started, Request::from_parts(parts, left), None, raw);
+            }
+            return self.run(started, request, None, None);
         }
         let (parts, body) = request.into_parts();
         let (read, left) = match use_ {
@@ -240,17 +260,23 @@ impl Pipeline {
             }
             _ => (params::Body::ContainerForm(None), body),
         };
-        self.run(started, Request::from_parts(parts, left), Some(read))
+        self.run(started, Request::from_parts(parts, left), Some(read), None)
     }
 
     /// Runs one request through the stages of the module documentation without reading its
     /// body: a form body's parameters are not seen ([`Pipeline::serve`] reads them).
     #[must_use]
     pub fn handle(&self, request: Request) -> Response {
-        self.run(Instant::now(), request, None)
+        self.run(Instant::now(), request, None, None)
     }
 
-    fn run(&self, started: Instant, request: Request, body: Option<params::Body>) -> Response {
+    fn run(
+        &self,
+        started: Instant,
+        request: Request,
+        body: Option<params::Body>,
+        raw: Option<Bytes>,
+    ) -> Response {
         // 1. start time and request id
         let mut context = begin(started, &request, &self.defaults);
         // `RestfulServer.handleRequest` catches every `Throwable` of the stages after the
@@ -261,26 +287,57 @@ impl Pipeline {
         // The CORS headers stage 3 wrote for an allowed cross-origin request stay on every
         // answer after it, an error's included (server.cors.003, .012).
         let mut cors = CorsHeaders::new();
+        let mut progress = Progress::default();
         let stages = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
-            self.stages(&mut context, &mut cors, &request, body.as_ref())
+            self.stages(
+                &mut context,
+                &mut cors,
+                &mut progress,
+                &request,
+                body.as_ref(),
+            )
         }));
-        match stages {
-            Ok(Stage::Finish(response)) => self.finish(&context, &cors, response),
-            Ok(Stage::Answered(response)) => response,
-            Err(payload) => {
-                let answer = FhirError::from_panic(&*payload).respond_as(&context.negotiated);
-                self.finish(&context, &cors, answer)
+        let error = match stages {
+            Ok(Stage::Finish(response)) => {
+                // 12. normal completion: the access line
+                if let Some(access) = &self.access {
+                    access.completed_normally(&progress.facts(
+                        &context,
+                        &request,
+                        raw.as_ref(),
+                        Some(response.headers()),
+                        None,
+                    ));
+                }
+                return self.finish(&context, &cors, response);
             }
+            Ok(Stage::Answered(response)) => return response,
+            Ok(Stage::Failed(error)) => error,
+            Err(payload) => FhirError::from_panic(&*payload),
+        };
+        // E1 (the default conversion is the error's own); E2. exception handling: the access
+        // error line; E3. the OperationOutcome
+        if let Some(access) = &self.access {
+            access.handle_exception(&progress.facts(
+                &context,
+                &request,
+                raw.as_ref(),
+                None,
+                Some(&error),
+            ));
         }
+        let answer = error.respond_as(&context.negotiated);
+        self.finish(&context, &cors, answer)
     }
 
     /// Stages 2 to 13. A stage that answers the request itself returns
-    /// [`Stage::Answered`]; every other answer is [`Stage::Finish`]ed with the headers of
-    /// [`Pipeline::finish`].
+    /// [`Stage::Answered`]; an error is [`Stage::Failed`]; every answer but the first is
+    /// written with the headers of [`Pipeline::finish`].
     fn stages(
         &self,
         context: &mut RequestContext,
         cors: &mut CorsHeaders,
+        progress: &mut Progress,
         request: &Request,
         body: Option<&params::Body>,
     ) -> Stage {
@@ -297,7 +354,7 @@ impl Pipeline {
                 context.negotiated =
                     negotiate::negotiate(&context.params, request.headers(), false, &self.defaults);
             }
-            Err(e) => return Stage::Finish(failed(&e, &context.negotiated)),
+            Err(e) => return Stage::Failed(param_error(&e)),
         }
         // 3. incoming-request pre-processing: a stage that answers ends the request here
         if let Some(ended) = self.pre_process(context, cors, request) {
@@ -308,7 +365,11 @@ impl Pipeline {
         let parsed = route::parse(&context.request_path);
         let binary = match &parsed {
             Ok(path) => path.resource_name.as_deref() == Some(BINARY),
-            Err(_) => route::resource_name(&context.request_path).as_deref() == Some(BINARY),
+            Err(_) => {
+                // the resource name is set before a later token is refused
+                progress.resource_name = route::resource_name(&context.request_path);
+                progress.resource_name.as_deref() == Some(BINARY)
+            }
         };
         if binary {
             context.negotiated =
@@ -316,7 +377,7 @@ impl Pipeline {
         }
         match parsed {
             Ok(path) => context.path = path,
-            Err(e) => return Stage::Finish(e.respond_as(&context.negotiated)),
+            Err(e) => return Stage::Failed(e),
         }
         // the server base, once the path parsed; a failure is an internal error, for every
         // FHIR request (server.address.006)
@@ -325,16 +386,14 @@ impl Pipeline {
             .determine(&context.servlet, request.uri().query(), request.headers())
         {
             Ok(determined) => context.server_address = determined,
-            Err(e) => {
-                return Stage::Finish(FhirError::internal(e.0).respond_as(&context.negotiated));
-            }
+            Err(e) => return Stage::Failed(FhirError::internal(e.0)),
         }
         // 5. Accept-Encoding
         context.respond_gzip = respond_gzip(request.headers());
         // 6. pre-handler selection: nothing registered
         // 7. request validation
         if let Err(e) = params::validate(&context.params) {
-            return Stage::Finish(failed(&e, &context.negotiated));
+            return Stage::Failed(param_error(&e));
         }
         // 8. handler selection
         let selected = route::select(
@@ -343,19 +402,21 @@ impl Pipeline {
             &context.request_path,
             &context.params,
         );
-        // 9, 10. post-processing, pre-handled: nothing registered
-        // 11. the handler (and 12, normal completion: the access line, task 19)
-        let response = match selected {
-            Ok(Route::Conformance) => (self.metadata)(context, request),
-            Ok(Route::Paging) => route::paging().respond_as(&context.negotiated),
-            Ok(Route::OperationDefinitionRead) => {
-                route::read_operation_definition(&context.path, &context.params)
-                    .respond_as(&context.negotiated)
-            }
-            Err(e) => e.respond_as(&context.negotiated),
+        let route = match selected {
+            Ok(route) => route,
+            Err(e) => return Stage::Failed(e),
         };
-        // 13. completion: nothing registered
-        Stage::Finish(response)
+        progress.operation = Some(route.operation_type());
+        // 9, 10. post-processing, pre-handled: nothing registered
+        // 11. the handler (12, normal completion, and 13, completion, follow in `run`)
+        match route {
+            Route::Conformance => Stage::Finish((self.metadata)(context, request)),
+            Route::Paging => Stage::Failed(route::paging()),
+            Route::OperationDefinitionRead => Stage::Failed(route::read_operation_definition(
+                &context.path,
+                &context.params,
+            )),
+        }
     }
 
     /// Stage 3 (`SERVER_INCOMING_REQUEST_PRE_PROCESSED`): `CorsInterceptor`, when gate `cors`
@@ -376,9 +437,7 @@ impl Pipeline {
                 None
             }
             Outcome::Answered(response) => Some(Stage::Answered(response)),
-            Outcome::Failed(message) => Some(Stage::Finish(
-                FhirError::internal(message).respond_as(&context.negotiated),
-            )),
+            Outcome::Failed(message) => Some(Stage::Failed(FhirError::internal(message))),
         }
     }
 
@@ -407,22 +466,58 @@ impl Pipeline {
 
 /// How the stages of one request ended.
 enum Stage {
-    /// An answer of the FHIR server, success or error: it gets `X-Powered-By` and
+    /// The handler's answer: the request completed normally; it gets `X-Powered-By` and
     /// `X-Request-ID`.
     Finish(Response),
+    /// An error of a stage, answered with its OperationOutcome (stages E1-E3), which also
+    /// gets the two headers.
+    Failed(FhirError),
     /// An answer a pre-processing stage wrote itself (server.pipeline.002), as it is.
     Answered(Response),
 }
 
-/// An error of the parameter stages (2, 7), answered with its OperationOutcome: the decoder's
-/// and `Collectors.toMap`'s exceptions are internal errors, the others invalid requests.
-fn failed(error: &ParamError, negotiated: &Negotiated) -> Response {
+/// What the stages learnt about a request that the request context does not hold, for the
+/// access line (server.log.002).
+#[derive(Debug, Default)]
+struct Progress {
+    /// `RestOperationTypeEnum`'s code of the binding handler selection chose.
+    operation: Option<&'static str>,
+    /// The resource name of a path that was then refused (stage 4).
+    resource_name: Option<String>,
+}
+
+impl Progress {
+    fn facts<'a>(
+        &'a self,
+        context: &'a RequestContext,
+        request: &'a Request,
+        body: Option<&'a Bytes>,
+        response: Option<&'a HeaderMap>,
+        exception: Option<&'a FhirError>,
+    ) -> Facts<'a> {
+        Facts {
+            context,
+            headers: request.headers(),
+            response,
+            operation: self.operation,
+            resource_name: self
+                .resource_name
+                .as_deref()
+                .or(context.path.resource_name.as_deref()),
+            body,
+            exception,
+        }
+    }
+}
+
+/// An error of the parameter stages (2, 7): the decoder's and `Collectors.toMap`'s exceptions
+/// are internal errors, the others invalid requests.
+fn param_error(error: &ParamError) -> FhirError {
     let message = error.message().to_owned();
     match error {
         ParamError::Decode(_) | ParamError::DuplicateKey(_) => FhirError::internal(message),
         ParamError::Contents(_) | ParamError::Elements(_) => FhirError::invalid_request(message),
     }
-    .respond_as(negotiated)
 }
 
 /// The resource name that makes negotiation strict (`RestfulServerUtils`).

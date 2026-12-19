@@ -516,3 +516,90 @@ self-test agrees; only that case changed in the record, plus `probe_image`, the 
 image rebuilt by `record`). All three requests are now graded against the case's own record with
 the case's unchanged rules; no deviation, no grader change. frevo-config's judged counts are
 unchanged (689, 128).
+
+## Task 19 (access log; box not ticked)
+
+Done: `crates/frevo-server/src/accesslog.rs` (`AccessLog::from_app`, the `LoggingInterceptor`
+`StarterJpaConfig.loggingInterceptor` builds from `hapi.fhir.logger.*`; `expand`, commons-text
+`StringSubstitutor` with `LoggingInterceptor`'s arguments and its defaults, run in place on the
+line's buffer; `lookup`, `MyLookup`; the console line of config.error.011 with logback's
+`%-40.40logger{39}` and `[%15.15t]`; `Writer`, one thread). The pipeline writes the normal line
+at stage 12 and the error line at E2 (`Stage::Failed` now carries the `FhirError` to `run`,
+which logs it and then answers it; a panic goes the same way); a CORS preflight or rejection
+writes none. `${operationType}` is `Route::operation_type` (`metadata`, `get-page`, `read`) once
+handler selection chose a binding; `${idOrResourceName}` of a refused path is the first token's
+resource name (as `populateRequestDetailsFromRequestPath` sets it before refusing); `serve` reads
+the body of a request with a FHIR `Content-Type` so `${requestBodyFhir}` can print it. `main.rs`
+names the runtime's threads `http-nio-<port>-exec-<n>` (the thread field) and flushes the writer
+before exiting. Unit tests in `accesslog/tests.rs`.
+
+Passing now (all red before): differential `log_001`, `log_002`, `log_004`, `log_006`,
+`pipeline_002`, `pipeline_003`, `route_010`, `address_006`, and, through their error lines,
+`error_001`, `error_002`, `error_004`, `error_006`, `negotiate_001`, `params_001`-`_006` (all
+their sub-cases but `params_005_l`), `route_003`, `_004`, `_007`, `_008`, `_011`, `_013`, `_016`,
+`_017`; startup `address_008`, `address_009`, `log_003`, `log_004`, `log_007`, `log_008`,
+`pipeline_003`. Differential `log_005` and `log_009` (no line expected) still pass. No test that
+passed before fails (cargo test -p frevo-server before/after: 58 failing lines before, 10 after,
+none new). With them every scenario of task 16 passes (`route_010` was its
+last red case), and task 16's box is ticked.
+
+Still red:
+- **startup `log_002`, oracle defect (oracle-builder; test not edited):** case
+  `server.log.002-b`, request 1 (`PUT /fhir/Foo`), compares an error line holding
+  `${exceptionMessage}`, i.e. HAPI-0302's list of known resource types. The config-roundtrip
+  runner starts HAPI with every resource provider (the server probe's wiring is not applied
+  there), so HAPI lists 146 types and Frevo, with this change's wiring, `[]` (DEV-0045's
+  scope). Every other part of the line agrees. The request needs a wiring-independent error (as
+  `server.log.002-b`'s other requests are), or an `expected_by_deviation` entry. Until then
+  server.log.002 is red in startup.rs and task 19's box stays unticked.
+- differential `error_003` (`server.params.009-b`), `params_009`: hyper rejects a raw `<`
+  (task 7 note 3, known-gap candidate, owner).
+- startup `params_005_l`: O-9 (task 10 follow-up).
+- bench `*` (5): the bench records of tasks 21 and 26.
+- differential `params_005_f` fails only under the parallel load of the whole suite (a
+  transport error on the 2 MB gzip body); it passes alone, before and after this change.
+
+Spec gaps (proposer / oracle-builder):
+1. **server.log.009's THEN contradicts the source and the record.** It says the failure "goes
+   through error handling (server.error.003): the error line is attempted". HAPI declares
+   `SERVER_PROCESSING_COMPLETED_NORMALLY` with `ExceptionHandlingSpec().addLogAndSwallow(Throwable)`
+   (`Pointcut.java:668-672`), so the `IllegalStateException` is logged by the interceptor
+   service and swallowed: no error handling runs, no access line is written, and the answer is
+   the one already sent. Record `server.log.009-a` agrees (200, no access line). Frevo follows the
+   record. The interceptor service's own `ERROR` line with its stack trace (logger
+   `ca.uhn.fhir.interceptor.executor.InterceptorService`, not in `reference/`) is not written,
+   as task 12 note 2 left error log lines unwritten.
+2. The error line's expansion failing (a self-referencing header in a custom `error_format`)
+   escapes `handleRequest` (`SERVER_HANDLE_EXCEPTION` swallows nothing); what Tomcat and Spring
+   then answer is unrecorded. Frevo writes no line and answers the error's OperationOutcome.
+3. **Not implemented, not in the spec:** `RestfulServer.handleRequest` sets the request's id
+   from a `PUT`'s `Content-Location` header (`id.setValue(contentLocation)`, after the server
+   base), which `${id}` and `${idOrResourceName}` then print. Frevo ignores the header.
+4. `${requestBodyFhir}` with a `Content-Encoding: gzip` body that does not decompress throws
+   HAPI-0308 inside the hook (normal line: swallowed; error line: escapes). Frevo prints an
+   empty body. Unrecorded.
+5. `${responseId}` parses `Location` as `IdDt` does, simplified (`<type>/<id>[/_history/<v>]`
+   from the end of the URL); no handler of this change writes `Location`.
+6. `${id}` follows `IdType.setParts`/`getValue` (a `urn:` id part alone; blank parts skipped);
+   a version on an id with no resource type, which `IdType.setParts` refuses with
+   `IllegalArgumentException` during path parsing, is not modelled (stage 4, task 11).
+7. The thread field reads `http-nio-<port>-exec-<n>` from the runtime's worker names; Tomcat
+   numbers request threads as its executor creates them. The oracle masks it.
+8. commons-text `StringSubstitutor` and logback's abbreviator are not in `reference/`; their
+   behaviour is restated from the documented algorithm and the records (002-a to -i, 006-a to
+   -c), not ported, so `docs/provenance.md` needs no row for them.
+9. Measured (release, container, this machine; in-process `Pipeline::handle` of
+   `GET /fhir/metadata` with the cache warm, `User-Agent` and `Accept` headers, the default
+   templates, 200,000 calls after 10,000 warm-up, 3 runs each; a counting allocator; throw-away
+   example, not committed; `bench/micro/results.json` untouched):
+   - before (HEAD `c673cb0`, no access log): median 0.866-0.894 us, p99 1.003-1.028 us,
+     19 allocations per request;
+   - after, access log off: median 0.870-0.908 us, p99 0.983-1.032 us, 18 allocations;
+   - after, access log on, writer to a discarding sink: median 1.706-1.795 us, p99
+     2.035-2.108 us, 18 allocations; to standard output redirected to `/dev/null`: median
+     1.680-1.714 us, p99 2.004-2.026 us, 18 allocations.
+   The line costs about 0.85 us (the packaged template has 20 variables) and no allocation: it
+   is formatted in a buffer reused per thread and copied into the writer's shared buffer under
+   a lock. A first version that sent one `String` per line over a bounded channel measured the
+   same median but a p99 of 4.7-5.2 us (the line freed on the writer thread) and one allocation
+   more. Budget server.perf.003: median <= 5 us.
