@@ -52,6 +52,47 @@ use crate::negotiate::Negotiated;
 /// The `Content-Encoding` of a compressed answer.
 pub const GZIP: &str = "gzip";
 
+/// Counters of the JSON work done on the calling thread (server.perf.003): the `server-pipeline`
+/// bench reads them around the requests it measures, so "no JSON is parsed or serialised per
+/// request" is a count and not a claim.
+///
+/// Every JSON encoder of this crate counts one encode per document it writes: a
+/// CapabilityStatement generation ([`crate::capability::Generator`]), a re-indentation into
+/// the pretty layout ([`pretty`]), an OperationOutcome ([`crate::error::FhirError`]) and the
+/// Whitelabel JSON error body ([`crate::listen`]). The crate has no JSON parser on a request
+/// path; one added must call [`work::parsed`]. The counters are thread-local, so counting
+/// costs a request no shared write.
+pub mod work {
+    use std::cell::Cell;
+
+    thread_local! {
+        static ENCODES: Cell<u64> = const { Cell::new(0) };
+        static PARSES: Cell<u64> = const { Cell::new(0) };
+    }
+
+    /// The JSON documents encoded on this thread so far.
+    #[must_use]
+    pub fn encodes() -> u64 {
+        ENCODES.with(Cell::get)
+    }
+
+    /// The JSON documents parsed on this thread so far.
+    #[must_use]
+    pub fn parses() -> u64 {
+        PARSES.with(Cell::get)
+    }
+
+    /// Counts one JSON document encoded on this thread.
+    pub fn encoded() {
+        ENCODES.with(|c| c.set(c.get() + 1));
+    }
+
+    /// Counts one JSON document parsed on this thread.
+    pub fn parsed() {
+        PARSES.with(|c| c.set(c.get() + 1));
+    }
+}
+
 /// Writes a FHIR answer from its compact JSON body: `status`, the negotiated `Content-Type`,
 /// the body compact or pretty as negotiated, and gzip when `gzip` is set and the status is a
 /// success (server.negotiate.014). The pipeline adds `X-Powered-By` and `X-Request-ID`.
@@ -169,6 +210,7 @@ pub fn compress(bytes: &[u8]) -> Vec<u8> {
 /// JSON value; whitespace outside strings is dropped, strings are copied byte for byte.
 #[must_use]
 pub fn pretty(compact: &[u8]) -> Vec<u8> {
+    work::encoded();
     let mut out = Vec::with_capacity(compact.len() + compact.len() / 2 + 16);
     let mut kinds = Kinds::default();
     // the object nesting level: arrays are inline and add none

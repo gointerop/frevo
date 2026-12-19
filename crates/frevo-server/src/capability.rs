@@ -63,7 +63,7 @@ use crate::respond::{self, Encoded};
 
 pub mod cache;
 
-pub use cache::Cache;
+pub use cache::{Cache, metadata_handler};
 
 /// `RestfulServerConfiguration.getServerName`, Frevo's (DEV-0040): HAPI's is
 /// `HAPI FHIR Server` (server.metadata.006, .009).
@@ -299,6 +299,7 @@ impl Generator {
     /// The generator for `wiring` with `settings`.
     #[must_use]
     pub fn new(wiring: &Wiring, settings: Settings) -> Self {
+        respond::work::encoded();
         let head = br#"{"resourceType":"CapabilityStatement","id":"#.to_vec();
 
         let mut middle = String::with_capacity(512);
@@ -352,6 +353,7 @@ impl Generator {
     /// omitted, as HAPI's encoder omits a blank primitive.
     #[must_use]
     pub fn generate(&self, server_address: &str) -> Generated {
+        respond::work::encoded();
         let id = new_uuid();
         let mut url = String::new();
         // `PrimitiveType.isEmpty`: a blank value is not written

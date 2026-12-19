@@ -24,12 +24,15 @@ use frevo_server::start::{self, Shutdown};
 use std::sync::Arc;
 
 use axum::Router;
+#[cfg(test)]
 use axum::extract::Request;
 #[cfg(test)]
 use axum::response::Response;
-use frevo_server::capability::{Cache, Generator, Settings, Wiring};
+use frevo_server::capability::{Cache, Generator, Settings, Wiring, metadata_handler};
 use frevo_server::cors::Cors;
-use frevo_server::pipeline::{Handler, Pipeline, RequestContext};
+use frevo_server::pipeline::Pipeline;
+#[cfg(test)]
+use frevo_server::pipeline::{Handler, RequestContext};
 #[cfg(test)]
 use serde_json::{Value, json};
 
@@ -43,18 +46,6 @@ fn capability_statement() -> Value {
     let generated = Generator::new(&Wiring::skeleton(), Settings::default())
         .generate("http://localhost:8080/fhir");
     serde_json::from_slice(generated.encoded().compact()).unwrap_or(Value::Null)
-}
-
-/// The conformance handler (`GET`/`HEAD [base]/metadata`, `OPTIONS [base]`): the
-/// CapabilityStatement from the cache (generated for the request's server base when the cache
-/// holds none, has expired or `Cache-Control: no-cache` asks), written as the request
-/// negotiated it, with its `Content-Location` (server.metadata.*, server.header.006).
-fn metadata_handler(cache: Arc<Cache>) -> Handler {
-    Arc::new(move |context: &RequestContext, request: &Request| {
-        cache
-            .statement(&context.server_address, request.headers())
-            .respond(context)
-    })
 }
 
 /// The FHIR servlet: every request beneath `/fhir` runs the pipeline (design.md section 4),

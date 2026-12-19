@@ -43,6 +43,7 @@ use axum::http::HeaderMap;
 use axum::http::header::CACHE_CONTROL;
 
 use super::{Generated, Generator};
+use crate::pipeline::{Handler, RequestContext};
 
 /// `ConformanceMethodBinding.myCacheMillis`: one minute (`@Metadata` is not set on the
 /// starter's provider, so the default stands).
@@ -158,6 +159,22 @@ impl Cache {
     }
 }
 
+/// The conformance handler (`GET`/`HEAD [base]/metadata`, `OPTIONS [base]`) over `cache`: the
+/// CapabilityStatement from the cache (generated for the request's server base when the cache
+/// holds none, has expired or `Cache-Control: no-cache` asks), written as the request
+/// negotiated it, with its `Content-Location` (server.metadata.*, server.header.006). The
+/// `frevo` binary and the `server-pipeline` bench both serve `/metadata` through it.
+#[must_use]
+pub fn metadata_handler(cache: Arc<Cache>) -> Handler {
+    Arc::new(
+        move |context: &RequestContext, request: &axum::extract::Request| {
+            cache
+                .statement(&context.server_address, request.headers())
+                .respond(context)
+        },
+    )
+}
+
 /// `CacheControlDirective.parse(...).isNoCache()` over every `Cache-Control` header value:
 /// each value split at `,` (`StringTokenizer`, empty pieces skipped), each piece trimmed of
 /// the characters up to and including the space (`StringUtils.trim`) and compared exactly,
@@ -233,6 +250,28 @@ mod tests {
             assert!(!no_cache(&headers(&[v])), "{v:?}");
         }
         assert!(!no_cache(&HeaderMap::new()));
+    }
+
+    // covers: server.perf.003
+    #[test]
+    fn serving_a_stored_statement_encodes_no_json() {
+        use crate::respond::work;
+        let c = cache(CACHE_MILLIS);
+        let before = work::encodes();
+        let first = c.statement("http://a/fhir", &HeaderMap::new());
+        // one generation: the compact document and its pretty form
+        assert_eq!(work::encodes() - before, 2, "a generation is counted");
+        let (encodes, parses) = (work::encodes(), work::parses());
+        for _ in 0..100 {
+            let served = c.statement("http://a/fhir", &HeaderMap::new());
+            assert!(Arc::ptr_eq(&first, &served));
+            let _ = served.encoded().body(true, false);
+            let _ = served.encoded().body(false, false);
+        }
+        assert_eq!(work::encodes(), encodes, "served from the cache: no encode");
+        assert_eq!(work::parses(), parses, "served from the cache: no parse");
+        let _ = c.statement("http://a/fhir", &headers(&["no-cache"]));
+        assert_eq!(work::encodes() - encodes, 2, "no-cache generates");
     }
 
     // covers: server.metadata.015, server.metadata.016

@@ -494,6 +494,7 @@ fn spring_error(request: &Request, path: &str, status: StatusCode) -> Response {
         headers.insert(CONTENT_LANGUAGE, HeaderValue::from_static("en"));
         return response;
     }
+    crate::respond::work::encoded();
     let body = format!(
         "{{\"timestamp\":{},\"status\":{code},\"error\":\"{reason}\",\"path\":{}}}",
         now.as_millis(),

@@ -16,6 +16,22 @@ path = "src/lib.rs"
 name = "frevo"
 path = "src/main.rs"
 
+# The `bench/micro/` server workloads (design.md section 10): `server-pipeline` and
+# `server-negotiate`. A plain `main` timed with `std::time::Instant`, as the model, path and
+# config benches are, so the workspace adds no dependency for it. See bench/micro/README.md.
+[[bench]]
+name = "server_micro"
+harness = false
+
+# The HTTP workloads `metadata` and `unknown-type` of bench/workloads.yaml (server.perf.001,
+# .002) against the `frevo` binary in its own process, with a keep-alive client written on
+# `std::net` (bench/run.py's one-connection-per-request Python client cannot load the server
+# to its budget); writes bench/results-frevo.json. Reads the workloads with the YAML
+# dev-dependency the tests already use; no new dependency.
+[[bench]]
+name = "server_http"
+harness = false
+
 [dependencies]
 frevo-config.workspace = true
 # The generated R4 tables: the search parameters and base types the CapabilityStatement

@@ -167,6 +167,7 @@ impl FhirError {
     /// whitespace outside strings.
     #[must_use]
     pub fn operation_outcome_compact(&self) -> String {
+        respond::work::encoded();
         let mut out = String::with_capacity(120 + self.diagnostics.as_ref().map_or(0, String::len));
         out.push_str(
             "{\"resourceType\":\"OperationOutcome\",\"issue\":[{\"severity\":\"error\",\"code\":\"",
