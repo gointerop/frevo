@@ -61,9 +61,10 @@ reproduced from the differential record:
   body is the recorded one, stored as a constant. `httparse` itself
   refuses `<`, `>` and `` ` `` in the path and `"`, `<`, `>` in the query
   (implementation-notes.md, task 7 item 3), so those requests never reach
-  `listen.rs` and get `hyper`'s empty `400`; that is the known-gap
-  candidate of register-entries.md section 5, item 1, with the options
-  for a rejecting layer in front of `hyper`.
+  `listen.rs` and get `hyper`'s empty `400`; register-entries.md section
+  5, item 1 puts the options to the owner (a deviation with a per-case
+  grader, recommended; a known gap; a rejecting layer in front of
+  `hyper`).
 - **`TRACE`, `CONNECT` and unknown methods** (server.route.013): fixed
   answers taken from the record. Tomcat answers `CONNECT` with its own
   `501` page before any servlet (record `server.route.013-c`), so,
@@ -109,8 +110,9 @@ reproduced from the differential record:
 
 Where `hyper` itself rejects a request before Frevo sees it (a malformed
 request line, header bytes `httparse` refuses), the answer is `hyper`'s
-`400`; any such case the corpus finds becomes a scenario or a
-`docs/known-gaps.md` entry, as constitution section 3 requires. The cases
+`400`; any such case the corpus finds becomes a scenario, a
+`docs/deviations.md` entry (constitution section 1) or, with the owner's
+approval, a `docs/known-gaps.md` entry (section 3). The cases
 found so far are `server.params.009-a` and `-b` (a raw `<` in the query),
 proposed to the owner (register-entries.md section 5, item 1).
 
@@ -167,15 +169,19 @@ nothing after it runs (server.pipeline.002).
 
 1. `frevo-config`'s load and bind, unchanged; any failure exits through its
    renderer (server.start.001). A failure in its `Environment` stage
-   (configuration data) exits here; one in its `Refresh` stage (binding the
-   starter's beans) is reported only after steps 2 and 2b and an
-   unconvertible `server.port` (F-17, step 3) find nothing, because HAPI
-   binds `spring.main` in `prepareEnvironment`, before the refresh in which
-   the starter's beans bind (`SpringApplication.java:347-358`), and raises
-   F-17 while configuration classes are processed, before any bean is
-   created (oracle finding O-6); both pairs are UNVERIFIED (owed cases
-   `server.start.020-j`, `-n`). The other `server.*` binding failures of
-   step 3 come after the starter's beans (UNVERIFIED, owed `-o`).
+   (configuration data) exits here. A failure in its `Refresh` stage is
+   held and reported in the phase of the context refresh where HAPI raises
+   it (server.start.020): component scan (`AppProperties`, Elasticsearch,
+   the strict reads naming a scanned class; after step 2b), import
+   candidates (`custom-bean-packages`, beside F-17 and the
+   `cloud-platform` read), `onRefresh` (`scheduling_disabled`, beside the
+   `server.*` binding of step 3) or singleton creation (the Cr, Cql and
+   CDS Hooks property beans; after step 3 and before step 4). The phase of
+   each failure is recorded (config.error.008's `WARN` exceptions); the
+   order across phases is derived and owed to cases `server.start.020-j`,
+   `-n`, `-o`, `-p`, `server.start.008-f`, `.025-g`. Today `start()`
+   returns every `Refresh`-stage failure before steps 2 to 7 run
+   (`crates/frevo-server/src/start/mod.rs:394-397`); task 31 changes that.
 2. `spring.main.*` bound to an `ApplicationProperties` descriptor through
    `frevo-config`'s `bind::<T>` (design.md section 10 of
    `add-config-application-yaml`), in the environment-preparation stage, so

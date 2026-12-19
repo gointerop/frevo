@@ -123,21 +123,21 @@ HAPI's order, before any socket is bound.
 - **AND** "first" holds for the configuration layer's failures that HAPI
   raises while the configuration data load (the `Environment` stage of
   `frevo-config`'s failure module: locations, parsing, imports, profile
-  activation), which precede `spring.main.*` binding; a failure binding the
-  starter's beans (`hapi.fhir.*` and the other beans config.read.* binds,
-  the `Refresh` stage) is raised later in HAPI, after `spring.main.*`
-  binding (server.start.007) and `spring.main.sources`
-  (server.start.024): `SpringApplication.prepareEnvironment`
-  (`SpringApplication.java:347-358`) runs `listeners.environmentPrepared`,
-  which loads the configuration data, and then `bindToSpringApplication`,
-  and the starter's beans bind only in the context refresh
-  (`SpringApplication.java:313-318`). So a file holding both
-  `spring.main.banner-mode: bogus` and an unconvertible
-  `hapi.fhir.default_page_size` reports the `spring.main` failure.
-  UNVERIFIED: no case records such a pair (owed case `server.start.020-j`);
-  Frevo follows this order (server.start.020). An unconvertible
-  `server.port` (F-17) is raised before the starter's beans bind (O-6), so
-  it precedes their binding failures too (owed case `server.start.020-n`)
+  activation), which precede `spring.main.*` binding
+  (`SpringApplication.prepareEnvironment`, `SpringApplication.java:347-358`:
+  `listeners.environmentPrepared` loads the configuration data, then
+  `bindToSpringApplication` binds `spring.main`)
+- **AND** the configuration layer's `Refresh`-stage failures (the reads and
+  bindings of the starter's classes) are raised by HAPI inside the context
+  refresh (`SpringApplication.java:313-318`), so after `spring.main.*`
+  binding (server.start.007) and `spring.main.sources` (server.start.024),
+  in four phases that server.start.020 orders; Frevo currently reports
+  every one of them before `spring.main.*` and `spring.main.sources`
+  (`start()` returns `frevo-config`'s failure before its own checks run,
+  `crates/frevo-server/src/start/mod.rs:394-397`), which is wrong for a pair
+  such as `spring.main.banner-mode: bogus` with an unconvertible
+  `hapi.fhir.default_page_size` (UNVERIFIED pair, owed case
+  `server.start.020-j`; tasks.md task 31)
 - **AND** oracle: config-roundtrip (every existing case whose `application`
   member fails in the configuration layer)
 
@@ -336,7 +336,8 @@ HAPI's order, before any socket is bound.
   `Application` starts, so the record lists it in `runner_disagreements`
   with `application_started: true` and Frevo is graded on its
   `application` member (config.oracle.001 as modified by the `config`
-  delta of this change)
+  delta of this change); owed: `-f` (`reactive` with
+  `hapi.fhir.default_page_size: abc`, server.start.020)
 
 #### Scenario: [server.start.009] spring.main.allow-circular-references decides the bean-cycle failure
 
@@ -544,14 +545,37 @@ HAPI's order, before any socket is bound.
 - **THEN** the one reported is the first in this order: the configuration
   layer's environment-stage failures (server.start.001), `spring.main.*`
   binding (server.start.007, environment preparation), `spring.main.sources`
-  (server.start.024, context preparation), an unconvertible `server.port`
-  (server.start.002, F-17) and the strict read of
-  `spring.main.cloud-platform` (case `server.address.007-p`), both raised
-  while configuration classes are processed, before any singleton bean
-  exists (oracle finding O-6), then the configuration layer's failures in
-  binding the starter's beans (server.start.001) and the other `server.*`
-  binding failures (server.start.004, .006), both raised when their bean
-  is created, then the context path (server.start.005), no version gate
+  (server.start.024, context preparation), then the four phases of the
+  context refresh below:
+  (1) **component scan** of `Application`: binding `AppProperties` (any
+  `hapi.fhir.*` key of it), a missing `fhir_version`,
+  `ElasticsearchProperties`, and the strict reads of `app_content_path`,
+  `custom_content_path`, `spring.ai.mcp.server.enabled`, `fhir_version`,
+  `cr.enabled` and `cdshooks.enabled`, each `WARN` line ending
+  `BeanDefinitionStoreException: Failed to read candidate component class: URL […/<class>]`
+  (config.error.008's table, `openspec/specs/config/spec.md:2768-2778`; 127
+  record cases, 90 of them naming `common/PartitionModeConfigurer.class`,
+  as `config.dump.006`); the mechanism is
+  `@Conditional(OnPartitionModeEnabled.class)` on that `@Component`
+  (`PartitionModeConfigurer.java:18-19`), which binds all of `hapi.fhir`
+  while the class path is scanned (`OnPartitionModeEnabled.java:12`,
+  `EnvironmentHelper.java:16-17`);
+  (2) **import candidates**, the deferred auto-configuration imports and
+  their conditions: an unconvertible `server.port` (server.start.002, F-17,
+  oracle finding O-6), the strict read of `spring.main.cloud-platform`
+  (case `server.address.007-p`) and the strict read of
+  `custom-bean-packages` (`Failed to process import candidates for configuration class [ca.uhn.fhir.jpa.starter.common.FhirServerConfig<V>]`),
+  in an order among them not recorded;
+  (3) **`onRefresh`**: the reactive failure (server.start.008), else the web
+  server's creation, where the other `server.*` binding failures
+  (server.start.004, .006) and the strict read of `scheduling_disabled`
+  fail inside `ApplicationContextException: Unable to start web server`;
+  (4) **singleton creation**: the `CrProperties`, `CareGapsProperties`,
+  `CqlCompilerProperties`, `CdsHooksProperties`, `CqlProperties`,
+  `CqlData` and `CqlTerminologyProperties` beans, whose `WARN` line ends
+  `ConfigurationPropertiesBindException: Error creating bean with name '<bean>'`
+  without the web-server wrapper (23 record cases, as
+  `config.error.008-cr`, `config.unknown.005`); then the context path (server.start.005), no version gate
   (server.start.016), the bean cycle
   (server.start.015), the logger (server.start.018, then .019), interceptor
   classes (server.start.012), provider classes (server.start.013), an
@@ -559,18 +583,22 @@ HAPI's order, before any socket is bound.
   (server.start.011), `spring.lifecycle.*` binding (server.listen.009), then
   the connector's start: a port above `65535` (server.start.003) or the
   port in use (server.listen.005)
-- **AND** the place of the starter's bean-binding failures is derived, not
-  recorded: after `spring.main.*` binding and `spring.main.sources` because
-  HAPI binds `spring.main` in `prepareEnvironment`
-  (`SpringApplication.java:347-358`; UNVERIFIED, owed case `-j`), and after
-  F-17 because F-17 is raised in configuration-class processing, before
-  the `@ConfigurationProperties` beans are created (O-6; UNVERIFIED, owed
-  case `-n`, `server.port: not-a-number` with an unconvertible
-  `hapi.fhir.default_page_size`); its order against server.start.004 and
-  .006, which bind when `ServerProperties` is created, depends on bean
-  creation order and is UNVERIFIED (owed case `-o`, `server.address: not a
-  host` with an unconvertible `hapi.fhir.default_page_size`); Frevo reports
-  the starter's beans first
+- **AND** each failure's phase is recorded (its `WARN` exception), but no
+  case records a pair across phases; the order of the phases is derived:
+  component scanning runs while `Application` is parsed and the
+  auto-configuration imports are deferred until after it, `onRefresh`
+  follows bean-factory post-processing, and singletons are created after
+  `onRefresh`. UNVERIFIED pairs, owed cases: `-j` (`spring.main.banner-mode:
+  bogus` with `hapi.fhir.default_page_size: abc`: the `spring.main`
+  failure), `-n` (`server.port: not-a-number` with
+  `hapi.fhir.default_page_size: abc`: the `AppProperties` failure), `-o`
+  (`server.address: not a host` with `hapi.fhir.cr.enabled: maybe`:
+  server.start.004), `-p` (`custom-bean-packages: ${nope}` with
+  `server.port: not-a-number`: the order inside phase 2), and
+  `server.start.008-f`, `server.start.025-g` (below)
+- **AND** Frevo currently reports every `Refresh`-stage failure of the
+  configuration layer before all of these, even before `spring.main.*`
+  (server.start.001); tasks.md task 31 brings it to this order
 - **AND** the place of `spring.lifecycle.*` binding is UNVERIFIED: HAPI
   binds `LifecycleProperties` when it creates the lifecycle processor, and
   neither `LifecycleAutoConfiguration` nor `DefaultLifecycleProcessor` is
@@ -604,9 +632,12 @@ HAPI's order, before any socket is bound.
   failure of server.start.008 is raised in
   `ReactiveWebServerApplicationContext.onRefresh`
   (`ReactiveWebServerApplicationContext.java:84-90`), before any singleton
-  bean is created: it follows the configuration layer, `spring.main.*`
-  binding, `spring.main.sources` and an unconvertible `server.port`
-  (below), and precedes every wiring failure (server.start.016, .015, .018,
+  bean is created: it follows the configuration layer's environment
+  stage, `spring.main.*` binding, `spring.main.sources`, the component-scan
+  failures of phase 1 (UNVERIFIED, owed case `server.start.008-f`,
+  `reactive` with `hapi.fhir.default_page_size: abc`: the `AppProperties`
+  failure) and an unconvertible `server.port` (below), and precedes the
+  singleton-creation failures of phase 4, every wiring failure (server.start.016, .015, .018,
   .019, .012, .013; case `server.start.008-d`: with F-1 the reactive
   failure is reported), Frevo's .017 and .011 refusals, the other `server.*`
   binding failures (server.start.004, .006, bound only when a bean is
@@ -622,11 +653,15 @@ HAPI's order, before any socket is bound.
   `<ts>  WARN <pid> --- [hapi-fhir-jpaserver-starter] [           main] onfigReactiveWebServerApplicationContext : Exception encountered during context initialization - cancelling refresh attempt: org.springframework.beans.factory.BeanDefinitionStoreException: Failed to process import candidates for configuration class [ca.uhn.fhir.jpa.starter.Application]: Error processing condition on org.springframework.boot.actuate.autoconfigure.web.server.ManagementContextAutoConfiguration$DifferentManagementContextConfiguration`,
   followed by the `INFO` line of config.error.013
 - **AND** with `spring.main.web-application-type: none` the failure after
-  `spring.main.sources` is always server.start.008's or .025's: no
-  `server.*` binding failure (case `server.start.025-f`: an unconvertible
-  `server.port` gives server.start.008's lines), no context-path, wiring,
-  unsupported-version, transport, port-range or port-in-use failure is
-  reported (server.start.025)
+  `spring.main.sources` is a component-scan failure of phase 1 when there
+  is one (a plain `AnnotationConfigApplicationContext` scans `Application`
+  too; UNVERIFIED, owed case `server.start.025-g`, `none` with
+  `hapi.fhir.default_page_size: abc`), else server.start.008's or .025's
+  bean-creation failure: no `server.*` binding failure (case
+  `server.start.025-f`: an unconvertible `server.port` gives
+  server.start.008's lines), no context-path, wiring, unsupported-version,
+  transport, port-range or port-in-use failure is reported
+  (server.start.025)
 - **AND** where HAPI's record of a pair disagrees with this order the record
   wins and this scenario is corrected
 - **AND** oracle: config-roundtrip, cases `server.start.020-a` (F-17 with
@@ -638,8 +673,8 @@ HAPI's order, before any socket is bound.
   reported), `-i` (`server.servlet.context-path: x` with
   `fhir_version: r-4`, server.start.005 reported), recorded; and cases
   `server.start.003-g`, `.008-d`, `.008-e` and `.025-f` above, recorded;
-  owed: `-j` (`spring.main.banner-mode: bogus` with an unconvertible
-  `hapi.fhir.default_page_size`), `-k`, `-l`, `-m`, `-n`, `-o` (above)
+  owed: `-j`, `-k`, `-l`, `-m`, `-n`, `-o`, `-p`, and
+  `server.start.008-f`, `.025-g` (above)
 
 #### Scenario: [server.start.021] nothing listens before every check has passed
 
@@ -735,7 +770,8 @@ HAPI's order, before any socket is bound.
   and graded on the `application` member's config-related lines as
   config.oracle.003 compares them; `-e` (`none` with `fhir_version: R5`)
   and `-f` (`none` with `server.port: not-a-number`), recorded, each with
-  server.start.008-a's lines
+  server.start.008-a's lines; owed: `-g` (`none` with
+  `hapi.fhir.default_page_size: abc`, server.start.020)
 
 #### Scenario: [server.start.026] values the starter's wiring does not accept
 
@@ -886,8 +922,8 @@ path no component serves, except the paths later changes own.
   `>` and `` ` `` in the path and `"`, `<` and `>` in the query before
   Frevo's listener sees the request, and answers `400` with an empty body,
   no `Content-Type` and no `Server` header; this differs from HAPI's page
-  and is a known-gap candidate awaiting the owner (`GAP-0002`, proposed,
-  register-entries.md section 5, item 1); the other characters are rejected by Frevo's
+  and awaits the owner's decision (`DEV-0050`, proposed, recommended over
+  the known-gap candidate `GAP-0002`; register-entries.md section 5, item 1); the other characters are rejected by Frevo's
   listener with HAPI's page
 - **AND** `relaxed-query-chars` binds as a list of characters
   (`java.util.List<java.lang.Character>`); an entry of more than one
@@ -895,10 +931,11 @@ path no component serves, except the paths later changes own.
 - **AND** the other forms Spring's `CharacterEditor` accepts for an element
   (`\uXXXX`, a numeric string, an empty string) and indexed keys
   (`relaxed-query-chars[0]`) are UNVERIFIED (owed case
-  `server.listen.006-e`)
+  `server.listen.006-f`)
 - **AND** oracle: differential, cases `server.listen.006-a` (`|`), `-b`
   (`{`), `-c` (`^`); config-roundtrip case `server.listen.006-d`
-  (`relaxed-query-chars: "ab"`), recordable
+  (`relaxed-query-chars: "ab"`) and `-e` (`relaxed-query-chars: ["{", "|"]`,
+  with `?x=a{b` and `?x=a^b`), recorded; owed: `-f` (above)
 
 #### Scenario: [server.listen.007] relaxed path characters
 
@@ -939,17 +976,22 @@ path no component serves, except the paths later changes own.
   `java.time.Duration` (config.coerce.* duration rules); an unconvertible
   value fails to start in the failure-analysis form; an empty value keeps
   the `30s` default of `LifecycleProperties` (UNVERIFIED: not in
-  `reference/`; owed case `server.listen.009-d`,
+  `reference/`; owed case `server.listen.009-f`,
   `spring.lifecycle.timeout-per-shutdown-phase: ""` with a `SIGTERM` during
   a slow request, which records at least whether HAPI starts)
 - **AND** on `SIGINT` Frevo exits with status `130`, as a JVM does; HAPI's
   status and its handling of in-flight requests on `SIGINT` are UNVERIFIED
-  (owed case `server.listen.009-c`)
-- **AND** Spring Boot's graceful-shutdown log lines are not written by
-  Frevo (server.log.010)
+  (owed case `server.listen.009-e`)
+- **AND** Spring Boot's graceful-shutdown log lines, which HAPI writes
+  (record `server.listen.009-a`, `application.stdout`: `Commencing
+  graceful shutdown. Waiting for active requests to complete`, `Graceful
+  shutdown complete`), are not written by Frevo (server.log.010)
 - **AND** oracle: integration tests of `frevo`; the HAPI exit status and the
   duration failure are recorded by config-roundtrip, cases
-  `server.listen.009-a`, `-b`, recordable
+  `server.listen.009-a` (`SIGTERM` with a request in flight), `-b` (an
+  unconvertible timeout), `-c` (`server.shutdown: immediate`) and `-d`
+  (`timeout-per-shutdown-phase: 2s`), recorded and graded by
+  `startup::listen_009`; owed: `-e` (`SIGINT`), `-f` (an empty timeout)
 
 #### Scenario: [server.listen.010] HTTP/1.1 and keep-alive
 
@@ -1054,13 +1096,15 @@ answer every request no wired handler serves exactly as HAPI 8.12.0's
 - **AND** `/fhir//` is not the root request: the path beneath the base is
   `/` once the leading `/` is removed, which is not blank, so the answer is
   server.route.011's error with `operation[/]` (UNVERIFIED; owed case
-  `server.route.001-g`)
+  `server.route.001-h`)
 - **AND** a parameter named `_getpages` (even blank) changes this answer to
   server.route.011's, and a non-blank one on `GET` or `POST` to
   server.route.016's
 - **AND** oracle: differential (`GET`, `DELETE`, `PUT`; HAPI wires no root
-  handler for them), server-probe (`POST`, `PATCH`, `TRACK`, and
-  `GET /fhir?_getpages=`)
+  handler for them; cases `server.route.001-b`, `-c`), server-probe
+  (`POST`, `PATCH`, `TRACK`, and `GET /fhir?_getpages=`; cases
+  `server.route.001-d`, `-e`, `-f`, `-g`, recorded); owed: `-h`
+  (`/fhir//`, above)
 
 #### Scenario: [server.route.002] the path tokens
 
@@ -1534,10 +1578,17 @@ observable.
   status `400`; any other `Content-Encoding` value (`GZIP`, `br`) reads the
   raw bytes
 - **AND** the message of a gzip stream that is corrupt after its header
-  (Frevo: its decompressor's text), bytes after the first gzip member, a
-  body that is not valid UTF-8 (Frevo: replaced, not refused) and a body
-  read failure are UNVERIFIED; only `Not in GZIP format` is recorded
-  (owed case `server.params.006-j`, a truncated gzip body)
+  (Frevo: its decompressor's text), bytes after the first gzip member and
+  a body that is not valid UTF-8 (Frevo: replaced, not refused) are
+  UNVERIFIED; only `Not in GZIP format` is recorded. Owed cases:
+  `server.params.006-j` (a truncated gzip body), `-k` (two concatenated
+  gzip members with `Content-Encoding: gzip`, the second holding `c=4`:
+  whether the names include `c`) and `-l` (a form body holding the raw
+  byte `0xFF`, `b=%FF` not percent-encoded: the names and the access line)
+- **AND** a failure to read the body (the client's connection breaking
+  mid-body) is UNVERIFIED and cannot be recorded deterministically: the
+  record harness cannot place the break at a fixed point of HAPI's read,
+  so no owed case decides it
 - **AND** the body is decoded as UTF-8 after a leading UTF-8 byte-order mark
   is removed (`StringUtil.toUtf8String`), so a body `\uFEFFb=2` gives the
   name `b` (record `006-f`: `[[a, b]]`)
@@ -2613,8 +2664,9 @@ Spring Framework 6.2.19's `DefaultCorsProcessor`.
 - **AND** when it is on, HAPI's start-up writes `INFO` lines
   `CORS is enabled on this server` and
   `CORS allows the following origins: <origins joined by ", ">`
-  (`StarterJpaConfig.java:322`, `:329`); Frevo does not write them
-  (server.log.010)
+  (`StarterJpaConfig.java:322`, `:329`; recorded in
+  `server.listen.009-a`'s `application.stdout`, with origins `*`); Frevo
+  does not write them (server.log.010)
 - **AND** oracle: differential (on); config-roundtrip plus a request, case
   `server.cors.001-a` (off), recorded; its configuration file, which
   replaces the packaged one, sets `hapi.fhir.narrative_enabled: false`
@@ -2758,9 +2810,11 @@ Spring Framework 6.2.19's `DefaultCorsProcessor`.
 - **AND** a `null` element of `allowed_methods` fails HAPI's start
   (server.start.026); a `null` exposed header is skipped in the join, and
   a `null` allowed header equals no requested header; both UNVERIFIED
-  (owed case `server.cors.010-c`)
-- **AND** oracle: config-roundtrip plus requests, cases `server.cors.010-a`,
-  `-b`, recordable
+  (owed case `server.cors.010-d`)
+- **AND** oracle: config-roundtrip plus requests, cases `server.cors.010-a`
+  (`exposed_headers: []`), `-b` (null `allowed_headers` and
+  `allowed_methods`), `-c` (`allowed_headers: []`), recorded; owed: `-d`
+  (above)
 
 #### Scenario: [server.cors.011] credentials with every origin
 
@@ -2987,10 +3041,22 @@ configuration.
     a process only);
   - the interceptor service's `ERROR` line of server.log.009 (record
     `server.log.009-a`);
-  - the start-up `INFO` lines of server.cors.001 (`StarterJpaConfig.java:322`,
-    `:329`) and Spring Boot's graceful-shutdown lines: UNVERIFIED, owed as
-    readings of the standard output already recorded for a starting case
-    (`server.start.008-c`) and for `server.listen.009-a`
+  - at start-up with CORS on, `INFO` from
+    `c.u.f.j.starter.common.StarterJpaConfig`
+    `CORS is enabled on this server` and
+    `CORS allows the following origins: *` (server.cors.001,
+    `StarterJpaConfig.java:322`, `:329`; record `server.listen.009-a`,
+    `application.stdout`, packaged file);
+  - on `SIGTERM`, `INFO` from `o.s.b.w.e.tomcat.GracefulShutdown`
+    `Commencing graceful shutdown. Waiting for active requests to complete`
+    (thread `ionShutdownHook`) and `Graceful shutdown complete` (thread
+    `tomcat-shutdown`), then the shutdown lines of the JPA server's
+    components: `MatchingQueueSubscriberLoader`, `BaseSchedulerServiceImpl`
+    `Shutting down task scheduler...`, Quartz's `Scheduler … shutting down.`,
+    `paused.`, `shutdown complete.`, `Closing JPA EntityManagerFactory for
+    persistence unit 'HAPI_PU'` and Hikari's `HikariPool-1 - Shutdown
+    initiated...`, `Shutdown completed.` (record `server.listen.009-a`,
+    `application.stdout`)
 - **AND** Frevo writes none of them: its standard output holds the access
   lines (server.log.*) and the start-up failure lines (config.error.*)
   only (`DEV-0048`, proposed). This is also the out-of-scope row
@@ -2998,7 +3064,8 @@ configuration.
   proposal.md (`add-observability`)
 - **AND** oracle: a test of `frevo` that, for the requests of cases
   `server.params.005-a`, `-c`, `-g`, `server.params.009-a` and
-  `server.log.009-a`, asserts that Frevo's standard output holds the
+  `server.log.009-a`, and for the start and the `SIGTERM` of case
+  `server.listen.009-a`, asserts that Frevo's standard output holds the
   access lines alone; HAPI's lines are recorded on its side by those cases
   and are not compared (server.oracle.004 compares the access logger only)
 

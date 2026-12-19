@@ -106,6 +106,12 @@ open questions. Tasks that depend on one say so; the rest can proceed.
 - [ ] **7. The listener.** Port, address, context path, request-target
   checks, the Spring 404, HTTP/1.0 and 1.1, graceful shutdown, removal of
   `FREVO_PORT` and `/healthz`.
+  **Depends on** the owner's decision on register-entries.md section 5,
+  item 1 (`DEV-0050` or `GAP-0002`) and the task it triggers (34, or 35
+  with 36): once task 30 re-tags `server.params.009-a` and `-b` to
+  server.listen.006, the differential test `listen_006` stays red on them
+  (Frevo's empty `400` against Tomcat's page) until that task lands, so
+  task 7 cannot be ticked before it.
   Covers: server.listen.001-.014.
 
 - [x] **29. `frevo-config`: activate `on-cloud-platform` documents for a real
@@ -227,8 +233,9 @@ open questions. Tasks that depend on one say so; the rest can proceed.
   10000-parameter limits) waits for the owed cases `server.params.005-m`
   to `-p` and the `GET /nope` request of `005-l` (task 30), and, if they
   contradict server.params.005, for the proposer's correction and its
-  review. **Done when** `params_005_l` passes and `005-m` to `-p` are
-  recorded and pass, or are moved with the owner's decision to
+  review. **Done when** `params_005_l` passes with the `GET /nope` request
+  of `005-l` recorded and passing, and `005-m` to `-p` are recorded and
+  pass, or are moved with the owner's decision to
   `docs/known-gaps.md` or `docs/tech-debt.md`.
   Covers: server.params.005.
 
@@ -303,9 +310,15 @@ open questions. Tasks that depend on one say so; the rest can proceed.
 
 - [ ] **31. Implement the owed records (implementer).** For each owed case
   of register-entries.md section 5, item 9: the failures of
-  server.start.026, the orders of server.start.020 (`-j` to `-o`; with
-  `-n`, F-17 before the starter's bean-binding failures, which Frevo
-  currently reports first), the UNVERIFIED clauses of server.listen.*,
+  server.start.026, the orders of server.start.020 (`-j` to `-p`,
+  server.start.008-f, .025-g). Today `start()` reports every `Refresh`-stage
+  failure of `frevo-config` before `spring.main.*`, `spring.main.sources`
+  and every check of `frevo-server`
+  (`crates/frevo-server/src/start/mod.rs:394-397`). It must report each in
+  its phase of server.start.020: component scan after
+  `spring.main.sources`, import candidates beside F-17, `onRefresh` beside
+  `server.*` binding, singleton creation after it. Also the UNVERIFIED
+  clauses of server.listen.*,
   server.route.*, server.negotiate.*, server.cors.*, server.log.*;
   HAPI-0384 (server.route.019, already implemented from source) and the
   parser-error `400` (server.error.008). Correct the comment in
@@ -322,7 +335,44 @@ open questions. Tasks that depend on one say so; the rest can proceed.
   `docs/tech-debt.md`. The change is not archived before then.
   Covers: server.start.020, .026, server.route.019, server.error.008.
 
+- [ ] **34. Grade the refused request targets as the owner decides
+  (oracle-builder; only after the owner's decision on register-entries.md
+  section 5, item 1).** Under option (e), `DEV-0050` accepted and appended
+  by task 33: mark `server.params.009-a` and `-b` (and the owed
+  `server.listen.006-f` where its request is refused by `hyper`) as
+  recorded against `DEV-0050` and grade them with a per-case function, as
+  `format_by_dev0039` does for `DEV-0039`
+  (`crates/frevo-server/tests/startup.rs:258-263`): HAPI's recorded
+  status, no FHIR processing, no access line, an empty body, no
+  `Content-Type` or `Server` header; any other case that differs still
+  fails. Under option (a), only if the owner approves `GAP-0002` together
+  with an oracle exception for exactly these cases: implement that
+  exception, naming the cases and citing `GAP-0002`, failing if another
+  case differs or if one of them comes to match the record. Under (b), (c)
+  or (d): nothing (the cases match the record). No other weakening of
+  `listen_006`.
+  Covers: server.listen.006.
+
+- [ ] **35. A rejecting layer in front of `hyper` (implementer; only
+  under option (b) of register-entries.md section 5, item 1, after task
+  36's ADR is approved).** Each accepted connection's request heads are
+  parsed before `hyper` sees them; a head whose target holds a byte the
+  `http` crate refuses is answered with Tomcat's recorded page and
+  `Connection: close`, and the connection is closed. Every message's
+  framing (`Content-Length`, chunked, `Expect: 100-continue`, upgrades) is
+  followed on keep-alive and pipelined connections. **Done when**
+  `listen_006` passes on `server.params.009-a`, `-b` against the record,
+  the request-smuggling cases the ADR lists pass, and the `metadata`
+  workload of design.md section 10 stays within its budget.
+  Covers: server.listen.006.
+
 ## Chores (other branches, owner checkpoints)
+
+- [ ] **36. [chore] ADR for the rejecting layer (only under option (b) of
+  register-entries.md section 5, item 1).** `docs/adr/NNNN-*.md`: making
+  `httparse` a direct dependency, the second framing parser beside
+  `hyper`'s, its smuggling hazards and the cases that test them, its cost
+  per request; owner approval. Blocks task 35.
 
 - [x] **24. [chore] ADR 0008.** Move `adr-0008-http-support-crates.md` to
   `docs/adr/0008-http-support-crates.md` once the owner approves

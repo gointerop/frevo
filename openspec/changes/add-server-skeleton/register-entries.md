@@ -407,10 +407,10 @@ Raised by the spec correction of 2026-12-19 from `implementation-notes.md`
 and the gap report. **Nothing below is written to `docs/`**: each item is a
 proposal awaiting the owner (or, where marked, the spec-reviewer or the
 oracle-builder). Entry numbers are provisional (the next free ones on this
-branch: `DEV-0048`, `DEBT-0039`, `GAP-0002`); the coordinator renumbers them
+branch: `DEV-0048`, `DEV-0049`, `DEV-0050`, `DEBT-0039`, `GAP-0002`); the coordinator renumbers them
 if others land first.
 
-### 1. Known-gap candidate: `hyper` refuses some request-target bytes before Frevo sees them
+### 1. Known-gap or deviation candidate: `hyper` refuses some request-target bytes before Frevo sees them
 
 - **Suite:** differential (`harness/corpus/server-probe.yaml`;
   `crates/frevo-server/tests/differential.rs` `params_009`, `error_003`)
@@ -432,7 +432,8 @@ if others land first.
   the `http` crate's `PathAndQuery` parser rather than `httparse`'s; this
   attribution is UNVERIFIED (to be confirmed by the implementer in the
   `http` 1.x source, `src/uri/path.rs`).
-- **Options:**
+- **Options** (round 13: rewritten; the earlier (a1) "on the GAP-0001
+  precedent" is withdrawn, see below):
   - (a) **Accept as a known gap**, decision `deferred` to
     `add-server-transport-options`, revisited on an operator report.
   - (b) **A rejecting layer in front of `hyper`**: wrap each accepted
@@ -454,34 +455,60 @@ if others land first.
     other user of the crate in the process.
   - (d) **Replace `hyper`'s HTTP/1 server** with Frevo's own: out of
     proportion for an error page.
-- **Recommendation:** (a). The visible difference is the body and headers of
-  a rejection whose status and effect already match; (b) buys byte parity
-  of an error page with a second framing parser on the hot path and a
-  smuggling surface, and (c) a fork. Proposed text, if accepted:
-  `GAP-0002 — a request target with bytes the HTTP layer refuses gets an
-  empty 400, not Tomcat's page`, with the cases and cause above, decision
-  `deferred`, unblocked by `add-server-transport-options`.
-- **How the gate stands under each option.** A known gap makes a red gate
-  visible; it does not make it green (CLAUDE.md section 3). Once task 30
-  re-tags the cases, `server.params.009-a` and `-b` fail the differential
-  test `listen_006` (today `params_009` and `error_003`).
-  - Under (a) the owner chooses one of two things. (a1) Approve, together
-    with the gap, an oracle change on the GAP-0001 precedent: the test
-    names the two cases, cites `GAP-0002`, compares status and "no FHIR
-    processing, no access line" as now, and requires that these cases,
-    and only these, differ from the record in body and headers. Any other
-    case that differs still fails, and a change that makes one of them
-    match fails the test until the gap is closed. The gate turns green with
-    the gap open, and the differential gate of this change can pass.
-    (a2) No oracle change: the gate stays red until
-    `add-server-transport-options` closes the gap, and this change cannot
-    be archived as green.
-  - Under (b), (c) or (d) the cases match the record, and no gap or oracle
-    change is needed. The price is the cost given for each option.
-  - So the real comparison is (a1), meaning a recorded gap plus a narrow,
-    approved oracle exception, against (b), meaning about a framing parser
-    and an ADR. (a2) blocks the change.
-- **Recommendation, restated:** (a1).
+  - (e) **A deviation with a per-case grader** (`DEV-0050`, provisional
+    number): record the difference in `docs/deviations.md` ("a request
+    target with bytes the HTTP layer refuses gets an empty `400`, not
+    Tomcat's page"), mark the cases `server.params.009-a`, `-b` (and the
+    owed `server.listen.006-f` where it applies) as recorded against it,
+    and grade them with a function that states Frevo's documented answer:
+    HAPI's recorded status, no FHIR processing, no access line, an empty
+    body and no `Content-Type`/`Server`. This is the mechanism
+    `DEV-0039` already uses (`format_by_dev0039`,
+    `crates/frevo-server/tests/startup.rs:258-263`, `:324`: a request-level
+    deviation whose expected answer the test derives from HAPI's record)
+    and the one `DEV-0049` would use (a named normalizer, item 3).
+- **Why (a1) is withdrawn.** GAP-0001 is not analogous. Its case
+  (`config.placeholder.016-d`) is a HAPI record that is not reproducible
+  (a `StackOverflowError` whose trace differs on every run), and the test
+  it excepts is the record's self-test
+  (`crates/frevo-config/tests/oracle.rs:171-198`, `KNOWN_NONDETERMINISTIC`),
+  not a comparison of Frevo against HAPI. GAP-0002 would except a
+  Frevo-against-HAPI comparison where Frevo's answer is the one that
+  differs, which is a deviation in kind, not a gap in the oracle.
+- **A conflict the owner must settle if (a) is chosen.** CLAUDE.md
+  section 3 says a recorded gap "does not make a red gate green".
+  `docs/known-gaps.md` lines 6-8 say a gate "may only be considered green
+  with a gap open if the gap is listed here **and** has owner approval".
+  Under the first text, (a) leaves the differential gate red until
+  `add-server-transport-options` closes the gap, and this change cannot be
+  archived. Under the second, the owner's approval of the gap could make it
+  green, but changing the test so that it passes (naming the cases as
+  allowed to differ) is narrowing an oracle, which section 3 forbids
+  without the owner's approval as part of the gap entry. Either way the
+  owner decides; the proposer cannot.
+- **How the gate stands under each option.** Once task 30 re-tags the
+  cases, `server.params.009-a` and `-b` are graded by the differential test
+  `listen_006` (today `params_009` and `error_003`).
+  - (a): red unless the owner approves both the gap and an oracle
+    exception for exactly these cases, under the reading of the conflict
+    above that the owner adopts.
+  - (b), (c), (d): the cases match the record; no entry is needed; the
+    price is the cost given for each.
+  - (e): green once the owner accepts the deviation; the cases are graded
+    against Frevo's documented answer, any other case that differs still
+    fails, and a change that makes Frevo answer Tomcat's page fails the
+    grader until the entry is removed.
+- **Recommendation:** (e). CLAUDE.md section 1 makes `docs/deviations.md`
+  "the only exception mechanism", and the difference is a choice of
+  answer Frevo makes (it keeps `hyper`'s rejection) for a stated reason
+  (the cost and the smuggling surface of (b), the fork of (c)), which is
+  what a deviation records. It needs no reading of the section 3 /
+  known-gaps conflict, and its grader follows a pattern the tests already
+  use. (b) remains the way to close it later, under
+  `add-server-transport-options`. Proposed text if accepted:
+  `DEV-0050 — a request target with bytes the HTTP layer refuses gets an
+  empty 400, not Tomcat's page`, area server, scenarios server.listen.006,
+  server.params.009, with the HAPI behaviour and cause above.
 - **Spec impact either way:** server.listen.006 states the difference now
   (spec delta); server.params.009's cases `-a`, `-b` grade server.listen.006
   (the oracle-builder re-tags them, tasks.md task 30).
@@ -498,8 +525,14 @@ if others land first.
   `org.apache.tomcat.util.http.Parameters` `INFO` lines (parameter limit,
   decoding failures; first occurrence only), the interceptor service's
   `ERROR` for a failing hook with its stack trace, the starter's
-  `CORS is enabled…` start-up lines and Spring Boot's graceful-shutdown
-  lines (records `server.params.005-a`, `-c`, `-g`, `server.log.009-a`).
+  `CORS is enabled on this server` / `CORS allows the following origins: *`
+  start-up lines, and on `SIGTERM` Spring Boot's `GracefulShutdown` lines
+  (`Commencing graceful shutdown. Waiting for active requests to
+  complete`, `Graceful shutdown complete`) followed by the Quartz,
+  scheduler, JPA `EntityManagerFactory` and Hikari shutdown lines (records
+  `server.params.005-a`, `-c`, `-g`, `server.log.009-a`, and
+  `server.listen.009-a`'s `application.stdout` for the start-up and
+  shutdown lines).
   Exactly: `ExceptionHandlingInterceptor.createOperationOutcome` logs only
   when the exception carries no OperationOutcome (`:181`). For a HAPI error
   below `500` it writes `WARN Failure during REST processing: <toString>`
@@ -541,10 +574,14 @@ if others land first.
   `X-Request-Id`, which is neither of HAPI's spellings; preserving per-header
   case needs `hyper` internals that are not public in 1.x (UNVERIFIED).
 - **Normalizer impact:** the difference is hidden today by the
-  `header_name_case` rule. Every rule set of
-  `harness/corpus/server-probe.yaml` (lines 22-23) and
-  `harness/config-roundtrip/make_cases.py` (lines 1788-1794) applies it,
-  and it cites no `DEV-` entry. If the entry is accepted, it names
+  `header_name_case` rule, which no `DEV-` entry cites. It is applied by
+  every rule set of `harness/corpus/server-skeleton.yaml` (lines 22-26:
+  `fhir`, `cap`, `wiring`, `spring`, `tomcat`),
+  `harness/corpus/server-probe.yaml` (lines 22-24: `fhir`, `cap`,
+  `capbase`) and `harness/config-roundtrip/make_cases.py` (lines
+  1788-1794), and implemented in `crates/frevo-server/tests/common/wire.rs`
+  (`WIRE_RULES`, line 366; the lower-cased name shown when the rule is on,
+  line 522). If the entry is accepted, it names
   `header_name_case` as its mechanism, and server.oracle.001 (which now
   says "`DEV-0049`, proposed") cites it as the rule's reason. If it is
   refused, the rule masks an undocumented difference and has to go: case
@@ -624,20 +661,30 @@ New scenarios, each needing a test with a `// covers:` tag:
 | server.route.019 | `GET /fhir/OperationDefinition/x?_count=1` and `?_COUNT=1&_sort=x` give `400` `HAPI-0384: Invalid query parameter(s) for this request: "[…]"`, names in map order |
 | server.negotiate.018 | `/fhir/Binary` with `Accept: application/xml`, `Content-Type: text/json`, `_format=application/xml`: the strict tables (access line `ResponseEncoding[…]`) |
 | server.error.008 | an injected handler failing with a parser error gives `400`, one issue `error`/`processing`, the parser message as diagnostics |
-| server.log.010 | for the requests of `server.params.005-a`, `-c`, `-g`, `server.params.009-a` and `server.log.009-a`, Frevo's standard output holds the access lines only (HAPI's extra lines recorded) |
+| server.log.010 | for the requests of `server.params.005-a`, `-c`, `-g`, `server.params.009-a` and `server.log.009-a`, and the start and `SIGTERM` of `server.listen.009-a`, Frevo's standard output holds the access lines only (HAPI's extra lines recorded) |
 
 Owed cases named by the corrected spec (record on the HAPI side; any that
 contradicts the spec goes back to the proposer): server.start.011-c,
 .015-e, .020-j, -k, -l, -m, .026-a to -i; server.listen.003-e, .005-b,
-.006-e, .009-c, .011-b, -c, .014-f, -g; server.route.001-g, .010-g, .013-f,
+.006-f, .009-e, .011-b, -c, .014-f, -g; server.route.001-h, .010-g, .013-f,
 -g, .018-c, -d, .019-a, -b; server.params.009-d; server.negotiate.004-h, -i,
 .017-c, .018-a to -c; server.header.002-c; server.address.001-i, .003-h,
-.008-j, -k; server.params.006-j; server.cors.004-d, .008-d, -e, .010-c, .013-b;
+.008-j, -k; server.params.006-j; server.cors.004-d, .008-d, -e, .010-d, .013-b;
 server.log.002-j, -k, .004-c. Added by the round 12 corrections:
 server.params.005-m, -n, -o, -p (config-roundtrip, each with `005-l`'s
 file) and a `GET /nope` request in `005-l`; server.start.020-n, -o;
-server.listen.009-d; server.route.003-b, .013-h; server.negotiate.013-b;
-server.address.006-c; and two readings of standard output already recorded,
-the start-up lines of `server.start.008-c` and the shutdown lines of
-`server.listen.009-a` (server.log.010). Plus the harness and test fixes of
-tasks.md task 30.
+server.listen.009-f; server.route.003-b, .013-h; server.negotiate.013-b;
+server.address.006-c. Added by the round 13 corrections:
+server.start.020-p, server.start.008-f, server.start.025-g (and `-o`
+redefined: `server.address: not a host` with `hapi.fhir.cr.enabled:
+maybe`, expected server.start.004's failure; `-n` now expected to report
+the `AppProperties` failure); server.params.006-k (two concatenated gzip
+members), -l (a raw `0xFF` byte in a form body). Renamed in round 13
+because the old ids are recorded cases: server.listen.009-c → `-e`
+(`SIGINT`), .009-d → `-f` (an empty timeout), .006-e → `-f`,
+server.cors.010-c → `-d`, server.route.001-g → `-h` (`/fhir//`); the
+list above uses the new ids. The two readings of standard output once
+owed for server.log.010 are withdrawn: the start-up `CORS` lines and the
+`GracefulShutdown` and component shutdown lines are already in
+`server.listen.009-a`'s `application.stdout`, and server.log.010 cites
+them. Plus the harness and test fixes of tasks.md task 30.
