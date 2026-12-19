@@ -2,7 +2,7 @@
 
 mod common;
 
-use common::{parity, run};
+use common::parity;
 use serde_json::{Value, json};
 
 // covers: config.profile.001
@@ -148,15 +148,14 @@ fn spring_profiles_active_in_an_on_profile_document_is_ignored() {
 
 // covers: config.profile.014
 #[test]
-fn on_cloud_platform_documents_never_activate() {
-    // DEV-0031: HAPI applies the document when it detects Kubernetes (its record shows 7).
-    let r = run("config.profile.014");
-    r.expect("hapi.fhir.default-page-size", json!(20))
+fn on_cloud_platform_documents_activate_on_their_platform() {
+    // DEV-0031 item (3) retired (owner decision 2026-12-18, add-server-skeleton task 29): HAPI
+    // applies the document when it detects Kubernetes, and so does Frevo.
+    parity("config.profile.014")
+        .expect("hapi.fhir.default-page-size", json!(7))
         .expect("hapi.fhir.max-page-size", json!(1));
-    assert_eq!(
-        common::hapi("config.profile.014")["document"]["properties"]["hapi.fhir"]["default-page-size"],
-        json!(7)
-    );
+    // no platform: the document does not apply
+    parity("config.profile.014-e").expect("hapi.fhir.default-page-size", json!(20));
 }
 
 // covers: config.profile.015
@@ -227,23 +226,16 @@ fn include_and_default_are_invalid_in_a_profile_specific_file_group_is_not() {
 const DPS: &str = "hapi.fhir.default-page-size";
 
 // covers: config.profile.014
-// DEV-0031: a document for a real platform never applies, whatever is detected or set in
-// spring.main.cloud-platform; HAPI applies it when told or when it detects the platform.
+// The platform enforced by an argument or by ./application.yaml, or detected from DYNO: the
+// document of that platform applies, as in HAPI (DEV-0031 item (3) retired).
 #[test]
-fn on_cloud_platform_documents_never_activate_whatever_is_set() {
+fn on_cloud_platform_documents_activate_whatever_decides_the_platform() {
     for id in [
         "config.profile.014-b",
         "config.profile.014-c",
         "config.profile.014-d",
     ] {
-        run(id)
-            .expect(DPS, json!(20))
-            .expect("hapi.fhir.max-page-size", json!(1));
-        assert_eq!(
-            common::hapi(id)["document"]["properties"]["hapi.fhir"]["default-page-size"],
-            json!(7),
-            "{id}: HAPI applies the document (DEV-0031 evidence)"
-        );
+        parity(id).expect("hapi.fhir.max-page-size", json!(1));
     }
 }
 
@@ -462,4 +454,42 @@ fn profile_name_characters_are_java_letters_and_digits() {
     parity("config.profile.027-c").expect_failure().expect_text(
         "Profile 'a\u{1F600}' must contain a letter, digit or allowed char ('-', '_', '.', '+', '@')",
     );
+}
+
+/// The platform cases of add-server-skeleton task 29: each graded against HAPI's whole
+/// document (or its failure) by `parity`.
+fn all_parity(prefix: &str, last: char) {
+    for c in 'a'..=last {
+        parity(&format!("{prefix}-{c}"));
+    }
+}
+
+// covers: config.profile.028
+#[test]
+fn each_real_platform_is_detected_from_its_own_variables() {
+    all_parity("config.profile.028", 'u');
+}
+
+// covers: config.profile.029
+#[test]
+fn the_first_detected_platform_in_declaration_order_is_active() {
+    all_parity("config.profile.029", 'c');
+}
+
+// covers: config.profile.030
+#[test]
+fn spring_main_cloud_platform_enforces_a_platform() {
+    all_parity("config.profile.030", 'p');
+}
+
+// covers: config.profile.031
+#[test]
+fn the_platform_is_decided_once_before_any_activated_document() {
+    all_parity("config.profile.031", 'j');
+}
+
+// covers: config.profile.032
+#[test]
+fn the_none_document_and_a_real_platform_never_apply_together() {
+    all_parity("config.profile.032", 'q');
 }

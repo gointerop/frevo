@@ -1,0 +1,175 @@
+{
+ "comment": "HAPI 8.12.0's CapabilityStatement entry for OperationDefinition as the server probe serves it (server.metadata.014, case server.metadata.014-a), extracted by harness/server-probe/run.py record. Do not edit.",
+ "type": "OperationDefinition",
+ "supportedProfile": null,
+ "searchParam": [
+  {
+   "name": "date",
+   "definition": "http://hl7.org/fhir/SearchParameter/conformance-date",
+   "type": "date",
+   "documentation": "Multiple Resources: \r\n\r\n* [CapabilityStatement](https://hl7.org/fhir/R4/capabilitystatement.html): The capability statement publication date\r\n* [CodeSystem](https://hl7.org/fhir/R4/codesystem.html): The code system publication date\r\n* [CompartmentDefinition](https://hl7.org/fhir/R4/compartmentdefinition.html): The compartment definition publication date\r\n* [ConceptMap](https://hl7.org/fhir/R4/conceptmap.html): The concept map publication date\r\n* [GraphDefinition](https://hl7.org/fhir/R4/graphdefinition.html): The graph definition publication date\r\n* [ImplementationGuide](https://hl7.org/fhir/R4/implementationguide.html): The implementation guide publication date\r\n* [MessageDefinition](https://hl7.org/fhir/R4/messagedefinition.html): The message definition publication date\r\n* [NamingSystem](https://hl7.org/fhir/R4/namingsystem.html): The naming system publication date\r\n* [OperationDefinition](https://hl7.org/fhir/R4/operationdefinition.html): The operation definition publication date\r\n* [SearchParameter](https://hl7.org/fhir/R4/searchparameter.html): The search parameter publication date\r\n* [StructureDefinition](https://hl7.org/fhir/R4/structuredefinition.html): The structure definition publication date\r\n* [StructureMap](https://hl7.org/fhir/R4/structuremap.html): The structure map publication date\r\n* [TerminologyCapabilities](https://hl7.org/fhir/R4/terminologycapabilities.html): The terminology capabilities publication date\r\n* [ValueSet](https://hl7.org/fhir/R4/valueset.html): The value set publication date\r\n"
+  },
+  {
+   "name": "code",
+   "definition": "http://hl7.org/fhir/SearchParameter/OperationDefinition-code",
+   "type": "token",
+   "documentation": "Name used to invoke the operation"
+  },
+  {
+   "name": "instance",
+   "definition": "http://hl7.org/fhir/SearchParameter/OperationDefinition-instance",
+   "type": "token",
+   "documentation": "Invoke on an instance?"
+  },
+  {
+   "name": "context-type-value",
+   "definition": "http://hl7.org/fhir/SearchParameter/conformance-context-type-value",
+   "type": "composite",
+   "documentation": "Multiple Resources: \r\n\r\n* [CapabilityStatement](https://hl7.org/fhir/R4/capabilitystatement.html): A use context type and value assigned to the capability statement\r\n* [CodeSystem](https://hl7.org/fhir/R4/codesystem.html): A use context type and value assigned to the code system\r\n* [CompartmentDefinition](https://hl7.org/fhir/R4/compartmentdefinition.html): A use context type and value assigned to the compartment definition\r\n* [ConceptMap](https://hl7.org/fhir/R4/conceptmap.html): A use context type and value assigned to the concept map\r\n* [GraphDefinition](https://hl7.org/fhir/R4/graphdefinition.html): A use context type and value assigned to the graph definition\r\n* [ImplementationGuide](https://hl7.org/fhir/R4/implementationguide.html): A use context type and value assigned to the implementation guide\r\n* [MessageDefinition](https://hl7.org/fhir/R4/messagedefinition.html): A use context type and value assigned to the message definition\r\n* [NamingSystem](https://hl7.org/fhir/R4/namingsystem.html): A use context type and value assigned to the naming system\r\n* [OperationDefinition](https://hl7.org/fhir/R4/operationdefinition.html): A use context type and value assigned to the operation definition\r\n* [SearchParameter](https://hl7.org/fhir/R4/searchparameter.html): A use context type and value assigned to the search parameter\r\n* [StructureDefinition](https://hl7.org/fhir/R4/structuredefinition.html): A use context type and value assigned to the structure definition\r\n* [StructureMap](https://hl7.org/fhir/R4/structuremap.html): A use context type and value assigned to the structure map\r\n* [TerminologyCapabilities](https://hl7.org/fhir/R4/terminologycapabilities.html): A use context type and value assigned to the terminology capabilities\r\n* [ValueSet](https://hl7.org/fhir/R4/valueset.html): A use context type and value assigned to the value set\r\n"
+  },
+  {
+   "name": "_lastUpdated",
+   "definition": "http://hl7.org/fhir/SearchParameter/Resource-lastUpdated",
+   "type": "date",
+   "documentation": "When the resource version last changed"
+  },
+  {
+   "name": "jurisdiction",
+   "definition": "http://hl7.org/fhir/SearchParameter/conformance-jurisdiction",
+   "type": "token",
+   "documentation": "Multiple Resources: \r\n\r\n* [CapabilityStatement](https://hl7.org/fhir/R4/capabilitystatement.html): Intended jurisdiction for the capability statement\r\n* [CodeSystem](https://hl7.org/fhir/R4/codesystem.html): Intended jurisdiction for the code system\r\n* [ConceptMap](https://hl7.org/fhir/R4/conceptmap.html): Intended jurisdiction for the concept map\r\n* [GraphDefinition](https://hl7.org/fhir/R4/graphdefinition.html): Intended jurisdiction for the graph definition\r\n* [ImplementationGuide](https://hl7.org/fhir/R4/implementationguide.html): Intended jurisdiction for the implementation guide\r\n* [MessageDefinition](https://hl7.org/fhir/R4/messagedefinition.html): Intended jurisdiction for the message definition\r\n* [NamingSystem](https://hl7.org/fhir/R4/namingsystem.html): Intended jurisdiction for the naming system\r\n* [OperationDefinition](https://hl7.org/fhir/R4/operationdefinition.html): Intended jurisdiction for the operation definition\r\n* [SearchParameter](https://hl7.org/fhir/R4/searchparameter.html): Intended jurisdiction for the search parameter\r\n* [StructureDefinition](https://hl7.org/fhir/R4/structuredefinition.html): Intended jurisdiction for the structure definition\r\n* [StructureMap](https://hl7.org/fhir/R4/structuremap.html): Intended jurisdiction for the structure map\r\n* [TerminologyCapabilities](https://hl7.org/fhir/R4/terminologycapabilities.html): Intended jurisdiction for the terminology capabilities\r\n* [ValueSet](https://hl7.org/fhir/R4/valueset.html): Intended jurisdiction for the value set\r\n"
+  },
+  {
+   "name": "description",
+   "definition": "http://hl7.org/fhir/SearchParameter/conformance-description",
+   "type": "string",
+   "documentation": "Multiple Resources: \r\n\r\n* [CapabilityStatement](https://hl7.org/fhir/R4/capabilitystatement.html): The description of the capability statement\r\n* [CodeSystem](https://hl7.org/fhir/R4/codesystem.html): The description of the code system\r\n* [CompartmentDefinition](https://hl7.org/fhir/R4/compartmentdefinition.html): The description of the compartment definition\r\n* [ConceptMap](https://hl7.org/fhir/R4/conceptmap.html): The description of the concept map\r\n* [GraphDefinition](https://hl7.org/fhir/R4/graphdefinition.html): The description of the graph definition\r\n* [ImplementationGuide](https://hl7.org/fhir/R4/implementationguide.html): The description of the implementation guide\r\n* [MessageDefinition](https://hl7.org/fhir/R4/messagedefinition.html): The description of the message definition\r\n* [NamingSystem](https://hl7.org/fhir/R4/namingsystem.html): The description of the naming system\r\n* [OperationDefinition](https://hl7.org/fhir/R4/operationdefinition.html): The description of the operation definition\r\n* [SearchParameter](https://hl7.org/fhir/R4/searchparameter.html): The description of the search parameter\r\n* [StructureDefinition](https://hl7.org/fhir/R4/structuredefinition.html): The description of the structure definition\r\n* [StructureMap](https://hl7.org/fhir/R4/structuremap.html): The description of the structure map\r\n* [TerminologyCapabilities](https://hl7.org/fhir/R4/terminologycapabilities.html): The description of the terminology capabilities\r\n* [ValueSet](https://hl7.org/fhir/R4/valueset.html): The description of the value set\r\n"
+  },
+  {
+   "name": "context-type",
+   "definition": "http://hl7.org/fhir/SearchParameter/conformance-context-type",
+   "type": "token",
+   "documentation": "Multiple Resources: \r\n\r\n* [CapabilityStatement](https://hl7.org/fhir/R4/capabilitystatement.html): A type of use context assigned to the capability statement\r\n* [CodeSystem](https://hl7.org/fhir/R4/codesystem.html): A type of use context assigned to the code system\r\n* [CompartmentDefinition](https://hl7.org/fhir/R4/compartmentdefinition.html): A type of use context assigned to the compartment definition\r\n* [ConceptMap](https://hl7.org/fhir/R4/conceptmap.html): A type of use context assigned to the concept map\r\n* [GraphDefinition](https://hl7.org/fhir/R4/graphdefinition.html): A type of use context assigned to the graph definition\r\n* [ImplementationGuide](https://hl7.org/fhir/R4/implementationguide.html): A type of use context assigned to the implementation guide\r\n* [MessageDefinition](https://hl7.org/fhir/R4/messagedefinition.html): A type of use context assigned to the message definition\r\n* [NamingSystem](https://hl7.org/fhir/R4/namingsystem.html): A type of use context assigned to the naming system\r\n* [OperationDefinition](https://hl7.org/fhir/R4/operationdefinition.html): A type of use context assigned to the operation definition\r\n* [SearchParameter](https://hl7.org/fhir/R4/searchparameter.html): A type of use context assigned to the search parameter\r\n* [StructureDefinition](https://hl7.org/fhir/R4/structuredefinition.html): A type of use context assigned to the structure definition\r\n* [StructureMap](https://hl7.org/fhir/R4/structuremap.html): A type of use context assigned to the structure map\r\n* [TerminologyCapabilities](https://hl7.org/fhir/R4/terminologycapabilities.html): A type of use context assigned to the terminology capabilities\r\n* [ValueSet](https://hl7.org/fhir/R4/valueset.html): A type of use context assigned to the value set\r\n"
+  },
+  {
+   "name": "title",
+   "definition": "http://hl7.org/fhir/SearchParameter/conformance-title",
+   "type": "string",
+   "documentation": "Multiple Resources: \r\n\r\n* [CapabilityStatement](https://hl7.org/fhir/R4/capabilitystatement.html): The human-friendly name of the capability statement\r\n* [CodeSystem](https://hl7.org/fhir/R4/codesystem.html): The human-friendly name of the code system\r\n* [ConceptMap](https://hl7.org/fhir/R4/conceptmap.html): The human-friendly name of the concept map\r\n* [ImplementationGuide](https://hl7.org/fhir/R4/implementationguide.html): The human-friendly name of the implementation guide\r\n* [MessageDefinition](https://hl7.org/fhir/R4/messagedefinition.html): The human-friendly name of the message definition\r\n* [OperationDefinition](https://hl7.org/fhir/R4/operationdefinition.html): The human-friendly name of the operation definition\r\n* [StructureDefinition](https://hl7.org/fhir/R4/structuredefinition.html): The human-friendly name of the structure definition\r\n* [StructureMap](https://hl7.org/fhir/R4/structuremap.html): The human-friendly name of the structure map\r\n* [TerminologyCapabilities](https://hl7.org/fhir/R4/terminologycapabilities.html): The human-friendly name of the terminology capabilities\r\n* [ValueSet](https://hl7.org/fhir/R4/valueset.html): The human-friendly name of the value set\r\n"
+  },
+  {
+   "name": "type",
+   "definition": "http://hl7.org/fhir/SearchParameter/OperationDefinition-type",
+   "type": "token",
+   "documentation": "Invoke at the type level?"
+  },
+  {
+   "name": "context-quantity",
+   "definition": "http://hl7.org/fhir/SearchParameter/conformance-context-quantity",
+   "type": "quantity",
+   "documentation": "Multiple Resources: \r\n\r\n* [CapabilityStatement](https://hl7.org/fhir/R4/capabilitystatement.html): A quantity- or range-valued use context assigned to the capability statement\r\n* [CodeSystem](https://hl7.org/fhir/R4/codesystem.html): A quantity- or range-valued use context assigned to the code system\r\n* [CompartmentDefinition](https://hl7.org/fhir/R4/compartmentdefinition.html): A quantity- or range-valued use context assigned to the compartment definition\r\n* [ConceptMap](https://hl7.org/fhir/R4/conceptmap.html): A quantity- or range-valued use context assigned to the concept map\r\n* [GraphDefinition](https://hl7.org/fhir/R4/graphdefinition.html): A quantity- or range-valued use context assigned to the graph definition\r\n* [ImplementationGuide](https://hl7.org/fhir/R4/implementationguide.html): A quantity- or range-valued use context assigned to the implementation guide\r\n* [MessageDefinition](https://hl7.org/fhir/R4/messagedefinition.html): A quantity- or range-valued use context assigned to the message definition\r\n* [NamingSystem](https://hl7.org/fhir/R4/namingsystem.html): A quantity- or range-valued use context assigned to the naming system\r\n* [OperationDefinition](https://hl7.org/fhir/R4/operationdefinition.html): A quantity- or range-valued use context assigned to the operation definition\r\n* [SearchParameter](https://hl7.org/fhir/R4/searchparameter.html): A quantity- or range-valued use context assigned to the search parameter\r\n* [StructureDefinition](https://hl7.org/fhir/R4/structuredefinition.html): A quantity- or range-valued use context assigned to the structure definition\r\n* [StructureMap](https://hl7.org/fhir/R4/structuremap.html): A quantity- or range-valued use context assigned to the structure map\r\n* [TerminologyCapabilities](https://hl7.org/fhir/R4/terminologycapabilities.html): A quantity- or range-valued use context assigned to the terminology capabilities\r\n* [ValueSet](https://hl7.org/fhir/R4/valueset.html): A quantity- or range-valued use context assigned to the value set\r\n"
+  },
+  {
+   "name": "output-profile",
+   "definition": "http://hl7.org/fhir/SearchParameter/OperationDefinition-output-profile",
+   "type": "reference",
+   "documentation": "Validation information for out parameters"
+  },
+  {
+   "name": "context",
+   "definition": "http://hl7.org/fhir/SearchParameter/conformance-context",
+   "type": "token",
+   "documentation": "Multiple Resources: \r\n\r\n* [CapabilityStatement](https://hl7.org/fhir/R4/capabilitystatement.html): A use context assigned to the capability statement\r\n* [CodeSystem](https://hl7.org/fhir/R4/codesystem.html): A use context assigned to the code system\r\n* [CompartmentDefinition](https://hl7.org/fhir/R4/compartmentdefinition.html): A use context assigned to the compartment definition\r\n* [ConceptMap](https://hl7.org/fhir/R4/conceptmap.html): A use context assigned to the concept map\r\n* [GraphDefinition](https://hl7.org/fhir/R4/graphdefinition.html): A use context assigned to the graph definition\r\n* [ImplementationGuide](https://hl7.org/fhir/R4/implementationguide.html): A use context assigned to the implementation guide\r\n* [MessageDefinition](https://hl7.org/fhir/R4/messagedefinition.html): A use context assigned to the message definition\r\n* [NamingSystem](https://hl7.org/fhir/R4/namingsystem.html): A use context assigned to the naming system\r\n* [OperationDefinition](https://hl7.org/fhir/R4/operationdefinition.html): A use context assigned to the operation definition\r\n* [SearchParameter](https://hl7.org/fhir/R4/searchparameter.html): A use context assigned to the search parameter\r\n* [StructureDefinition](https://hl7.org/fhir/R4/structuredefinition.html): A use context assigned to the structure definition\r\n* [StructureMap](https://hl7.org/fhir/R4/structuremap.html): A use context assigned to the structure map\r\n* [TerminologyCapabilities](https://hl7.org/fhir/R4/terminologycapabilities.html): A use context assigned to the terminology capabilities\r\n* [ValueSet](https://hl7.org/fhir/R4/valueset.html): A use context assigned to the value set\r\n"
+  },
+  {
+   "name": "context-type-quantity",
+   "definition": "http://hl7.org/fhir/SearchParameter/conformance-context-type-quantity",
+   "type": "composite",
+   "documentation": "Multiple Resources: \r\n\r\n* [CapabilityStatement](https://hl7.org/fhir/R4/capabilitystatement.html): A use context type and quantity- or range-based value assigned to the capability statement\r\n* [CodeSystem](https://hl7.org/fhir/R4/codesystem.html): A use context type and quantity- or range-based value assigned to the code system\r\n* [CompartmentDefinition](https://hl7.org/fhir/R4/compartmentdefinition.html): A use context type and quantity- or range-based value assigned to the compartment definition\r\n* [ConceptMap](https://hl7.org/fhir/R4/conceptmap.html): A use context type and quantity- or range-based value assigned to the concept map\r\n* [GraphDefinition](https://hl7.org/fhir/R4/graphdefinition.html): A use context type and quantity- or range-based value assigned to the graph definition\r\n* [ImplementationGuide](https://hl7.org/fhir/R4/implementationguide.html): A use context type and quantity- or range-based value assigned to the implementation guide\r\n* [MessageDefinition](https://hl7.org/fhir/R4/messagedefinition.html): A use context type and quantity- or range-based value assigned to the message definition\r\n* [NamingSystem](https://hl7.org/fhir/R4/namingsystem.html): A use context type and quantity- or range-based value assigned to the naming system\r\n* [OperationDefinition](https://hl7.org/fhir/R4/operationdefinition.html): A use context type and quantity- or range-based value assigned to the operation definition\r\n* [SearchParameter](https://hl7.org/fhir/R4/searchparameter.html): A use context type and quantity- or range-based value assigned to the search parameter\r\n* [StructureDefinition](https://hl7.org/fhir/R4/structuredefinition.html): A use context type and quantity- or range-based value assigned to the structure definition\r\n* [StructureMap](https://hl7.org/fhir/R4/structuremap.html): A use context type and quantity- or range-based value assigned to the structure map\r\n* [TerminologyCapabilities](https://hl7.org/fhir/R4/terminologycapabilities.html): A use context type and quantity- or range-based value assigned to the terminology capabilities\r\n* [ValueSet](https://hl7.org/fhir/R4/valueset.html): A use context type and quantity- or range-based value assigned to the value set\r\n"
+  },
+  {
+   "name": "kind",
+   "definition": "http://hl7.org/fhir/SearchParameter/OperationDefinition-kind",
+   "type": "token",
+   "documentation": "operation | query"
+  },
+  {
+   "name": "_security",
+   "definition": "http://hl7.org/fhir/SearchParameter/Resource-security",
+   "type": "token",
+   "documentation": "Security Labels applied to this resource"
+  },
+  {
+   "name": "version",
+   "definition": "http://hl7.org/fhir/SearchParameter/conformance-version",
+   "type": "token",
+   "documentation": "Multiple Resources: \r\n\r\n* [CapabilityStatement](https://hl7.org/fhir/R4/capabilitystatement.html): The business version of the capability statement\r\n* [CodeSystem](https://hl7.org/fhir/R4/codesystem.html): The business version of the code system\r\n* [CompartmentDefinition](https://hl7.org/fhir/R4/compartmentdefinition.html): The business version of the compartment definition\r\n* [ConceptMap](https://hl7.org/fhir/R4/conceptmap.html): The business version of the concept map\r\n* [GraphDefinition](https://hl7.org/fhir/R4/graphdefinition.html): The business version of the graph definition\r\n* [ImplementationGuide](https://hl7.org/fhir/R4/implementationguide.html): The business version of the implementation guide\r\n* [MessageDefinition](https://hl7.org/fhir/R4/messagedefinition.html): The business version of the message definition\r\n* [OperationDefinition](https://hl7.org/fhir/R4/operationdefinition.html): The business version of the operation definition\r\n* [SearchParameter](https://hl7.org/fhir/R4/searchparameter.html): The business version of the search parameter\r\n* [StructureDefinition](https://hl7.org/fhir/R4/structuredefinition.html): The business version of the structure definition\r\n* [StructureMap](https://hl7.org/fhir/R4/structuremap.html): The business version of the structure map\r\n* [TerminologyCapabilities](https://hl7.org/fhir/R4/terminologycapabilities.html): The business version of the terminology capabilities\r\n* [ValueSet](https://hl7.org/fhir/R4/valueset.html): The business version of the value set\r\n"
+  },
+  {
+   "name": "url",
+   "definition": "http://hl7.org/fhir/SearchParameter/conformance-url",
+   "type": "uri",
+   "documentation": "Multiple Resources: \r\n\r\n* [CapabilityStatement](https://hl7.org/fhir/R4/capabilitystatement.html): The uri that identifies the capability statement\r\n* [CodeSystem](https://hl7.org/fhir/R4/codesystem.html): The uri that identifies the code system\r\n* [CompartmentDefinition](https://hl7.org/fhir/R4/compartmentdefinition.html): The uri that identifies the compartment definition\r\n* [ConceptMap](https://hl7.org/fhir/R4/conceptmap.html): The uri that identifies the concept map\r\n* [GraphDefinition](https://hl7.org/fhir/R4/graphdefinition.html): The uri that identifies the graph definition\r\n* [ImplementationGuide](https://hl7.org/fhir/R4/implementationguide.html): The uri that identifies the implementation guide\r\n* [MessageDefinition](https://hl7.org/fhir/R4/messagedefinition.html): The uri that identifies the message definition\r\n* [OperationDefinition](https://hl7.org/fhir/R4/operationdefinition.html): The uri that identifies the operation definition\r\n* [SearchParameter](https://hl7.org/fhir/R4/searchparameter.html): The uri that identifies the search parameter\r\n* [StructureDefinition](https://hl7.org/fhir/R4/structuredefinition.html): The uri that identifies the structure definition\r\n* [StructureMap](https://hl7.org/fhir/R4/structuremap.html): The uri that identifies the structure map\r\n* [TerminologyCapabilities](https://hl7.org/fhir/R4/terminologycapabilities.html): The uri that identifies the terminology capabilities\r\n* [ValueSet](https://hl7.org/fhir/R4/valueset.html): The uri that identifies the value set\r\n"
+  },
+  {
+   "name": "input-profile",
+   "definition": "http://hl7.org/fhir/SearchParameter/OperationDefinition-input-profile",
+   "type": "reference",
+   "documentation": "Validation information for in parameters"
+  },
+  {
+   "name": "system",
+   "definition": "http://hl7.org/fhir/SearchParameter/OperationDefinition-system",
+   "type": "token",
+   "documentation": "Invoke at the system level?"
+  },
+  {
+   "name": "_profile",
+   "definition": "http://hl7.org/fhir/SearchParameter/Resource-profile",
+   "type": "uri",
+   "documentation": "Profiles this resource claims to conform to"
+  },
+  {
+   "name": "_tag",
+   "definition": "http://hl7.org/fhir/SearchParameter/Resource-tag",
+   "type": "token",
+   "documentation": "Tags applied to this resource"
+  },
+  {
+   "name": "name",
+   "definition": "http://hl7.org/fhir/SearchParameter/conformance-name",
+   "type": "string",
+   "documentation": "Multiple Resources: \r\n\r\n* [CapabilityStatement](https://hl7.org/fhir/R4/capabilitystatement.html): Computationally friendly name of the capability statement\r\n* [CodeSystem](https://hl7.org/fhir/R4/codesystem.html): Computationally friendly name of the code system\r\n* [CompartmentDefinition](https://hl7.org/fhir/R4/compartmentdefinition.html): Computationally friendly name of the compartment definition\r\n* [ConceptMap](https://hl7.org/fhir/R4/conceptmap.html): Computationally friendly name of the concept map\r\n* [GraphDefinition](https://hl7.org/fhir/R4/graphdefinition.html): Computationally friendly name of the graph definition\r\n* [ImplementationGuide](https://hl7.org/fhir/R4/implementationguide.html): Computationally friendly name of the implementation guide\r\n* [MessageDefinition](https://hl7.org/fhir/R4/messagedefinition.html): Computationally friendly name of the message definition\r\n* [NamingSystem](https://hl7.org/fhir/R4/namingsystem.html): Computationally friendly name of the naming system\r\n* [OperationDefinition](https://hl7.org/fhir/R4/operationdefinition.html): Computationally friendly name of the operation definition\r\n* [SearchParameter](https://hl7.org/fhir/R4/searchparameter.html): Computationally friendly name of the search parameter\r\n* [StructureDefinition](https://hl7.org/fhir/R4/structuredefinition.html): Computationally friendly name of the structure definition\r\n* [StructureMap](https://hl7.org/fhir/R4/structuremap.html): Computationally friendly name of the structure map\r\n* [TerminologyCapabilities](https://hl7.org/fhir/R4/terminologycapabilities.html): Computationally friendly name of the terminology capabilities\r\n* [ValueSet](https://hl7.org/fhir/R4/valueset.html): Computationally friendly name of the value set\r\n"
+  },
+  {
+   "name": "publisher",
+   "definition": "http://hl7.org/fhir/SearchParameter/conformance-publisher",
+   "type": "string",
+   "documentation": "Multiple Resources: \r\n\r\n* [CapabilityStatement](https://hl7.org/fhir/R4/capabilitystatement.html): Name of the publisher of the capability statement\r\n* [CodeSystem](https://hl7.org/fhir/R4/codesystem.html): Name of the publisher of the code system\r\n* [CompartmentDefinition](https://hl7.org/fhir/R4/compartmentdefinition.html): Name of the publisher of the compartment definition\r\n* [ConceptMap](https://hl7.org/fhir/R4/conceptmap.html): Name of the publisher of the concept map\r\n* [GraphDefinition](https://hl7.org/fhir/R4/graphdefinition.html): Name of the publisher of the graph definition\r\n* [ImplementationGuide](https://hl7.org/fhir/R4/implementationguide.html): Name of the publisher of the implementation guide\r\n* [MessageDefinition](https://hl7.org/fhir/R4/messagedefinition.html): Name of the publisher of the message definition\r\n* [NamingSystem](https://hl7.org/fhir/R4/namingsystem.html): Name of the publisher of the naming system\r\n* [OperationDefinition](https://hl7.org/fhir/R4/operationdefinition.html): Name of the publisher of the operation definition\r\n* [SearchParameter](https://hl7.org/fhir/R4/searchparameter.html): Name of the publisher of the search parameter\r\n* [StructureDefinition](https://hl7.org/fhir/R4/structuredefinition.html): Name of the publisher of the structure definition\r\n* [StructureMap](https://hl7.org/fhir/R4/structuremap.html): Name of the publisher of the structure map\r\n* [TerminologyCapabilities](https://hl7.org/fhir/R4/terminologycapabilities.html): Name of the publisher of the terminology capabilities\r\n* [ValueSet](https://hl7.org/fhir/R4/valueset.html): Name of the publisher of the value set\r\n"
+  },
+  {
+   "name": "_source",
+   "definition": "http://hl7.org/fhir/SearchParameter/Resource-source",
+   "type": "uri",
+   "documentation": "Identifies where the resource comes from"
+  },
+  {
+   "name": "_id",
+   "definition": "http://hl7.org/fhir/SearchParameter/Resource-id",
+   "type": "token",
+   "documentation": "Logical id of this artifact"
+  },
+  {
+   "name": "status",
+   "definition": "http://hl7.org/fhir/SearchParameter/conformance-status",
+   "type": "token",
+   "documentation": "Multiple Resources: \r\n\r\n* [CapabilityStatement](https://hl7.org/fhir/R4/capabilitystatement.html): The current status of the capability statement\r\n* [CodeSystem](https://hl7.org/fhir/R4/codesystem.html): The current status of the code system\r\n* [CompartmentDefinition](https://hl7.org/fhir/R4/compartmentdefinition.html): The current status of the compartment definition\r\n* [ConceptMap](https://hl7.org/fhir/R4/conceptmap.html): The current status of the concept map\r\n* [GraphDefinition](https://hl7.org/fhir/R4/graphdefinition.html): The current status of the graph definition\r\n* [ImplementationGuide](https://hl7.org/fhir/R4/implementationguide.html): The current status of the implementation guide\r\n* [MessageDefinition](https://hl7.org/fhir/R4/messagedefinition.html): The current status of the message definition\r\n* [NamingSystem](https://hl7.org/fhir/R4/namingsystem.html): The current status of the naming system\r\n* [OperationDefinition](https://hl7.org/fhir/R4/operationdefinition.html): The current status of the operation definition\r\n* [SearchParameter](https://hl7.org/fhir/R4/searchparameter.html): The current status of the search parameter\r\n* [StructureDefinition](https://hl7.org/fhir/R4/structuredefinition.html): The current status of the structure definition\r\n* [StructureMap](https://hl7.org/fhir/R4/structuremap.html): The current status of the structure map\r\n* [TerminologyCapabilities](https://hl7.org/fhir/R4/terminologycapabilities.html): The current status of the terminology capabilities\r\n* [ValueSet](https://hl7.org/fhir/R4/valueset.html): The current status of the value set\r\n"
+  },
+  {
+   "name": "base",
+   "definition": "http://hl7.org/fhir/SearchParameter/OperationDefinition-base",
+   "type": "reference",
+   "documentation": "Marks this as a profile of the base"
+  }
+ ]
+}

@@ -1,0 +1,29 @@
+{
+ "requests": [
+  {
+   "method": "OPTIONS",
+   "target": "/fhir/metadata",
+   "headers": [
+    [
+     "Origin",
+     "http://x.example"
+    ],
+    [
+     "Access-Control-Request-Method",
+     "PATCH"
+    ],
+    [
+     "Access-Control-Request-Headers",
+     "x-fhir-starter, prefer"
+    ]
+   ],
+   "normalize": [
+    "request_id_generated",
+    "date_header",
+    "framing_headers",
+    "powered_by_dev0040",
+    "header_name_case"
+   ]
+  }
+ ]
+}

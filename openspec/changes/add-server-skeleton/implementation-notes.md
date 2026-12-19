@@ -1,0 +1,202 @@
+# Implementation notes: add-server-skeleton
+
+Findings of the implementers that the spec does not cover. Each goes to the
+proposer/oracle-builder before the change is archived.
+
+## Task 4 (f994b0f)
+
+1. Order of config-layer failures against `spring.main` binding: HAPI binds
+   `spring.main` in `prepareEnvironment`, before `AppProperties` binds in the
+   refresh, so a file with both failures shows the `spring.main` one first.
+   The spec (server.start.001, .020) says config-layer failures first. No case
+   records the pair: oracle-builder to record, proposer to correct.
+2. JDK behaviour approximated without an oracle (candidates for DEV entries
+   or recorded cases): charset list hand-written (not JDK 21
+   `availableCharsets()`); `Map<Locale, Charset>` keys not validated as
+   Locales; `DataSize` overflow messages approximate; legacy IPv4 literal
+   forms not reproduced; `server.port` with converter-not-found (boolean) not
+   treated as F-17.
+3. design.md section 5 wants the `ServerProperties` tables unit-tested
+   against the probe's `properties` dump of those classes; the record dumps
+   only the nine starter beans. Oracle-builder to record the dump.
+4. Task 4 box stays unticked until the later-task cases (003-a/-f, 004-a,
+   006-e, 007-e headers; 003-g and 015-a..d in task 5) pass.
+
+## Task 5 (66bee68)
+
+1. server.start.011 (SSL): rule says "other than the Spring default" but
+   `Ssl.enabled` defaults true; implemented as "SSL is on" (refusal names
+   `server.ssl.enabled`, else `key-store`, else `certificate`). Other
+   `server.ssl.*` keys without key store are not refused; HAPI unrecorded.
+2. server.start.011: the `'<value>'` shown is the configured text after
+   placeholders (`framework`, not `FRAMEWORK`); check order within .011 is
+   the scenario's listing order; `max-http-request-header-size` compared by
+   byte count against 8 KB. Unrecorded.
+3. server.start.018/.019: a null `hapi.fhir.logger` bean (HAPI NPE) not covered.
+4. server.start.012/.013/.024: null elements in class lists and an empty
+   `spring.main.sources` entry not covered.
+5. server.start.015: several version gates on at once: first in
+   `FhirVersionEnum` order taken; not covered.
+6. `none` never runs the binary; design's "no listener" wording is dead.
+7. Remaining red after task 5 and their owners: header-only differences on
+   `/fhir/metadata` (tasks 9, 14, 16); 005-c/d/g and listen.005-a (task 7);
+   023-a/b/c (7, 9, 10, 11). start_020 stays red until task 7.
+
+## Task 7 (d4baed9)
+
+Spec gaps (proposer / oracle-builder, or owner for item 3):
+1. `spring.lifecycle` binding failure has no place in server.start.020's
+   order; implemented after the refusals (.017, .011), before the connector.
+2. Bind failures other than address-in-use (non-local address, privileged
+   port) unrecorded; rendered as the `webServerStartStop` chain ending in
+   `java.net.BindException: <OS message>`.
+3. **Known-gap candidate (needs the owner, constitution section 3):** hyper
+   rejects `<`, `>`, `` ` `` in the path and `"`, `<`, `>` in the query
+   before Frevo sees them, answering an empty 400 with no `Server` header,
+   where server.listen.006 expects Tomcat's page.
+4. Absolute-form target with a Host that differs from its authority: Tomcat
+   10.1 answers 400 by default (`allowHostHeaderMismatch=false`);
+   server.listen.011 says the Host decides. Unrecorded.
+5. `OPTIONS *` unrecorded (Frevo: 400 page).
+6. HTTP/1.0 without Host: redirect `Location` uses `localhost`; Tomcat uses
+   its local name. Unrecorded.
+7. `SIGINT` exits 130 like the JVM; spec covers only SIGTERM.
+8. 404 details unrecorded: Whitelabel date in GMT; JSON-vs-Whitelabel choice
+   for mixed Accept lists (only `Accept: text/html` recorded).
+9. `CharacterEditor`: `\uXXXX`, numeric, empty and indexed elements
+   unrecorded; malformed UTF-8 after `%`-decoding is replaced, not rejected.
+10. Spring's graceful-shutdown log lines are not emitted; spec silent.
+11. Test defect (oracle-builder): `startup::listen_005` and `start_020`
+    hold the port with their own listener and pass `port: Some(port)`, so
+    `Frevo::start` connects to it and returns Listening; fix by passing
+    `--server.port` in `args` with `port: None`.
+
+## Task 9 (6dab14b)
+
+1. HAPI names the response request-id header after the request's own key
+   (Tomcat lowercases it): `x-request-id` when echoed, `X-Request-ID` when
+   generated. hyper writes lowercase; `header_name_case` hides it. Unmatched.
+2. Echoed request ids with non-ASCII ISO-8859-1 letters: "letter or digit"
+   taken as Unicode letters within U+0000-U+00FF plus 0-9. Unrecorded.
+3. OS random-source failure falls back to a clock+counter id; spec and
+   ADR 0008 silent.
+4. Placeholder until tasks 11/12: any FHIR path other than GET/HEAD
+   metadata gets an empty 404 carrying both headers.
+
+## Task 10 (ac062a7)
+
+1. **Test/spec defect (blocks task 10's box):** `params_order.rs` grades GET
+   against the table's `insert` column (built with `HashMap.put`); HAPI's
+   `UrlUtil.parseQueryString` uses `computeIfAbsent` then copies with `put`,
+   so names sharing a bucket come out in reverse arrival order (record
+   server.params.004-d). Differs for 161 of 167 GET prefixes; DELETE (`copy`)
+   matches. Spec wording of server.params.004 has the same mistake. Needs a
+   probe column built HAPI's way and a corrected spec.
+2. Spec defect: `new HashMap<>(map)` sizing is `ceil(size/0.75)` on Java 21
+   (12 names -> 16 slots), not `tableSizeFor(size/0.75 + 1)`; record 004-c.
+3. Spec/design defect (server.params.005, design section 6): PUT/PATCH/DELETE
+   form bodies are NOT added (record 005-b); only POST bodies are parsed.
+4. Uncovered: BOM stripped from form body; form body over 2 MB or 10000
+   params dropped silently (DEV-0047 defaults); multipart gives no params;
+   leading `?` stripped.
+5. Unrecorded approximations: corrupt-deflate messages are flate2's;
+   bytes after a gzip member; lossy UTF-8; made-up `[Ljava.lang.String;@`
+   identities (masked); body read failure message.
+6. params_009-a/-b: raw `<` in the query rejected by hyper (task 7 item 3).
+
+## Task 10a oracle findings (537e2ff), for the next spec correction
+
+O-9 (server.params.005-l): without `hapi.fhir.tester*` keys, PUT/PATCH/DELETE
+form bodies ARE added (`[[q, b]]`); the packaged file gives `[[q]]`. Scenario
+needs a THEN clause conditioned on the tester keys; Frevo must follow it (task
+10 follow-up). O-10: Tomcat logs an INFO line at >10000 parameters (text in
+oracle-findings.md). O-11: record counts 1026/584/138.
+
+## Task 11 (11f32af)
+
+1. **CONNECT contradicts the spec** (server.route.001, .013, design section 3):
+   record 013-c shows Tomcat's 501 HTML page with no HAPI headers.
+   Implemented the record.
+2. TRACE/unknown methods only partly recorded: 405 + `Allow` recorded only on
+   the FHIR servlet; lower-case `trace` -> 405, `get`/`head` -> 501 unrecorded.
+3. HAPI-0384 (ReadMethodBinding refuses `_contained`, `_count`, `_include`,
+   `_revinclude`, `_sort`, `_total` prefixes on the OperationDefinition read)
+   is not in the spec; implemented from source, unrecorded.
+4. HAPI-2245 wording for a blank id depends on `IdType.toString` (not in
+   reference/); written `OperationDefinition/<id>`.
+5. `getRequestPath` cuts by length: `/f%68ir/metadata` -> path `8ir/metadata`.
+   Unrecorded; route.018 covers only `;`.
+6. `/fhir//` is route.011's `operation[/]`, not HAPI-0287. Unrecorded.
+7. Context path with spaces (`escapedLength`) not modelled; `/ctx;x=1/fhir`
+   gives an empty 404. Unrecorded.
+8. Task 7 note 9 was wrong: Tomcat rejects malformed UTF-8 in a decoded path
+   with 400 (`server.start.023-c-live`); fixed.
+9. `crates/frevo-server/src/error.rs` is minimal scaffolding for task 12.
+
+## Task 12 (68951a6)
+
+1. **Test edited by an implementer (reviewer/oracle-builder to confirm):**
+   `main.rs` test for server.error.007 moved from the `app()` router seam to
+   the pipeline's handler seam (`app_with`), as its own doc comment allowed;
+   assertions unchanged.
+2. Error log lines (`ERROR "Failure during REST processing"` with stack trace
+   for internal errors; WARN below 500, WARN with stack trace at 500+) are not
+   specified; Frevo writes none (Rust's panic hook prints to stderr).
+3. `resetOutputStreamIfPossible` keeps every header except Content-Encoding;
+   server.error.004 lists only some. Will matter when handlers set headers.
+4. Panic-payload-as-exception-message mapping is an unstated design choice
+   (design.md should state it).
+5. DataFormatException -> InvalidRequestException 400: no scenario.
+6. server.error.001: `getAdditionalMessages()` extra issues not described.
+7. error_003 params.009-b: hyper rejects raw `<` (task 7 item 3, owner).
+
+## Task 13 (39a7586)
+
+1. Strict content-type tables for `Binary` (Accept and Content-Type strict,
+   `_format` lenient) are not in the spec; from source, unrecorded.
+2. A stage-2 failure (bad escape, duplicate key) is negotiated with an empty
+   parameter map: `_format`/`_pretty` ignored, headers only. Unrecorded.
+3. `Float.parseFloat` forms beyond the spec (`f`/`d` suffix, hex floats,
+   `Infinity`) unrecorded; hex rounding may differ beyond 14 digits.
+4. Null `default_encoding`/`default_pretty_print`: HAPI fails at start-up
+   (`Validate.notNull`, NPE); Frevo keeps class defaults (belongs to
+   server.start.*).
+5. Bootstrap `/metadata` handler not negotiated yet (tasks 14, 16).
+6. A space before media-type qualifiers is allowed (`application/json q=0.5`);
+   covered by server.negotiate.004 only implicitly.
+7. Measured (temporary, not committed): negotiation median 14 ns with
+   `_format`, ~170 ns parsing Accept, 0 allocations / 1000 runs.
+
+## Task 14 (ef886ff)
+
+1. Bootstrap CapabilityStatement is built with `serde_json::json!` (sorted
+   keys), not resource-definition order (server.negotiate.013); task 16's
+   generator supersedes it.
+2. HEAD with `Accept-Encoding: gzip`: HAPI sends `Content-Encoding: gzip`
+   with an empty body (record 014-h-p); spec silent. Frevo matches.
+3. gzip on non-2xx non-error answers: implemented "2xx"; HAPI decides per
+   call site (`respondGzip` at `streamResponseAsResource`); unrecorded.
+4. Measured (temporary): cached `write_encoded` median 59 ns; pretty 19.7 KB
+   10 µs; gzip 49 µs.
+
+## Task 29 (2a6b312)
+
+1. The change is the matching rule of `Activate::is_active` alone
+   (`on_cloud_platform == decided platform`, `NONE` standing for no platform,
+   as in `ConfigDataProperties.Activate.isActive`); detection and its timing
+   are unchanged. No public full-environment entry point was added (task 15).
+2. `failure::tests::every_failing_case_prints_hapis_config_lines` asserts 303
+   failing record cases; the record has 305 since 22ebcdd (task 2b) added the
+   failing `server.start.008-d` and `-e`. Not task 29's; the count and the
+   case classification belong with task 5 (or an oracle-builder update).
+3. `DEV-0031`: besides the replacement text, "loads three things" and "these
+   three" became "two" (the 2026-11-22 ruling's quoted "one of the three" is
+   kept as the historical wording).
+4. Measured (container-local copy, 2 runs each): config-load-packaged median
+   2.85/2.76 ms before, 2.81/2.79 ms after (baseline 2.73 ms, budget 5 ms);
+   config-get 0.85-0.88 ns, 0 allocations. On the Windows bind mount the same
+   bench reads ~12.9 ms, a filesystem artefact.
+
+## Oracle-builder TODO (stale counts)
+
+`crates/frevo-config/src/failure/tests.rs` asserts 303 failing record cases; the record has 305 since 22ebcdd (008-d, 008-e); classify them. Counts after 10a: 1026 / 584 / 138.

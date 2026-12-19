@@ -131,13 +131,40 @@ nodes:
       (design.md section 7 of add-config-application-yaml; owner rule of
       2026-11-23, tasks/blockers.md entry of 2026-12-16.)
 
+  - id: add-xml-codec-r4
+    phase: 2
+    status: pending
+    summary: XML encoding and decoding of R4 resources, and XML responses.
+    crates: [frevo-model, frevo-server]
+    depends_on: [add-server-skeleton]
+    oracles: [differential]
+    notes: >
+      Retires the XML part of DEV-0039 (add-server-skeleton, owner decision
+      2026-12-18).
+
   - id: add-store-crud
     phase: 2
     status: pending
     summary: create, read, vread, update, delete, with ETags and optimistic locking.
     crates: [frevo-store]
-    depends_on: [add-store-schema, add-server-skeleton]
+    depends_on: [add-store-schema, add-server-skeleton, add-xml-codec-r4]
     oracles: [differential]
+    notes: >
+      Owes, from add-server-skeleton (owner decision 2026-12-18), the keys
+      hapi.fhir.supported_resource_types and etag_support_enabled, and
+      server_id_strategy.
+
+  - id: add-fhirpath-filter-interceptor
+    phase: 2
+    status: pending
+    summary: fhirpath_interceptor_enabled and the _fhirpath parameter.
+    crates: [frevo-server]
+    depends_on: [add-store-crud]
+    oracles: [differential]
+    notes: >
+      Owns HAPI-0327 and the forward references of tasks/blockers.md of
+      2026-11-20 and 2026-11-21 (add-server-skeleton, owner decision
+      2026-12-18).
 
   - id: add-store-history
     phase: 2
@@ -219,6 +246,7 @@ nodes:
       (or a registered deviation) for F-7 (page size not greater than 0).
       (design.md section 7 of add-config-application-yaml; owner rule of
       2026-11-23, tasks/blockers.md entry of 2026-12-16.)
+      Owns _getpages (DEV-0045, add-server-skeleton).
 
   - id: add-search-chaining
     phase: 3
@@ -535,6 +563,19 @@ nodes:
       (or a registered deviation) for F-8 (blank tester base URL). (design.md
       section 7 of add-config-application-yaml; owner rule of 2026-11-23,
       tasks/blockers.md entry of 2026-12-16.)
+      Owns the response highlighter, the HTML part of DEV-0039
+      (add-server-skeleton, owner decision 2026-12-18).
+
+  - id: add-server-transport-options
+    phase: 9
+    status: pending
+    summary: server.ssl.*, http2, compression, forward-headers-strategy and header size limits.
+    crates: [frevo-server]
+    depends_on: [add-server-skeleton]
+    oracles: [differential]
+    notes: >
+      Retires DEV-0044 and DEV-0047 (add-server-skeleton, owner decision
+      2026-12-18).
 
   - id: add-mcp
     phase: 9

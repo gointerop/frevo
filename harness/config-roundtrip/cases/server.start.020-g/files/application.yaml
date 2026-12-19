@@ -1,0 +1,2 @@
+spring.main.sources: a.B
+server.servlet.context-path: x

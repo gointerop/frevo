@@ -1,0 +1,3 @@
+# config-roundtrip case server.error.006-a; written by make_cases.py, do not edit
+covers: server.error.006
+deviation: DEV-0045

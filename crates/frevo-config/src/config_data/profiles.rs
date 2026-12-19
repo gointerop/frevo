@@ -4,8 +4,7 @@
 // at 6214eae8bd02c2ed7ab382bb8d16a9cc6de49522.
 // Original work Copyright 2002-present and 2012-present the original author or authors,
 // licensed under the Apache License, Version 2.0.
-// Modified by the Frevo authors: a document with `on-cloud-platform` set to a platform other
-// than `none` never activates (`DEV-0031`); there are no programmatically set profiles and
+// Modified by the Frevo authors: there are no programmatically set profiles and
 // no additional profiles from `SpringApplication`; a profile expression is parsed into a
 // tree instead of nested predicates.
 
@@ -748,9 +747,7 @@ impl Activate {
         let platform = context.cloud_platform.unwrap_or(CloudPlatform::None);
         let on_platform = match self.on_cloud_platform {
             None => true,
-            Some(CloudPlatform::None) => platform == CloudPlatform::None,
-            // `DEV-0031`: a document for a real platform never activates.
-            Some(_) => false,
+            Some(on_platform) => on_platform == platform,
         };
         if !on_platform {
             return Ok(false);
@@ -1019,7 +1016,6 @@ mod tests {
     #[test]
     fn documents_activate_by_profile_and_platform() {
         // covers: config.profile.006, config.profile.014
-        // DEV-0031
         let on = |p: &[&str]| Activate {
             on_cloud_platform: None,
             on_profile: Some(p.iter().map(|&s| s.to_owned()).collect()),
@@ -1046,10 +1042,16 @@ mod tests {
             cloud_platform: Some(CloudPlatform::Kubernetes),
             profiles: after.profiles.clone(),
         };
-        // DEV-0031: a real platform never matches, detected or not.
+        // A real platform's document matches exactly when that platform is the decided one
+        // (DEV-0031 item (3) retired, add-server-skeleton task 29).
         let k8s = platform(CloudPlatform::Kubernetes);
         assert!(!k8s.is_active(Some(&after)).unwrap());
-        assert!(!k8s.is_active(Some(&kubernetes)).unwrap());
+        assert!(k8s.is_active(Some(&kubernetes)).unwrap());
+        assert!(
+            !platform(CloudPlatform::Heroku)
+                .is_active(Some(&kubernetes))
+                .unwrap()
+        );
         // `none` matches when no platform is detected, as HAPI does.
         let none = platform(CloudPlatform::None);
         assert!(none.is_active(Some(&after)).unwrap());

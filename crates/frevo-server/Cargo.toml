@@ -8,6 +8,10 @@ authors.workspace = true
 repository.workspace = true
 description = "Frevo server binary: HTTP surface, interceptor pipeline and capability wiring."
 
+[lib]
+name = "frevo_server"
+path = "src/lib.rs"
+
 [[bin]]
 name = "frevo"
 path = "src/main.rs"
@@ -19,3 +23,15 @@ tokio.workspace = true
 serde_json.workspace = true
 tracing.workspace = true
 tracing-subscriber.workspace = true
+# The request id (server.header.003) from the operating system's random source (ADR 0008).
+getrandom = "0.3"
+# Gunzipping a `Content-Encoding: gzip` form body (server.params.006, ADR 0008).
+flate2.workspace = true
+
+[dev-dependencies]
+# Test-only, for the server oracles (tests/common): the recorded HAPI answers are JSON,
+# gzip answers are decompressed to compare (server.negotiate.014, ADR 0008), and the
+# console log-line form is parsed (server.oracle.004). All are workspace dependencies.
+flate2.workspace = true
+regex.workspace = true
+serde_json.workspace = true

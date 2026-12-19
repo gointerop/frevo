@@ -1,0 +1,253 @@
+# Tasks — `add-server-skeleton`
+
+Ordered. Each is roughly half a day and independently verifiable. Every task
+that changes behaviour names the scenario IDs it satisfies, per
+`openspec/config.yaml` `rules.tasks`.
+
+**Role boundaries.** Tasks 1 to 3 are `oracle-builder` work (tests,
+`harness/**`). Tasks marked **[chore]** cannot be done on this branch (they
+touch `docs/adr/**`, `bench/**`, `Dockerfile`, `docker-compose.yml`,
+`.github/workflows/**` or `tasks/graph.yaml`) and go on a `chore/*` branch.
+Tasks 4 onward are `implementer` work in `crates/frevo-server/**` (and, for
+task 6, `crates/frevo-codegen/**` with regenerated `crates/frevo-model`
+outputs; for tasks 8, 15 and 29, `crates/frevo-config/**`). No task after 3 starts
+before its scenarios have failing tests, and no file under `crates/` is
+edited before `review.md` reads `APPROVED`.
+
+**Decisions.** proposal.md "Decisions needed from the owner" lists eleven
+open questions. Tasks that depend on one say so; the rest can proceed.
+
+---
+
+## Phase A — the oracle and the failing tests
+
+- [x] **1. Build `server-probe` and extend the harness.** design.md section 9:
+  `harness/server-probe/` (the Java bean, built in a Docker stage against
+  the pinned image's `WEB-INF/lib` as `harness/config-roundtrip/` is, mounted
+  in `/app/extra-classes/`, `wiring.yaml` for this change); the corpus
+  fields `root_path`, `raw_target`, `compare_access_log`; the narrow
+  normalisation rules of server.oracle.001 in `harness/normalize.py`; the
+  access-log capture (server.oracle.004); the config-roundtrip runner's
+  `requests:` list (server.oracle.005); the `harness/README.md` paragraph
+  on CapabilityStatement cases (proposal "Prerequisites", item 2). Assert
+  the image's `spring-web` jar is 6.2.19. The config-roundtrip runner also
+  gains: `hold_port` (server.listen.005), `sigterm_during_request` with the
+  exit status and the in-flight answer (server.listen.009), and the
+  `running` outcome with no readiness URL (server.start.003-c).
+  The probe unsets the paging provider (server.route.016). The runner's
+  requests never follow redirects (server.oracle.005, server.listen.014),
+  and the runner can set environment variables for a case (cloud-platform
+  detection, server.address.007) and send requests from the harness's
+  client address, which must be inside Spring's default internal-proxy
+  ranges (server.address.008). The rules
+  `headers_only` and `content_location_capability` are added.
+  Self-tests: server.oracle.001, .003, .004.
+
+- [x] **2. Record every case.** `harness/corpus/server-skeleton.yaml` and
+  `harness/corpus/server-probe.yaml` with every case the spec names, and the
+  config-roundtrip cases `server.*` (start-up failures, configuration plus
+  requests). Record them on the HAPI side. Every "recordable" value in the
+  spec is then either confirmed or reported to the proposer for a spec
+  correction before task 4 starts (the precedent is the O-findings of
+  `add-config-application-yaml`). Record the probe's JVM `HashMap` order
+  table (server.params.004) and HAPI's `OperationDefinition` search
+  parameter list (server.metadata.014).
+  Covers: server.oracle.005, .006.
+
+- [x] **2b. Record the cases the O-findings correction owes.** Add and
+  record the config-roundtrip cases `server.start.025-e`
+  (`spring.main.web-application-type: none` with
+  `hapi.fhir.fhir_version: R5`) and `server.start.025-f` (`none` with
+  `server.port: not-a-number`), and add them to the `server.start.025`
+  test; likewise `server.start.008-d` (`reactive` with
+  `custom_interceptor_classes: a.B`; recorded: the reactive failure) and
+  `-e` (`reactive` with `server.port: not-a-number`; recorded: F-17 in
+  its reactive form) for the
+  `server.start.008` test, and `server.start.003-g` (`server.port: 70000`
+  with `custom_interceptor_classes: a.B`; recorded: server.start.012's
+  failure) for the `server.start.003` test; `025-e` and `-f` recorded
+  server.start.008-a's lines. Done; the proposer completed
+  server.start.002, .003, .008, .020 and .025 from the record (oracle
+  findings O-6 to O-8).
+  Covers: server.start.003, .008, .020, .025.
+
+- [x] **3. Failing tests.** In `crates/frevo-server/tests/`: one test per
+  scenario not graded by a corpus case alone, each with
+  `// covers: <id>`; the corpus runner wired into `cargo nextest` as the
+  existing differential suites are. Every test fails against the bootstrap
+  binary. The two existing tests of `server.metadata.001` and `.002` are
+  kept; `.002`'s test is rewritten for the MODIFIED scenario (the one
+  `OperationDefinition` entry), against the `frevo` binary.
+
+## Phase B — start-up
+
+- [ ] **4. Bind `spring.main.*` and `server.*`.** The `ApplicationProperties`
+  and `ServerProperties` descriptor trees and their binding through
+  `frevo-config`'s binder, with HAPI's failure output and stages.
+  Covers: server.start.002, .003, .004, .006, .007, .022.
+
+- [ ] **5. Owned wiring failures and their order.** The F-17, F-18, F-20, F-3
+  and F-1 templates, logger format checks, provider classes, the
+  unsupported-version and transport refusals, the `web-application-type`
+  failures (`none`: the `VersionedUrlFallbackConfig` and
+  `entityManagerFactory` templates of server.start.008 and .025;
+  `reactive`, before every wiring failure), the port range at the
+  connector's start (after every wiring failure), the order of
+  server.start.020, including F-17's reactive `WARN` line (case
+  `server.start.008-e`).
+  Depends on decisions 3, 4, 6.
+  Covers: server.start.001, .005, .008-.021, .023-.025, server.ext.001-.003.
+
+- [ ] **6. Generator: search-parameter descriptions and core profiles.**
+  `frevo-codegen` emits the `description` column and the core-profile table
+  (design.md sections 8, 13); regenerate; unit tests against the package.
+  Covers (input to): server.metadata.014.
+
+- [ ] **7. The listener.** Port, address, context path, request-target
+  checks, the Spring 404, HTTP/1.0 and 1.1, graceful shutdown, removal of
+  `FREVO_PORT` and `/healthz`.
+  Covers: server.listen.001-.014.
+
+- [x] **29. `frevo-config`: activate `on-cloud-platform` documents for a real
+  platform.** design.md section 5, "Cloud-platform documents"; owner
+  decision of 2026-12-18 retiring `DEV-0031` item (3). A real platform's
+  document applies when the platform decided by the existing
+  `CloudPlatform` port (config.profile.019) is that platform; the decision's
+  inputs and timing are unchanged. Before it: the oracle-builder regenerates
+  `harness/config-roundtrip/cases/config.profile.014*` without `deviation:
+  DEV-0031`, adds and records the cases the `config` delta owes (every
+  platform row and clause of config.profile.028 to .032 and the no-platform
+  case of .014; the runner already sets environment variables), and rewrites
+  `the_deviation_cases_follow_their_entries`
+  (`crates/frevo-config/src/binder/tests.rs`) and the `config.profile.014`
+  unit test in `config_data/profiles.rs` to assert HAPI's result. Lands
+  before or with task 15, which exposes the same port. Unit tests in
+  `crates/frevo-config`; `config.perf.001` and `.003` re-measured.
+  Covers: config.profile.014, .019, .028-.032, config.source.020.
+
+- [ ] **8. `frevo-config` failure stages, if needed.** Only if task 2's
+  records show a stage or line shape `frevo-config`'s `failure` module does
+  not render (design.md section 5); with its unit tests.
+  Covers (input to): server.start.*.
+
+## Phase C — the request path
+
+- [ ] **9. Pipeline skeleton, request id, headers.** The stage sequence of
+  design.md section 4, start time, request id, `X-Powered-By`.
+  Depends on decision 2. Covers: server.header.001-.005,
+  server.pipeline.002-.004.
+
+- [ ] **10. Parameters.** `GET`/`POST` parsing and decoding, form bodies
+  (`POST` only; the byte-order mark and the leading `?` of HAPI's parser),
+  `Content-Encoding`, the other methods, Java 21 `HashMap` order per
+  construction path (design.md section 6: reverse arrival in a bucket for
+  `GET`/`POST`, `ceil(n / 0.75)` sizing for the container's copy),
+  `_elements`. Graded against the probe table's HAPI-built `GET`/`POST`
+  column, which the oracle-builder re-records first (task 10a).
+  Covers: server.params.001-.009.
+
+- [x] **10a. Re-record the parameter order oracle (oracle-builder, before
+  task 10's box).** Add to `HashMapOrder` a column built as
+  `UrlUtil.parseQueryString` builds it (`computeIfAbsent` into a
+  `HashMap`, then `put` of each entry into a second `HashMap` in the first
+  one's iteration order), re-record `hashmap-order.json` with the pinned
+  image's JVM, and grade `GET`/`POST` against it, `DELETE` and the other
+  container-map methods against `copy`, server.params.009 against
+  `insert`. Add and record the owed cases `server.params.005-e` to `-i`,
+  `005-j` (`PATCH` form body), `005-k` (`DELETE` form body), `005-l`
+  (`005-b` with every `hapi.fhir.tester*` key removed, which tests the
+  UNVERIFIED `@EnableWebMvc` hypothesis of server.params.005), and
+  `server.params.006-f` to `-i`. Any record that contradicts the spec goes
+  back to the proposer.
+  Covers: server.params.004, .005, .006.
+
+- [ ] **11. Routing.** Tokenizer, sanitisation, path errors, root,
+  `/metadata` verbs, unknown types, unknown methods, `OPTIONS`, `HEAD`,
+  `TRACE`/unknown methods, the order of checks.
+  Covers: server.route.001-.018.
+
+- [ ] **12. Errors.** OperationOutcome construction, statuses, internal
+  errors, error headers, `_summary`/`_elements` removal, no narrative.
+  Covers: server.error.001-.007.
+
+- [ ] **13. Negotiation.** `_format`, `Accept`, `Content-Type`, default,
+  legacy types, `_pretty`, `Accept` `pretty=true`, `q=0`, the JSON-only
+  interim, the highlighter interim. Depends on decision 1.
+  Covers: server.negotiate.001-.011, .015-.017.
+
+- [ ] **14. Response writing.** Pretty re-indentation in HAPI's layout,
+  compact output, `Content-Type` spelling, gzip.
+  Covers: server.negotiate.009, .012-.014.
+
+- [ ] **15. Server base.** The three strategies, forwarded headers and the
+  forwarded-header valve. Includes a new public entry point in
+  `crates/frevo-config` that evaluates the existing `CloudPlatform` port
+  against the full environment after config data (its current deduction is
+  crate-private), with unit tests there; `frevo-server` calls it and has no
+  detection of its own.
+  Covers: server.address.001-.009.
+
+- [ ] **16. CapabilityStatement generation.** Wiring registry, the
+  generator, `OperationDefinition` entry, `format`, `patchFormat`, identity
+  strings, the `OperationDefinition` read binding, the constant `date`
+  (server.metadata.007; decision 11), no `supportedProfile` when empty
+  (server.metadata.014). Depends on decisions 1, 2.
+  Covers: server.metadata.002-.014, .019, server.route.010.
+
+- [ ] **17. CapabilityStatement cache.** 60-second slot with encoded forms,
+  stale-while-regenerate, `no-cache`, `HEAD`, `OPTIONS`.
+  Covers: server.metadata.015-.018, server.route.006, server.header.006.
+
+- [ ] **18. CORS.** Gate, origin patterns, methods, headers, preflight,
+  rejection, credentials, configuration defaults.
+  Covers: server.cors.001-.014.
+
+- [ ] **19. Access log.** Template compilation, keys, escaping, the console
+  line, the writer thread, `log_exceptions`, custom names.
+  Covers: server.log.001-.009, server.pipeline.003.
+
+- [ ] **20. Wiring list and pipeline order.** The interceptors in effect,
+  matching `harness/server-probe/wiring.yaml`.
+  Covers: server.pipeline.001.
+
+## Phase D — performance and records
+
+- [ ] **21. Benchmarks.** The `server-pipeline` and `server-negotiate` micro
+  benches in `crates/frevo-server/benches/` writing to
+  `bench/micro/results.json`; measure the HTTP workloads; report before and
+  after numbers in the pull request.
+  Covers: server.perf.001-.006.
+
+- [ ] **22. Provenance.** Headers on every derived file (design.md section 2)
+  and one row per file in `docs/provenance.md`.
+
+- [ ] **23. Inventory.** `docs/inventory.md`: the rows owned by this change
+  set to their scenario IDs and status, including the
+  `spring.config.activate.on-cloud-platform` row (config.profile.014,
+  .028-.032; no longer a `DEV-0031` row); pointcut rows answered per design.md
+  section 11; `supported_resource_types`, `etag_support_enabled`,
+  `fhirpath_interceptor_enabled` moved per decision 8.
+
+## Chores (other branches, owner checkpoints)
+
+- [x] **24. [chore] ADR 0008.** Move `adr-0008-http-support-crates.md` to
+  `docs/adr/0008-http-support-crates.md` once the owner approves
+  (decision 10). Blocks task 9 (`getrandom`) and task 14 (`flate2`).
+
+- [ ] **25. [chore] Registers.** Append the entries of `register-entries.md`
+  to `docs/deviations.md` and `docs/tech-debt.md` as the owner decides them,
+  in the commit that incurs them. Includes narrowing `DEV-0031` to items (1)
+  and (2) (replacement text in section 3 of `register-entries.md`), in the
+  commit that lands task 29.
+
+- [ ] **26. [chore] Bench workloads.** Add `metadata` and `unknown-type` to
+  `bench/workloads.yaml`, `server-pipeline` and `server-negotiate` to
+  `bench/micro/workloads.yaml`, with the budgets of design.md section 10.
+
+- [ ] **27. [chore] Health probe.** `Dockerfile` (drop `FREVO_PORT`),
+  `docker-compose.yml` and `.github/workflows/ci.yml` probe
+  `GET /fhir/metadata` instead of `/healthz` (decision 9). Must merge with
+  task 7.
+
+- [ ] **28. [chore] Graph.** `tasks/graph.yaml` per section 4 of
+  `register-entries.md` (decision 8).

@@ -1,0 +1,33 @@
+{
+ "requests": [
+  {
+   "method": "GET",
+   "target": "/fhir/Foo/$a/$b",
+   "headers": [],
+   "normalize": [
+    "request_id_generated",
+    "date_header",
+    "framing_headers",
+    "powered_by_dev0040",
+    "header_name_case"
+   ]
+  },
+  {
+   "method": "GET",
+   "target": "/fhir/Foo/$a/$b",
+   "headers": [
+    [
+     "Accept",
+     "application/fhir+json; charset=utf-8"
+    ]
+   ],
+   "normalize": [
+    "request_id_generated",
+    "date_header",
+    "framing_headers",
+    "powered_by_dev0040",
+    "header_name_case"
+   ]
+  }
+ ]
+}

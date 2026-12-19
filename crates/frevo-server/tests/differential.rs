@@ -1,0 +1,767 @@
+//! The live differential (`harness/corpus/server-skeleton.yaml`, server.oracle.001) and the
+//! server probe (`harness/corpus/server-probe.yaml`, server.oracle.002), graded against the
+//! `frevo` binary from `harness/server-probe/hapi-8.12.0-results.json`: one test per scenario,
+//! running every recorded case that names it (`common::grade_scenario`). A case recorded against
+//! a deviation (`expect_as`) is graded against HAPI's answer to the case it names.
+//!
+//! The scenario list here is the corpora's; `oracle.rs` checks that it is complete
+//! (server.oracle.006).
+
+mod common;
+
+use common::{grade_cases, grade_scenario};
+
+// covers: server.metadata.001
+#[test]
+fn metadata_001() {
+    grade_scenario("server.metadata.001");
+}
+
+// covers: server.metadata.002
+#[test]
+fn metadata_002() {
+    grade_scenario("server.metadata.002");
+}
+
+// covers: server.start.023
+#[test]
+fn start_023() {
+    grade_scenario("server.start.023");
+}
+
+// covers: server.listen.001
+#[test]
+fn listen_001() {
+    grade_scenario("server.listen.001");
+}
+
+// covers: server.listen.002
+#[test]
+fn listen_002() {
+    grade_scenario("server.listen.002");
+}
+
+// covers: server.listen.003
+#[test]
+fn listen_003() {
+    grade_scenario("server.listen.003");
+}
+
+// covers: server.listen.006
+#[test]
+fn listen_006() {
+    grade_scenario("server.listen.006");
+}
+
+// covers: server.listen.007
+#[test]
+fn listen_007() {
+    grade_scenario("server.listen.007");
+}
+
+// covers: server.listen.008
+#[test]
+fn listen_008() {
+    grade_scenario("server.listen.008");
+}
+
+// covers: server.listen.011
+#[test]
+fn listen_011() {
+    grade_scenario("server.listen.011");
+}
+
+// covers: server.listen.012
+#[test]
+fn listen_012() {
+    grade_scenario("server.listen.012");
+}
+
+// covers: server.route.001
+#[test]
+fn route_001() {
+    grade_scenario("server.route.001");
+}
+
+// covers: server.route.002
+#[test]
+fn route_002() {
+    grade_scenario("server.route.002");
+}
+
+// covers: server.route.003
+#[test]
+fn route_003() {
+    grade_scenario("server.route.003");
+}
+
+// covers: server.route.004
+#[test]
+fn route_004() {
+    grade_scenario("server.route.004");
+}
+
+// covers: server.route.005
+#[test]
+fn route_005() {
+    grade_scenario("server.route.005");
+}
+
+// covers: server.route.006
+#[test]
+fn route_006() {
+    grade_scenario("server.route.006");
+}
+
+// covers: server.route.007
+#[test]
+fn route_007() {
+    grade_scenario("server.route.007");
+}
+
+// covers: server.route.008
+#[test]
+fn route_008() {
+    grade_scenario("server.route.008");
+}
+
+// covers: server.route.009
+#[test]
+fn route_009() {
+    grade_scenario("server.route.009");
+}
+
+// covers: server.route.010
+#[test]
+fn route_010() {
+    grade_scenario("server.route.010");
+}
+
+// covers: server.route.011
+#[test]
+fn route_011() {
+    grade_scenario("server.route.011");
+}
+
+// covers: server.route.012
+#[test]
+fn route_012() {
+    grade_scenario("server.route.012");
+}
+
+// covers: server.route.013
+#[test]
+fn route_013() {
+    grade_scenario("server.route.013");
+}
+
+// covers: server.route.014
+#[test]
+fn route_014() {
+    grade_scenario("server.route.014");
+}
+
+// covers: server.route.015
+#[test]
+fn route_015() {
+    grade_scenario("server.route.015");
+}
+
+// covers: server.route.016
+#[test]
+fn route_016() {
+    grade_scenario("server.route.016");
+}
+
+// covers: server.route.017
+#[test]
+fn route_017() {
+    grade_scenario("server.route.017");
+}
+
+// covers: server.route.018
+#[test]
+fn route_018() {
+    grade_scenario("server.route.018");
+}
+
+// covers: server.params.001
+#[test]
+fn params_001() {
+    grade_scenario("server.params.001");
+}
+
+// covers: server.params.002
+#[test]
+fn params_002() {
+    grade_scenario("server.params.002");
+}
+
+// covers: server.params.003
+#[test]
+fn params_003() {
+    grade_scenario("server.params.003");
+}
+
+// covers: server.params.004
+#[test]
+fn params_004() {
+    grade_scenario("server.params.004");
+}
+
+// covers: server.params.005
+#[test]
+fn params_005() {
+    grade_scenario("server.params.005");
+}
+
+// covers: server.params.006
+#[test]
+fn params_006() {
+    grade_scenario("server.params.006");
+}
+
+// The owed cases of task 10a, one test each so that each is graded on its own (they are
+// graded with their scenario's other cases above as well).
+
+/// server.params.005-e: a `multipart/form-data` POST body adds no parameters.
+// covers: server.params.005
+#[test]
+fn params_005_e() {
+    grade_cases(&["server.params.005-e".to_string()]);
+}
+
+/// server.params.005-f: a form body of 2 MB plus one byte (Tomcat's max-http-form-post-size).
+// covers: server.params.005
+#[test]
+fn params_005_f() {
+    grade_cases(&["server.params.005-f".to_string()]);
+}
+
+/// server.params.005-g: 10001 form parameters (Tomcat's max-parameter-count).
+// covers: server.params.005
+#[test]
+fn params_005_g() {
+    grade_cases(&["server.params.005-g".to_string()]);
+}
+
+/// server.params.005-h: a byte-order mark at the start of a container-parsed form body.
+// covers: server.params.005
+#[test]
+fn params_005_h() {
+    grade_cases(&["server.params.005-h".to_string()]);
+}
+
+/// server.params.005-i: a leading `?` of a DELETE query is not stripped by the container.
+// covers: server.params.005
+#[test]
+fn params_005_i() {
+    grade_cases(&["server.params.005-i".to_string()]);
+}
+
+/// server.params.005-j: a PATCH form body.
+// covers: server.params.005
+#[test]
+fn params_005_j() {
+    grade_cases(&["server.params.005-j".to_string()]);
+}
+
+/// server.params.005-k: a DELETE form body.
+// covers: server.params.005
+#[test]
+fn params_005_k() {
+    grade_cases(&["server.params.005-k".to_string()]);
+}
+
+/// server.params.006-f: a byte-order mark at the start of a HAPI-parsed form body.
+// covers: server.params.006
+#[test]
+fn params_006_f() {
+    grade_cases(&["server.params.006-f".to_string()]);
+}
+
+/// server.params.006-g: a leading `?` of a GET query is stripped by HAPI's parser.
+// covers: server.params.006
+#[test]
+fn params_006_g() {
+    grade_cases(&["server.params.006-g".to_string()]);
+}
+
+/// server.params.006-h: a HAPI-parsed form body over 2 MB.
+// covers: server.params.006
+#[test]
+fn params_006_h() {
+    grade_cases(&["server.params.006-h".to_string()]);
+}
+
+/// server.params.006-i: a `multipart/form-data` POST body with a query.
+// covers: server.params.006
+#[test]
+fn params_006_i() {
+    grade_cases(&["server.params.006-i".to_string()]);
+}
+
+/// server.params.005-f-at: a form body of exactly 2 MB (the boundary of 005-f).
+// covers: server.params.005
+#[test]
+fn params_005_f_at() {
+    grade_cases(&["server.params.005-f-at".to_string()]);
+}
+
+/// server.params.005-g-at: exactly 10000 form parameters (the boundary of 005-g).
+// covers: server.params.005
+#[test]
+fn params_005_g_at() {
+    grade_cases(&["server.params.005-g-at".to_string()]);
+}
+
+/// server.params.004-e: a form `POST` with no query: the container's map, copied.
+// covers: server.params.004
+#[test]
+fn params_004_e() {
+    grade_cases(&["server.params.004-e".to_string()]);
+}
+
+// covers: server.params.007
+#[test]
+fn params_007() {
+    grade_scenario("server.params.007");
+}
+
+// covers: server.params.008
+#[test]
+fn params_008() {
+    grade_scenario("server.params.008");
+}
+
+// covers: server.params.009
+#[test]
+fn params_009() {
+    grade_scenario("server.params.009");
+}
+
+// covers: server.negotiate.001
+#[test]
+fn negotiate_001() {
+    grade_scenario("server.negotiate.001");
+}
+
+// covers: server.negotiate.002
+#[test]
+fn negotiate_002() {
+    grade_scenario("server.negotiate.002");
+}
+
+// covers: server.negotiate.003
+#[test]
+fn negotiate_003() {
+    grade_scenario("server.negotiate.003");
+}
+
+// covers: server.negotiate.004
+#[test]
+fn negotiate_004() {
+    grade_scenario("server.negotiate.004");
+}
+
+// covers: server.negotiate.005
+#[test]
+fn negotiate_005() {
+    grade_scenario("server.negotiate.005");
+}
+
+// covers: server.negotiate.006
+#[test]
+fn negotiate_006() {
+    grade_scenario("server.negotiate.006");
+}
+
+// covers: server.negotiate.007
+#[test]
+fn negotiate_007() {
+    grade_scenario("server.negotiate.007");
+}
+
+// covers: server.negotiate.008
+#[test]
+fn negotiate_008() {
+    grade_scenario("server.negotiate.008");
+}
+
+// covers: server.negotiate.009
+#[test]
+fn negotiate_009() {
+    grade_scenario("server.negotiate.009");
+}
+
+// covers: server.negotiate.010
+#[test]
+fn negotiate_010() {
+    grade_scenario("server.negotiate.010");
+}
+
+// covers: server.negotiate.011
+#[test]
+fn negotiate_011() {
+    grade_scenario("server.negotiate.011");
+}
+
+// covers: server.negotiate.012
+#[test]
+fn negotiate_012() {
+    grade_scenario("server.negotiate.012");
+}
+
+// covers: server.negotiate.013
+#[test]
+fn negotiate_013() {
+    grade_scenario("server.negotiate.013");
+}
+
+// covers: server.negotiate.014
+#[test]
+fn negotiate_014() {
+    grade_scenario("server.negotiate.014");
+}
+
+// covers: server.negotiate.015
+#[test]
+fn negotiate_015() {
+    grade_scenario("server.negotiate.015");
+}
+
+// covers: server.negotiate.016
+#[test]
+fn negotiate_016() {
+    grade_scenario("server.negotiate.016");
+}
+
+// covers: server.negotiate.017
+#[test]
+fn negotiate_017() {
+    grade_scenario("server.negotiate.017");
+}
+
+// covers: server.header.001
+#[test]
+fn header_001() {
+    grade_scenario("server.header.001");
+}
+
+// covers: server.header.002
+#[test]
+fn header_002() {
+    grade_scenario("server.header.002");
+}
+
+// covers: server.header.003
+#[test]
+fn header_003() {
+    grade_scenario("server.header.003");
+}
+
+// covers: server.header.004
+#[test]
+fn header_004() {
+    grade_scenario("server.header.004");
+}
+
+// covers: server.header.005
+#[test]
+fn header_005() {
+    grade_scenario("server.header.005");
+}
+
+// covers: server.header.006
+#[test]
+fn header_006() {
+    grade_scenario("server.header.006");
+}
+
+// covers: server.error.001
+#[test]
+fn error_001() {
+    grade_scenario("server.error.001");
+}
+
+// covers: server.error.002
+#[test]
+fn error_002() {
+    grade_scenario("server.error.002");
+}
+
+// covers: server.error.003
+#[test]
+fn error_003() {
+    grade_scenario("server.error.003");
+}
+
+// covers: server.error.004
+#[test]
+fn error_004() {
+    grade_scenario("server.error.004");
+}
+
+// covers: server.error.005
+#[test]
+fn error_005() {
+    grade_scenario("server.error.005");
+}
+
+// covers: server.error.006
+#[test]
+fn error_006() {
+    grade_scenario("server.error.006");
+}
+
+// covers: server.metadata.003
+#[test]
+fn metadata_003() {
+    grade_scenario("server.metadata.003");
+}
+
+// covers: server.metadata.004
+#[test]
+fn metadata_004() {
+    grade_scenario("server.metadata.004");
+}
+
+// covers: server.metadata.005
+#[test]
+fn metadata_005() {
+    grade_scenario("server.metadata.005");
+}
+
+// covers: server.metadata.006
+#[test]
+fn metadata_006() {
+    grade_scenario("server.metadata.006");
+}
+
+// covers: server.metadata.007
+#[test]
+fn metadata_007() {
+    grade_scenario("server.metadata.007");
+}
+
+// covers: server.metadata.008
+#[test]
+fn metadata_008() {
+    grade_scenario("server.metadata.008");
+}
+
+// covers: server.metadata.009
+#[test]
+fn metadata_009() {
+    grade_scenario("server.metadata.009");
+}
+
+// covers: server.metadata.010
+#[test]
+fn metadata_010() {
+    grade_scenario("server.metadata.010");
+}
+
+// covers: server.metadata.011
+#[test]
+fn metadata_011() {
+    grade_scenario("server.metadata.011");
+}
+
+// covers: server.metadata.012
+#[test]
+fn metadata_012() {
+    grade_scenario("server.metadata.012");
+}
+
+// covers: server.metadata.013
+#[test]
+fn metadata_013() {
+    grade_scenario("server.metadata.013");
+}
+
+// covers: server.metadata.014
+#[test]
+fn metadata_014() {
+    grade_scenario("server.metadata.014");
+}
+
+// covers: server.metadata.015
+#[test]
+fn metadata_015() {
+    grade_scenario("server.metadata.015");
+}
+
+// covers: server.metadata.016
+#[test]
+fn metadata_016() {
+    grade_scenario("server.metadata.016");
+}
+
+// covers: server.metadata.017
+#[test]
+fn metadata_017() {
+    grade_scenario("server.metadata.017");
+}
+
+// covers: server.metadata.018
+#[test]
+fn metadata_018() {
+    grade_scenario("server.metadata.018");
+}
+
+// covers: server.metadata.019
+#[test]
+fn metadata_019() {
+    grade_scenario("server.metadata.019");
+}
+
+// covers: server.address.001
+#[test]
+fn address_001() {
+    grade_scenario("server.address.001");
+}
+
+// covers: server.address.002
+#[test]
+fn address_002() {
+    grade_scenario("server.address.002");
+}
+
+// covers: server.address.003
+#[test]
+fn address_003() {
+    grade_scenario("server.address.003");
+}
+
+// covers: server.address.004
+#[test]
+fn address_004() {
+    grade_scenario("server.address.004");
+}
+
+// covers: server.address.005
+#[test]
+fn address_005() {
+    grade_scenario("server.address.005");
+}
+
+// covers: server.address.006
+#[test]
+fn address_006() {
+    grade_scenario("server.address.006");
+}
+
+// covers: server.cors.002
+#[test]
+fn cors_002() {
+    grade_scenario("server.cors.002");
+}
+
+// covers: server.cors.003
+#[test]
+fn cors_003() {
+    grade_scenario("server.cors.003");
+}
+
+// covers: server.cors.004
+#[test]
+fn cors_004() {
+    grade_scenario("server.cors.004");
+}
+
+// covers: server.cors.005
+#[test]
+fn cors_005() {
+    grade_scenario("server.cors.005");
+}
+
+// covers: server.cors.006
+#[test]
+fn cors_006() {
+    grade_scenario("server.cors.006");
+}
+
+// covers: server.cors.007
+#[test]
+fn cors_007() {
+    grade_scenario("server.cors.007");
+}
+
+// covers: server.cors.008
+#[test]
+fn cors_008() {
+    grade_scenario("server.cors.008");
+}
+
+// covers: server.cors.012
+#[test]
+fn cors_012() {
+    grade_scenario("server.cors.012");
+}
+
+// covers: server.cors.013
+#[test]
+fn cors_013() {
+    grade_scenario("server.cors.013");
+}
+
+// covers: server.log.001
+#[test]
+fn log_001() {
+    grade_scenario("server.log.001");
+}
+
+// covers: server.log.002
+#[test]
+fn log_002() {
+    grade_scenario("server.log.002");
+}
+
+// covers: server.log.009
+#[test]
+fn log_009() {
+    grade_scenario("server.log.009");
+}
+
+// covers: server.log.004
+#[test]
+fn log_004() {
+    grade_scenario("server.log.004");
+}
+
+// covers: server.log.005
+#[test]
+fn log_005() {
+    grade_scenario("server.log.005");
+}
+
+// covers: server.log.006
+#[test]
+fn log_006() {
+    grade_scenario("server.log.006");
+}
+
+// covers: server.pipeline.001
+#[test]
+fn pipeline_001() {
+    grade_scenario("server.pipeline.001");
+}
+
+// covers: server.pipeline.002
+#[test]
+fn pipeline_002() {
+    grade_scenario("server.pipeline.002");
+}
+
+// covers: server.pipeline.003
+#[test]
+fn pipeline_003() {
+    grade_scenario("server.pipeline.003");
+}
+
+// covers: server.oracle.002
+#[test]
+fn oracle_002() {
+    grade_scenario("server.oracle.002");
+}

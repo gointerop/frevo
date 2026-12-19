@@ -1,0 +1,4 @@
+# The probe's self-test (server.oracle.003): the probe loaded, nothing removed. The probe must then
+# answer every case of harness/corpus/server-skeleton.yaml exactly as the unmodified image does.
+keep_all: true
+conformance_provider: ca.uhn.fhir.jpa.provider.JpaCapabilityStatementProvider

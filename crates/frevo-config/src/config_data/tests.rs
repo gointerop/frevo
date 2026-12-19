@@ -657,40 +657,19 @@ fn the_loaded_sources_follow_the_given_ones() {
 // covers: config.profile.001, config.profile.002, config.profile.003, config.profile.004
 // covers: config.profile.005, config.profile.006, config.profile.007, config.profile.008
 // covers: config.profile.009, config.profile.010, config.profile.011, config.profile.012
-// covers: config.profile.013, config.profile.015, config.profile.016, config.profile.017
-// covers: config.profile.018
+// covers: config.profile.013, config.profile.014, config.profile.015, config.profile.016
+// covers: config.profile.017, config.profile.018, config.profile.028, config.profile.029
+// covers: config.profile.030, config.profile.031, config.profile.032
 #[test]
 fn every_profile_case_loads_as_hapi_loads_it() {
-    /// The `config.profile` cases a deviation decides, graded by
-    /// `on_cloud_platform_documents_activate_only_for_none` and `tests/profile.rs`.
-    const PROFILE_CASES_DECIDED_BY_A_DEVIATION: [(&str, &str); 4] = [
-        (
-            "config.profile.014",
-            "DEV-0031: HAPI applies a real platform's document, Frevo never does",
-        ),
-        (
-            "config.profile.014-b",
-            "DEV-0031: HAPI applies a real platform's document, Frevo never does",
-        ),
-        (
-            "config.profile.014-c",
-            "DEV-0031: HAPI applies a real platform's document, Frevo never does",
-        ),
-        (
-            "config.profile.014-d",
-            "DEV-0031: HAPI applies a real platform's document, Frevo never does",
-        ),
-    ];
+    // DEV-0031 item (3) is retired (owner decision 2026-12-18, add-server-skeleton task 29):
+    // every config.profile case, config.profile.014 and the platform cases of .028-.032
+    // included, loads as HAPI loads it.
     let ids: Vec<String> = record()["cases"]
         .as_object()
         .expect("cases")
         .keys()
         .filter(|id| id.starts_with("config.profile."))
-        .filter(|id| {
-            !PROFILE_CASES_DECIDED_BY_A_DEVIATION
-                .iter()
-                .any(|(c, _)| c == id)
-        })
         .cloned()
         .collect();
     assert!(ids.len() >= 30, "the record's config.profile cases");
@@ -734,14 +713,12 @@ fn the_packaged_profiles_apply() {
     );
 }
 
-/// `DEV-0031`: HAPI applies an `on-cloud-platform: kubernetes` document on Kubernetes;
-/// Frevo never does. An `on-cloud-platform: none` document applies, as in HAPI, exactly
-/// when no platform is detected (the standing rule that HAPI's behaviour prevails;
-/// `tasks/blockers.md`, task 12 findings).
+/// An `on-cloud-platform: kubernetes` document applies on Kubernetes, as in HAPI (DEV-0031
+/// item (3) retired, add-server-skeleton task 29); an `on-cloud-platform: none` document
+/// applies exactly when no platform is decided.
 // covers: config.profile.014
-// DEV-0031
 #[test]
-fn on_cloud_platform_documents_activate_only_for_none() {
+fn on_cloud_platform_documents_activate_for_the_decided_platform() {
     assert_eq!(
         text_of(document_value(
             &hapi("config.profile.014")["document"],
@@ -751,8 +728,11 @@ fn on_cloud_platform_documents_activate_only_for_none() {
         "HAPI applies the document"
     );
     let loaded = load_case("config.profile.014");
-    // Not loaded, so the class default 20 of config.profile.014 applies.
-    assert_eq!(loaded.raw("hapi.fhir.default-page-size"), None);
+    // Loaded, as HAPI loads it.
+    assert_eq!(
+        loaded.raw("hapi.fhir.default-page-size").as_deref(),
+        Some("7")
+    );
     assert_eq!(
         text_of(document_value(
             &hapi("config.key.001-v")["document"],

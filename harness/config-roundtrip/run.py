@@ -4,6 +4,7 @@
     python harness/config-roundtrip/run.py inspect      # check the pinned image (versions, application files)
     python harness/config-roundtrip/run.py build        # docker build the probe image
     python harness/config-roundtrip/run.py record       # run every case, write hapi-8.12.0-results.json
+    python harness/config-roundtrip/run.py record server.  # re-record the selected cases into the record
     python harness/config-roundtrip/run.py self-test    # run every case twice, compare (config.oracle.002)
     python harness/config-roundtrip/run.py schema       # print the bean-property schema of the starter's classes
     python harness/config-roundtrip/run.py case <id>    # run one case and print what was recorded
@@ -62,6 +63,8 @@ CASES = HERE / "cases"
 PACKAGED = HERE / "packaged"
 TARGET = HERE / "target"
 RECORD = HERE / "hapi-8.12.0-results.json"
+sys.path.insert(0, str(HERE.parent))
+from recordio import pack, unpack  # noqa: E402  (long response bodies, server.* cases)
 DIAGNOSTIC = TARGET / "diagnostic-results.json"
 
 HAPI_IMAGE = "hapiproject/hapi:v8.12.0-2@sha256:0ff86aac4c7bd13a1ee226444a70263bb46ed1c28ef543c30a44f865b80ca04e"
@@ -76,6 +79,9 @@ EXPECTED_JARS = {
     "spring-context": "6.2.19",
     "spring-aop": "6.2.19",
     "spring-expression": "6.2.19",
+    # add-server-skeleton (proposal "Prerequisites", item 4): CorsConfiguration, DefaultCorsProcessor and
+    # ForwardedHeaderUtils are ported from spring-web 6.2.19; the image must ship that version.
+    "spring-web": "6.2.19",
     "snakeyaml": "2.4",
     "slf4j-api": "2.0.16",
 }
@@ -191,7 +197,10 @@ def read_case(d: Path) -> dict:
     args: list[str] = []
     if (d / "args").exists():
         args = [a for a in (d / "args").read_bytes().decode("utf-8").split("\n") if a != ""]
-    return {"id": d.name, "meta": meta, "env": env, "args": args, "dir": d}
+    wire = None
+    if (d / "requests.json").exists():
+        wire = json.loads((d / "requests.json").read_text(encoding="utf-8"))
+    return {"id": d.name, "meta": meta, "env": env, "args": args, "dir": d, "wire": wire}
 
 
 APPLICATION_MAIN = "ca.uhn.fhir.jpa.starter.Application"
@@ -232,12 +241,29 @@ def run_container(case: dict, image: str, timeout: int | None = None) -> dict:
     With `timeout` (the application runner), a run that starts the server is killed and
     reported as started, with `exit` None.
     """
+    wire = case.get("wire") if timeout is not None else None
+    helper = None
     create = ["create", "--label", LABEL]
+    if wire:
+        # add-server-skeleton (server.oracle.005): requests are sent from a helper container that
+        # shares the Application's network namespace, so they reach it from 127.0.0.1 (inside
+        # Spring's default internal-proxy ranges, server.address.008) with Host localhost:8080,
+        # as a Frevo test's requests reach frevo. No port is published.
+        helper = docker("run", "-d", "--label", LABEL, "--entrypoint", "sleep", HELPER_IMAGE, "infinity",
+                        text=True).stdout.strip()
+        docker("cp", str(REPO / "harness" / "wire.py"), f"{helper}:/wire.py")
+        if wire.get("hold_port"):
+            # server.listen.005: the port is in use before the Application starts.
+            docker("exec", "-d", helper, "python3", "-c", HOLD_PORT.format(port=int(wire["hold_port"])))
+            time.sleep(1)
+        create += ["--network", f"container:{helper}"]
     for name, value in case["env"]:
         create += ["-e", f"{name}={value}"]
     create += [image, *case["args"]]
     cid = docker(*create, text=True).stdout.strip()
     started = None
+    exchanges = None
+    sigterm = None
     try:
         d: Path = case["dir"]
         if (d / "files").is_dir():
@@ -250,6 +276,8 @@ def run_container(case: dict, image: str, timeout: int | None = None) -> dict:
         docker("start", cid)
         if timeout is None:
             exit_code = int(docker("wait", cid, text=True).stdout.strip())
+        elif wire:
+            exit_code, started, exchanges, sigterm = run_with_requests(cid, helper, wire, timeout)
         else:
             exit_code, started = wait_application(cid, timeout)
             if started:
@@ -275,6 +303,8 @@ def run_container(case: dict, image: str, timeout: int | None = None) -> dict:
                     system_properties = json.loads(s.read_text(encoding="utf-8"))
     finally:
         docker("rm", "-f", cid, check=False)
+        if helper:
+            docker("rm", "-f", helper, check=False)
     out_lines = [l for l in stdout.split("\n") if not STATUS_LINE.match(l)]
     err_lines = [l for l in stderr.split("\n") if not STATUS_LINE.match(l)]
     while out_lines and out_lines[-1] == "":
@@ -298,7 +328,141 @@ def run_container(case: dict, image: str, timeout: int | None = None) -> dict:
         },
         "config_lines": config_lines(out_lines) if exit_code not in (0, None) else [],
         "_system_properties": system_properties,
+        **({"requests": exchanges} if exchanges is not None else {}),
+        **({"sigterm": sigterm} if sigterm is not None else {}),
     }
+
+
+HELPER_IMAGE = "rust:1-bookworm"
+HOLD_PORT = ("import socket,time\ns=socket.socket();s.setsockopt(socket.SOL_SOCKET,socket.SO_REUSEADDR,1)\n"
+             "s.bind(('0.0.0.0',{port}));s.listen(8)\ntime.sleep(100000)\n")
+# server.listen.009: a request still being sent when SIGTERM arrives. The helper sends the head
+# and the first half of the body, waits, then the rest, and prints harness/wire.py's answer form.
+IN_FLIGHT = r"""
+import json, socket, sys, time
+sys.path.insert(0, '/')
+import wire
+req = json.load(sys.stdin)
+data = wire.build(req)
+cut = len(data) - len(req.get('body', '')) // 2 - 1
+s = socket.create_connection(('127.0.0.1', 8080), timeout=120)
+s.sendall(data[:cut])
+time.sleep(float(req.get('pause_s', 6)))
+try:
+    s.sendall(data[cut:])
+    out = wire.read_response(s, req.get('method', 'GET'))
+except Exception as e:
+    out = {'status': 0, 'headers': [], 'body_b64': '', 'error': type(e).__name__ + ': ' + str(e)}
+print(json.dumps(out))
+"""
+
+
+def wire_send(helper: str, reqs: list[dict]) -> list[dict]:
+    r = docker("exec", "-i", helper, "python3", "/wire.py", "--port", "8080", input=json.dumps(reqs).encode())
+    return json.loads(r.stdout)
+
+
+def readable(resp: dict) -> dict:
+    """A body that is UTF-8 text is kept as text (`body`, `body_gunzipped`), else as base64."""
+    import base64
+    for k in ("body", "body_gunzipped"):
+        b64 = resp.get(k + "_b64")
+        if b64 is None:
+            continue
+        try:
+            resp[k] = base64.b64decode(b64).decode("utf-8")
+            del resp[k + "_b64"]
+        except UnicodeDecodeError:
+            pass
+    return resp
+
+
+def stdout_of(cid: str) -> list[str]:
+    return docker("logs", cid).stdout.decode("utf-8", "replace").split("\n")
+
+
+def complete_lines_of(cid: str) -> list[str]:
+    """Complete lines only: with a trailing "" counted, the first line a request writes was
+    taken for already seen, and its access line was lost (see server-probe Server.stdout_lines)."""
+    text = docker("logs", cid).stdout.decode("utf-8", "replace")
+    return text[: text.rfind("\n") + 1].split("\n")[:-1]
+
+
+def run_with_requests(cid: str, helper: str, wire: dict, timeout: int):
+    """The application runner for a case with requests (add-server-skeleton, server.oracle.005).
+
+    Waits for Spring Boot's start line; then, when the listener answers (a path outside the FHIR
+    base, which writes no access line and generates no CapabilityStatement), sends the case's
+    requests one by one, never following a redirect, and keeps each answer with the lines its
+    process wrote meanwhile. A process with no listener (server.port -1, web-application-type
+    none) is "running" once it has printed the start line and is alive APPLICATION_SETTLE seconds
+    later (server.start.003-c, .008-a); its requests are recorded as the transport errors they get.
+    With `sigterm_during_request`, a request is left in flight, SIGTERM is sent, and the exit
+    status and that request's answer are recorded (server.listen.009).
+    Returns (exit status or None, start signal or None, exchanges, sigterm record).
+    """
+    deadline = time.monotonic() + timeout
+    seen_at = None
+    while True:
+        running = docker("inspect", "-f", "{{.State.Running}}", cid, text=True).stdout.strip()
+        if running != "true":
+            return int(docker("wait", cid, text=True).stdout.strip()), None, None, None
+        now = time.monotonic()
+        if seen_at is None and STARTED_LINE in docker("logs", cid).stdout:
+            seen_at = now
+        if seen_at is not None:
+            if wire_send(helper, [{"target": "/frevo-harness-ready"}])[0]["status"] != 0:
+                signal = "start line"
+                break
+            if now - seen_at >= APPLICATION_SETTLE:
+                signal = "running"
+                break
+        if now >= deadline:
+            signal = "timeout"
+            break
+        time.sleep(2)
+    logger = wire.get("logger_name", "fhirtest.access")
+    exchanges = []
+    for req in wire.get("requests", []):
+        if req.get("wait_s"):
+            time.sleep(req["wait_s"])
+        before = len(complete_lines_of(cid))
+        resp = wire_send(helper, [{k: v for k, v in req.items() if k != "wait_s"}])[0]
+        lines, quiet, until = complete_lines_of(cid), 0, time.monotonic() + 5
+        while quiet < 2 and time.monotonic() < until:
+            time.sleep(0.25)
+            now_lines = complete_lines_of(cid)
+            quiet = quiet + 1 if len(now_lines) == len(lines) else 0
+            lines = now_lines
+        new = [l for l in lines[before:] if l != ""]
+        exchanges.append({"request": req, "response": readable(resp),
+                          "access_log": [l for l in new if (m := LOG_LINE.match(l)) and m.group("logger").strip() == logger],
+                          "stdout": new})
+    sigterm = None
+    if wire.get("sigterm_during_request"):
+        req = wire["sigterm_during_request"]
+        result: dict = {}
+
+        def in_flight():
+            r = docker("exec", "-i", helper, "python3", "-c", IN_FLIGHT, input=json.dumps(req).encode())
+            result["response"] = readable(json.loads(r.stdout)) if r.stdout.strip() else {"error": r.stderr.decode()}
+
+        t = threading.Thread(target=in_flight)
+        t.start()
+        time.sleep(float(req.get("term_after_s", 2)))
+        sent = time.monotonic()
+        docker("kill", "-s", "TERM", cid, check=False)
+        exit_code = int(docker("wait", cid, text=True).stdout.strip())
+        t.join()
+        sigterm = {"request": req, "exit": exit_code,
+                   "seconds_to_exit": round(time.monotonic() - sent, 1), **result}
+        return exit_code, None, exchanges, sigterm
+    # Still running: the settle period applies as for any started case.
+    while seen_at is not None and time.monotonic() - seen_at < APPLICATION_SETTLE:
+        time.sleep(1)
+    docker("kill", cid, check=False)
+    docker("wait", cid, text=True, check=False)
+    return None, signal, exchanges, None
 
 
 # A case file name may hold %3A for ':' (config.source.035), which NTFS cannot hold; such a case's
@@ -365,13 +529,26 @@ def run_case(case: dict) -> dict:
         outcome = {"main": APPLICATION_MAIN, "started": started, "start_signal": app["start_signal"],
                    "exit": app["exit"], "config_lines": app["config_lines"],
                    "stack_frame_lines": app["stack_frame_lines"], "stderr": app["stderr"]}
+        for k in ("requests", "sigterm"):
+            if k in app:
+                outcome[k] = app[k]
         if not started:
             outcome["stdout"] = app["stdout"]
         return {"covers": covers, "runner": "probe", **probe, "application": outcome}
-    app.pop("start_signal")
     if started:
         # The real Application did not fail: the probe's failure is not HAPI's. Kept, flagged.
-        return {"covers": covers, "runner": "probe", "application_started": True, **probe}
+        # Its outcome is kept too, with the answers to the case's requests (server.oracle.005):
+        # a server case is graded on the real Application (server.start.008-c, whose
+        # web-application-type: servlet the non-web probe cannot run).
+        outcome = {"main": APPLICATION_MAIN, "started": True, "start_signal": app["start_signal"],
+                   "exit": app["exit"], "config_lines": app["config_lines"],
+                   "stack_frame_lines": app["stack_frame_lines"], "stderr": app["stderr"]}
+        for k in ("requests", "sigterm"):
+            if k in app:
+                outcome[k] = app[k]
+        return {"covers": covers, "runner": "probe", "application_started": True, **probe,
+                "application": outcome}
+    app.pop("start_signal")
     probe_part = {k: probe[k] for k in ("exit", "stdout", "stderr", "stack_frame_lines", "config_lines")}
     return {"covers": covers, "runner": "application", "application_main": APPLICATION_MAIN,
             **app, "probe": probe_part, "_system_properties": probe["_system_properties"]}
@@ -475,8 +652,10 @@ def strip_random(doc, paths: list[str]):
 
 
 def dump_record(record: dict) -> str:
-    """Compact JSON, one case per line, so a re-record diffs case by case."""
-    record = dict(record)
+    """Compact JSON, one case per line, so a re-record diffs case by case; long response
+    bodies packed (harness/recordio.py)."""
+    import copy
+    record = pack(copy.deepcopy(record))
     cases = record.pop("cases")
     head = json.dumps(record, ensure_ascii=False, separators=(",", ":"))[:-1]
     lines = [head + ',"cases":{']
@@ -514,7 +693,9 @@ def cmd_record(diagnostic: bool, jobs: int, only: list[str] | None = None) -> in
     probe = build()
     cases = all_cases()
     if only:
-        cases = [c for c in cases if c["id"] in only]
+        # an argument ending in "." selects every case whose id starts with it ("server.")
+        cases = [c for c in cases if c["id"] in only or any(c["id"].startswith(o) for o in only if o.endswith("."))]
+        only = [c["id"] for c in cases]
     results = run_all(cases, jobs)
     # config.oracle.002: a second run of the whole corpus must give the same record.
     second = run_all(cases, jobs)
@@ -564,6 +745,18 @@ def cmd_record(diagnostic: bool, jobs: int, only: list[str] | None = None) -> in
         "cases": results,
     }
     out = DIAGNOSTIC if diagnostic else RECORD
+    if only and out.exists():
+        # `record <id> ...` re-records those cases into the existing record (add-server-skeleton):
+        # every other case keeps its recorded result; the lists derived from cases are recomputed.
+        old = unpack(json.loads(out.read_text(encoding="utf-8")))
+        merged = {**old["cases"], **results}
+        record["cases"] = dict(sorted(merged.items()))
+        record["system_properties"] = sysprops if sysprops is not None else old.get("system_properties")
+        record["runner_disagreements"] = [cid for cid, r in record["cases"].items() if r.get("application_started")]
+        record["application_failures"] = [cid for cid, r in record["cases"].items()
+                                          if r.get("application") and not r["application"]["started"]]
+        prev = [c for c in old.get("self_test", {}).get("differing", []) if c not in results]
+        record["self_test"] = {"runs": 2, "cases": len(record["cases"]), "differing": sorted(prev + differing)}
     out.parent.mkdir(parents=True, exist_ok=True)
     out.write_bytes(dump_record(record).encode("utf-8"))
     print(f"wrote {out}", file=sys.stderr)

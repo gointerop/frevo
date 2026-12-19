@@ -1,0 +1,4 @@
+server:
+  port: not-a-number
+spring.main.allow-circular-references: true
+hapi.fhir.fhir_version: R4

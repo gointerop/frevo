@@ -1,0 +1,2 @@
+hapi.fhir.custom_provider_classes: a.B
+hapi.fhir.fhir_version: R5

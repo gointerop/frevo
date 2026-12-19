@@ -1,0 +1,21 @@
+{
+ "requests": [
+  {
+   "method": "GET",
+   "target": "/fhir/Foo/$a/$b",
+   "headers": [
+    [
+     "Origin",
+     "http://any.example"
+    ]
+   ],
+   "normalize": [
+    "request_id_generated",
+    "date_header",
+    "framing_headers",
+    "powered_by_dev0040",
+    "header_name_case"
+   ]
+  }
+ ]
+}

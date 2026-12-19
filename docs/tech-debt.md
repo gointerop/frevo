@@ -750,8 +750,7 @@ them is the whole reason that decision is safe to make.
   matches a template token (`requestVerb`, `servletPath`,
   `operationType`, …) silently replaces that field of every access-log line
   with a constant.
-- **Trigger:** an operator report, or `add-server-skeleton` wiring the request
-  logger and needing the tokens intact.
+- **Trigger:** an operator report. (`add-server-skeleton` matches HAPI and does not need the tokens intact; owner approved 2026-12-18.)
 - **Size:** small.
 - **Status:** open
 - **Reviewed:** 2026-11-22, owner (standing ruling)
@@ -828,7 +827,7 @@ them is the whole reason that decision is safe to make.
 - **Owed:** honouring `logging.*` and `debug` for console output.
 - **Why deferred:** no logging system is ported yet.
 - **Cost if unpaid:** operators cannot change the log level or pattern, and HAPI configuration that sets them is silently ignored.
-- **Trigger:** the change that introduces Frevo's server logging (`add-server-skeleton`), or an operator report.
+- **Trigger:** `add-observability`, or an operator report. (`add-server-skeleton` writes access lines only; owner approved 2026-12-18.)
 - **Size:** medium.
 - **Status:** open
 - **Reviewed:** 2026-12-16, owner: approved registering this difference with a debt trigger.
@@ -868,3 +867,89 @@ them is the whole reason that decision is safe to make.
 - **Size:** medium.
 - **Status:** open
 - **Reviewed:** 2026-12-16, owner: approved registering this difference with a debt trigger.
+
+### DEBT-0033 — a cached CapabilityStatement carries the base URL of the request that generated it
+
+- **Area:** server
+- **Origin:** `add-server-skeleton` (server.metadata.016), matching HAPI 8.12.0
+- **Owed:** a per-base cache, or `implementation.url` written per request.
+- **Why deferred:** constitution section 1; HAPI's `ConformanceMethodBinding`
+  caches one statement for 60 s.
+- **Cost if unpaid:** behind a proxy serving several host names, or with
+  the forwarded-header strategy, a client can read another host's base URL.
+- **Trigger:** an operator report, or a multi-host deployment.
+- **Size:** small.
+- **Status:** open
+- **Reviewed:** 2026-12-18, owner: approved with the `add-server-skeleton` proposal.
+
+### DEBT-0034 — `allow_Credentials` with origin `*` allows credentialed requests from every origin
+
+- **Area:** server
+- **Origin:** `add-server-skeleton` (server.cors.011), matching HAPI 8.12.0
+- **Owed:** refuse that combination at start-up, as Spring does for
+  `allowedOrigins` (but not for patterns, which the starter uses).
+- **Why deferred:** constitution section 1.
+- **Cost if unpaid:** any web page can make credentialed requests to the
+  server and read the answers.
+- **Trigger:** an operator report, or `add-security-hooks`.
+- **Size:** small.
+- **Status:** open
+- **Reviewed:** 2026-12-18, owner: approved with the `add-server-skeleton` proposal.
+
+### DEBT-0035 — a malformed percent-escape in a `GET` or `POST` query is a 500
+
+- **Area:** server
+- **Origin:** `add-server-skeleton` (server.params.003), matching HAPI 8.12.0
+- **Owed:** a `400` with a client-facing message.
+- **Why deferred:** constitution section 1.
+- **Cost if unpaid:** client errors are reported as server errors, counted
+  as such by monitoring, and expose Java exception text.
+- **Trigger:** an operator report, or `add-observability` alerting on 5xx.
+- **Size:** small.
+- **Status:** open
+- **Reviewed:** 2026-12-18, owner: approved with the `add-server-skeleton` proposal.
+
+### DEBT-0036 — forwarded headers are trusted from every client
+
+- **Area:** server
+- **Origin:** `add-server-skeleton` (server.address.004), matching HAPI 8.12.0
+- **Owed:** a trusted-proxy list for the forwarded-header strategy.
+- **Why deferred:** constitution section 1.
+- **Cost if unpaid:** a client can make the server publish base URLs of its
+  choosing (in the CapabilityStatement now; in `Location` headers and
+  Bundle links later), and through `DEBT-0033` to other clients.
+- **Trigger:** `add-store-crud` (links in responses), or an operator report.
+- **Size:** medium.
+- **Status:** open
+- **Reviewed:** 2026-12-18, owner: approved with the `add-server-skeleton` proposal.
+
+### DEBT-0037 — Frevo refuses to start without `spring.main.allow-circular-references`
+
+- **Area:** server
+- **Origin:** `add-server-skeleton` (server.start.015), matching HAPI 8.12.0
+- **Owed:** nothing for parity; the failure describes a Java bean cycle
+  Frevo does not have.
+- **Why deferred:** constitution section 1 and the owner rule of
+  2026-11-23 (wiring failures are reproduced).
+- **Cost if unpaid:** an operator who replaces the packaged
+  `application.yaml` gets a failure naming Java beans.
+- **Trigger:** an operator report.
+- **Size:** small.
+- **Status:** open
+- **Reviewed:** 2026-12-18, owner: approved with the `add-server-skeleton` proposal.
+
+### DEBT-0038 — request headers are expanded inside the access-log line
+
+- **Area:** server
+- **Origin:** `add-server-skeleton` (server.log.002, .009), matching HAPI 8.12.0
+- **Owed:** substitute template keys without recursive expansion.
+- **Why deferred:** constitution section 1; HAPI's `LoggingInterceptor`
+  uses commons-text `StringSubstitutor` with its defaults.
+- **Cost if unpaid:** a client controls part of the log line's content
+  through `${…}` in a header (`UA[GET]` for `User-Agent: ${requestVerb}`),
+  and a self-referencing value makes its request fail in the access-log
+  hook.
+- **Trigger:** an operator report, or `add-observability`.
+- **Size:** small.
+- **Status:** open
+- **Reviewed:** 2026-12-18, owner: approved with the `add-server-skeleton` proposal.
