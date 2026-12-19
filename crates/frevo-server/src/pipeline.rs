@@ -1,0 +1,466 @@
+// Derived from hapi-fhir/hapi-fhir-server/src/main/java/ca/uhn/fhir/rest/server/RestfulServer.java
+// (`handleRequest`, `getOrCreateRequestId`, `newRequestId`, `addRequestIdToResponse`,
+// `addHeadersToResponse`, `createPoweredByHeader`) and
+// hapi-fhir/hapi-fhir-server/src/main/java/ca/uhn/fhir/rest/server/ServletRequestTracing.java
+// (`maybeGetRequestId`) at 7ab4c7c7c49281496faa1b3c2498a652457669ae.
+// Original work Copyright (C) 2014 - 2026 Smile CDR, Inc., licensed under the Apache License,
+// Version 2.0.
+// Modified by the Frevo authors: `handleRequest` is restated as a fixed sequence of stage
+// functions over a request context; the product name of `X-Powered-By` is Frevo's
+// (DEV-0040); no Java code is translated.
+
+//! The FHIR server's request pipeline (design.md section 4; server.pipeline.*).
+//!
+//! Every request the listener passes to the FHIR servlet ([`crate::listen`]) runs through
+//! [`Pipeline::handle`], whose stages are, in `RestfulServer.handleRequest`'s order:
+//!
+//! | # | stage | here |
+//! |---|---|---|
+//! | 1 | start time; request id (server.header.002, .003) | [`begin`] |
+//! | 2 | parameter map (server.params.*) | the raw query, parsed by task 10 |
+//! | 3 | incoming-request pre-processing (`SERVER_INCOMING_REQUEST_PRE_PROCESSED`) | [`pre_process`]: nothing registered (CORS, task 18) |
+//! | 4 | path parsing; server base (server.route.002-.005, server.address.*) | [`parse_path`] |
+//! | 5 | `Accept-Encoding` (server.negotiate.014) | [`respond_gzip`] |
+//! | 6 | pre-handler selection (`SERVER_INCOMING_REQUEST_PRE_HANDLER_SELECTED`) | nothing registered |
+//! | 7 | request validation (`_elements`, server.params.008) | task 10 |
+//! | 8 | handler selection (server.route.*) | [`select`] |
+//! | 9 | post-processing (`SERVER_INCOMING_REQUEST_POST_PROCESSED`) | nothing registered |
+//! | 10 | pre-handled (`SERVER_INCOMING_REQUEST_PRE_HANDLED`) | nothing registered |
+//! | 11 | the handler | [`Handler`] |
+//! | 12 | normal completion (`SERVER_PROCESSING_COMPLETED_NORMALLY`) | the access line, task 19 |
+//! | E1-E3 | an error: outgoing exception, exception handling, the OperationOutcome | task 12 |
+//! | 13 | completion (`SERVER_PROCESSING_COMPLETED`) | nothing registered |
+//!
+//! A stage is a function call, not a hook registry: a stage with nothing registered costs
+//! nothing. A stage that answers the request itself (a CORS preflight or rejection) returns
+//! the written response and no later stage runs (server.pipeline.002); such an answer carries
+//! neither `X-Powered-By` nor `X-Request-ID` (server.header.001, .004). Every other answer the
+//! FHIR server writes, success or error, carries both (server.header.001, .004, .005).
+//!
+//! The pipeline holds no per-request state between requests: each request has its own
+//! [`RequestContext`] and everything shared is read-only (server.pipeline.004).
+
+use std::sync::Arc;
+use std::time::{Duration, Instant};
+
+use axum::Router;
+use axum::extract::Request;
+use axum::http::header::ACCEPT_ENCODING;
+use axum::http::{HeaderMap, HeaderName, HeaderValue, Method, StatusCode};
+use axum::response::{IntoResponse, Response};
+
+/// `Constants.HEADER_REQUEST_ID`.
+pub const X_REQUEST_ID: HeaderName = HeaderName::from_static("x-request-id");
+
+/// `Constants.HEADER_POWERED_BY`.
+pub const X_POWERED_BY: HeaderName = HeaderName::from_static("x-powered-by");
+
+/// `Constants.REQUEST_ID_LENGTH`.
+pub const REQUEST_ID_LENGTH: usize = 16;
+
+/// The `frevo` package version, in `X-Powered-By` (DEV-0040).
+pub const VERSION: &str = env!("CARGO_PKG_VERSION");
+
+/// The FHIR server mapping (`/fhir/*`) the listener routes to the pipeline.
+const FHIR_SERVLET: &str = "/fhir";
+
+/// `RestfulServer.createPoweredByHeader` with Frevo's product name and version (DEV-0040):
+/// `<product> <version> REST Server (FHIR Server; FHIR <version>/<enum name>)`. Only R4 starts
+/// (DEV-0041, server.start.015), so the attributes are R4's.
+#[must_use]
+pub fn powered_by() -> String {
+    format!("Frevo {VERSION} REST Server (FHIR Server; FHIR 4.0.1/R4)")
+}
+
+/// What one request carries through the stages.
+#[derive(Debug, Clone)]
+pub struct RequestContext {
+    /// The moment the FHIR server received the request, before parameter parsing
+    /// (server.pipeline.003): `${processingTimeMillis}` counts from here.
+    pub started: Instant,
+    /// The request id (server.header.002, .003), the access log's `${requestId}`
+    /// (server.header.004).
+    pub request_id: String,
+    /// The request method.
+    pub method: Method,
+    /// The raw request path beneath the FHIR servlet, its leading `/` removed
+    /// (`RestfulServer.getRequestPath`): `metadata` for `/fhir/metadata`.
+    pub request_path: String,
+    /// The raw query string, if any.
+    pub query: Option<String>,
+    /// Whether the client accepts a gzip answer (stage 5).
+    pub respond_gzip: bool,
+}
+
+impl RequestContext {
+    /// The time since the FHIR server received the request (server.pipeline.003).
+    #[must_use]
+    pub fn elapsed(&self) -> Duration {
+        self.started.elapsed()
+    }
+}
+
+/// A handler: what stage 11 runs for a request handler selection chose. It writes the body
+/// and its own headers; the pipeline adds `X-Powered-By` and `X-Request-ID`.
+pub type Handler = Arc<dyn Fn(&RequestContext, &Request) -> Response + Send + Sync>;
+
+/// The FHIR server's pipeline, built once at start-up and shared read-only by every request.
+#[derive(Clone)]
+pub struct Pipeline {
+    powered_by: HeaderValue,
+    metadata: Handler,
+}
+
+impl std::fmt::Debug for Pipeline {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("Pipeline")
+            .field("powered_by", &self.powered_by)
+            .finish_non_exhaustive()
+    }
+}
+
+/// Handler selection's outcome (stage 8).
+enum Selected {
+    /// A bound handler.
+    Handler(Handler),
+    /// No handler serves the request. Until routing (task 11) and errors (task 12) give it
+    /// HAPI's OperationOutcome, it is answered `404` with no body.
+    Unrouted,
+}
+
+impl Pipeline {
+    /// The pipeline with `metadata` as the server's conformance handler
+    /// (`GET`/`HEAD [base]/metadata`).
+    #[must_use]
+    pub fn new(metadata: Handler) -> Self {
+        Self {
+            powered_by: HeaderValue::from_str(&powered_by())
+                .unwrap_or_else(|_| HeaderValue::from_static("Frevo")),
+            metadata,
+        }
+    }
+
+    /// The FHIR servlet as a router whose every request runs [`Pipeline::handle`]. Routes
+    /// added to it (tests) take precedence over the pipeline.
+    pub fn router(self) -> Router {
+        let pipeline = Arc::new(self);
+        Router::new().fallback(move |request: Request| {
+            let pipeline = Arc::clone(&pipeline);
+            async move { pipeline.handle(request) }
+        })
+    }
+
+    /// Runs one request through the stages of the module documentation.
+    #[must_use]
+    pub fn handle(&self, request: Request) -> Response {
+        // 1. start time and request id
+        let mut context = begin(&request);
+        // 2. parameters: parsed by task 10 from `context.query`
+        // 3. incoming-request pre-processing: a stage that answers ends the request here
+        if let Some(answered) = pre_process(&context, &request) {
+            return answered;
+        }
+        // 4. path parsing and server base
+        context.request_path = parse_path(request.uri().path());
+        // 5. Accept-Encoding
+        context.respond_gzip = respond_gzip(request.headers());
+        // 6. pre-handler selection: nothing registered
+        // 7. request validation: task 10
+        // 8. handler selection
+        let selected = self.select(&context);
+        // 9, 10. post-processing, pre-handled: nothing registered
+        // 11. the handler (and 12, normal completion: the access line, task 19)
+        let response = match selected {
+            Selected::Handler(handler) => handler(&context, &request),
+            Selected::Unrouted => StatusCode::NOT_FOUND.into_response(),
+        };
+        // 13. completion: nothing registered
+        self.finish(&context, response)
+    }
+
+    /// Stage 8: the handler for the request (server.route.*, task 11).
+    fn select(&self, context: &RequestContext) -> Selected {
+        if context.request_path == "metadata"
+            && (context.method == Method::GET || context.method == Method::HEAD)
+        {
+            Selected::Handler(Arc::clone(&self.metadata))
+        } else {
+            Selected::Unrouted
+        }
+    }
+
+    /// The headers `RestfulServer` adds to every answer the FHIR server writes:
+    /// `X-Powered-By` (`addHeadersToResponse`, server.header.001) and `X-Request-ID`
+    /// (`addRequestIdToResponse`, server.header.004).
+    fn finish(&self, context: &RequestContext, mut response: Response) -> Response {
+        let headers = response.headers_mut();
+        headers.insert(X_POWERED_BY, self.powered_by.clone());
+        if let Ok(id) = HeaderValue::from_str(&context.request_id) {
+            headers.insert(X_REQUEST_ID, id);
+        } else if let Ok(id) = HeaderValue::from_bytes(&latin1(&context.request_id)) {
+            headers.insert(X_REQUEST_ID, id);
+        }
+        response
+    }
+}
+
+/// Stage 1: the start time, then the request id (`RestfulServer.getOrCreateRequestId`).
+fn begin(request: &Request) -> RequestContext {
+    let started = Instant::now();
+    let request_id = request_id(request.headers()).unwrap_or_else(new_request_id);
+    RequestContext {
+        started,
+        request_id,
+        method: request.method().clone(),
+        request_path: String::new(),
+        query: request.uri().query().map(str::to_owned),
+        respond_gzip: false,
+    }
+}
+
+/// Stage 3 (`SERVER_INCOMING_REQUEST_PRE_PROCESSED`): the CORS processor answers preflights
+/// and rejections here (task 18). Nothing is registered yet.
+fn pre_process(_context: &RequestContext, _request: &Request) -> Option<Response> {
+    None
+}
+
+/// Stage 4: the request path beneath the FHIR servlet, its leading `/` removed. The routing
+/// of task 11 refines it (server.route.002-.005).
+fn parse_path(path: &str) -> String {
+    let within = path.strip_prefix(FHIR_SERVLET).unwrap_or(path);
+    within.strip_prefix('/').unwrap_or(within).to_owned()
+}
+
+/// Stage 5: `Accept-Encoding`, its first value trimmed and split at `\s*,\s*`, lists the exact
+/// token `gzip` (`RestfulServer.handleRequest`).
+#[must_use]
+pub fn respond_gzip(headers: &HeaderMap) -> bool {
+    headers
+        .get(ACCEPT_ENCODING)
+        .map(|v| {
+            let text: String = v.as_bytes().iter().map(|&b| char::from(b)).collect();
+            text.trim()
+                .split(',')
+                .map(|part| part.trim_matches(is_java_regex_space))
+                .any(|part| part == "gzip")
+        })
+        .unwrap_or(false)
+}
+
+/// The characters of Java's regex `\s`: space, `\t`, `\n`, `\u{b}`, `\f`, `\r`.
+fn is_java_regex_space(c: char) -> bool {
+    matches!(c, ' ' | '\t' | '\n' | '\u{b}' | '\u{c}' | '\r')
+}
+
+/// `ServletRequestTracing.maybeGetRequestId`: the first `X-Request-ID` header (any case), its
+/// bytes read as ISO-8859-1, when it is not blank and every character is a letter or digit
+/// (`Character.isLetterOrDigit`) or one of `.`, `-`, `_` and space (server.header.002).
+/// `None` asks for a generated id (server.header.003).
+#[must_use]
+pub fn request_id(headers: &HeaderMap) -> Option<String> {
+    let value = headers.get(X_REQUEST_ID)?;
+    let text: String = value.as_bytes().iter().map(|&b| char::from(b)).collect();
+    let blank = text.chars().all(is_java_whitespace);
+    let valid = text
+        .chars()
+        .all(|c| is_java_letter_or_digit(c) || matches!(c, '.' | '-' | '_' | ' '));
+    (!blank && valid).then_some(text)
+}
+
+/// `Character.isLetterOrDigit` for a character of ISO-8859-1: the letters (general category
+/// `L*`, which within U+0000-U+00FF is exactly Unicode `Alphabetic`) and `0`-`9` (the only
+/// `Nd` characters there; `²`, `³`, `¹`, `¼`-`¾` are `No` and do not count).
+fn is_java_letter_or_digit(c: char) -> bool {
+    c.is_ascii_digit() || (u32::from(c) <= 0xFF && c.is_alphabetic())
+}
+
+/// `Character.isWhitespace` (commons-lang `isBlank`) for a character of ISO-8859-1.
+fn is_java_whitespace(c: char) -> bool {
+    matches!(
+        c,
+        ' ' | '\t' | '\n' | '\u{b}' | '\u{c}' | '\r' | '\u{1c}'..='\u{1f}'
+    )
+}
+
+/// The ISO-8859-1 bytes of a string whose characters are all within U+0000-U+00FF (an echoed
+/// request id).
+fn latin1(s: &str) -> Vec<u8> {
+    s.chars()
+        .map(|c| u8::try_from(u32::from(c)).unwrap_or(b'?'))
+        .collect()
+}
+
+/// The 62 symbols of `RandomStringUtils.randomAlphanumeric`.
+const ALPHANUMERIC: &[u8; 62] = b"ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789";
+
+/// `RestfulServer.newRequestId`: 16 characters drawn uniformly from `A`-`Z`, `a`-`z`, `0`-`9`
+/// (server.header.003), from the operating system's random source (ADR 0008). A byte is
+/// used only below 248 (four times 62), so each symbol is equally likely.
+#[must_use]
+pub fn new_request_id() -> String {
+    const LIMIT: u8 = 248;
+    let mut id = String::with_capacity(REQUEST_ID_LENGTH);
+    let mut buf = [0u8; 32];
+    while id.len() < REQUEST_ID_LENGTH {
+        if getrandom::fill(&mut buf).is_err() {
+            // The operating system's source failed: the clock and a counter still give an
+            // id of the right form, distinct within the process.
+            fallback_bytes(&mut buf);
+        }
+        for &b in &buf {
+            if b < LIMIT && id.len() < REQUEST_ID_LENGTH {
+                id.push(char::from(ALPHANUMERIC[usize::from(b % 62)]));
+            }
+        }
+    }
+    id
+}
+
+/// Bytes from the clock and a process-wide counter, for the case the operating system's
+/// random source fails.
+fn fallback_bytes(buf: &mut [u8]) {
+    use std::sync::atomic::{AtomicU64, Ordering};
+    static COUNTER: AtomicU64 = AtomicU64::new(0x9E37_79B9_7F4A_7C15);
+    let nanos = std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .map(|d| d.as_nanos())
+        .unwrap_or_default();
+    let mut x = COUNTER.fetch_add(0x9E37_79B9_7F4A_7C15, Ordering::Relaxed)
+        ^ u64::try_from(nanos & u128::from(u64::MAX)).unwrap_or_default();
+    for b in buf.iter_mut() {
+        // xorshift64*
+        x ^= x >> 12;
+        x ^= x << 25;
+        x ^= x >> 27;
+        *b = x.wrapping_mul(0x2545_F491_4F6C_DD1D).to_be_bytes()[0];
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn headers(pairs: &[(&str, &[u8])]) -> HeaderMap {
+        let mut h = HeaderMap::new();
+        for (n, v) in pairs {
+            h.append(
+                HeaderName::from_bytes(n.as_bytes()).unwrap(),
+                HeaderValue::from_bytes(v).unwrap(),
+            );
+        }
+        h
+    }
+
+    // covers: server.header.002
+    #[test]
+    fn a_valid_request_id_is_echoed() {
+        assert_eq!(
+            request_id(&headers(&[("X-Request-ID", b"abc-1.2_3 4")])).as_deref(),
+            Some("abc-1.2_3 4")
+        );
+        // the first header, whatever the name's case
+        assert_eq!(
+            request_id(&headers(&[
+                ("x-request-id", b"abc"),
+                ("X-Request-ID", b"second")
+            ]))
+            .as_deref(),
+            Some("abc")
+        );
+        // ISO-8859-1 letters count (`é`), superscript digits do not (`²`)
+        assert_eq!(
+            request_id(&headers(&[("X-Request-ID", b"caf\xe9")])).as_deref(),
+            Some("caf\u{e9}")
+        );
+        assert_eq!(request_id(&headers(&[("X-Request-ID", b"a\xb2")])), None);
+    }
+
+    // covers: server.header.003
+    #[test]
+    fn otherwise_a_request_id_is_generated() {
+        for bad in [&b"a/b"[..], b"a:b", b"   ", b"", b"a\tb"] {
+            assert_eq!(
+                request_id(&headers(&[("X-Request-ID", bad)])),
+                None,
+                "{bad:?}"
+            );
+        }
+        assert_eq!(request_id(&HeaderMap::new()), None);
+        let a = new_request_id();
+        let b = new_request_id();
+        assert_eq!(a.len(), REQUEST_ID_LENGTH);
+        assert!(a.bytes().all(|c| c.is_ascii_alphanumeric()), "{a}");
+        assert_ne!(a, b, "new for each request");
+    }
+
+    // covers: server.header.003
+    #[test]
+    fn generated_ids_use_every_symbol() {
+        let mut seen = [false; 128];
+        for _ in 0..200 {
+            for c in new_request_id().bytes() {
+                seen[usize::from(c)] = true;
+            }
+        }
+        for &c in ALPHANUMERIC {
+            assert!(seen[usize::from(c)], "{} never drawn", char::from(c));
+        }
+    }
+
+    // covers: server.header.001
+    #[test]
+    fn x_powered_by_names_frevo() {
+        assert_eq!(
+            powered_by(),
+            format!("Frevo {VERSION} REST Server (FHIR Server; FHIR 4.0.1/R4)")
+        );
+    }
+
+    #[test]
+    fn gzip_is_the_exact_token() {
+        assert!(respond_gzip(&headers(&[(
+            "Accept-Encoding",
+            b" deflate , gzip "
+        )])));
+        assert!(!respond_gzip(&headers(&[("Accept-Encoding", b"gzip;q=1")])));
+        assert!(!respond_gzip(&headers(&[("Accept-Encoding", b"GZIP")])));
+        assert!(!respond_gzip(&HeaderMap::new()));
+    }
+
+    // covers: server.header.004, server.header.005, server.pipeline.003
+    #[test]
+    fn every_answer_carries_the_two_headers_and_the_start_precedes_the_handler() {
+        let seen = Arc::new(std::sync::Mutex::new(None));
+        let record = Arc::clone(&seen);
+        let pipeline = Pipeline::new(Arc::new(move |ctx: &RequestContext, _: &Request| {
+            *record.lock().unwrap() = Some((ctx.request_id.clone(), ctx.elapsed()));
+            StatusCode::OK.into_response()
+        }));
+        let request = |target: &str, id: Option<&str>| {
+            let mut b = Request::builder().uri(target);
+            if let Some(id) = id {
+                b = b.header("X-Request-ID", id);
+            }
+            b.body(axum::body::Body::empty()).unwrap()
+        };
+        let r = pipeline.handle(request("/fhir/metadata", Some("abc")));
+        assert_eq!(r.status(), StatusCode::OK);
+        assert_eq!(r.headers()[X_REQUEST_ID], "abc");
+        assert_eq!(r.headers()[X_POWERED_BY], powered_by().as_str());
+        assert_eq!(r.headers().len(), 2, "no other header: {:?}", r.headers());
+        let (id, _elapsed) = seen.lock().unwrap().clone().unwrap();
+        assert_eq!(id, "abc", "the handler sees the id the response carries");
+        let r = pipeline.handle(request("/fhir/Foo", None));
+        assert_eq!(r.headers()[X_POWERED_BY], powered_by().as_str());
+        let id = r.headers()[X_REQUEST_ID].to_str().unwrap();
+        assert_eq!(id.len(), REQUEST_ID_LENGTH);
+    }
+
+    #[test]
+    fn the_path_beneath_the_servlet() {
+        assert_eq!(parse_path("/fhir/metadata"), "metadata");
+        assert_eq!(parse_path("/fhir"), "");
+        assert_eq!(parse_path("/fhir/"), "");
+        assert_eq!(parse_path("/fhir/Foo/$a/$b"), "Foo/$a/$b");
+    }
+}

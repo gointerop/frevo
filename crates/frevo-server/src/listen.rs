@@ -97,10 +97,10 @@ impl Listener {
     }
 }
 
-/// `fhir` (routes beneath `/fhir`) mounted under the context path, behind [`gate`].
+/// `fhir` (the FHIR servlet beneath `/fhir`, which answers every path the gate passes it:
+/// [`crate::pipeline::Pipeline::router`]) mounted under the context path, behind [`gate`].
 pub fn mount(fhir: Router, listener: Listener) -> Router {
     let listener = Arc::new(listener);
-    let fhir = fhir.fallback(fhir_not_found);
     let routed = if listener.context_path.is_empty() {
         fhir
     } else {
@@ -111,7 +111,7 @@ pub fn mount(fhir: Router, listener: Listener) -> Router {
     routed.layer(middleware::from_fn_with_state(listener, gate))
 }
 
-/// A request the gate passed to the FHIR servlet that no FHIR route serves.
+/// A request beneath the context path that the nested FHIR servlet does not receive.
 async fn fhir_not_found() -> StatusCode {
     StatusCode::NOT_FOUND
 }

@@ -3,4 +3,5 @@
 #![forbid(unsafe_code)]
 
 pub mod listen;
+pub mod pipeline;
 pub mod start;

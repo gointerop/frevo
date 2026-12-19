@@ -18,7 +18,17 @@ use frevo_config::sources::{ProcessInfo, ProcessInputs};
 use frevo_server::listen::{self, Listener};
 use frevo_server::start::{self, Shutdown};
 
-use axum::{Json, Router, http::StatusCode, routing::get};
+use std::sync::Arc;
+
+use axum::Router;
+use axum::body::{Body, Bytes};
+use axum::extract::Request;
+use axum::http::HeaderValue;
+use axum::http::header::CONTENT_TYPE;
+use axum::response::Response;
+#[cfg(test)]
+use axum::routing::get;
+use frevo_server::pipeline::{Handler, Pipeline, RequestContext};
 use serde_json::{Value, json};
 
 /// Software version reported in the CapabilityStatement.
@@ -43,18 +53,24 @@ fn capability_statement() -> Value {
     })
 }
 
-async fn metadata() -> (StatusCode, [(&'static str, &'static str); 1], Json<Value>) {
-    (
-        StatusCode::OK,
-        [("content-type", "application/fhir+json; charset=utf-8")],
-        Json(capability_statement()),
-    )
+/// The bootstrap conformance handler, its bytes encoded once (task 16 replaces it with the
+/// generated CapabilityStatement).
+fn metadata_handler() -> Handler {
+    let body = Bytes::from(serde_json::to_vec(&capability_statement()).unwrap_or_default());
+    Arc::new(move |_: &RequestContext, _: &Request| {
+        let mut response = Response::new(Body::from(body.clone()));
+        response.headers_mut().insert(
+            CONTENT_TYPE,
+            HeaderValue::from_static("application/fhir+json; charset=utf-8"),
+        );
+        response
+    })
 }
 
-/// The FHIR servlet's routes, beneath `/fhir` (the context path is the listener's,
-/// [`listen::mount`]).
+/// The FHIR servlet: every request beneath `/fhir` runs the pipeline (design.md section 4);
+/// the context path is the listener's ([`listen::mount`]).
 fn app() -> Router {
-    Router::new().route("/fhir/metadata", get(metadata))
+    Pipeline::new(metadata_handler()).router()
 }
 
 fn main() -> ExitCode {
