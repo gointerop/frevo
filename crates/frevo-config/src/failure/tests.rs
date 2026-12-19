@@ -443,6 +443,64 @@ const STARTED_BY_THE_APPLICATION: [(&str, &str); 1] = [(
     "web-application-type: servlet: the probe has no servlet container; the Application starts",
 )];
 
+/// The failing cases HAPI fails in the reactive application context
+/// (`spring.main.web-application-type: reactive`, server.start.008 and .020): the context and
+/// its failure are `frevo-server`'s `start` module's, after the configuration layer this
+/// module renders has succeeded, and `crates/frevo-server/tests/startup.rs` grades their whole
+/// output (`start_008`, `start_020`). Each entry names the exception of HAPI's recorded `WARN`
+/// line, which [`rendered_by_the_server`] asserts with the reactive context's logger field.
+const RENDERED_BY_THE_SERVER: [(&str, &str, &str); 2] = [
+    (
+        "server.start.008-d",
+        "reactive with hapi.fhir.custom_interceptor_classes (F-1): the reactive refusal comes first \
+         (server.start.008, .020)",
+        "org.springframework.context.ApplicationContextException: Unable to start reactive web server",
+    ),
+    (
+        "server.start.008-e",
+        "reactive with server.port: not-a-number: F-17 fails in the reactive context \
+         (server.start.008, .020)",
+        "org.springframework.beans.factory.BeanDefinitionStoreException: Failed to process import \
+         candidates for configuration class [ca.uhn.fhir.jpa.starter.Application]: Error processing \
+         condition on org.springframework.boot.actuate.autoconfigure.web.server.\
+         ManagementContextAutoConfiguration$DifferentManagementContextConfiguration",
+    ),
+];
+
+/// A case of [`RENDERED_BY_THE_SERVER`]: HAPI's real `Application` fails it, its first
+/// config-related line is the reactive context's `WARN` line with the entry's exception, and
+/// `frevo-server`'s start-up tests grade it.
+fn rendered_by_the_server(id: &str, why: &str, warn: &str) -> Result<(), String> {
+    let h = hapi(id);
+    if h["exit"].as_i64() == Some(0) || h["runner"] != "application" {
+        return Err(format!(
+            "{id} is excluded ({why}) but it is not a failure of HAPI's real Application"
+        ));
+    }
+    let first = strings(&h["config_lines"])
+        .into_iter()
+        .next()
+        .unwrap_or_default();
+    let expected = format!(
+        "<ts>  WARN <pid> --- [hapi-fhir-jpaserver-starter] [           main] \
+         onfigReactiveWebServerApplicationContext : Exception encountered during context \
+         initialization - cancelling refresh attempt: {warn}"
+    );
+    if !first.starts_with(&expected) {
+        return Err(format!(
+            "{id} is excluded ({why}) but HAPI's first config line is {first:?}"
+        ));
+    }
+    let startup = Path::new(env!("CARGO_MANIFEST_DIR")).join("../frevo-server/tests/startup.rs");
+    let text = std::fs::read_to_string(&startup).map_err(|e| format!("{startup:?}: {e}"))?;
+    if !text.contains(&format!("\"{id}\"")) {
+        return Err(format!(
+            "{id} is excluded ({why}) but crates/frevo-server/tests/startup.rs does not grade it"
+        ));
+    }
+    Ok(())
+}
+
 /// The failing cases whose expectation waits for the owner (tasks/blockers.md).
 const PENDING_THE_OWNER: [(&str, &str); 1] = [(
     "config.placeholder.016-d",
@@ -460,7 +518,7 @@ fn every_failing_case_prints_hapis_config_lines() {
         .filter(|(_, v)| v["exit"].as_i64() != Some(0))
         .map(|(id, _)| id)
         .collect();
-    assert_eq!(failing.len(), 303, "the record's failing cases");
+    assert_eq!(failing.len(), 305, "the record's failing cases");
     let excluded = |id: &str| {
         DECIDED_BY_A_DEVIATION
             .iter()
@@ -468,6 +526,7 @@ fn every_failing_case_prints_hapis_config_lines() {
             .chain(&STARTED_BY_THE_APPLICATION)
             .chain(&PENDING_THE_OWNER)
             .any(|(c, _)| *c == id)
+            || RENDERED_BY_THE_SERVER.iter().any(|(c, ..)| *c == id)
     };
     for (id, why) in DECIDED_BY_A_DEVIATION
         .iter()
@@ -479,6 +538,15 @@ fn every_failing_case_prints_hapis_config_lines() {
             failing.iter().any(|f| f == id),
             "{id} is excluded ({why}) but HAPI does not fail it"
         );
+    }
+    for (id, why, warn) in RENDERED_BY_THE_SERVER {
+        assert!(
+            failing.iter().any(|f| *f == id),
+            "{id} is excluded ({why}) but HAPI does not fail it"
+        );
+        if let Err(e) = rendered_by_the_server(id, why, warn) {
+            panic!("{e}");
+        }
     }
     let mismatches: Vec<String> = failing
         .iter()

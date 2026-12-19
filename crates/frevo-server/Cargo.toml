@@ -41,3 +41,6 @@ regex.workspace = true
 flate2.workspace = true
 regex.workspace = true
 serde_json.workspace = true
+# The corpora the record holds are YAML: the grader reads each case's `reset_cache` from them,
+# as harness/server-probe/run.py does (already a runtime dependency of frevo-config).
+yaml-rust2.workspace = true

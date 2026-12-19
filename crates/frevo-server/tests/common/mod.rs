@@ -89,6 +89,29 @@ pub fn probe_case(id: &str) -> &'static Value {
         .unwrap_or_else(|| panic!("no recorded probe/live case {id}"))
 }
 
+/// Whether a recorded case sets `reset_cache` in its corpus (`harness/corpus/server-*.yaml`,
+/// as the record holds the corpora): it leaves a CapabilityStatement generated for another
+/// base in the cache, which the runner then regenerates with the default base. The record's
+/// cases do not carry the field; `harness/server-probe/run.py` reads it from the corpus.
+pub fn resets_cache(id: &str) -> bool {
+    static IDS: OnceLock<Vec<String>> = OnceLock::new();
+    IDS.get_or_init(|| {
+        let mut ids = Vec::new();
+        for (name, text) in probe_record()["corpora"].as_object().expect("corpora") {
+            let docs = yaml_rust2::YamlLoader::load_from_str(text.as_str().expect("corpus text"))
+                .unwrap_or_else(|e| panic!("harness/corpus/{name} is not YAML: {e}"));
+            for case in docs[0]["cases"].as_vec().expect("cases") {
+                if case["reset_cache"].as_bool() == Some(true) {
+                    ids.push(case["id"].as_str().expect("a case id").to_string());
+                }
+            }
+        }
+        ids
+    })
+    .iter()
+    .any(|c| c == id)
+}
+
 /// Recorded probe/live case ids covering a scenario.
 pub fn probe_cases_for(scenario: &str) -> Vec<String> {
     let mut v: Vec<String> = probe_record()["cases"]
@@ -441,6 +464,14 @@ pub fn grade_cases(ids: &[String]) {
                 None => hapi_normalised(case),
             };
             let actual = frevo_normalised(&f, case);
+            if resets_cache(&id) {
+                // `harness/server-probe/run.py` `run_case`: regenerate the cached
+                // CapabilityStatement with the default base; the answer is not compared.
+                f.exchange(&serde_json::json!({
+                    "target": "/fhir/metadata",
+                    "headers": [["Cache-Control", "no-cache"]],
+                }));
+            }
             if actual != expected {
                 failures.push(format!(
                     "case {id}{}:\n  HAPI : {}\n  frevo: {}",
