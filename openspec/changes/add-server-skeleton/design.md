@@ -275,11 +275,18 @@ and of the body is dropped; no size or count limit); else the query alone
 when `Content-Encoding` is set; else a copy of the container's map, whose
 observable behaviour is ported from the record (server.params.001,
 .005-.007): Tomcat's decoding of the query, a form body parsed for `POST`
-only (record `server.params.005-b`: a `PUT` form body adds nothing, so
-Spring's `FormContentFilter` contributes nothing observable here), no
+only. Only `PUT` is recorded (`server.params.005-b`: its form body adds
+nothing); `PATCH` and `DELETE` are owed (`005-j`, `-k`). The cause is
+unexplained, as the sources predict that Spring Boot's
+`OrderedFormContentFilter` adds such bodies. The likely cause, UNVERIFIED,
+is that the starter's `FhirTesterConfig` (active when any
+`hapi.fhir.tester*` key is set) imports `FhirTesterMvcConfig` with
+`@EnableWebMvc`, so `WebMvcAutoConfiguration` and its form filter back off.
+Owed case `005-l` repeats `005-b` without the tester keys and decides
+whether the behaviour depends on them. There is also no
 multipart parsing (the servlet registration sets no multipart
-configuration), and Tomcat's 2 MB / 10000-parameter defaults
-(`DEV-0047`), whose exact effect is owed to the record.
+configuration). Tomcat's 2 MB / 10000-parameter defaults apply
+(`DEV-0047`), and their exact effect is owed to the record.
 The id and version tokens are decoded a second time,
 as HAPI does (server.route.017).
 
@@ -337,7 +344,10 @@ table; a row HAPI reports that the package does not define, or a
 description HAPI writes differently, becomes either a generator rule or a
 proposed deviation in the task that finds it. Their order is the iteration
 order of `new HashMap<>(registryMap)` (`ResourceSearchParams.makeCopy`),
-computed with the copy rule of section 6. `supportedProfile` comes from the
+computed with the copy rule of section 6; the registry map itself is
+pre-sized (`new HashMap<>(myMap.size())`, `ResourceSearchParams.java:66`),
+not grown by insertion from 16, and with nothing filtered out its table
+equals the copy's. `supportedProfile` comes from the
 validation-support chain, which with the packaged configuration holds only
 the core package; the member is omitted when the list is empty, which it is
 for `OperationDefinition` with the core package (server.metadata.014, oracle

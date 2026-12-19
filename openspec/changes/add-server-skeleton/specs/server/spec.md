@@ -1200,11 +1200,28 @@ observable.
   as UTF-8 with `+` always a space, a malformed escape dropping that
   parameter without an error (`DELETE /fhir/$foo?a=%zz&b=%41+c` prints
   `[[b]]`)
-- **AND** a body is parsed into the map only for `POST` with
-  `Content-Type: application/x-www-form-urlencoded`, its parameters added
-  after the query's (`POST /fhir/_history`, body `b=2&a=3`: `[[a, b]]`);
-  for `PUT`, `PATCH` and `DELETE` a form body adds nothing
-  (`PUT /fhir/$foo?q=a+b`, body `b=2&q=3`: `[[q]]`), as the record holds
+- **AND** a `POST` body with
+  `Content-Type: application/x-www-form-urlencoded` is parsed into the map,
+  its parameters added after the query's (`POST /fhir/_history`, body
+  `b=2&a=3`: `[[a, b]]`)
+- **AND** with the packaged configuration a `PUT` form body adds nothing
+  (`PUT /fhir/$foo?q=a+b`, body `b=2&q=3`: `[[q]]`, record `005-b`); Frevo
+  treats `PATCH` and `DELETE` form bodies the same way, which is not
+  recorded (recordable, owed)
+- **AND** the cause is unexplained: the sources predict the opposite, since
+  Spring Boot's `WebMvcAutoConfiguration` registers
+  `OrderedFormContentFilter` by default, and that filter adds a
+  `PUT`/`PATCH`/`DELETE` form body to the container's map. The likely
+  cause, UNVERIFIED (`FhirTesterMvcConfig` and `FormContentFilter` are not
+  in `reference/`), is that the starter's `FhirTesterConfig`, active under
+  `FhirTesterConfigCondition` whenever any `hapi.fhir.tester*` key is set
+  (the packaged file sets them), imports `FhirTesterMvcConfig`, which
+  carries `@EnableWebMvc`. That would make `WebMvcAutoConfiguration`
+  (`@ConditionalOnMissingBean(WebMvcConfigurationSupport.class)`) back off,
+  and the form filter with it. If the owed case `005-l` (`005-b` with every
+  `hapi.fhir.tester*` key removed) shows `b`, this scenario gains a THEN
+  clause conditioned on the tester keys; otherwise it states that the
+  behaviour does not depend on them
 - **AND** a `multipart/form-data` body adds no parameters: HAPI's servlet
   registration (`Application.hapiServletRegistration`) sets no multipart
   configuration (recordable, owed)
@@ -1225,7 +1242,11 @@ observable.
   ignored), `-c` (`DELETE` with a malformed escape), `-d` (`POST` form body,
   no query); owed: `-e` (`POST /fhir/_history`, `multipart/form-data` body),
   `-f` (form body of 2 MB plus one byte), `-g` (10001 parameters), `-h`
-  (form body starting with a byte-order mark), `-i` (`DELETE /fhir/$foo??a=1`)
+  (form body starting with a byte-order mark), `-i` (`DELETE /fhir/$foo??a=1`),
+  `-j` (`PATCH /fhir/$foo?q=a+b`, form body `b=2&q=3`), `-k`
+  (`DELETE /fhir/$foo?q=a+b`, form body `b=2&q=3`), `-l` (`005-b` with
+  every `hapi.fhir.tester*` key removed; config-roundtrip plus requests if
+  the probe cannot drop the keys)
 
 #### Scenario: [server.params.006] form parameters of a POST
 
@@ -1794,9 +1815,12 @@ so that each later change extends it only by wiring more.
   a `java.util.HashMap` copy of the registry's map keyed by parameter name
   (`ResourceSearchParams.makeCopy`: the copy rule of server.params.004),
   names of one bucket in the registry's insertion order (the registry map
-  is itself a `HashMap` built by insertion whose table is never larger than
-  the copy's, `ResourceSearchParams.toFilteredForContext`, so the copy
-  meets each bucket's names in that order)
+  is itself a `HashMap` pre-sized with `new HashMap<>(myMap.size())`,
+  `ResourceSearchParams.java:66` in `toFilteredForContext`, and doubled
+  while its count exceeds three quarters of the table; with no parameter
+  filtered out, as in the record, its final table equals the copy's
+  `tableSizeFor(ceil(n / 0.75))`, so the copy meets each bucket's names in
+  that order)
 - **AND** there is no `supportedProfile` member: HAPI lists, sorted, the
   URLs of the resource-kind StructureDefinitions on `OperationDefinition`
   whose base is not `DomainResource` or `Resource`, among those the

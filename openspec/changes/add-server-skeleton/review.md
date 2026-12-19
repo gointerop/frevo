@@ -1,4 +1,95 @@
-APPROVED
+CHANGES_REQUESTED
+
+## Round 10 (2026-12-19), against `bb523c7` (server.params.004-.006 correction from implementation-notes.md "Task 10" items 1-4, only): CHANGES_REQUESTED
+
+Scope: `git show bb523c7` only. I checked it against
+`harness/server-probe/hapi-8.12.0-results.json` (cases `server.params.004-*`
+to `006-*`), `harness/server-probe/hashmap-order.json` (JVM `21.0.12.1`),
+`UrlUtil.java:349-392,575-581`, `RestfulServer.java:1070-1110`,
+`StringUtil.java:72-80`, `ResourceSearchParams.java:59-75,132-134`,
+`Application.java:57-65` and Spring Boot's `WebMvcAutoConfiguration.java:146-177`.
+
+These claims match the record or the source:
+
+- `004-d`: `[[x, BBAa, AaBB, BBBB, AaAa]]`. The four names share a hash and
+  land in bucket 15; `x` lands in bucket 8. `computeIfAbsent` inserts at the
+  bucket head and `toQueryStringMap` copies with `put`, so the bucket comes
+  out in reverse arrival order.
+- `004-c`: `[[p12, p11, p1, ..., p10]]`. I recomputed this. With 16 slots,
+  `p12` goes to bucket 0, `p11` and `p1` to bucket 1 in arrival order, and
+  `p10` to bucket 14, which gives the recorded order. With 32 slots
+  (`size/0.75+1`, the old Java 17 text) `p1` would come first. So Java 21's
+  `ceil(n/0.75)` sizing is confirmed.
+- `005-b` `[[q]]`, `005-c` `[[b]]` and `005-d` `[[a, b]]` are as quoted.
+- The new `006` clauses follow `RestfulServer.java:1078-1087` and
+  `UrlUtil.java:357-359`:
+  - the leading `?` is dropped;
+  - the BOM is dropped by `toUtf8String`;
+  - `multipart/form-data` with a query gives the query's parameters only;
+  - the body is read by `loadRequestContents`.
+- `computeIfAbsent` resizes lazily, so the first map can be one doubling
+  smaller than the text says. The final order depends only on the `put`
+  copy's table, so this is not observable. Not a finding.
+- `Application.hapiServletRegistration` sets no multipart configuration.
+- Every unrecorded Tomcat claim (multipart, 2 MB, 10000 parameters,
+  container BOM, container `??`) is marked "recordable, owed" and has a
+  named sub-case. Task 10a records them and regrades GET/POST against a
+  column built HAPI's way.
+- Scenario IDs: no heading is added or removed. Only sub-cases were added
+  (`004-d`, `005-c` to `-i`, `006-f` to `-i`).
+- Side-note on server.metadata.014: it is consistent with the record.
+  - `014-a` has 28 parameters. `ceil(28/0.75)=38` gives 64 slots, and the
+    recorded order is in strictly ascending 64-slot buckets.
+  - The registry map is presized (`new HashMap<>(myMap.size())`,
+    `ResourceSearchParams.java:66`), not "grown by insertion from 16" as the
+    parenthetical says. For every `n` its final table still equals the
+    copy's `tableSizeFor(ceil(n/0.75))`, so each bucket keeps the registry's
+    insertion order and the conclusion holds.
+  - The colliding pairs (`code`/`instance`, `_lastUpdated`/`jurisdiction`,
+    `title`/`type`, `status`/`base`) are fixed by the record.
+  - Correct the wording when convenient. Not a finding.
+
+1. **The `PUT`/`PATCH`/`DELETE` form-body clause claims more than the record
+   holds, and treats a contradiction with the source as if it were
+   explained.**
+   - **PATCH and DELETE are not recorded.** server.params.005 says "for
+     `PUT`, `PATCH` and `DELETE` a form body adds nothing ... as the record
+     holds". Only `PUT` is recorded (`005-b`, `PUT /fhir/$foo?q=a+b`, body
+     `b=2&q=3`, `[[q]]`). No `PATCH` or `DELETE` case with a form body
+     exists. These two must be marked "recordable, owed" with named
+     sub-cases (for example `005-j` `PATCH`, `005-k` `DELETE`).
+   - **The source predicts the opposite.** Spring Boot 3.5.14 registers
+     `OrderedFormContentFilter` by default
+     (`WebMvcAutoConfiguration.java:173-177`,
+     `spring.mvc.formcontent.filter.enabled`, `matchIfMissing = true`). That
+     filter adds a `PUT`/`PATCH`/`DELETE` form body to `getParameterMap()`,
+     which `RestfulServer.java:1106` copies. The record says it does not.
+     design.md section 6 reads "so Spring's `FormContentFilter` contributes
+     nothing observable here", which presents the record as the
+     explanation. The cause is not identified anywhere in the artifacts.
+   - **Likely cause, unverified.** `FormContentFilter`'s and
+     `FhirTesterMvcConfig`'s sources are not under `reference/`.
+     `WebMvcAutoConfiguration` is
+     `@ConditionalOnMissingBean(WebMvcConfigurationSupport.class)` (`:148`).
+     The starter's `FhirTesterConfig` imports `ca.uhn.fhir.to.FhirTesterMvcConfig`
+     (`@EnableWebMvc` in the testpage overlay), and only under
+     `FhirTesterConfigCondition`, which is true when any `hapi.fhir.tester*`
+     property exists. If that is the cause, the packaged configuration has no
+     form filter. A configuration without `hapi.fhir.tester` would get the
+     auto-configured filter, and then a `PUT`/`PATCH`/`DELETE` form body
+     *would* add parameters. That is a configuration-dependent parity
+     difference that no scenario states.
+   - **Required changes.**
+     - Say plainly in server.params.005 and design.md section 6 that the
+       cause is unexplained (or give the hypothesis above as unverified).
+     - Add an owed sub-case that repeats `005-b` with every
+       `hapi.fhir.tester.*` key removed. If it adds `b`, add a THEN clause
+       conditioned on the tester keys. Otherwise state that the behaviour
+       does not depend on them.
+     - Add both to task 10a's list of cases to record.
+
+No other findings. No unlisted difference from HAPI is introduced, and no
+new deviation is needed.
 
 ## Round 9 (2026-12-18), against `7301358` (the task 2b record, O-6 to O-8, only): APPROVED
 

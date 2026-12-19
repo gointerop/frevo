@@ -153,9 +153,12 @@ open questions. Tasks that depend on one say so; the rest can proceed.
   one's iteration order), re-record `hashmap-order.json` with the pinned
   image's JVM, and grade `GET`/`POST` against it, `DELETE` and the other
   container-map methods against `copy`, server.params.009 against
-  `insert`. Add and record the owed cases `server.params.005-e` to `-i`
-  and `server.params.006-f` to `-i`; any record that contradicts the spec
-  goes back to the proposer.
+  `insert`. Add and record the owed cases `server.params.005-e` to `-i`,
+  `005-j` (`PATCH` form body), `005-k` (`DELETE` form body), `005-l`
+  (`005-b` with every `hapi.fhir.tester*` key removed, which tests the
+  UNVERIFIED `@EnableWebMvc` hypothesis of server.params.005), and
+  `server.params.006-f` to `-i`. Any record that contradicts the spec goes
+  back to the proposer.
   Covers: server.params.004, .005, .006.
 
 - [ ] **11. Routing.** Tokenizer, sanitisation, path errors, root,
