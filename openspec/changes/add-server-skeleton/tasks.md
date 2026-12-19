@@ -228,12 +228,26 @@ open questions. Tasks that depend on one say so; the rest can proceed.
 - [x] **22. Provenance.** Headers on every derived file (design.md section 2)
   and one row per file in `docs/provenance.md`.
 
-- [ ] **23. Inventory.** `docs/inventory.md`: the rows owned by this change
+- [x] **23. Inventory.** `docs/inventory.md`: the rows owned by this change
   set to their scenario IDs and status, including the
   `spring.config.activate.on-cloud-platform` row (config.profile.014,
   .028-.032; no longer a `DEV-0031` row); pointcut rows answered per design.md
   section 11; `supported_resource_types`, `etag_support_enabled`,
   `fhirpath_interceptor_enabled` moved per decision 8.
+  Done by regenerating `docs/inventory.md` with `harness/scripts/gen-inventory.py`
+  from `harness/scripts/inventory-config-map.json` (data only), which gains
+  per-row crate and phase overrides, the REST-interaction and pointcut
+  statuses, and a "Spring Boot and server keys bound by Frevo" section
+  outside the totals (`server.*`, `spring.main.*`,
+  `spring.config.activate.on-cloud-platform`, `custom-bean-packages`). The
+  17 configuration rows this change wires read `in progress
+  (add-server-skeleton)` with their `server.*` scenarios; `supported_resource_types`,
+  `etag_support_enabled` and `server_id_strategy` read `not started
+  (add-store-crud)` in `frevo-store`, `fhirpath_interceptor_enabled` `not
+  started (add-fhirpath-filter-interceptor)`. The 206 rows that read `in
+  progress (add-config-application-yaml)` (merged in #46) now name the change
+  that wires them (`keys.md` of that change, "Wired to behaviour by"). The
+  README parity table is unchanged (14 / 465).
 
 ## Chores (other branches, owner checkpoints)
 

@@ -632,8 +632,16 @@ def load_config_map() -> dict:
       omit          key -> reason: rows the generator finds and the key register
                     (keys.md of add-config-application-yaml) deliberately does not list
       sets          name -> list of scenario ids, shared by many rows
-      rows          config key -> {"scenarios": <set name | list>, "status": ...}
+      rows          config key -> {"scenarios": <set name | list>, "status": ...,
+                    optionally "crate" and "phase" when the owning change is not the
+                    one the routing rules pick (a key moved by a graph decision)}
       default_status  status of a row with no entry
+      interactions  REST interaction name -> {"scenarios": [...], "status": ...}
+      pointcuts     pointcut -> {"answer": ..., "scenarios": [...], "status": ...,
+                    optionally "crate" and "phase"}
+      spring_rows   [{"key", "bound_by", "scenarios", "status"}]: the Spring Boot and
+                    server keys a Frevo change binds (known limit 1), listed apart
+                    from the hapi.fhir.* rows and not counted in the totals
     """
     data = json.loads(CONFIG_MAP.read_text(encoding="utf-8")) if CONFIG_MAP.exists() else {}
     data.setdefault("key_spelling", {})
@@ -641,6 +649,9 @@ def load_config_map() -> dict:
     data.setdefault("sets", {})
     data.setdefault("rows", {})
     data.setdefault("default_status", "not started")
+    data.setdefault("interactions", {})
+    data.setdefault("pointcuts", {})
+    data.setdefault("spring_rows", [])
     return data
 
 
@@ -658,6 +669,8 @@ def apply_config_map(cfg: list[dict], cfg_map: dict) -> None:
         sc = e.get("scenarios", [])
         r["scenarios"] = cfg_map["sets"][sc] if isinstance(sc, str) else list(sc)
         r["status"] = e.get("status", cfg_map["default_status"])
+        if "crate" in e:
+            r["crate_override"] = (e["crate"], int(e["phase"]))
     unmapped = [r["key"] for r in cfg if r["key"] not in cfg_map["rows"]]
     if cfg_map["rows"] and unmapped:
         print(f"note: {len(unmapped)} configuration rows have no entry in {CONFIG_MAP.name}:",
@@ -690,13 +703,20 @@ def main() -> None:
     apply_config_map(cfg, cfg_map)
 
     for r in cfg:
-        r["crate"], r["phase"] = route(r["key"])
+        r["crate"], r["phase"] = r.get("crate_override") or route(r["key"])
         r["oracle"] = oracle(r["key"])
         r["in_yaml"] = r["key"] in yaml_paths or r["key"] in yaml_leaves
 
     for r in ops:
         r["crate"], r["phase"] = route(r["name"])
         r["oracle"] = oracle(r["name"])
+
+    names = {n for n, _, _, _ in INTERACTIONS}
+    for kind, have in (("interactions", names), ("pointcuts", set(pointcuts))):
+        stale = sorted(set(cfg_map[kind]) - have)
+        if stale:
+            raise SystemExit(f"FATAL: inventory-config-map.json {kind} names entries that do not "
+                             "exist:\n  " + "\n  ".join(stale))
 
     lines: list[str] = []
     A = lines.append
@@ -731,7 +751,12 @@ def main() -> None:
     A("")
     A("Status values: `not started`, `in progress` (names the change id), `done`")
     A("(names the scenario ids, which resolve to passing tests), `gap` (names a")
-    A("`GAP-nnnn` entry), `deviation` (names a `DEV-nnnn` entry).")
+    A("`GAP-nnnn` entry), `deviation` (names a `DEV-nnnn` entry). `not started`")
+    A("names the change in `tasks/graph.yaml` that owns the row, when one does. Every")
+    A("configuration row is already bound, validated and reported by")
+    A("`add-config-application-yaml` (its Scenarios column); its status is that of the")
+    A("change that wires the key to behaviour (`keys.md` of that change, section 5,")
+    A("\"Wired to behaviour by\").")
     A("")
 
     # ---- totals
@@ -814,10 +839,13 @@ def main() -> None:
     # ---- interactions
     A("## REST interactions")
     A("")
-    A("| Interaction | Form | Crate | Phase | Status |")
-    A("|---|---|---|---|---|")
+    A("| Interaction | Form | Crate | Phase | Scenarios | Status |")
+    A("|---|---|---|---|---|---|")
     for name, form, crate, phase in INTERACTIONS:
-        A(f"| {name} | `{form}` | `{crate}` | {phase} | not started |")
+        e = cfg_map["interactions"].get(name, {})
+        sc = ", ".join(e.get("scenarios", [])) or "-"
+        A(f"| {name} | `{form}` | `{crate}` | {phase} | {sc} | "
+          f"{e.get('status', cfg_map['default_status'])} |")
     A("")
 
     # ---- search
@@ -838,11 +866,31 @@ def main() -> None:
     A("exist only for custom Java interceptors, which have no equivalent here; those")
     A("are expected to become documented gaps rather than ports.")
     A("")
-    A("| Pointcut | Crate | Phase | Status |")
-    A("|---|---|---|---|")
+    A("The Frevo counterpart of the server pointcuts is the stage of the request")
+    A("pipeline (design.md section 11 of `add-server-skeleton`) at which a hook with")
+    A("the same timing runs.")
+    A("")
+    A("| Pointcut | Frevo counterpart | Crate | Phase | Scenarios | Status |")
+    A("|---|---|---|---|---|---|")
     for p in pointcuts:
-        crate, phase = route(p)
-        A(f"| `{p}` | `{crate}` | {phase} | not started |")
+        e = cfg_map["pointcuts"].get(p, {})
+        crate, phase = (e["crate"], int(e["phase"])) if "crate" in e else route(p)
+        sc = ", ".join(e.get("scenarios", [])) or "-"
+        A(f"| `{p}` | {e.get('answer', '-')} | `{crate}` | {phase} | {sc} | "
+          f"{e.get('status', cfg_map['default_status'])} |")
+    A("")
+
+    # ---- Spring Boot and server keys
+    A("## Spring Boot and server keys bound by Frevo")
+    A("")
+    A("Not `hapi.fhir.*` keys and not counted in the totals (known limit 1): the")
+    A("Spring Boot, Tomcat and Spring Framework settings a Frevo change binds,")
+    A("type-checks or acts on, grouped as the owning change's scenarios group them.")
+    A("")
+    A("| Key | Bound by | Scenarios | Status |")
+    A("|---|---|---|---|")
+    for r in cfg_map["spring_rows"]:
+        A(f"| {r['key']} | {r['bound_by']} | {', '.join(r['scenarios']) or '-'} | {r['status']} |")
     A("")
 
     # ---- gaps in this inventory itself
@@ -856,6 +904,8 @@ def main() -> None:
     A("   the ones that affect deployment (`server.port`, `server.servlet.context-path`,")
     A("   `spring.datasource.*`, the Actuator health and Prometheus endpoints) but")
     A("   they are tracked in the `frevo-config` capability, not row by row here.")
+    A("   The groups a change binds are listed, outside the totals, under \"Spring")
+    A("   Boot and server keys bound by Frevo\" above.")
     A("2. **Spring relaxed binding is not enumerated.** Each key below is also")
     A("   settable as kebab-case, camelCase and as an environment variable. Which")
     A("   spellings must be supported is an open question in")
@@ -867,8 +917,9 @@ def main() -> None:
     A("4. **Per-operation parameters are not listed.** `$expand` alone takes more")
     A("   than a dozen. Those are enumerated in each capability's spec delta, where")
     A("   they get scenario ids.")
-    A("5. **Pointcut counts include client-side and test pointcuts.** Triage happens")
-    A("   when `frevo-server` is specified.")
+    A("5. **Pointcut counts include client-side and test pointcuts.** The server")
+    A("   pointcuts are triaged (design.md section 11 of `add-server-skeleton`); the")
+    A("   others are triaged by the change that owns their crate.")
     A("")
 
     (ROOT / "docs" / "inventory.md").write_text("\n".join(lines) + "\n",
