@@ -3,8 +3,10 @@
 //! The process starts as HAPI FHIR JPA Server Starter 8.12.0's `Application` starts: the
 //! configuration layer of `frevo-config`, then `spring.main.*` and `server.*` and the
 //! start-up checks of [`start`] (server.start.*), and only then binds its listener on
-//! `server.port` and `server.address`. A failed start writes HAPI's failure output to standard
-//! output and exits with status 1, having bound no socket (server.start.021).
+//! `server.port` and `server.address` (server.listen.*). A failed start writes HAPI's failure
+//! output to standard output and exits with status 1, having bound no socket
+//! (server.start.021). `SIGTERM` ends the process with status 143 after the shutdown
+//! `server.shutdown` selects (server.listen.009).
 #![forbid(unsafe_code)]
 
 use std::io::Write as _;
@@ -13,7 +15,8 @@ use std::process::ExitCode;
 use frevo_config::config_data::LoadContext;
 use frevo_config::failure::Failure;
 use frevo_config::sources::{ProcessInfo, ProcessInputs};
-use frevo_server::start;
+use frevo_server::listen::{self, Listener};
+use frevo_server::start::{self, Shutdown};
 
 use axum::{Json, Router, http::StatusCode, routing::get};
 use serde_json::{Value, json};
@@ -48,14 +51,10 @@ async fn metadata() -> (StatusCode, [(&'static str, &'static str); 1], Json<Valu
     )
 }
 
-async fn healthz() -> &'static str {
-    "ok"
-}
-
+/// The FHIR servlet's routes, beneath `/fhir` (the context path is the listener's,
+/// [`listen::mount`]).
 fn app() -> Router {
-    Router::new()
-        .route("/fhir/metadata", get(metadata))
-        .route("/healthz", get(healthz))
+    Router::new().route("/fhir/metadata", get(metadata))
 }
 
 fn main() -> ExitCode {
@@ -96,8 +95,37 @@ fn main() -> ExitCode {
     }
 }
 
-/// Binds the listener and serves until interrupted. A negative `server.port` starts no
-/// connector: the process keeps running and answers nothing (server.start.003).
+/// The exit status of a JVM ended by a signal: `128` plus the signal's number.
+const EXIT_SIGTERM: u8 = 143;
+const EXIT_SIGINT: u8 = 130;
+
+/// Waits for `SIGTERM` or `SIGINT` and returns the exit status the JVM would end with.
+async fn termination() -> u8 {
+    #[cfg(unix)]
+    {
+        use tokio::signal::unix::{SignalKind, signal};
+        match signal(SignalKind::terminate()) {
+            Ok(mut term) => tokio::select! {
+                _ = term.recv() => EXIT_SIGTERM,
+                _ = tokio::signal::ctrl_c() => EXIT_SIGINT,
+            },
+            Err(_) => {
+                let _ = tokio::signal::ctrl_c().await;
+                EXIT_SIGINT
+            }
+        }
+    }
+    #[cfg(not(unix))]
+    {
+        let _ = tokio::signal::ctrl_c().await;
+        EXIT_SIGINT
+    }
+}
+
+/// Binds the listener and serves until a signal ends the process (server.listen.004, .009).
+/// A negative `server.port` starts no connector: the process keeps running and answers
+/// nothing (server.start.003). A bind failure is the connector's start failure
+/// (server.listen.005).
 fn serve(started: &start::Started) -> ExitCode {
     let runtime = match tokio::runtime::Builder::new_multi_thread()
         .enable_all()
@@ -114,33 +142,62 @@ fn serve(started: &start::Started) -> ExitCode {
         .server
         .address()
         .unwrap_or(std::net::IpAddr::from([0, 0, 0, 0]));
-    let result: Result<(), Box<dyn std::error::Error>> = runtime.block_on(async move {
+    let shutdown = started.server.shutdown();
+    let timeout = started.lifecycle.timeout_per_shutdown_phase();
+    let router = listen::mount(app(), Listener::new(&started.server));
+    let status = runtime.block_on(async move {
+        let Ok(port) = u16::try_from(port) else {
+            // `TomcatServletWebServerFactory`: auto-start only when the port is not negative.
+            return Ok(termination().await);
+        };
+        let listener = match tokio::net::TcpListener::bind((address, port)).await {
+            Ok(l) => l,
+            Err(e) => return Err(started.connector_failure(port, &e)),
+        };
         tracing_subscriber::fmt()
             .with_env_filter(
                 tracing_subscriber::EnvFilter::try_from_default_env()
                     .unwrap_or_else(|_| "info".into()),
             )
             .init();
-        let Ok(port) = u16::try_from(port) else {
-            // `TomcatServletWebServerFactory`: auto-start only when the port is not negative.
-            let _ = tokio::signal::ctrl_c().await;
-            return Ok(());
+        if let Ok(local) = listener.local_addr() {
+            tracing::info!(addr = %local, version = VERSION, "frevo listening");
+        }
+        // Each waiter registers for the signals itself, so both see the one that comes.
+        let signalled = std::sync::Arc::new(std::sync::atomic::AtomicU8::new(EXIT_SIGTERM));
+        let recorded = signalled.clone();
+        let server = std::future::IntoFuture::into_future(
+            axum::serve(listener, router).with_graceful_shutdown(async move {
+                recorded.store(termination().await, std::sync::atomic::Ordering::SeqCst);
+            }),
+        );
+        let deadline = async {
+            let status = termination().await;
+            if shutdown == Shutdown::Graceful {
+                // `WebServerGracefulShutdownLifecycle`: no new connection is accepted and
+                // every request in flight may complete within `timeout-per-shutdown-phase`;
+                // whatever still runs then is aborted with the process.
+                tokio::time::sleep(timeout).await;
+            }
+            status
         };
-        let addr = std::net::SocketAddr::new(address, port);
-        let listener = tokio::net::TcpListener::bind(addr).await?;
-        tracing::info!(addr = %listener.local_addr()?, version = VERSION, "frevo listening");
-        axum::serve(listener, app())
-            .with_graceful_shutdown(async {
-                let _ = tokio::signal::ctrl_c().await;
-            })
-            .await?;
-        Ok(())
+        let status = tokio::select! {
+            _ = server => signalled.load(std::sync::atomic::Ordering::SeqCst),
+            status = deadline => status,
+        };
+        Ok(status)
     });
-    match result {
-        Ok(()) => ExitCode::SUCCESS,
-        Err(e) => {
-            let _ = writeln!(std::io::stderr(), "frevo: {e}");
-            ExitCode::FAILURE
+    match status {
+        Ok(code) => {
+            let _ = std::io::stdout().flush();
+            // the connections still open are closed with the process, as the JVM closes them
+            std::process::exit(i32::from(code));
+        }
+        Err(failure) => {
+            let mut out = std::io::stdout().lock();
+            let _ = out.write_all(failure.stdout().as_bytes());
+            let _ = out.flush();
+            ExitCode::from(u8::try_from(Failure::EXIT_STATUS).unwrap_or(1))
         }
     }
 }

@@ -249,11 +249,15 @@ fn legal_charset_name(name: &str) -> bool {
         && chars.all(|c| c.is_ascii_alphanumeric() || matches!(c, '-' | '+' | ':' | '_' | '.'))
 }
 
-/// `StringToCharacterConverter`: an element of a `List<Character>`; empty text is `null`.
+/// An element of a `List<Character>` as the binder converts it: through the property
+/// editors of its `TypeConverterConversionService`, which hold Spring's
+/// `CharacterEditor(allowEmpty = true)` for `java.lang.Character` (case
+/// `server.listen.006-d`): empty text is `null`, a `\uXXXX` escape is its code unit, and
+/// any other text must be one UTF-16 unit.
 ///
 /// # Errors
 ///
-/// Text longer than one UTF-16 unit.
+/// Text of another length, or a `\u` escape whose digits are not hexadecimal.
 pub fn character(value: &JavaValue, target: &str) -> Result<Option<char>, ConversionError> {
     let text = match value {
         JavaValue::String(t) => t.clone(),
@@ -265,6 +269,26 @@ pub fn character(value: &JavaValue, target: &str) -> Result<Option<char>, Conver
     if units == 0 {
         return Ok(None);
     }
+    if units == 6 && text.starts_with("\\u") {
+        // `CharacterEditor.setAsUnicode`: `Integer.parseInt(hex, 16)`
+        let hex = &text[2..];
+        let digits = hex.strip_prefix(['+', '-']).unwrap_or(hex);
+        if !digits.is_empty() && digits.chars().all(|c| c.is_ascii_hexdigit()) {
+            let code = i32::from_str_radix(hex, 16).unwrap_or(0);
+            // `(char) code`: the low 16 bits; a surrogate has no `char` of its own
+            #[allow(clippy::cast_sign_loss)]
+            let unit = (code as u32) & 0xFFFF;
+            return Ok(Some(char::from_u32(unit).unwrap_or('\u{FFFD}')));
+        }
+        return Err(failed(
+            value,
+            target,
+            JavaException::new(
+                "java.lang.NumberFormatException",
+                format!("For input string: \"{hex}\" under radix 16"),
+            ),
+        ));
+    }
     if units > 1 {
         return Err(failed(
             value,
@@ -272,7 +296,7 @@ pub fn character(value: &JavaValue, target: &str) -> Result<Option<char>, Conver
             JavaException::new(
                 ILLEGAL_ARGUMENT,
                 format!(
-                    "Can only convert a [String] with length of 1 to a [Character]; string value '{text}'  has length of {units}"
+                    "String [{text}] with length {units} cannot be converted to char type: neither Unicode nor single character"
                 ),
             ),
         ));

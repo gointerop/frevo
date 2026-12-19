@@ -7267,3 +7267,18 @@ key is not read. No recorded case has a probe document with every version gate o
 The owner approved (2026-12-18, "Sim") (1) the `DEV-0032` extension, applied in `docs/deviations.md`, and (2) the
 known gap `config.placeholder.016-d`, recorded as `GAP-0001` in `docs/known-gaps.md`. Items 3 (F-23 to
 `add-observability`), 4 (timestamps / `TZ`) and 5 (`spring.main.*` to `add-server-skeleton`) remain open.
+
+## 2026-12-19 - `add-server-skeleton` - task 7: the `server.listen.005-a` grading cannot pass
+
+`crates/frevo-server/tests/startup.rs` grades `server.listen.005-a` (in `listen_005` and
+`start_020`) by holding a port with `TcpListener::bind("0.0.0.0:0")` and launching `frevo` with
+`launch(&c, Some(port))`. That `Launch` watches the same port, and `Frevo::start` returns
+`Started::Listening` as soon as `TcpStream::connect(("127.0.0.1", port))` succeeds, which it does
+at once because the harness's own held listener accepts the connection. `frevo` cannot exit before
+the first poll, so `assert_fails` always panics with "HAPI fails to start (exit 1); frevo did not
+exit", whatever `frevo` does. Task 7's implementation renders the recorded failure: a scratch copy
+of the same grading that passes the port in `args` instead of `port` (no watch) passes, with exit 1
+and HAPI's config-related lines after the `Port 8080` substitution. **Decision needed
+(oracle-builder):** pass `--server.port=<port>` in `args` with `port: None`, so
+nothing is watched and the held port is not mistaken for `frevo`'s listener. `listen_005` and `start_020` stay red
+until then; task 7 stays unticked.

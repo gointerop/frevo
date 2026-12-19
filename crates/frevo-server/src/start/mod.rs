@@ -33,11 +33,15 @@
 //!    the binder's failure analysis after the `Unable to start web server` `WARN` line
 //!    (server.start.004, .006); then the context path (server.start.005), the wiring
 //!    failures and Frevo's refusals ([`wiring`]; server.start.011-.019).
-//! 6. The connector's start, after every bean: a port above `65535` fails with the
-//!    `webServerStartStop` chain (server.start.003).
+//! 6. `spring.lifecycle.*`, bound when the `lifecycleProcessor` bean is created
+//!    (server.listen.009).
+//! 7. The connector's start, after every bean: a port above `65535` fails with the
+//!    `webServerStartStop` chain (server.start.003); the listener's bind, in `main`, renders
+//!    the port in use (server.listen.005, [`Started::connector_failure`]).
 
 pub mod application;
 pub mod convert;
+pub mod lifecycle;
 pub mod report;
 pub mod server_properties;
 pub mod wiring;
@@ -61,6 +65,7 @@ use frevo_config::sources::{ProcessInputs, PropertySource};
 use frevo_config::value::JavaValue;
 
 use self::application::APPLICATION_PROPERTIES;
+use self::lifecycle::{LIFECYCLE_PROCESSOR_FAILURE, LIFECYCLE_PROPERTIES};
 use self::report::Lines;
 use self::server_properties::{SERVER_PROPERTIES, SPECIAL, Special};
 
@@ -88,6 +93,110 @@ pub struct Started {
     pub application: ApplicationSettings,
     /// `server.*`.
     pub server: ServerSettings,
+    /// `spring.lifecycle.*`.
+    pub lifecycle: LifecycleSettings,
+    /// The process id and application fields of a failure after the checks (the port in use,
+    /// server.listen.005).
+    pub lines: Lines,
+}
+
+/// The `webServerStartStop` bean's failure in `finishRefresh` (server.start.003,
+/// server.listen.005).
+const WEB_SERVER_START_STOP: &str = "org.springframework.context.ApplicationContextException: Failed to start bean 'webServerStartStop'";
+
+impl Started {
+    /// The failure of the connector's start when binding the listener on `port` failed with
+    /// `error`: `PortInUseFailureAnalyzer`'s analysis for an address in use (server.listen.005),
+    /// otherwise the run-failed `webServerStartStop` chain with the bind error as its root.
+    #[must_use]
+    pub fn connector_failure(&self, port: u16, error: &std::io::Error) -> Failure {
+        if error.kind() == std::io::ErrorKind::AddrInUse {
+            return self.lines.refresh(
+                CONTEXT_LOGGER,
+                WEB_SERVER_START_STOP,
+                report::analysis(&FailureAnalysis {
+                    description: format!("Web server failed to start. Port {port} was already in use."),
+                    action: format!(
+                        "Identify and stop the process that's listening on port {port} or configure this application to listen on another port."
+                    ),
+                }),
+            );
+        }
+        let chain = connector_chain(JavaException::new(
+            "java.net.BindException",
+            error.to_string(),
+        ));
+        self.lines.refresh(
+            CONTEXT_LOGGER,
+            WEB_SERVER_START_STOP,
+            report::run_failed(&chain),
+        )
+    }
+}
+
+/// `ApplicationContextException` ← `WebServerException` ← Tomcat's connector failure ←
+/// `root`: how the `webServerStartStop` bean reports a connector that does not start.
+fn connector_chain(root: JavaException) -> JavaException {
+    JavaException::new(
+        "org.springframework.context.ApplicationContextException",
+        "Failed to start bean 'webServerStartStop'",
+    )
+    .caused_by(
+        JavaException::new(
+            "org.springframework.boot.web.server.WebServerException",
+            "Unable to start embedded Tomcat server",
+        )
+        .caused_by(
+            JavaException::new(
+                "java.lang.IllegalArgumentException",
+                "standardService.connector.startFailed",
+            )
+            .caused_by(
+                JavaException::new(
+                    "org.apache.catalina.LifecycleException",
+                    "Protocol handler start failed",
+                )
+                .caused_by(root),
+            ),
+        ),
+    )
+}
+
+/// `spring.lifecycle.*` as bound.
+#[derive(Clone, Debug)]
+pub struct LifecycleSettings {
+    bean: BeanValue,
+}
+
+impl LifecycleSettings {
+    /// `spring.lifecycle.timeout-per-shutdown-phase`; a negative duration waits for nothing.
+    #[must_use]
+    pub fn timeout_per_shutdown_phase(&self) -> std::time::Duration {
+        match self.bean.get("timeout-per-shutdown-phase") {
+            Some(Bound::Value(Converted::Duration(d))) => {
+                let (seconds, nanos) = (d.seconds(), d.nanos());
+                if seconds < 0 {
+                    std::time::Duration::ZERO
+                } else {
+                    std::time::Duration::new(
+                        u64::try_from(seconds).unwrap_or(0),
+                        u32::try_from(nanos).unwrap_or(0),
+                    )
+                }
+            }
+            // `null` (an empty value): `DefaultLifecycleProcessor`'s own default
+            _ => std::time::Duration::from_secs(30),
+        }
+    }
+}
+
+/// `server.shutdown`.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Shutdown {
+    /// `GRACEFUL`: in-flight requests complete within the lifecycle timeout.
+    Graceful,
+    /// `IMMEDIATE`: the connector stops at once.
+    Immediate,
 }
 
 /// `spring.main.*` as bound.
@@ -179,6 +288,80 @@ impl ServerSettings {
             return None;
         };
         Some(clean_context_path(raw)).flatten()
+    }
+
+    fn tomcat(&self, name: &str) -> Option<&Bound> {
+        self.bean.get("tomcat").and_then(Bound::as_bean)?.get(name)
+    }
+
+    /// `server.server-header` when it has text: `TomcatServletWebServerFactory` sets the
+    /// connector's `server` property only then (server.listen.013).
+    #[must_use]
+    pub fn server_header(&self) -> Option<&str> {
+        match self.bean.get("server-header") {
+            Some(Bound::Value(Converted::String(s))) if s.chars().any(|c| !c.is_whitespace()) => {
+                Some(s)
+            }
+            _ => None,
+        }
+    }
+
+    /// `server.shutdown` (default `graceful`).
+    #[must_use]
+    pub fn shutdown(&self) -> Shutdown {
+        match self.bean.get("shutdown") {
+            Some(Bound::Value(Converted::Enum("IMMEDIATE"))) => Shutdown::Immediate,
+            _ => Shutdown::Graceful,
+        }
+    }
+
+    /// `server.tomcat.redirect-context-root` (default `true`; `null` leaves Tomcat's `true`).
+    #[must_use]
+    pub fn redirect_context_root(&self) -> bool {
+        !matches!(
+            self.tomcat("redirect-context-root"),
+            Some(Bound::Value(Converted::Boolean(false)))
+        )
+    }
+
+    /// `server.tomcat.use-relative-redirects`.
+    #[must_use]
+    pub fn use_relative_redirects(&self) -> bool {
+        matches!(
+            self.tomcat("use-relative-redirects"),
+            Some(Bound::Value(Converted::Boolean(true)))
+        )
+    }
+
+    /// `server.tomcat.relaxed-path-chars` as `List<Character>` (server.listen.007).
+    #[must_use]
+    pub fn relaxed_path_chars(&self) -> Vec<char> {
+        self.characters("relaxed-path-chars")
+    }
+
+    /// `server.tomcat.relaxed-query-chars` as `List<Character>` (server.listen.006).
+    #[must_use]
+    pub fn relaxed_query_chars(&self) -> Vec<char> {
+        self.characters("relaxed-query-chars")
+    }
+
+    /// A `List<Character>` property, each element converted as the binder converted it
+    /// (the binding has already rejected an element that does not convert).
+    fn characters(&self, name: &str) -> Vec<char> {
+        let Some(Bound::Value(Converted::List(items))) = self.tomcat(name) else {
+            return Vec::new();
+        };
+        items
+            .iter()
+            .filter_map(|i| match i {
+                Some(Converted::String(s)) => {
+                    convert::character(&JavaValue::String(s.clone()), convert::CHARACTER)
+                        .ok()
+                        .flatten()
+                }
+                _ => None,
+            })
+            .collect()
     }
 }
 
@@ -288,37 +471,19 @@ fn checks(inputs: &ProcessInputs, effective: Box<Effective>) -> Result<Started, 
         return Err(f);
     }
 
-    // 6. The connector, after every bean (server.start.003, .020).
+    // 6. `spring.lifecycle.*`, when `lifecycleProcessor` is created (server.listen.009).
+    let lifecycle = bind_lifecycle(&resolver)
+        .map_err(|e| lines.refresh(CONTEXT_LOGGER, LIFECYCLE_PROCESSOR_FAILURE, bind_event(&e)))?;
+
+    // 7. The connector, after every bean (server.start.003, .020).
     if server.effective_port() > 65_535 {
-        let chain = JavaException::new(
-            "org.springframework.context.ApplicationContextException",
-            "Failed to start bean 'webServerStartStop'",
-        )
-        .caused_by(
-            JavaException::new(
-                "org.springframework.boot.web.server.WebServerException",
-                "Unable to start embedded Tomcat server",
-            )
-            .caused_by(
-                JavaException::new(
-                    "java.lang.IllegalArgumentException",
-                    "standardService.connector.startFailed",
-                )
-                .caused_by(
-                    JavaException::new(
-                        "org.apache.catalina.LifecycleException",
-                        "Protocol handler start failed",
-                    )
-                    .caused_by(JavaException::new(
-                        "java.lang.IllegalArgumentException",
-                        format!("port out of range:{}", server.effective_port()),
-                    )),
-                ),
-            ),
-        );
+        let chain = connector_chain(JavaException::new(
+            "java.lang.IllegalArgumentException",
+            format!("port out of range:{}", server.effective_port()),
+        ));
         return Err(lines.refresh(
             CONTEXT_LOGGER,
-            "org.springframework.context.ApplicationContextException: Failed to start bean 'webServerStartStop'",
+            WEB_SERVER_START_STOP,
             report::run_failed(&chain),
         ));
     }
@@ -327,6 +492,8 @@ fn checks(inputs: &ProcessInputs, effective: Box<Effective>) -> Result<Started, 
         effective,
         application,
         server,
+        lifecycle,
+        lines,
     })
 }
 
@@ -349,6 +516,18 @@ fn bind_application(resolver: &PropertySources) -> Result<ApplicationSettings, B
         )?
         .unwrap_or_else(|| BeanValue::new(&APPLICATION_PROPERTIES));
     Ok(ApplicationSettings { bean })
+}
+
+/// `LifecycleProperties` bound at `spring.lifecycle`.
+fn bind_lifecycle(resolver: &PropertySources) -> Result<LifecycleSettings, BindError> {
+    let bean = Binder::new(resolver)
+        .bind_bean(
+            "spring.lifecycle",
+            &LIFECYCLE_PROPERTIES,
+            Handler::ConfigurationProperties,
+        )?
+        .unwrap_or_else(|| BeanValue::new(&LIFECYCLE_PROPERTIES));
+    Ok(LifecycleSettings { bean })
 }
 
 /// `ServerProperties` bound at `server`, then the properties [`SPECIAL`] converts, the first
@@ -480,18 +659,12 @@ fn character_list_failure(resolver: &PropertySources, name: &str) -> Option<Bind
     if let Some(property) = find(resolver, name) {
         let value = resolver.resolve_placeholders(&property.value).ok()?;
         if let JavaValue::String(text) = &value {
+            // `DelimitedStringToCollectionConverter`: each trimmed element through the
+            // property editor; its `ConversionFailedException` propagates as it is
+            // (`ConversionUtils.invokeConverter`), naming `String` to `Character`.
             for element in text.split(',') {
                 let element = JavaValue::String(element.trim().to_owned());
-                if let Err(e) = convert::character(&element, convert::CHARACTER_LIST) {
-                    let e = match e {
-                        ConversionError::Failed { cause, .. } => ConversionError::Failed {
-                            source: "java.lang.String".to_owned(),
-                            target: convert::CHARACTER_LIST.to_owned(),
-                            cause,
-                            target_enum: None,
-                        },
-                        other => other,
-                    };
+                if let Err(e) = convert::character(&element, convert::CHARACTER) {
                     return Some(bind_exception(
                         name,
                         convert::CHARACTER_LIST,
