@@ -80,7 +80,7 @@ nodes:
 
   - id: add-server-skeleton
     phase: 1
-    status: pending
+    status: done
     summary: >
       axum app, routing, content negotiation, the interceptor pipeline, and a
       CapabilityStatement generated from what is actually wired in.
