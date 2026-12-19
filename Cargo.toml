@@ -49,6 +49,8 @@ tokio = { version = "1", default-features = false, features = ["rt-multi-thread"
 hyper = { version = "1", default-features = false }
 tower = { version = "0.5", default-features = false }
 tower-http = { version = "0.6", default-features = false }
+# gzip of responses (ADR 0008): the pure-Rust miniz_oxide backend only.
+flate2 = { version = "1", default-features = false, features = ["rust_backend"] }
 
 # Serialization
 serde = { version = "1", features = ["derive"] }

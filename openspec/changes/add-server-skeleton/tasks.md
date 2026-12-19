@@ -21,7 +21,7 @@ open questions. Tasks that depend on one say so; the rest can proceed.
 
 ## Phase A — the oracle and the failing tests
 
-- [ ] **1. Build `server-probe` and extend the harness.** design.md section 9:
+- [x] **1. Build `server-probe` and extend the harness.** design.md section 9:
   `harness/server-probe/` (the Java bean, built in a Docker stage against
   the pinned image's `WEB-INF/lib` as `harness/config-roundtrip/` is, mounted
   in `/app/extra-classes/`, `wiring.yaml` for this change); the corpus
@@ -43,7 +43,7 @@ open questions. Tasks that depend on one say so; the rest can proceed.
   `headers_only` and `content_location_capability` are added.
   Self-tests: server.oracle.001, .003, .004.
 
-- [ ] **2. Record every case.** `harness/corpus/server-skeleton.yaml` and
+- [x] **2. Record every case.** `harness/corpus/server-skeleton.yaml` and
   `harness/corpus/server-probe.yaml` with every case the spec names, and the
   config-roundtrip cases `server.*` (start-up failures, configuration plus
   requests). Record them on the HAPI side. Every "recordable" value in the
@@ -54,7 +54,7 @@ open questions. Tasks that depend on one say so; the rest can proceed.
   parameter list (server.metadata.014).
   Covers: server.oracle.005, .006.
 
-- [ ] **3. Failing tests.** In `crates/frevo-server/tests/`: one test per
+- [x] **3. Failing tests.** In `crates/frevo-server/tests/`: one test per
   scenario not graded by a corpus case alone, each with
   `// covers: <id>`; the corpus runner wired into `cargo nextest` as the
   existing differential suites are. Every test fails against the bootstrap
