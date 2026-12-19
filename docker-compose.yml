@@ -63,7 +63,8 @@ services:
       db:
         condition: service_healthy
     environment:
-      FREVO_PORT: 8080
+      # The listener port is server.port (8080 in the packaged configuration),
+      # set with SERVER_PORT as for HAPI.
       RUST_LOG: ${RUST_LOG:-info}
       # Read by frevo-config with the starter's hapi.fhir.* semantics.
       SPRING_DATASOURCE_URL: jdbc:postgresql://db:5432/frevo
@@ -73,9 +74,9 @@ services:
       - "${FREVO_HTTP_PORT:-8080}:8080"
     # No healthcheck here. The image is distroless: it has no shell and no curl,
     # so there is nothing inside the container to probe with. Readiness is
-    # checked over HTTP from outside (`GET /healthz`), which is how the Helm
-    # chart configures its probes. Adding a shell to the image to satisfy
-    # compose would be the wrong trade.
+    # checked over HTTP from outside (`GET /fhir/metadata`, as for HAPI), which
+    # is how the Helm chart configures its probes. Adding a shell to the image
+    # to satisfy compose would be the wrong trade.
     security_opt:
       - no-new-privileges:true
     read_only: true
