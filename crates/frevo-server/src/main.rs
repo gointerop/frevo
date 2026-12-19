@@ -1,10 +1,19 @@
 //! Frevo server binary.
 //!
-//! Phase 0 placeholder. It serves exactly one real endpoint, `/fhir/metadata`,
-//! so that the container image, release pipeline and deployment manifests can be
-//! proven end to end before any FHIR behaviour exists. Every further endpoint
-//! arrives through an OpenSpec change.
+//! The process starts as HAPI FHIR JPA Server Starter 8.12.0's `Application` starts: the
+//! configuration layer of `frevo-config`, then `spring.main.*` and `server.*` and the
+//! start-up checks of [`start`] (server.start.*), and only then binds its listener on
+//! `server.port` and `server.address`. A failed start writes HAPI's failure output to standard
+//! output and exits with status 1, having bound no socket (server.start.021).
 #![forbid(unsafe_code)]
+
+use std::io::Write as _;
+use std::process::ExitCode;
+
+use frevo_config::config_data::LoadContext;
+use frevo_config::failure::Failure;
+use frevo_config::sources::{ProcessInfo, ProcessInputs};
+use frevo_server::start;
 
 use axum::{Json, Router, http::StatusCode, routing::get};
 use serde_json::{Value, json};
@@ -49,28 +58,93 @@ fn app() -> Router {
         .route("/healthz", get(healthz))
 }
 
-#[tokio::main]
-async fn main() -> Result<(), Box<dyn std::error::Error>> {
-    tracing_subscriber::fmt()
-        .with_env_filter(
-            tracing_subscriber::EnvFilter::try_from_default_env().unwrap_or_else(|_| "info".into()),
-        )
-        .init();
-
-    let port: u16 = std::env::var("FREVO_PORT")
-        .ok()
-        .and_then(|p| p.parse().ok())
-        .unwrap_or(8080);
-    let addr = std::net::SocketAddr::from(([0, 0, 0, 0], port));
-
-    let listener = tokio::net::TcpListener::bind(addr).await?;
-    tracing::info!(%addr, version = VERSION, "frevo listening");
-    axum::serve(listener, app())
-        .with_graceful_shutdown(async {
-            let _ = tokio::signal::ctrl_c().await;
+fn main() -> ExitCode {
+    let args: Vec<String> = std::env::args_os()
+        .skip(1)
+        .map(|a| a.to_string_lossy().into_owned())
+        .collect();
+    let env: Vec<(String, String)> = std::env::vars_os()
+        .map(|(n, v)| {
+            (
+                n.to_string_lossy().into_owned(),
+                v.to_string_lossy().into_owned(),
+            )
         })
-        .await?;
-    Ok(())
+        .collect();
+    let context = LoadContext::new(&env);
+    let inputs = ProcessInputs {
+        args,
+        env,
+        process: ProcessInfo::current(),
+    };
+    let (stderr, outcome) = start::start(&inputs, &context);
+    {
+        let mut err = std::io::stderr().lock();
+        for line in &stderr {
+            let _ = writeln!(err, "{line}");
+        }
+        let _ = err.flush();
+    }
+    match outcome {
+        Ok(started) => serve(&started),
+        Err(failure) => {
+            let mut out = std::io::stdout().lock();
+            let _ = out.write_all(failure.stdout().as_bytes());
+            let _ = out.flush();
+            ExitCode::from(u8::try_from(Failure::EXIT_STATUS).unwrap_or(1))
+        }
+    }
+}
+
+/// Binds the listener and serves until interrupted. A negative `server.port` starts no
+/// connector: the process keeps running and answers nothing (server.start.003).
+fn serve(started: &start::Started) -> ExitCode {
+    let runtime = match tokio::runtime::Builder::new_multi_thread()
+        .enable_all()
+        .build()
+    {
+        Ok(r) => r,
+        Err(e) => {
+            let _ = writeln!(std::io::stderr(), "frevo: cannot start the runtime: {e}");
+            return ExitCode::FAILURE;
+        }
+    };
+    // `spring.main.web-application-type: none` builds no web server (server.start.008, .025).
+    let web = started.application.web_application_type() != start::WebApplicationType::None;
+    let port = started.server.effective_port();
+    let address = started
+        .server
+        .address()
+        .unwrap_or(std::net::IpAddr::from([0, 0, 0, 0]));
+    let result: Result<(), Box<dyn std::error::Error>> = runtime.block_on(async move {
+        tracing_subscriber::fmt()
+            .with_env_filter(
+                tracing_subscriber::EnvFilter::try_from_default_env()
+                    .unwrap_or_else(|_| "info".into()),
+            )
+            .init();
+        let (true, Ok(port)) = (web, u16::try_from(port)) else {
+            // `TomcatServletWebServerFactory`: auto-start only when the port is not negative.
+            let _ = tokio::signal::ctrl_c().await;
+            return Ok(());
+        };
+        let addr = std::net::SocketAddr::new(address, port);
+        let listener = tokio::net::TcpListener::bind(addr).await?;
+        tracing::info!(addr = %listener.local_addr()?, version = VERSION, "frevo listening");
+        axum::serve(listener, app())
+            .with_graceful_shutdown(async {
+                let _ = tokio::signal::ctrl_c().await;
+            })
+            .await?;
+        Ok(())
+    });
+    match result {
+        Ok(()) => ExitCode::SUCCESS,
+        Err(e) => {
+            let _ = writeln!(std::io::stderr(), "frevo: {e}");
+            ExitCode::FAILURE
+        }
+    }
 }
 
 #[cfg(test)]

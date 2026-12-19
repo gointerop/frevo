@@ -8,6 +8,10 @@ authors.workspace = true
 repository.workspace = true
 description = "Frevo server binary: HTTP surface, interceptor pipeline and capability wiring."
 
+[lib]
+name = "frevo_server"
+path = "src/lib.rs"
+
 [[bin]]
 name = "frevo"
 path = "src/main.rs"

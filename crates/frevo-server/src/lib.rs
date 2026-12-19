@@ -1,0 +1,5 @@
+//! Frevo server: the start-up of the `frevo` binary and, as later tasks of
+//! `add-server-skeleton` add them, its HTTP surface (design.md section 2).
+#![forbid(unsafe_code)]
+
+pub mod start;
