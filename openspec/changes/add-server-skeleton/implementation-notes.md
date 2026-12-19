@@ -166,3 +166,15 @@ oracle-findings.md). O-11: record counts 1026/584/138.
    covered by server.negotiate.004 only implicitly.
 7. Measured (temporary, not committed): negotiation median 14 ns with
    `_format`, ~170 ns parsing Accept, 0 allocations / 1000 runs.
+
+## Task 14 (ef886ff)
+
+1. Bootstrap CapabilityStatement is built with `serde_json::json!` (sorted
+   keys), not resource-definition order (server.negotiate.013); task 16's
+   generator supersedes it.
+2. HEAD with `Accept-Encoding: gzip`: HAPI sends `Content-Encoding: gzip`
+   with an empty body (record 014-h-p); spec silent. Frevo matches.
+3. gzip on non-2xx non-error answers: implemented "2xx"; HAPI decides per
+   call site (`respondGzip` at `streamResponseAsResource`); unrecorded.
+4. Measured (temporary): cached `write_encoded` median 59 ns; pretty 19.7 KB
+   10 µs; gzip 49 µs.
