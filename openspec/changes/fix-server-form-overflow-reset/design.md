@@ -49,7 +49,7 @@ then it is in `DEBT-0044` only.
 
 - `server.params.010`: `crates/frevo-server/tests/body_swallow.rs` posts the
   `005-f` request (2097153 bytes, `Content-Length`, whole body written before
-  any read) 30 times to one running `frevo` and requires `005-f`'s recorded
+  any read) 30 times to 30 freshly started `frevo` processes (the reset shows on a fresh process; one process passed 30 of 30) and requires `005-f`'s recorded
   answer each time. It fails on the current code (reproduced).
 - Unit tests for `swallow`: ends at the body's end; stops past the bound;
   consumes exactly 2 MiB + 1 bytes.

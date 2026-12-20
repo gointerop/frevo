@@ -15,7 +15,7 @@ When the container does not read a form body because its `Content-Length` is ove
   `OperationOutcome` with `code` `not-supported` and diagnostics
   `...with parameters [[]]`, never a reset connection
 - **AND** oracle: server-probe, case `server.params.005-f`
-  (server.oracle.001), repeated 30 times by `tests/body_swallow.rs`
+  (server.oracle.001), sent to 30 fresh processes by `tests/body_swallow.rs`
 - **AND** UNVERIFIED, not recorded (`DEBT-0044`): chunked bodies, a partial
   or stalled body, a request carrying `Expect`, and a body over 2 MiB
   beyond what is read; the 10 s idle limit of the swallow is Frevo's own

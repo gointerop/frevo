@@ -1,6 +1,7 @@
 //! server.params.010: the answer to a form body over `max-http-form-post-size` is delivered,
-//! never replaced by a connection reset. The request is record `server.params.005-f`, sent 30
-//! times to one running `frevo`; each answer is graded against HAPI's recorded one.
+//! never replaced by a connection reset. The request is record `server.params.005-f`, sent to
+//! 30 freshly started `frevo` processes (the reset shows on a process's first requests); each
+//! answer is graded against HAPI's recorded one.
 
 mod common;
 
@@ -10,11 +11,11 @@ use common::{Frevo, Launch, free_port, grade_one, probe_case};
 #[test]
 fn an_over_limit_form_body_gets_its_answer_every_time() {
     let id = "server.params.005-f";
-    let f = Frevo::listening(&Launch {
-        port: Some(free_port()),
-        ..Default::default()
-    });
     for attempt in 1..=30 {
+        let f = Frevo::listening(&Launch {
+            port: Some(free_port()),
+            ..Default::default()
+        });
         assert_eq!(
             grade_one(&f, id, probe_case(id)),
             None,
