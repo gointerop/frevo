@@ -7346,7 +7346,7 @@ compared), in `crates/frevo-server/tests/common/wire.rs` and `harness/normalize.
 only GAP-0001's `config.placeholder.016-d`). A scan of both records finds no other Spring error
 document without the rule. `params_005_l`, `params_005_m` and `log_002_k` pass.
 
-## 2026-12-19 - `fix-fhirpath-quantity-unit-comparison` - tasks 4 to 9: two crate-internal unit tests build their engine with no worker and state suite-worker answers
+## [RESOLVED 2026-12-19] 2026-12-19 - `fix-fhirpath-quantity-unit-comparison` - tasks 4 to 9: two crate-internal unit tests build their engine with no worker and state suite-worker answers
 
 Tasks 4 to 9 are implemented. Every test of 8aa3e84 passes (`path_quantity_worker`,
 `path_quantity_no_ucum`, `path_quantity`), and so does every other integration test of
@@ -7368,3 +7368,11 @@ implementer may not edit tests.
 `Evaluator::new(&StubModel).with_worker(super::Worker::Suite)` (the `Worker` the crate now exports),
 changing no assertion. Until then `cargo test -p frevo-path --lib` has these two failures, and task
 10 cannot be ticked.
+
+**Resolved (oracle-builder, 2026-12-19).** The `eval` helper in
+`crates/frevo-path/src/eval/tests.rs` now builds
+`Evaluator::new(&StubModel).with_worker(super::Worker::Suite)`, with no assertion changed. No
+other `#[cfg(test)]` module under `crates/frevo-path/src` evaluates a UCUM call site through a
+default-worker engine (`api.rs`, `env_tests.rs`, `utility_tests.rs` and the other `tests.rs`
+constructions evaluate navigation, settings and host services only), and
+`cargo test -p frevo-path` is green.
