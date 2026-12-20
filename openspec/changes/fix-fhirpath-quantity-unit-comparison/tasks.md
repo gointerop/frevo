@@ -10,7 +10,7 @@ failing tests. Task 11 is the coordinator's.
 
 ## Phase A — the oracle and the failing tests
 
-- [ ] **1. Owed probes and inputs.** Add the probes listed in design.md
+- [x] **1. Owed probes and inputs.** Add the probes listed in design.md
   section 6 to `harness/fhirpath-compare/differential/probes.py`, each under
   both workers and with the scenario's expression and input, plus the two
   inputs `parameters-quantities-novalue.xml` and
@@ -22,7 +22,7 @@ failing tests. Task 11 is the coordinator's.
   `tasks/blockers.md` for the proposer, and do not adapt the test to it.
   (`path.quantity.015`, `.029` to `.036`, `.038` to `.040`; `.031#04`-`#08`
   for `~` over complex items)
-- [ ] **2. Grade per worker.** In `harness/fhirpath-compare/src/bin/differential.rs`,
+- [x] **2. Grade per worker.** In `harness/fhirpath-compare/src/bin/differential.rs`,
   evaluate each probe on Frevo under the worker it names. Grade every
   `path.quantity.*` probe under both workers. Remove `documented="DEV-0029"`
   from the `path.quantity.019` probes. Compare the `exception` field for every
@@ -30,7 +30,7 @@ failing tests. Task 11 is the coordinator's.
   section 6). Leave `path.utility.024` and
   `path.strictness.005` graded `suite`. (`path.quantity.019`, `.028`, `.029`,
   `.041`)
-- [ ] **3. In-process tests.** In `crates/frevo-path/tests/`: write a test
+- [x] **3. In-process tests.** In `crates/frevo-path/tests/`: write a test
   with `// covers:` for each of `path.quantity.028` to `.043`. Rewrite the
   `.015` and `.019` tests to assert both workers. Add the
   `FhirPathEngineR4Test.testComponentCode` analogue (`.041`) and the
@@ -72,12 +72,12 @@ failing tests. Task 11 is the coordinator's.
 
 ## Phase C — gates
 
-- [ ] **10. Gates.** Run the HL7 FHIRPath suite (statuses and rate unchanged,
+- [x] **10. Gates.** Run the HL7 FHIRPath suite (statuses and rate unchanged,
   `path.oracle.012`). The differential must show zero `disagree` and no
   `documented` marker left on `path.quantity.*`. Run the `bench/micro` rows of
   design.md section 8 (none more than 10% slower; report before/after
   medians), clippy, fmt and nextest.
-- [ ] **11. [coordinator] Registers and graph.** Apply `register-entries.md`
+- [x] **11. [coordinator] Registers and graph.** Apply `register-entries.md`
   to `docs/deviations.md` (`DEV-0051` only after the owner approves it),
   `docs/tech-debt.md` and `tasks/blockers.md` (any
   branch may append them). Then, at archive, set

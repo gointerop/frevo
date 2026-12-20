@@ -2928,6 +2928,15 @@ operations while the oracle harness keeps the suite worker's answers, and
 `path.quantity.019` and `DEV-0029` are rewritten. The HTTP answer for the
 escaped exception is `add-server-skeleton`'s either way.
 
+**Resolved 2026-11-22 (owner ruling on `DEV-0005`, "Do as hapi does"):**
+option (b). Change `fix-fhirpath-quantity-unit-comparison` gives Frevo a
+server-facing worker, the default, that raises `HAPI-0274: ` wherever HAPI's
+`HapiWorkerContext` does. The oracle harness keeps the suite worker's
+answers. `path.quantity.019` and `DEV-0029` are rewritten
+(`openspec/changes/fix-fhirpath-quantity-unit-comparison/`). The HTTP answer
+for the escaped exception remains with `add-fhirpath-filter-interceptor` and
+`add-search-core`.
+
 ## 2026-11-20 — `add-fhirpath-and-codegen-r4` — `codegen_r4.rs` seam bound; six reds left, two of them codec gaps against HAPI nobody had recorded
 
 **Raised by** the oracle-builder, after binding the five methods
