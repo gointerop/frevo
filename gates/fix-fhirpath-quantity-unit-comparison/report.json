@@ -1,0 +1,48 @@
+{
+  "change": "fix-fhirpath-quantity-unit-comparison",
+  "head_sha": "284aefaad0da4eccc71dabaa78fc8fa938d3f43c",
+  "generated_at": "2026-12-20T03:41:29Z",
+  "evidence": {
+    "ci": "No pull request and no CI run exists for branch change/fix-fhirpath-quantity-unit-comparison (gh run list: empty). Every figure below is local and advisory (constitution rule 2); CI decides once a PR is opened. Base main 9034e1c: CI run 50547674753 success.",
+    "local": "Docker Desktop (24 CPUs), rust:1-bookworm, rustc/cargo 1.100.1, worktree bind-mounted at /src, CARGO_TARGET_DIR=/target (volume frevo-oracle-target), USER=root, USERNAME=root. Oracle data present: oracles/fhir-test-cases/fetched (incl. ucum-essence.xml), crates/frevo-codegen/packages/fetched; oracles/r4-example-roundtrip fetched by the gatekeeper (bash oracles/fetch.sh --only r4-example-roundtrip: 5311 resources, pins verified). Benches ran on git-archive exports of c952029 (HEAD code) and 9034e1c (base) inside the container file system, alternating. integra-test-* containers were running and were not touched.",
+    "head": "head_sha 284aefa = c952029 plus one commit that only rewrites harness/fhirpath-compare/differential-results.json with the differential bin's output at c952029 (the implementer had reverted it; the committed file was the pre-implementation run with 272 disagree). No crate, test or Cargo file differs between c952029 and 284aefa, and nothing under crates/ reads that file.",
+    "integrity": "Base: merge-base with origin/main 9034e1c. No file deleted under crates/. git diff 9034e1c..HEAD adds 22 #[test] and removes none; adds no #[ignore], #[should_panic], todo!() or unimplemented!(). The one removed test function (frevo_answers_as_the_suite_worker_where_hapis_server_worker_raises_hapi_0274, path.quantity.019) is rewritten as under_the_server_facing_worker_every_ucum_consulting_quantity_operation_raises_hapi_0274 because the scenario changed (design.md section 6); every suite-worker assertion of the old test is kept under the suite worker and each gains a server-worker HAPI-0274 assertion. No change under crates/frevo-server, crates/frevo-config, Cargo.toml or Cargo.lock.",
+    "approvals": "review.md first line: APPROVED. Register entries applied in c952029: DEV-0029 rewritten, DEV-0051 added (Reviewed 2026-12-19, owner: approved), DEV-0026, DEV-0005, DEBT-0001 amended. No known-gaps entry added."
+  },
+  "results": {
+    "hl7_suite": {
+      "green": true,
+      "detail": "FHIRPath suite oracles/fhirpath/tests-fhir-r4.xml, 1191 cases, suite worker: Frevo 984 passed / 207 failed / 0 did-not-run / 0 skipped-for-licence (path-suite-wallclock bench rows, all 6 runs, and harness/fhirpath-compare default run). Baseline 984/207 met exactly. Per-case statuses and failure reasons at HEAD identical to base 9034e1c (harness/fhirpath-compare run on both exports: 0 status differences, 0 reason differences) and to the committed harness/fhirpath-compare/results.json. HAPI 8.12.0 recorded run: 968 passed / 210 failed / 13 hapi-cannot-pass; 0 cases HAPI passes and Frevo does not. path_oracle (5/5, incl. the_gate_is_pass_rate_at_or_above_hapis_on_the_same_cases) and fhirpath_oracle pass.",
+      "frevo_behind_hapi": []
+    },
+    "fmt": {
+      "green": true,
+      "detail": "cargo fmt --all --check: exit 0."
+    },
+    "clippy": {
+      "green": true,
+      "detail": "cargo clippy --workspace --all-targets --locked -- -D warnings: exit 0, 0 rustc/clippy warnings (only the 30 pre-existing workspace-manifest warnings, which -D warnings does not cover)."
+    },
+    "tests": {
+      "green": false,
+      "detail": "cargo test --workspace --locked --no-fail-fast (nextest absent): exit 101, 1749 passed, 2 failed, 3 ignored (pre-existing ignore-fenced frevo-codegen doc examples). cargo test --workspace --doc: exit 0. Failure 1, environment, resolved: frevo-codegen codegen_r4::the_pinned_package_and_the_hapi_copy_agree needs reference/hapi-fhir/hapi-fhir-validation-resources-r4/.../model/profile, absent from the local sparse clone; with that directory sparse-cloned at the pin 7ab4c7c7 exactly as CI does (ci.yml, clone.sh --sparse) and mounted read-only, codegen_r4 passes 57/57 (incl. every_r4_specification_example_round_trips_byte_identically over the fetched full package). Failure 2, NOT resolved: frevo-server --test differential, case server.params.005-f (POST /fhir/_history with a 2 MB + 1 byte form body): HAPI answers 400 OperationOutcome 'not-supported'; Frevo's side recorded {\"transport_error\":true}. Intermittent: tests params_005 / params_005_f failed in the full run, in 1 of 3 further whole-binary runs and in 1 of 5 runs filtered to params_005; it fails equally at base 9034e1c (2 of 10 filtered runs), so it is pre-existing and not caused by this change (no frevo-server file changed). It is still an observed failing test at this HEAD. CI has not run for this branch; CI decides. All frevo-path tests pass: path_quantity 30/30, path_quantity_worker 21/21, path_quantity_no_ucum 1/1 (own process), path_perf 6/6.",
+      "failures": [
+        "frevo-server tests/differential.rs params_005 and params_005_f (case server.params.005-f): intermittent transport_error where HAPI answers 400; reproduces at base 9034e1c; pending CI"
+      ]
+    },
+    "coverage": {
+      "green": true,
+      "detail": "harness/scripts/scenario-coverage.sh --change fix-fhirpath-quantity-unit-comparison: 43 scenarios in scope, 43 covered, 0 uncovered, 0 unresolved tags (exit 0). openspec validate fix-fhirpath-quantity-unit-comparison --strict: valid; openspec validate --all --strict: 6 passed, 0 failed. harness/scripts/check-registries.sh: registers agree (48 deviations, 43 debt entries)."
+    },
+    "differential": {
+      "green": true,
+      "detail": "FHIRPath differential (harness/fhirpath-compare --bin differential, the in-process HAPI 8.12.0 FHIRPathEngine probe; not harness/run.sh over HTTP). HAPI side re-run by the gatekeeper (maven:3-eclipse-temurin-25, harness/hapi-fhirpath-differential, HAPI 8.12.0 Rev 7ab4c7c7c4, org.hl7.fhir.r4 6.9.12, ucum 1.0.9, 941 probes): output byte-identical to the committed hapi-observed.json. probes.py regenerated probes.json with no change. Frevo side at c952029: probes 1270 agree, 41 disagree-documented, 8 hapi-unreachable, 0 disagree; scenarios 68 agree, 4 disagree-documented, 0 disagree. path.quantity.* probes graded under both workers (378 suite, 378 server); every HAPI-0274 row's exception class matches (java.lang.UnsupportedOperationException); no documented marker on any path.quantity.* probe. Documented: DEV-0023 x32 (path.string.025#01-#30, path.string.029#01-#02), DEV-0026 x6 (path.strictness.005#09-#14), DEV-0030 x3 (path.math.017#63-#65), all existing accepted entries. hapi-unreachable: path.math.017#50-#57 (HAPI's XmlParser refuses the input). differential-results.json changed from the committed pre-implementation run (272 disagree) and is committed in 284aefa. Unexplained diffs: 0.",
+      "diffs": []
+    },
+    "performance": {
+      "green": true,
+      "detail": "bench/micro path rows, --no-write, three alternating rounds HEAD (c952029 code) / base 9034e1c in one container session, each round a median of five cold runs; figures are the median of the three rounds. path-compile: HEAD 7.935 us, base 7.874 us (x1.008), baseline.json 7.727 us (x1.027), budget <= 20 us. path-eval-compiled: HEAD 2.188 us, base 2.237 us (x0.978), baseline 3.491 us (x0.627), budget <= 5 us (no-reparse asserted by path_perf). path-extract-patient: HEAD 107.97 us, base 108.42 us (x0.996), baseline 155.05 us (x0.696), budget <= 300 us (untouched_elements_materialised = 0 asserted by path_perf). path-suite-wallclock: HEAD 0.217 s, base 0.207 s (x1.048), baseline 0.231 s (x0.939), budget <= 10 s, 984/207/0/0 every run. path.perf.006: no row more than 10% slower than bench/micro/baseline.json (worst +2.7%) or than base (worst +4.8%). path_perf::no_regression_against_the_recorded_baseline passes. Advisory: development host, Linux container; baseline.json rows were recorded on the Windows host (ccfb14c)."
+    }
+  },
+  "green": false
+}
