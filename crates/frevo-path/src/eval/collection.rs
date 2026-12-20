@@ -330,7 +330,7 @@ impl Run<'_> {
         let mut distinct = true;
         for i in 0..focus.len() {
             for j in (i + 1)..focus.len() {
-                match do_equals(self.model, &focus[j], &focus[i], offset)? {
+                match do_equals(self.model, self.worker, &focus[j], &focus[i], offset)? {
                     None => return Ok(Vec::new()),
                     // Upstream's `break` leaves only the inner loop, and the
                     // outer one keeps going; the answer cannot change back.
@@ -360,7 +360,7 @@ impl Run<'_> {
         for i in 0..focus.len() {
             let mut found = false;
             for j in (i + 1)..focus.len() {
-                match do_equals(self.model, &focus[j], &focus[i], offset)? {
+                match do_equals(self.model, self.worker, &focus[j], &focus[i], offset)? {
                     None => return Ok(Vec::new()),
                     Some(true) => {
                         found = true;

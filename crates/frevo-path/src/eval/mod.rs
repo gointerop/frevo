@@ -59,6 +59,7 @@ mod ucum;
 mod ucum_algebra;
 mod ucum_decimal;
 mod utility;
+mod worker;
 mod xhtml;
 mod xhtml_entities;
 
@@ -84,6 +85,7 @@ pub use ucum::{
     UcumUnit,
 };
 pub use ucum_algebra::UcumError;
+pub use worker::Worker;
 
 use self::error::At;
 
@@ -200,6 +202,9 @@ pub struct Evaluator<'m> {
     /// constant modes are gated on this and not on the host service
     /// (`FHIRPathEngine.java:3184`, `:3213`).
     app_context: bool,
+    /// The worker asked for UCUM (`path.quantity.028`). Server-facing unless
+    /// a caller chooses the suite's.
+    worker: Worker,
     /// The `trace()` log (`FHIRPathEngine.log`).
     log: Arc<Mutex<String>>,
 }
@@ -222,6 +227,7 @@ impl<'m> Evaluator<'m> {
             emit_sql_on_fhir_warning: false,
             host: None,
             app_context: false,
+            worker: Worker::ServerFacing,
             log: Arc::new(Mutex::new(String::new())),
         }
     }
@@ -337,6 +343,21 @@ impl<'m> Evaluator<'m> {
         self
     }
 
+    /// The worker this evaluator asks for UCUM ([`Worker`]): server-facing,
+    /// HAPI's `HapiWorkerContext`, by default; the suite's worker only when
+    /// chosen (`path.quantity.028`). Independent of [`Evaluator::with_settings`],
+    /// the host service, the application context and the time zone.
+    #[must_use]
+    pub fn with_worker(mut self, worker: Worker) -> Self {
+        self.worker = worker;
+        self
+    }
+
+    /// The worker this evaluator asks for UCUM.
+    pub fn worker(&self) -> Worker {
+        self.worker
+    }
+
     /// The evaluation time zone as a fixed offset in minutes east of UTC.
     /// `today()` and `now()` are read in it, and a `dateTime` with no offset
     /// is placed in it when compared with one that has an offset. The default
@@ -398,6 +419,7 @@ impl<'m> Evaluator<'m> {
             legacy_mode: self.legacy_mode,
             host: self.host,
             app_context: self.app_context,
+            worker: self.worker,
             base: focus,
             focus_resource,
             root_resource,
@@ -417,6 +439,8 @@ struct Run<'r> {
     legacy_mode: bool,
     host: Option<&'r dyn HostServices>,
     app_context: bool,
+    /// The worker asked for UCUM.
+    worker: Worker,
     log: &'r Mutex<String>,
     /// `%context`: the node evaluation started from.
     base: Option<&'r Value>,
@@ -742,9 +766,9 @@ impl Run<'_> {
         // constructions pass instead (`path.errors.002`).
         let (at, op_at) = (At::node(node), At::op(node));
         let offset = node.op_start();
-        let model = self.model;
+        let (model, worker) = (self.model, self.worker);
         match op {
-            Operation::Equals => equality::op_equals(model, left, right, false, offset),
+            Operation::Equals => equality::op_equals(model, worker, left, right, false, offset),
             // `opNotEquals` (`FHIRPathEngine.java:2133`): only without legacy
             // mode is an empty operand an empty answer. With it, the size test
             // and the loop that follow answer `true` for any empty operand --
@@ -752,16 +776,24 @@ impl Run<'_> {
             Operation::NotEquals if self.legacy_mode && (left.is_empty() || right.is_empty()) => {
                 Ok(vec![Value::Boolean(true)])
             }
-            Operation::NotEquals => equality::op_equals(model, left, right, true, offset),
-            Operation::Equivalent => equality::op_equivalent(model, left, right, false, offset),
-            Operation::NotEquivalent => equality::op_equivalent(model, left, right, true, offset),
-            Operation::LessThan => compare::op_ordered(model, left, right, Ordered::Less, at),
-            Operation::Greater => compare::op_ordered(model, left, right, Ordered::Greater, at),
+            Operation::NotEquals => equality::op_equals(model, worker, left, right, true, offset),
+            Operation::Equivalent => {
+                equality::op_equivalent(model, worker, left, right, false, offset)
+            }
+            Operation::NotEquivalent => {
+                equality::op_equivalent(model, worker, left, right, true, offset)
+            }
+            Operation::LessThan => {
+                compare::op_ordered(model, worker, left, right, Ordered::Less, at)
+            }
+            Operation::Greater => {
+                compare::op_ordered(model, worker, left, right, Ordered::Greater, at)
+            }
             Operation::LessOrEqual => {
-                compare::op_ordered(model, left, right, Ordered::LessOrEqual, at)
+                compare::op_ordered(model, worker, left, right, Ordered::LessOrEqual, at)
             }
             Operation::GreaterOrEqual => {
-                compare::op_ordered(model, left, right, Ordered::GreaterOrEqual, at)
+                compare::op_ordered(model, worker, left, right, Ordered::GreaterOrEqual, at)
             }
             Operation::Union => self.op_union(left, right, offset),
             Operation::In => self.op_in(left, right, offset),
@@ -769,12 +801,18 @@ impl Run<'_> {
             Operation::And | Operation::Or | Operation::Xor | Operation::Implies => {
                 self.op_logic(left, op, right, holder)
             }
-            Operation::Plus => arith::op_arith(model, left, Arith::Plus, right, at, op_at),
-            Operation::Minus => arith::op_arith(model, left, Arith::Minus, right, at, op_at),
-            Operation::Times => arith::op_arith(model, left, Arith::Times, right, at, op_at),
-            Operation::DivideBy => arith::op_arith(model, left, Arith::DivideBy, right, at, op_at),
-            Operation::Div => arith::op_arith(model, left, Arith::Div, right, at, op_at),
-            Operation::Mod => arith::op_arith(model, left, Arith::Mod, right, at, op_at),
+            Operation::Plus => arith::op_arith(model, worker, left, Arith::Plus, right, at, op_at),
+            Operation::Minus => {
+                arith::op_arith(model, worker, left, Arith::Minus, right, at, op_at)
+            }
+            Operation::Times => {
+                arith::op_arith(model, worker, left, Arith::Times, right, at, op_at)
+            }
+            Operation::DivideBy => {
+                arith::op_arith(model, worker, left, Arith::DivideBy, right, at, op_at)
+            }
+            Operation::Div => arith::op_arith(model, worker, left, Arith::Div, right, at, op_at),
+            Operation::Mod => arith::op_arith(model, worker, left, Arith::Mod, right, at, op_at),
             Operation::Concatenate => arith::op_concatenate(model, left, right, at),
             Operation::MemberOf => self.op_member_of(left, right, holder),
             other => Err(EvalError::unsupported(

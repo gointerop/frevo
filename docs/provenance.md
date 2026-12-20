@@ -165,6 +165,12 @@ for the new object `resolveConstant`/`processDateConstant` build per node
 evaluation) — and the
 server-facing host service, `src/seam/server.rs`, from `hapi-fhir`'s
 `FhirPathR4.setEvaluationContext` at `7ab4c7c7c49281496faa1b3c2498a652457669ae`,
+and the choice between HAPI's two FHIRPath workers — `src/eval/worker.rs`
+(`HapiWorkerContext.getUcumService` at `:371-374` of `hapi-fhir`'s
+`hapi-fhir-structures-r4/.../hapi/ctx/HapiWorkerContext.java`, at the same
+`hapi-fhir` SHA, and the nine `worker.getUcumService()` call sites of
+`FHIRPathEngine.java`; modified: a value fixed when an evaluator is built,
+and a throw that names the Java class it stands for),
 and the narrative's recomposition for `Narrative.div` —
 `src/eval/{xhtml,xhtml_entities}.rs` and the `div` arms of
 `src/eval/navigate.rs` (`XhtmlNode.setValueAsString`, the default

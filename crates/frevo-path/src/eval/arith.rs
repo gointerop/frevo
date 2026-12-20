@@ -47,6 +47,7 @@ use super::quantity;
 use super::temporal;
 use super::ucum_algebra::UcumError;
 use super::ucum_decimal::{Failure, UcumDecimal};
+use super::worker::Worker;
 
 /// Which operator.
 #[derive(Clone, Copy, PartialEq, Eq)]
@@ -283,6 +284,7 @@ fn is_date_time_type(v: &Value) -> bool {
 /// (`holder.getOpStart()`, `FHIRPathEngine.java:2725`, `:2731`, `:2763`).
 pub(super) fn op_arith(
     model: &dyn Model,
+    worker: Worker,
     left: &[Value],
     op: Arith,
     right: &[Value],
@@ -357,6 +359,10 @@ pub(super) fn op_arith(
                 return Ok(dec_value(make_decimal(&product, scale, at.offset)?));
             }
             if is_quantity(model, l) && is_quantity(model, r) {
+                // `worker.getUcumService() != null` (`:2793`): the
+                // server-facing worker throws before either pair is built
+                // (`path.quantity.037`).
+                worker.ask_ucum()?;
                 // `qtyToPair` of each side, then `UcumService.multiply`, which
                 // dereferences a `null` pair (`o1` first). A `UcumException`
                 // is rethrown at the operator (`:2800-2801`).
@@ -384,6 +390,8 @@ pub(super) fn op_arith(
                 };
             }
             if is_quantity(model, l) && is_quantity(model, r) {
+                // `worker.getUcumService() != null` (`:3013`), as for `*`.
+                worker.ask_ucum()?;
                 // `qtyToPair` of each side, then `UcumService.divideBy`, which
                 // dereferences a `null` pair (`dividend` first). A
                 // `UcumException` is swallowed (`:3020-3022`).

@@ -20,9 +20,13 @@ nothing in the product depends on it.
 | UCUM | `org.fhir:ucum:1.0.9`, the version live HAPI 8.12.0 resolves (`reference/hapi-fhir/pom.xml:1148`), over `oracles/fhir-test-cases/fetched/ucum/ucum-essence.xml` |
 | configuration | as `FhirPathR4` sets it: both `as` rules not enforced, no host service, a null application context and no static check, except where a probe says otherwise. The JVM zone is GMT, which is what `FHIRPathTests`' `UTC+1100` yields |
 
-Each probe is evaluated under both workers. The scenario names the worker it is
-graded under: `server` for `path.quantity.019` and `path.strictness.005`, and
-`suite` everywhere else (`DEV-0029`, `DEV-0026`).
+Each probe is evaluated under both workers. Every `path.quantity.*` probe is
+graded under **both**, each against Frevo under the same worker (Frevo's
+server-facing worker, the default, and its suite worker;
+`fix-fhirpath-quantity-unit-comparison`, `path.quantity.028`). Every other
+probe is graded under the worker it names: `server` for the
+`path.strictness.005` probes that say so, and `suite` everywhere else
+(`DEV-0026`).
 
 ## Files
 
@@ -64,7 +68,9 @@ every call the engine made to the host, in order.
 
 The verdict is `agree` when Frevo's outcome equals HAPI's under the graded
 worker. That means the same stage, then the same items, log and host calls, or
-the same message. A parse failure is the one exception. Its message is
+the same message; where HAPI's message is `HAPI-0274: `, the same `exception`
+class as well (`java.lang.UnsupportedOperationException`, `path.quantity.029`).
+No other failure's class is compared. A parse failure is the one exception. Its message is
 compared without the `Error @<line>, <column>: ` prefix of HAPI's
 `FHIRLexerException`, because Frevo's `ParseError::message` is upstream's
 wording without that prefix and carries the position as a byte offset instead
