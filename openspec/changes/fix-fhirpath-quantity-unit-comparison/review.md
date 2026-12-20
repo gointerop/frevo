@@ -1,113 +1,53 @@
 CHANGES_REQUESTED
 
-Reviewed at `abfecf6` against `reference/org.hl7.fhir.core` (`73c432b5`),
-`reference/hapi-fhir` (`7ab4c7c7`) and
-`harness/fhirpath-compare/differential/hapi-observed.json`. I listed the
-upstream raise points independently: the nine `worker.getUcumService()` call
-sites of the R4 `FHIRPathEngine`, every caller of `doEquals`, `doEquivalent`
-and `doContains`, the `preOperate` and `iif` short-circuits, and the
-`HapiWorkerContext` methods the engine reaches. Then I compared them with the
-delta. The operator table in design.md section 3 matches the source,
-including the `code`/`unit` asymmetry of `<` against `>`/`>=`/`<=`, the
-`lunit` null failure, the `&&` order in `opTimes`/`opDivideBy`, and the
-`comparable()` shortcut. Every probe id the delta cites as observed exists in
-`hapi-observed.json` with the stated outcome under both workers. Scenario IDs
-`path.quantity.028` to `.043` are free in `openspec/specs/**`, the archive and
-every `covers:` tag. No existing ID is renumbered. Three findings remain.
+Re-review at `29b9fcf`, against the same sources and
+`harness/fhirpath-compare/differential/hapi-observed.json`. Findings 1 and 2 of
+the previous review are resolved:
 
-1. **`~` and `!~` between two complex items raise through `doEquivalent`'s
-   recursion, and no scenario says so.** `FHIRPathEngine.java:2228-2250`: when
-   neither item is primitive, `doEquivalent` merges `left.children()` with
-   `right.children()` and calls `doEquivalent` on each pair of values. A pair
-   of `Quantity` children reaches `qtyEquivalent` (`:2205-2206`), which asks
-   the worker (`:2338`). So under `HapiWorkerContext`,
-   `Parameters.parameter[2] ~ Parameters.parameter[2]` over
-   `parameters-example-quantities.xml` raises `HAPI-0274: `. Under the suite
-   worker the `tablets` unit-text rule (`:2349-2358`) makes it `true`.
-   `Parameters.parameter[0] ~ Parameters.parameter[0]` raises `HAPI-0274: `
-   under the server-facing worker, and under the suite worker it fails with
-   `path.quantity.009`'s `NullPointerException`. The same applies to any
-   resource or backbone element that holds a valued quantity
-   (`Observation ~ Observation`, `Observation.referenceRange ~ ...`, `Range`,
-   `Ratio`). By contrast, `=`, `!=`, `distinct()`, `|` and the other
-   `doEquals` callers compare complex items with `Base.compareDeep`
-   (`:2199-2200`), which never reaches `qtyEqual`. So
-   `Parameters.parameter[2] = Parameters.parameter[2]` is `true` under both
-   workers. `path.quantity.031` covers only "a quantity item with a quantity
-   item". `.041` then requires every other `~` to answer as the suite worker
-   does. An implementer following the delta would return `true` where HAPI
-   raises. Add a scenario, or a clause of `.031`, covering `~`/`!~` over
-   complex items whose children include valued quantities, with its `=`
-   converse. Mark the outcomes UNVERIFIED and add owed probes for both
-   workers: the two `~` cases above, the `=` converse, and one
-   resource-level case over `observation-example.xml`. Also add them to
-   design.md sections 3 and 6.
+- `path.quantity.031` now covers `~`/`!~` over complex items. It names owed
+  probes `#04` to `#08` and states the `=` converse through `compareDeep`.
+  This matches `FHIRPathEngine.java:2199-2200` and `:2228-2250`. `!~` reaches
+  the same recursion through `opNotEquivalent`.
+- The worker split is scoped to the UCUM call sites (requirement text,
+  `.028`, `.041`). `DEV-0026` is amended. `DEV-0051` is proposed for
+  `path.utility.024#01`, `#03`, and it is held back for the owner in task 11.
+  `DEV-0051` is unused in `docs/deviations.md`, whose highest entry is
+  `DEV-0050`. `add-terminology-operations` exists in `tasks/graph.yaml`.
 
-2. **The server-facing worker is required to equal the suite worker outside
-   UCUM, but HAPI's two workers also differ elsewhere, and one of those
-   differences has no register entry.** The ADDED requirement says the
-   server-facing worker "SHALL answer everywhere else exactly as under the
-   suite worker". `.028` says "the worker changes nothing outside" `.029` to
-   `.042`. design.md section 1 counts 14 probes outside `path.quantity.*`
-   where HAPI's workers differ:
-   - `path.utility.024#01` and `#03`
-     (`Patient.name.use memberOf 'http://hl7.org/fhir/ValueSet/name-use'`)
-     are `true` under `suite` and `false` under `server`. `opMemberOf`
-     (`:2602-2614`) calls `worker.validateCode`, and `HapiWorkerContext`
-     delegates it to `IValidationSupport`
-     (`HapiWorkerContext.java:231-305`). No `DEV-`, `DEBT-` or known-gap
-     entry records this. The new default worker "stands for
-     `HapiWorkerContext`", so by this change's own SHALL it would answer
-     `true` where `FhirPathR4` answers `false`. That is an undocumented
-     difference from HAPI.
-   - `path.strictness.005` is covered by `DEV-0026`. However, `DEV-0026`'s
-     chosen behaviour reads: "Frevo has one engine and one model, so the
-     retry is not a property of a separate worker". This change falsifies
-     that by introducing exactly such a worker. Frevo's suite worker would
-     then knowingly differ from the suite's `BaseWorkerContext`
-     (`:1183-1188`), and `register-entries.md` does not amend `DEV-0026`.
+Finding 3 introduced a contradiction, so one finding remains.
 
-   Fix: scope the requirement and `.028` to the UCUM call sites. State
-   explicitly that type-name lookup (`DEV-0026`) and `memberOf` validation
-   are not split by worker in this change. Amend `DEV-0026`'s rationale in
-   `register-entries.md`. For `path.utility.024`, either add a deviation
-   entry or a known-gap entry with the owning change, or model it.
+1. **The exception-class grading conflicts with `.029`'s claim about every
+   other failure.** `.029` says the `HAPI-0274: ` error is "distinct from the
+   `FHIRException`-class errors (`PathEngineException`, `FHIRLexerException`)
+   every other evaluation failure of the engine reports". design.md
+   section 6 and task 2 then compare the `exception` field "for every
+   `path.quantity.*` probe whose HAPI outcome is a failure".
+   `hapi-observed.json` shows that many of those failures are not
+   `FHIRException`-class:
 
-3. **The failure's exception kind is observable in HAPI but not specified.**
-   `hapi-observed.json` records `"exception": "java.lang.UnsupportedOperationException"`
-   for all 238 server-side `HAPI-0274: ` outcomes. Downstream HAPI behaviour
-   depends on that class, not only on the message:
-   - `FhirPathR4.java:66-70` wraps only `FHIRException`.
-   - `FhirPathFilterInterceptor.java:80-84` turns only
-     `FhirPathExecutionException` into `HAPI-0327`.
-   - `BaseSearchParamExtractor.extractValues` (`:942-948`) builds
-     `HAPI-0504` from `e.toString()`, so the text there is
-     `java.lang.UnsupportedOperationException: HAPI-0274: `.
+   | Worker | Exception | Probes | Includes |
+   |---|---|---|---|
+   | suite | `java.lang.NullPointerException` | 24 | the `qtyEquivalent` unboxing (`.009`, `.012`, `.017#07`, `.018#17`); `isPrimitive()` (`.013`, `.017#09`, `#10`, `.018#01`, `#02`, `#04`, `#18`); `Pair.getValue()` / `getCode()` (`.018#05`-`#08`, `#24`, `#25`, `.021#38`) |
+   | suite | `java.lang.NumberFormatException` | 9 | `.024` |
+   | server | `java.lang.NullPointerException` | 2 | the `lunit` failure (`.019#17`, `#18`, `.035`) |
 
-   `path.quantity.029` fixes only the message and the absence of an offset.
-   An error that is indistinguishable from an ordinary `PathEngineException`
-   with the text `HAPI-0274: ` would satisfy every scenario here. Neither
-   `add-fhirpath-filter-interceptor` nor `add-search-core` could then
-   reproduce HAPI from what this change exposes. Add a clause to `.029`: the
-   error identifies itself as HAPI's `java.lang.UnsupportedOperationException`
-   (for example an error kind whose Java class name is that string), distinct
-   from the engine's `FHIRException`-class errors. Have the differential
-   compare the probe's `exception` field for the `path.quantity.*` probes, or
-   state why it does not.
+   Under the grading as written, Frevo would have to report those Java
+   classes for those cases, but no scenario says so, and `.029` says the
+   opposite. Either an implementer follows `.029`, and the differential
+   disagrees on 35 probes, or they invent class names the spec does not
+   state.
 
-Checked and found correct, with no change needed:
-- the `preOperate` short-circuits (`:1542-1557`) and `iif` (`:5007-5021`)
-  in `.032`
-- the `opEquals`/`opNotEquals` stopping asymmetry
-- the `opEquivalent` nested loop
-- the empty, size and type paths of `.036` (`1 'mg' < 2` is empty: it is in
-  neither branch)
-- `Age`/`Duration`, which pass `instanceof Quantity` but fail
-  `fhirType().equals("Quantity")` (`.040`)
-- `combine`, `subsetOf`, `supersetOf` and `repeat`, which do not reach
-  `doEquals`
-- `+`, `-`, `toQuantity`, `convertsToQuantity`, `sort` and `dateAdd`, which
-  never ask the worker
-- the static check, which has no UCUM call site (owed probe `.029#02`)
-- `DEV-0029`'s rewrite and the `DEV-0005` and `DEBT-0001` amendments
-- every UNVERIFIED item, each of which names its owed probe
+   Fix, one of:
+   - (a) Restrict the class comparison to the `HAPI-0274: ` outcomes, and
+     correct `.029`'s wording to "distinct from every other failure kind".
+   - (b) Keep the comparison for all failures. Then state the class
+     (`java.lang.NullPointerException`, `java.lang.NumberFormatException`)
+     in each scenario that states those messages (`.009`, `.012`, `.013`,
+     `.017`, `.018`, `.021`, `.024`, `.026`, `.035`), and correct `.029`'s
+     wording to match.
+
+   Whichever you choose, apply it the same way in design.md section 6,
+   task 2 and `.029`.
+
+No other new problems were found. The rest of the earlier review's checks
+still hold.
