@@ -9343,8 +9343,8 @@
       "verdict": "agree"
     },
     "path.quantity.015": {
-      "agree": 12,
-      "disagree": 4,
+      "agree": 16,
+      "disagree": 0,
       "disagree_documented": 0,
       "hapi_unreachable": 0,
       "probes": [
@@ -9378,12 +9378,9 @@
         {
           "expr": "1 'cm' < 1 's'",
           "frevo": {
-            "hasLog": false,
-            "items": [
-              "boolean:true"
-            ],
-            "log": "",
-            "stage": "ok"
+            "error": "HAPI-0274: ",
+            "exception": "java.lang.UnsupportedOperationException",
+            "stage": "eval"
           },
           "hapi": {
             "error": "HAPI-0274: ",
@@ -9399,7 +9396,7 @@
             "stage": "ok"
           },
           "id": "path.quantity.015#01",
-          "verdict": "disagree",
+          "verdict": "agree",
           "worker": "server"
         },
         {
@@ -9432,12 +9429,9 @@
         {
           "expr": "1 'cm' < 1 'm'",
           "frevo": {
-            "hasLog": false,
-            "items": [
-              "boolean:true"
-            ],
-            "log": "",
-            "stage": "ok"
+            "error": "HAPI-0274: ",
+            "exception": "java.lang.UnsupportedOperationException",
+            "stage": "eval"
           },
           "hapi": {
             "error": "HAPI-0274: ",
@@ -9453,7 +9447,7 @@
             "stage": "ok"
           },
           "id": "path.quantity.015#02",
-          "verdict": "disagree",
+          "verdict": "agree",
           "worker": "server"
         },
         {
@@ -9486,12 +9480,9 @@
         {
           "expr": "1 'kg' < 1 'cm'",
           "frevo": {
-            "hasLog": false,
-            "items": [
-              "boolean:false"
-            ],
-            "log": "",
-            "stage": "ok"
+            "error": "HAPI-0274: ",
+            "exception": "java.lang.UnsupportedOperationException",
+            "stage": "eval"
           },
           "hapi": {
             "error": "HAPI-0274: ",
@@ -9507,7 +9498,7 @@
             "stage": "ok"
           },
           "id": "path.quantity.015#03",
-          "verdict": "disagree",
+          "verdict": "agree",
           "worker": "server"
         },
         {
@@ -9540,12 +9531,9 @@
         {
           "expr": "1 'cm' = 1 's'",
           "frevo": {
-            "hasLog": false,
-            "items": [
-              "boolean:false"
-            ],
-            "log": "",
-            "stage": "ok"
+            "error": "HAPI-0274: ",
+            "exception": "java.lang.UnsupportedOperationException",
+            "stage": "eval"
           },
           "hapi": {
             "error": "HAPI-0274: ",
@@ -9561,7 +9549,7 @@
             "stage": "ok"
           },
           "id": "path.quantity.015#04",
-          "verdict": "disagree",
+          "verdict": "agree",
           "worker": "server"
         },
         {
@@ -9741,11 +9729,11 @@
           "worker": "server"
         }
       ],
-      "verdict": "disagree"
+      "verdict": "agree"
     },
     "path.quantity.017": {
-      "agree": 21,
-      "disagree": 13,
+      "agree": 34,
+      "disagree": 0,
       "disagree_documented": 0,
       "hapi_unreachable": 0,
       "probes": [
@@ -9779,12 +9767,9 @@
         {
           "expr": "1 'zzz' = 1 'zzz'",
           "frevo": {
-            "hasLog": false,
-            "items": [
-              "boolean:true"
-            ],
-            "log": "",
-            "stage": "ok"
+            "error": "HAPI-0274: ",
+            "exception": "java.lang.UnsupportedOperationException",
+            "stage": "eval"
           },
           "hapi": {
             "error": "HAPI-0274: ",
@@ -9800,7 +9785,7 @@
             "stage": "ok"
           },
           "id": "path.quantity.017#01",
-          "verdict": "disagree",
+          "verdict": "agree",
           "worker": "server"
         },
         {
@@ -9829,10 +9814,9 @@
         {
           "expr": "1 'zzz' = 1 'cm'",
           "frevo": {
-            "hasLog": false,
-            "items": [],
-            "log": "",
-            "stage": "ok"
+            "error": "HAPI-0274: ",
+            "exception": "java.lang.UnsupportedOperationException",
+            "stage": "eval"
           },
           "hapi": {
             "error": "HAPI-0274: ",
@@ -9846,7 +9830,7 @@
             "stage": "ok"
           },
           "id": "path.quantity.017#02",
-          "verdict": "disagree",
+          "verdict": "agree",
           "worker": "server"
         },
         {
@@ -9879,12 +9863,9 @@
         {
           "expr": "1 'zzz' = 2 'zzz'",
           "frevo": {
-            "hasLog": false,
-            "items": [
-              "boolean:false"
-            ],
-            "log": "",
-            "stage": "ok"
+            "error": "HAPI-0274: ",
+            "exception": "java.lang.UnsupportedOperationException",
+            "stage": "eval"
           },
           "hapi": {
             "error": "HAPI-0274: ",
@@ -9900,7 +9881,7 @@
             "stage": "ok"
           },
           "id": "path.quantity.017#03",
-          "verdict": "disagree",
+          "verdict": "agree",
           "worker": "server"
         },
         {
@@ -9929,10 +9910,9 @@
         {
           "expr": "1 'zzz' != 1 'cm'",
           "frevo": {
-            "hasLog": false,
-            "items": [],
-            "log": "",
-            "stage": "ok"
+            "error": "HAPI-0274: ",
+            "exception": "java.lang.UnsupportedOperationException",
+            "stage": "eval"
           },
           "hapi": {
             "error": "HAPI-0274: ",
@@ -9946,7 +9926,7 @@
             "stage": "ok"
           },
           "id": "path.quantity.017#04",
-          "verdict": "disagree",
+          "verdict": "agree",
           "worker": "server"
         },
         {
@@ -9975,10 +9955,9 @@
         {
           "expr": "1 'cm' = 1 'zzz'",
           "frevo": {
-            "hasLog": false,
-            "items": [],
-            "log": "",
-            "stage": "ok"
+            "error": "HAPI-0274: ",
+            "exception": "java.lang.UnsupportedOperationException",
+            "stage": "eval"
           },
           "hapi": {
             "error": "HAPI-0274: ",
@@ -9992,7 +9971,7 @@
             "stage": "ok"
           },
           "id": "path.quantity.017#05",
-          "verdict": "disagree",
+          "verdict": "agree",
           "worker": "server"
         },
         {
@@ -10025,12 +10004,9 @@
         {
           "expr": "1 'zzz' ~ 1 'zzz'",
           "frevo": {
-            "hasLog": false,
-            "items": [
-              "boolean:true"
-            ],
-            "log": "",
-            "stage": "ok"
+            "error": "HAPI-0274: ",
+            "exception": "java.lang.UnsupportedOperationException",
+            "stage": "eval"
           },
           "hapi": {
             "error": "HAPI-0274: ",
@@ -10046,7 +10022,7 @@
             "stage": "ok"
           },
           "id": "path.quantity.017#06",
-          "verdict": "disagree",
+          "verdict": "agree",
           "worker": "server"
         },
         {
@@ -10072,7 +10048,8 @@
         {
           "expr": "1 'zzz' ~ 1 'cm'",
           "frevo": {
-            "error": "Cannot invoke \"java.lang.Boolean.booleanValue()\" because the return value of \"org.hl7.fhir.r4.fhirpath.FHIRPathEngine.qtyEquivalent(org.hl7.fhir.r4.model.Quantity, org.hl7.fhir.r4.model.Quantity)\" is null",
+            "error": "HAPI-0274: ",
+            "exception": "java.lang.UnsupportedOperationException",
             "stage": "eval"
           },
           "hapi": {
@@ -10086,7 +10063,7 @@
             "stage": "eval"
           },
           "id": "path.quantity.017#07",
-          "verdict": "disagree",
+          "verdict": "agree",
           "worker": "server"
         },
         {
@@ -10156,7 +10133,8 @@
         {
           "expr": "1 'zzz' < 1 'cm'",
           "frevo": {
-            "error": "Cannot invoke \"org.hl7.fhir.r4.model.Base.isPrimitive()\" because the return value of \"java.util.List.get(int)\" is null",
+            "error": "HAPI-0274: ",
+            "exception": "java.lang.UnsupportedOperationException",
             "stage": "eval"
           },
           "hapi": {
@@ -10170,7 +10148,7 @@
             "stage": "eval"
           },
           "id": "path.quantity.017#09",
-          "verdict": "disagree",
+          "verdict": "agree",
           "worker": "server"
         },
         {
@@ -10196,7 +10174,8 @@
         {
           "expr": "1 'cm' < 1 'zzz'",
           "frevo": {
-            "error": "Cannot invoke \"org.hl7.fhir.r4.model.Base.isPrimitive()\" because the return value of \"java.util.List.get(int)\" is null",
+            "error": "HAPI-0274: ",
+            "exception": "java.lang.UnsupportedOperationException",
             "stage": "eval"
           },
           "hapi": {
@@ -10210,7 +10189,7 @@
             "stage": "eval"
           },
           "id": "path.quantity.017#10",
-          "verdict": "disagree",
+          "verdict": "agree",
           "worker": "server"
         },
         {
@@ -10375,12 +10354,9 @@
         {
           "expr": "1 'zzz'.comparable(1 'cm')",
           "frevo": {
-            "hasLog": false,
-            "items": [
-              "boolean:false"
-            ],
-            "log": "",
-            "stage": "ok"
+            "error": "HAPI-0274: ",
+            "exception": "java.lang.UnsupportedOperationException",
+            "stage": "eval"
           },
           "hapi": {
             "error": "HAPI-0274: ",
@@ -10396,7 +10372,7 @@
             "stage": "ok"
           },
           "id": "path.quantity.017#14",
-          "verdict": "disagree",
+          "verdict": "agree",
           "worker": "server"
         },
         {
@@ -10423,8 +10399,8 @@
         {
           "expr": "1 'zzz' * 1 'm'",
           "frevo": {
-            "error": "Error processing unit 'zzz.m': The unit 'zzz' is unknown' at position 0 (@char 11)",
-            "offset": 8,
+            "error": "HAPI-0274: ",
+            "exception": "java.lang.UnsupportedOperationException",
             "stage": "eval"
           },
           "hapi": {
@@ -10438,7 +10414,7 @@
             "stage": "eval"
           },
           "id": "path.quantity.017#15",
-          "verdict": "disagree",
+          "verdict": "agree",
           "worker": "server"
         },
         {
@@ -10465,8 +10441,8 @@
         {
           "expr": "1 'm' * 1 'zzz'",
           "frevo": {
-            "error": "Error processing unit 'm.zzz': The unit 'zzz' is unknown' at position 2 (@char 9)",
-            "offset": 6,
+            "error": "HAPI-0274: ",
+            "exception": "java.lang.UnsupportedOperationException",
             "stage": "eval"
           },
           "hapi": {
@@ -10480,7 +10456,7 @@
             "stage": "eval"
           },
           "id": "path.quantity.017#16",
-          "verdict": "disagree",
+          "verdict": "agree",
           "worker": "server"
         },
         {
@@ -10509,10 +10485,9 @@
         {
           "expr": "1 'zzz' / 1 'm'",
           "frevo": {
-            "hasLog": false,
-            "items": [],
-            "log": "",
-            "stage": "ok"
+            "error": "HAPI-0274: ",
+            "exception": "java.lang.UnsupportedOperationException",
+            "stage": "eval"
           },
           "hapi": {
             "error": "HAPI-0274: ",
@@ -10526,15 +10501,15 @@
             "stage": "ok"
           },
           "id": "path.quantity.017#17",
-          "verdict": "disagree",
+          "verdict": "agree",
           "worker": "server"
         }
       ],
-      "verdict": "disagree"
+      "verdict": "agree"
     },
     "path.quantity.018": {
-      "agree": 33,
-      "disagree": 17,
+      "agree": 50,
+      "disagree": 0,
       "disagree_documented": 0,
       "hapi_unreachable": 0,
       "probes": [
@@ -10561,7 +10536,8 @@
         {
           "expr": "1 year < 2 'a'",
           "frevo": {
-            "error": "Cannot invoke \"org.hl7.fhir.r4.model.Base.isPrimitive()\" because the return value of \"java.util.List.get(int)\" is null",
+            "error": "HAPI-0274: ",
+            "exception": "java.lang.UnsupportedOperationException",
             "stage": "eval"
           },
           "hapi": {
@@ -10575,7 +10551,7 @@
             "stage": "eval"
           },
           "id": "path.quantity.018#01",
-          "verdict": "disagree",
+          "verdict": "agree",
           "worker": "server"
         },
         {
@@ -10601,7 +10577,8 @@
         {
           "expr": "1 year > 1 'a'",
           "frevo": {
-            "error": "Cannot invoke \"org.hl7.fhir.r4.model.Base.isPrimitive()\" because the return value of \"java.util.List.get(int)\" is null",
+            "error": "HAPI-0274: ",
+            "exception": "java.lang.UnsupportedOperationException",
             "stage": "eval"
           },
           "hapi": {
@@ -10615,7 +10592,7 @@
             "stage": "eval"
           },
           "id": "path.quantity.018#02",
-          "verdict": "disagree",
+          "verdict": "agree",
           "worker": "server"
         },
         {
@@ -10685,7 +10662,8 @@
         {
           "expr": "1 year <= 2 'a'",
           "frevo": {
-            "error": "Cannot invoke \"org.hl7.fhir.r4.model.Base.isPrimitive()\" because the return value of \"java.util.List.get(int)\" is null",
+            "error": "HAPI-0274: ",
+            "exception": "java.lang.UnsupportedOperationException",
             "stage": "eval"
           },
           "hapi": {
@@ -10699,7 +10677,7 @@
             "stage": "eval"
           },
           "id": "path.quantity.018#04",
-          "verdict": "disagree",
+          "verdict": "agree",
           "worker": "server"
         },
         {
@@ -10725,7 +10703,8 @@
         {
           "expr": "1 year * 1 'm'",
           "frevo": {
-            "error": "Cannot invoke \"org.fhir.ucum.Pair.getValue()\" because \"o1\" is null",
+            "error": "HAPI-0274: ",
+            "exception": "java.lang.UnsupportedOperationException",
             "stage": "eval"
           },
           "hapi": {
@@ -10739,7 +10718,7 @@
             "stage": "eval"
           },
           "id": "path.quantity.018#05",
-          "verdict": "disagree",
+          "verdict": "agree",
           "worker": "server"
         },
         {
@@ -10765,7 +10744,8 @@
         {
           "expr": "1 'm' * 1 year",
           "frevo": {
-            "error": "Cannot invoke \"org.fhir.ucum.Pair.getValue()\" because \"o2\" is null",
+            "error": "HAPI-0274: ",
+            "exception": "java.lang.UnsupportedOperationException",
             "stage": "eval"
           },
           "hapi": {
@@ -10779,7 +10759,7 @@
             "stage": "eval"
           },
           "id": "path.quantity.018#06",
-          "verdict": "disagree",
+          "verdict": "agree",
           "worker": "server"
         },
         {
@@ -10805,7 +10785,8 @@
         {
           "expr": "1 year / 1 'm'",
           "frevo": {
-            "error": "Cannot invoke \"org.fhir.ucum.Pair.getValue()\" because \"dividend\" is null",
+            "error": "HAPI-0274: ",
+            "exception": "java.lang.UnsupportedOperationException",
             "stage": "eval"
           },
           "hapi": {
@@ -10819,7 +10800,7 @@
             "stage": "eval"
           },
           "id": "path.quantity.018#07",
-          "verdict": "disagree",
+          "verdict": "agree",
           "worker": "server"
         },
         {
@@ -10845,7 +10826,8 @@
         {
           "expr": "1 'm' / 1 year",
           "frevo": {
-            "error": "Cannot invoke \"org.fhir.ucum.Pair.getValue()\" because \"divisor\" is null",
+            "error": "HAPI-0274: ",
+            "exception": "java.lang.UnsupportedOperationException",
             "stage": "eval"
           },
           "hapi": {
@@ -10859,7 +10841,7 @@
             "stage": "eval"
           },
           "id": "path.quantity.018#08",
-          "verdict": "disagree",
+          "verdict": "agree",
           "worker": "server"
         },
         {
@@ -10936,12 +10918,9 @@
         {
           "expr": "1 year = 1 year",
           "frevo": {
-            "hasLog": false,
-            "items": [
-              "boolean:true"
-            ],
-            "log": "",
-            "stage": "ok"
+            "error": "HAPI-0274: ",
+            "exception": "java.lang.UnsupportedOperationException",
+            "stage": "eval"
           },
           "hapi": {
             "error": "HAPI-0274: ",
@@ -10957,7 +10936,7 @@
             "stage": "ok"
           },
           "id": "path.quantity.018#10",
-          "verdict": "disagree",
+          "verdict": "agree",
           "worker": "server"
         },
         {
@@ -10990,12 +10969,9 @@
         {
           "expr": "1 week = 7 days",
           "frevo": {
-            "hasLog": false,
-            "items": [
-              "boolean:true"
-            ],
-            "log": "",
-            "stage": "ok"
+            "error": "HAPI-0274: ",
+            "exception": "java.lang.UnsupportedOperationException",
+            "stage": "eval"
           },
           "hapi": {
             "error": "HAPI-0274: ",
@@ -11011,7 +10987,7 @@
             "stage": "ok"
           },
           "id": "path.quantity.018#11",
-          "verdict": "disagree",
+          "verdict": "agree",
           "worker": "server"
         },
         {
@@ -11089,12 +11065,9 @@
         {
           "expr": "Parameters.parameter.where(name = 'q1').value = Parameters.parameter.where(name = 'q2').value",
           "frevo": {
-            "hasLog": false,
-            "items": [
-              "boolean:true"
-            ],
-            "log": "",
-            "stage": "ok"
+            "error": "HAPI-0274: ",
+            "exception": "java.lang.UnsupportedOperationException",
+            "stage": "eval"
           },
           "hapi": {
             "error": "HAPI-0274: ",
@@ -11111,7 +11084,7 @@
           },
           "id": "path.quantity.018#13",
           "input": "local:parameters-quantities-nonucum.xml",
-          "verdict": "disagree",
+          "verdict": "agree",
           "worker": "server"
         },
         {
@@ -11141,10 +11114,9 @@
         {
           "expr": "Parameters.parameter.where(name = 'q1').value = Parameters.parameter.where(name = 'q3').value",
           "frevo": {
-            "hasLog": false,
-            "items": [],
-            "log": "",
-            "stage": "ok"
+            "error": "HAPI-0274: ",
+            "exception": "java.lang.UnsupportedOperationException",
+            "stage": "eval"
           },
           "hapi": {
             "error": "HAPI-0274: ",
@@ -11159,7 +11131,7 @@
           },
           "id": "path.quantity.018#14",
           "input": "local:parameters-quantities-nonucum.xml",
-          "verdict": "disagree",
+          "verdict": "agree",
           "worker": "server"
         },
         {
@@ -11193,12 +11165,9 @@
         {
           "expr": "Parameters.parameter.where(name = 'q1').value = Parameters.parameter.where(name = 'q4').value",
           "frevo": {
-            "hasLog": false,
-            "items": [
-              "boolean:false"
-            ],
-            "log": "",
-            "stage": "ok"
+            "error": "HAPI-0274: ",
+            "exception": "java.lang.UnsupportedOperationException",
+            "stage": "eval"
           },
           "hapi": {
             "error": "HAPI-0274: ",
@@ -11215,7 +11184,7 @@
           },
           "id": "path.quantity.018#15",
           "input": "local:parameters-quantities-nonucum.xml",
-          "verdict": "disagree",
+          "verdict": "agree",
           "worker": "server"
         },
         {
@@ -11249,12 +11218,9 @@
         {
           "expr": "Parameters.parameter.where(name = 'q1').value ~ Parameters.parameter.where(name = 'q2').value",
           "frevo": {
-            "hasLog": false,
-            "items": [
-              "boolean:true"
-            ],
-            "log": "",
-            "stage": "ok"
+            "error": "HAPI-0274: ",
+            "exception": "java.lang.UnsupportedOperationException",
+            "stage": "eval"
           },
           "hapi": {
             "error": "HAPI-0274: ",
@@ -11271,7 +11237,7 @@
           },
           "id": "path.quantity.018#16",
           "input": "local:parameters-quantities-nonucum.xml",
-          "verdict": "disagree",
+          "verdict": "agree",
           "worker": "server"
         },
         {
@@ -11298,7 +11264,8 @@
         {
           "expr": "Parameters.parameter.where(name = 'q1').value ~ Parameters.parameter.where(name = 'q3').value",
           "frevo": {
-            "error": "Cannot invoke \"java.lang.Boolean.booleanValue()\" because the return value of \"org.hl7.fhir.r4.fhirpath.FHIRPathEngine.qtyEquivalent(org.hl7.fhir.r4.model.Quantity, org.hl7.fhir.r4.model.Quantity)\" is null",
+            "error": "HAPI-0274: ",
+            "exception": "java.lang.UnsupportedOperationException",
             "stage": "eval"
           },
           "hapi": {
@@ -11313,7 +11280,7 @@
           },
           "id": "path.quantity.018#17",
           "input": "local:parameters-quantities-nonucum.xml",
-          "verdict": "disagree",
+          "verdict": "agree",
           "worker": "server"
         },
         {
@@ -11340,7 +11307,8 @@
         {
           "expr": "Parameters.parameter.where(name = 'q1').value < Parameters.parameter.where(name = 'q3').value",
           "frevo": {
-            "error": "Cannot invoke \"org.hl7.fhir.r4.model.Base.isPrimitive()\" because the return value of \"java.util.List.get(int)\" is null",
+            "error": "HAPI-0274: ",
+            "exception": "java.lang.UnsupportedOperationException",
             "stage": "eval"
           },
           "hapi": {
@@ -11355,7 +11323,7 @@
           },
           "id": "path.quantity.018#18",
           "input": "local:parameters-quantities-nonucum.xml",
-          "verdict": "disagree",
+          "verdict": "agree",
           "worker": "server"
         },
         {
@@ -11612,7 +11580,8 @@
         {
           "expr": "Parameters.parameter.where(name = 'q1').value * 1 'm'",
           "frevo": {
-            "error": "Cannot invoke \"org.fhir.ucum.Pair.getValue()\" because \"o1\" is null",
+            "error": "HAPI-0274: ",
+            "exception": "java.lang.UnsupportedOperationException",
             "stage": "eval"
           },
           "hapi": {
@@ -11627,7 +11596,7 @@
           },
           "id": "path.quantity.018#24",
           "input": "local:parameters-quantities-nonucum.xml",
-          "verdict": "disagree",
+          "verdict": "agree",
           "worker": "server"
         },
         {
@@ -11654,7 +11623,8 @@
         {
           "expr": "Parameters.parameter.where(name = 'q1').value / 1 'm'",
           "frevo": {
-            "error": "Cannot invoke \"org.fhir.ucum.Pair.getValue()\" because \"dividend\" is null",
+            "error": "HAPI-0274: ",
+            "exception": "java.lang.UnsupportedOperationException",
             "stage": "eval"
           },
           "hapi": {
@@ -11669,27 +11639,24 @@
           },
           "id": "path.quantity.018#25",
           "input": "local:parameters-quantities-nonucum.xml",
-          "verdict": "disagree",
+          "verdict": "agree",
           "worker": "server"
         }
       ],
-      "verdict": "disagree"
+      "verdict": "agree"
     },
     "path.quantity.019": {
-      "agree": 26,
-      "disagree": 10,
+      "agree": 36,
+      "disagree": 0,
       "disagree_documented": 0,
       "hapi_unreachable": 0,
       "probes": [
         {
           "expr": "1 'mg' = 1 'mg'",
           "frevo": {
-            "hasLog": false,
-            "items": [
-              "boolean:true"
-            ],
-            "log": "",
-            "stage": "ok"
+            "error": "HAPI-0274: ",
+            "exception": "java.lang.UnsupportedOperationException",
+            "stage": "eval"
           },
           "hapi": {
             "error": "HAPI-0274: ",
@@ -11705,7 +11672,7 @@
             "stage": "ok"
           },
           "id": "path.quantity.019#01",
-          "verdict": "disagree",
+          "verdict": "agree",
           "worker": "server"
         },
         {
@@ -11738,12 +11705,9 @@
         {
           "expr": "1 'mg' ~ 1 'mg'",
           "frevo": {
-            "hasLog": false,
-            "items": [
-              "boolean:true"
-            ],
-            "log": "",
-            "stage": "ok"
+            "error": "HAPI-0274: ",
+            "exception": "java.lang.UnsupportedOperationException",
+            "stage": "eval"
           },
           "hapi": {
             "error": "HAPI-0274: ",
@@ -11759,7 +11723,7 @@
             "stage": "ok"
           },
           "id": "path.quantity.019#02",
-          "verdict": "disagree",
+          "verdict": "agree",
           "worker": "server"
         },
         {
@@ -11792,12 +11756,9 @@
         {
           "expr": "1 'mg' != 2 'mg'",
           "frevo": {
-            "hasLog": false,
-            "items": [
-              "boolean:true"
-            ],
-            "log": "",
-            "stage": "ok"
+            "error": "HAPI-0274: ",
+            "exception": "java.lang.UnsupportedOperationException",
+            "stage": "eval"
           },
           "hapi": {
             "error": "HAPI-0274: ",
@@ -11813,7 +11774,7 @@
             "stage": "ok"
           },
           "id": "path.quantity.019#03",
-          "verdict": "disagree",
+          "verdict": "agree",
           "worker": "server"
         },
         {
@@ -11846,12 +11807,9 @@
         {
           "expr": "6 days < 1 week",
           "frevo": {
-            "hasLog": false,
-            "items": [
-              "boolean:true"
-            ],
-            "log": "",
-            "stage": "ok"
+            "error": "HAPI-0274: ",
+            "exception": "java.lang.UnsupportedOperationException",
+            "stage": "eval"
           },
           "hapi": {
             "error": "HAPI-0274: ",
@@ -11867,7 +11825,7 @@
             "stage": "ok"
           },
           "id": "path.quantity.019#04",
-          "verdict": "disagree",
+          "verdict": "agree",
           "worker": "server"
         },
         {
@@ -11900,12 +11858,9 @@
         {
           "expr": "8 days > 1 week",
           "frevo": {
-            "hasLog": false,
-            "items": [
-              "boolean:true"
-            ],
-            "log": "",
-            "stage": "ok"
+            "error": "HAPI-0274: ",
+            "exception": "java.lang.UnsupportedOperationException",
+            "stage": "eval"
           },
           "hapi": {
             "error": "HAPI-0274: ",
@@ -11921,7 +11876,7 @@
             "stage": "ok"
           },
           "id": "path.quantity.019#05",
-          "verdict": "disagree",
+          "verdict": "agree",
           "worker": "server"
         },
         {
@@ -11954,12 +11909,9 @@
         {
           "expr": "1 'cm' < 1 's'",
           "frevo": {
-            "hasLog": false,
-            "items": [
-              "boolean:true"
-            ],
-            "log": "",
-            "stage": "ok"
+            "error": "HAPI-0274: ",
+            "exception": "java.lang.UnsupportedOperationException",
+            "stage": "eval"
           },
           "hapi": {
             "error": "HAPI-0274: ",
@@ -11975,7 +11927,7 @@
             "stage": "ok"
           },
           "id": "path.quantity.019#06",
-          "verdict": "disagree",
+          "verdict": "agree",
           "worker": "server"
         },
         {
@@ -12008,12 +11960,9 @@
         {
           "expr": "2.0 'cm' * 2.0 'm'",
           "frevo": {
-            "hasLog": false,
-            "items": [
-              "Quantity:0.040||http://unitsofmeasure.org|m2"
-            ],
-            "log": "",
-            "stage": "ok"
+            "error": "HAPI-0274: ",
+            "exception": "java.lang.UnsupportedOperationException",
+            "stage": "eval"
           },
           "hapi": {
             "error": "HAPI-0274: ",
@@ -12029,7 +11978,7 @@
             "stage": "ok"
           },
           "id": "path.quantity.019#07",
-          "verdict": "disagree",
+          "verdict": "agree",
           "worker": "server"
         },
         {
@@ -12062,12 +12011,9 @@
         {
           "expr": "4.0 'g' / 2.0 'm'",
           "frevo": {
-            "hasLog": false,
-            "items": [
-              "Quantity:2.0||http://unitsofmeasure.org|g.m-1"
-            ],
-            "log": "",
-            "stage": "ok"
+            "error": "HAPI-0274: ",
+            "exception": "java.lang.UnsupportedOperationException",
+            "stage": "eval"
           },
           "hapi": {
             "error": "HAPI-0274: ",
@@ -12083,7 +12029,7 @@
             "stage": "ok"
           },
           "id": "path.quantity.019#08",
-          "verdict": "disagree",
+          "verdict": "agree",
           "worker": "server"
         },
         {
@@ -12116,12 +12062,9 @@
         {
           "expr": "1 'cm'.comparable(1 '[in_i]')",
           "frevo": {
-            "hasLog": false,
-            "items": [
-              "boolean:true"
-            ],
-            "log": "",
-            "stage": "ok"
+            "error": "HAPI-0274: ",
+            "exception": "java.lang.UnsupportedOperationException",
+            "stage": "eval"
           },
           "hapi": {
             "error": "HAPI-0274: ",
@@ -12137,7 +12080,7 @@
             "stage": "ok"
           },
           "id": "path.quantity.019#09",
-          "verdict": "disagree",
+          "verdict": "agree",
           "worker": "server"
         },
         {
@@ -12170,10 +12113,9 @@
         {
           "expr": "1 'zzz' = 1 'cm'",
           "frevo": {
-            "hasLog": false,
-            "items": [],
-            "log": "",
-            "stage": "ok"
+            "error": "HAPI-0274: ",
+            "exception": "java.lang.UnsupportedOperationException",
+            "stage": "eval"
           },
           "hapi": {
             "error": "HAPI-0274: ",
@@ -12187,7 +12129,7 @@
             "stage": "ok"
           },
           "id": "path.quantity.019#10",
-          "verdict": "disagree",
+          "verdict": "agree",
           "worker": "server"
         },
         {
@@ -12554,11 +12496,11 @@
           "worker": "suite"
         }
       ],
-      "verdict": "disagree"
+      "verdict": "agree"
     },
     "path.quantity.020": {
-      "agree": 47,
-      "disagree": 47,
+      "agree": 94,
+      "disagree": 0,
       "disagree_documented": 0,
       "hapi_unreachable": 0,
       "probes": [
@@ -12592,12 +12534,9 @@
         {
           "expr": "(4.0000 'g' * 1 '1').toString()",
           "frevo": {
-            "hasLog": false,
-            "items": [
-              "string:4.0000 'g'"
-            ],
-            "log": "",
-            "stage": "ok"
+            "error": "HAPI-0274: ",
+            "exception": "java.lang.UnsupportedOperationException",
+            "stage": "eval"
           },
           "hapi": {
             "error": "HAPI-0274: ",
@@ -12613,7 +12552,7 @@
             "stage": "ok"
           },
           "id": "path.quantity.020#01",
-          "verdict": "disagree",
+          "verdict": "agree",
           "worker": "server"
         },
         {
@@ -12646,12 +12585,9 @@
         {
           "expr": "(4000.0 'mg' * 1 '1').toString()",
           "frevo": {
-            "hasLog": false,
-            "items": [
-              "string:4.0000 'g'"
-            ],
-            "log": "",
-            "stage": "ok"
+            "error": "HAPI-0274: ",
+            "exception": "java.lang.UnsupportedOperationException",
+            "stage": "eval"
           },
           "hapi": {
             "error": "HAPI-0274: ",
@@ -12667,7 +12603,7 @@
             "stage": "ok"
           },
           "id": "path.quantity.020#02",
-          "verdict": "disagree",
+          "verdict": "agree",
           "worker": "server"
         },
         {
@@ -12700,12 +12636,9 @@
         {
           "expr": "(4 'g' * 1 '1').toString()",
           "frevo": {
-            "hasLog": false,
-            "items": [
-              "string:4 'g'"
-            ],
-            "log": "",
-            "stage": "ok"
+            "error": "HAPI-0274: ",
+            "exception": "java.lang.UnsupportedOperationException",
+            "stage": "eval"
           },
           "hapi": {
             "error": "HAPI-0274: ",
@@ -12721,7 +12654,7 @@
             "stage": "ok"
           },
           "id": "path.quantity.020#03",
-          "verdict": "disagree",
+          "verdict": "agree",
           "worker": "server"
         },
         {
@@ -12754,12 +12687,9 @@
         {
           "expr": "(4000 'mg' * 1 '1').toString()",
           "frevo": {
-            "hasLog": false,
-            "items": [
-              "string:4 'g'"
-            ],
-            "log": "",
-            "stage": "ok"
+            "error": "HAPI-0274: ",
+            "exception": "java.lang.UnsupportedOperationException",
+            "stage": "eval"
           },
           "hapi": {
             "error": "HAPI-0274: ",
@@ -12775,7 +12705,7 @@
             "stage": "ok"
           },
           "id": "path.quantity.020#04",
-          "verdict": "disagree",
+          "verdict": "agree",
           "worker": "server"
         },
         {
@@ -12808,12 +12738,9 @@
         {
           "expr": "(4040 'mg' * 1 '1').toString()",
           "frevo": {
-            "hasLog": false,
-            "items": [
-              "string:4.04 'g'"
-            ],
-            "log": "",
-            "stage": "ok"
+            "error": "HAPI-0274: ",
+            "exception": "java.lang.UnsupportedOperationException",
+            "stage": "eval"
           },
           "hapi": {
             "error": "HAPI-0274: ",
@@ -12829,7 +12756,7 @@
             "stage": "ok"
           },
           "id": "path.quantity.020#05",
-          "verdict": "disagree",
+          "verdict": "agree",
           "worker": "server"
         },
         {
@@ -12862,12 +12789,9 @@
         {
           "expr": "(1 'kg' * 1 '1').toString()",
           "frevo": {
-            "hasLog": false,
-            "items": [
-              "string:1000 'g'"
-            ],
-            "log": "",
-            "stage": "ok"
+            "error": "HAPI-0274: ",
+            "exception": "java.lang.UnsupportedOperationException",
+            "stage": "eval"
           },
           "hapi": {
             "error": "HAPI-0274: ",
@@ -12883,7 +12807,7 @@
             "stage": "ok"
           },
           "id": "path.quantity.020#06",
-          "verdict": "disagree",
+          "verdict": "agree",
           "worker": "server"
         },
         {
@@ -12916,12 +12840,9 @@
         {
           "expr": "(1 '[lb_av]' * 1 '1').toString()",
           "frevo": {
-            "hasLog": false,
-            "items": [
-              "string:453.59237 'g'"
-            ],
-            "log": "",
-            "stage": "ok"
+            "error": "HAPI-0274: ",
+            "exception": "java.lang.UnsupportedOperationException",
+            "stage": "eval"
           },
           "hapi": {
             "error": "HAPI-0274: ",
@@ -12937,7 +12858,7 @@
             "stage": "ok"
           },
           "id": "path.quantity.020#07",
-          "verdict": "disagree",
+          "verdict": "agree",
           "worker": "server"
         },
         {
@@ -12970,12 +12891,9 @@
         {
           "expr": "(185 '[lb_av]' * 1 '1').toString()",
           "frevo": {
-            "hasLog": false,
-            "items": [
-              "string:83914.58845 'g'"
-            ],
-            "log": "",
-            "stage": "ok"
+            "error": "HAPI-0274: ",
+            "exception": "java.lang.UnsupportedOperationException",
+            "stage": "eval"
           },
           "hapi": {
             "error": "HAPI-0274: ",
@@ -12991,7 +12909,7 @@
             "stage": "ok"
           },
           "id": "path.quantity.020#08",
-          "verdict": "disagree",
+          "verdict": "agree",
           "worker": "server"
         },
         {
@@ -13024,12 +12942,9 @@
         {
           "expr": "(1 '[in_i]' * 1 '1').toString()",
           "frevo": {
-            "hasLog": false,
-            "items": [
-              "string:0.0254 'm'"
-            ],
-            "log": "",
-            "stage": "ok"
+            "error": "HAPI-0274: ",
+            "exception": "java.lang.UnsupportedOperationException",
+            "stage": "eval"
           },
           "hapi": {
             "error": "HAPI-0274: ",
@@ -13045,7 +12960,7 @@
             "stage": "ok"
           },
           "id": "path.quantity.020#09",
-          "verdict": "disagree",
+          "verdict": "agree",
           "worker": "server"
         },
         {
@@ -13078,12 +12993,9 @@
         {
           "expr": "(2.54 'cm' * 1 '1').toString()",
           "frevo": {
-            "hasLog": false,
-            "items": [
-              "string:0.0254 'm'"
-            ],
-            "log": "",
-            "stage": "ok"
+            "error": "HAPI-0274: ",
+            "exception": "java.lang.UnsupportedOperationException",
+            "stage": "eval"
           },
           "hapi": {
             "error": "HAPI-0274: ",
@@ -13099,7 +13011,7 @@
             "stage": "ok"
           },
           "id": "path.quantity.020#10",
-          "verdict": "disagree",
+          "verdict": "agree",
           "worker": "server"
         },
         {
@@ -13132,12 +13044,9 @@
         {
           "expr": "(1 '[ft_i]' * 1 '1').toString()",
           "frevo": {
-            "hasLog": false,
-            "items": [
-              "string:0.3048 'm'"
-            ],
-            "log": "",
-            "stage": "ok"
+            "error": "HAPI-0274: ",
+            "exception": "java.lang.UnsupportedOperationException",
+            "stage": "eval"
           },
           "hapi": {
             "error": "HAPI-0274: ",
@@ -13153,7 +13062,7 @@
             "stage": "ok"
           },
           "id": "path.quantity.020#11",
-          "verdict": "disagree",
+          "verdict": "agree",
           "worker": "server"
         },
         {
@@ -13186,12 +13095,9 @@
         {
           "expr": "(12 '[in_i]' * 1 '1').toString()",
           "frevo": {
-            "hasLog": false,
-            "items": [
-              "string:0.3048 'm'"
-            ],
-            "log": "",
-            "stage": "ok"
+            "error": "HAPI-0274: ",
+            "exception": "java.lang.UnsupportedOperationException",
+            "stage": "eval"
           },
           "hapi": {
             "error": "HAPI-0274: ",
@@ -13207,7 +13113,7 @@
             "stage": "ok"
           },
           "id": "path.quantity.020#12",
-          "verdict": "disagree",
+          "verdict": "agree",
           "worker": "server"
         },
         {
@@ -13240,12 +13146,9 @@
         {
           "expr": "(1.5 'km' * 1 '1').toString()",
           "frevo": {
-            "hasLog": false,
-            "items": [
-              "string:1500 'm'"
-            ],
-            "log": "",
-            "stage": "ok"
+            "error": "HAPI-0274: ",
+            "exception": "java.lang.UnsupportedOperationException",
+            "stage": "eval"
           },
           "hapi": {
             "error": "HAPI-0274: ",
@@ -13261,7 +13164,7 @@
             "stage": "ok"
           },
           "id": "path.quantity.020#13",
-          "verdict": "disagree",
+          "verdict": "agree",
           "worker": "server"
         },
         {
@@ -13294,12 +13197,9 @@
         {
           "expr": "(7 'd' * 1 '1').toString()",
           "frevo": {
-            "hasLog": false,
-            "items": [
-              "string:604800 's'"
-            ],
-            "log": "",
-            "stage": "ok"
+            "error": "HAPI-0274: ",
+            "exception": "java.lang.UnsupportedOperationException",
+            "stage": "eval"
           },
           "hapi": {
             "error": "HAPI-0274: ",
@@ -13315,7 +13215,7 @@
             "stage": "ok"
           },
           "id": "path.quantity.020#14",
-          "verdict": "disagree",
+          "verdict": "agree",
           "worker": "server"
         },
         {
@@ -13348,12 +13248,9 @@
         {
           "expr": "(1 'wk' * 1 '1').toString()",
           "frevo": {
-            "hasLog": false,
-            "items": [
-              "string:604800 's'"
-            ],
-            "log": "",
-            "stage": "ok"
+            "error": "HAPI-0274: ",
+            "exception": "java.lang.UnsupportedOperationException",
+            "stage": "eval"
           },
           "hapi": {
             "error": "HAPI-0274: ",
@@ -13369,7 +13266,7 @@
             "stage": "ok"
           },
           "id": "path.quantity.020#15",
-          "verdict": "disagree",
+          "verdict": "agree",
           "worker": "server"
         },
         {
@@ -13402,12 +13299,9 @@
         {
           "expr": "(1 'h' * 1 '1').toString()",
           "frevo": {
-            "hasLog": false,
-            "items": [
-              "string:3600 's'"
-            ],
-            "log": "",
-            "stage": "ok"
+            "error": "HAPI-0274: ",
+            "exception": "java.lang.UnsupportedOperationException",
+            "stage": "eval"
           },
           "hapi": {
             "error": "HAPI-0274: ",
@@ -13423,7 +13317,7 @@
             "stage": "ok"
           },
           "id": "path.quantity.020#16",
-          "verdict": "disagree",
+          "verdict": "agree",
           "worker": "server"
         },
         {
@@ -13456,12 +13350,9 @@
         {
           "expr": "(1 'a' * 1 '1').toString()",
           "frevo": {
-            "hasLog": false,
-            "items": [
-              "string:31557600 's'"
-            ],
-            "log": "",
-            "stage": "ok"
+            "error": "HAPI-0274: ",
+            "exception": "java.lang.UnsupportedOperationException",
+            "stage": "eval"
           },
           "hapi": {
             "error": "HAPI-0274: ",
@@ -13477,7 +13368,7 @@
             "stage": "ok"
           },
           "id": "path.quantity.020#17",
-          "verdict": "disagree",
+          "verdict": "agree",
           "worker": "server"
         },
         {
@@ -13510,12 +13401,9 @@
         {
           "expr": "(1 'mo' * 1 '1').toString()",
           "frevo": {
-            "hasLog": false,
-            "items": [
-              "string:2629800 's'"
-            ],
-            "log": "",
-            "stage": "ok"
+            "error": "HAPI-0274: ",
+            "exception": "java.lang.UnsupportedOperationException",
+            "stage": "eval"
           },
           "hapi": {
             "error": "HAPI-0274: ",
@@ -13531,7 +13419,7 @@
             "stage": "ok"
           },
           "id": "path.quantity.020#18",
-          "verdict": "disagree",
+          "verdict": "agree",
           "worker": "server"
         },
         {
@@ -13564,12 +13452,9 @@
         {
           "expr": "(1 'mo_s' * 1 '1').toString()",
           "frevo": {
-            "hasLog": false,
-            "items": [
-              "string:2551442.976 's'"
-            ],
-            "log": "",
-            "stage": "ok"
+            "error": "HAPI-0274: ",
+            "exception": "java.lang.UnsupportedOperationException",
+            "stage": "eval"
           },
           "hapi": {
             "error": "HAPI-0274: ",
@@ -13585,7 +13470,7 @@
             "stage": "ok"
           },
           "id": "path.quantity.020#19",
-          "verdict": "disagree",
+          "verdict": "agree",
           "worker": "server"
         },
         {
@@ -13618,12 +13503,9 @@
         {
           "expr": "(1 'L' * 1 '1').toString()",
           "frevo": {
-            "hasLog": false,
-            "items": [
-              "string:0.001 'm3'"
-            ],
-            "log": "",
-            "stage": "ok"
+            "error": "HAPI-0274: ",
+            "exception": "java.lang.UnsupportedOperationException",
+            "stage": "eval"
           },
           "hapi": {
             "error": "HAPI-0274: ",
@@ -13639,7 +13521,7 @@
             "stage": "ok"
           },
           "id": "path.quantity.020#20",
-          "verdict": "disagree",
+          "verdict": "agree",
           "worker": "server"
         },
         {
@@ -13672,12 +13554,9 @@
         {
           "expr": "(1 'l' * 1 '1').toString()",
           "frevo": {
-            "hasLog": false,
-            "items": [
-              "string:0.001 'm3'"
-            ],
-            "log": "",
-            "stage": "ok"
+            "error": "HAPI-0274: ",
+            "exception": "java.lang.UnsupportedOperationException",
+            "stage": "eval"
           },
           "hapi": {
             "error": "HAPI-0274: ",
@@ -13693,7 +13572,7 @@
             "stage": "ok"
           },
           "id": "path.quantity.020#21",
-          "verdict": "disagree",
+          "verdict": "agree",
           "worker": "server"
         },
         {
@@ -13726,12 +13605,9 @@
         {
           "expr": "(1 'mL' * 1 '1').toString()",
           "frevo": {
-            "hasLog": false,
-            "items": [
-              "string:0.000001 'm3'"
-            ],
-            "log": "",
-            "stage": "ok"
+            "error": "HAPI-0274: ",
+            "exception": "java.lang.UnsupportedOperationException",
+            "stage": "eval"
           },
           "hapi": {
             "error": "HAPI-0274: ",
@@ -13747,7 +13623,7 @@
             "stage": "ok"
           },
           "id": "path.quantity.020#22",
-          "verdict": "disagree",
+          "verdict": "agree",
           "worker": "server"
         },
         {
@@ -13780,12 +13656,9 @@
         {
           "expr": "(1 'mg/dL' * 1 '1').toString()",
           "frevo": {
-            "hasLog": false,
-            "items": [
-              "string:10 'g.m-3'"
-            ],
-            "log": "",
-            "stage": "ok"
+            "error": "HAPI-0274: ",
+            "exception": "java.lang.UnsupportedOperationException",
+            "stage": "eval"
           },
           "hapi": {
             "error": "HAPI-0274: ",
@@ -13801,7 +13674,7 @@
             "stage": "ok"
           },
           "id": "path.quantity.020#23",
-          "verdict": "disagree",
+          "verdict": "agree",
           "worker": "server"
         },
         {
@@ -13834,12 +13707,9 @@
         {
           "expr": "(1 'mm[Hg]' * 1 '1').toString()",
           "frevo": {
-            "hasLog": false,
-            "items": [
-              "string:133322 'g.m-1.s-2'"
-            ],
-            "log": "",
-            "stage": "ok"
+            "error": "HAPI-0274: ",
+            "exception": "java.lang.UnsupportedOperationException",
+            "stage": "eval"
           },
           "hapi": {
             "error": "HAPI-0274: ",
@@ -13855,7 +13725,7 @@
             "stage": "ok"
           },
           "id": "path.quantity.020#24",
-          "verdict": "disagree",
+          "verdict": "agree",
           "worker": "server"
         },
         {
@@ -13888,12 +13758,9 @@
         {
           "expr": "(1 '/min' * 1 '1').toString()",
           "frevo": {
-            "hasLog": false,
-            "items": [
-              "string:0.01666666666666666666666666666667 's-1'"
-            ],
-            "log": "",
-            "stage": "ok"
+            "error": "HAPI-0274: ",
+            "exception": "java.lang.UnsupportedOperationException",
+            "stage": "eval"
           },
           "hapi": {
             "error": "HAPI-0274: ",
@@ -13909,7 +13776,7 @@
             "stage": "ok"
           },
           "id": "path.quantity.020#25",
-          "verdict": "disagree",
+          "verdict": "agree",
           "worker": "server"
         },
         {
@@ -13942,12 +13809,9 @@
         {
           "expr": "(1 '%' * 1 '1').toString()",
           "frevo": {
-            "hasLog": false,
-            "items": [
-              "string:0.01 'null'"
-            ],
-            "log": "",
-            "stage": "ok"
+            "error": "HAPI-0274: ",
+            "exception": "java.lang.UnsupportedOperationException",
+            "stage": "eval"
           },
           "hapi": {
             "error": "HAPI-0274: ",
@@ -13963,7 +13827,7 @@
             "stage": "ok"
           },
           "id": "path.quantity.020#26",
-          "verdict": "disagree",
+          "verdict": "agree",
           "worker": "server"
         },
         {
@@ -13996,12 +13860,9 @@
         {
           "expr": "(1 '[pi]' * 1 '1').toString()",
           "frevo": {
-            "hasLog": false,
-            "items": [
-              "string:3.1415926535897932384626433832795028841971693993751058209749445923 'null'"
-            ],
-            "log": "",
-            "stage": "ok"
+            "error": "HAPI-0274: ",
+            "exception": "java.lang.UnsupportedOperationException",
+            "stage": "eval"
           },
           "hapi": {
             "error": "HAPI-0274: ",
@@ -14017,7 +13878,7 @@
             "stage": "ok"
           },
           "id": "path.quantity.020#27",
-          "verdict": "disagree",
+          "verdict": "agree",
           "worker": "server"
         },
         {
@@ -14050,12 +13911,9 @@
         {
           "expr": "(1 'mol/L' * 1 '1').toString()",
           "frevo": {
-            "hasLog": false,
-            "items": [
-              "string:602213670000000000000000000 'm-3'"
-            ],
-            "log": "",
-            "stage": "ok"
+            "error": "HAPI-0274: ",
+            "exception": "java.lang.UnsupportedOperationException",
+            "stage": "eval"
           },
           "hapi": {
             "error": "HAPI-0274: ",
@@ -14071,7 +13929,7 @@
             "stage": "ok"
           },
           "id": "path.quantity.020#28",
-          "verdict": "disagree",
+          "verdict": "agree",
           "worker": "server"
         },
         {
@@ -14104,12 +13962,9 @@
         {
           "expr": "(60 '/min' * 1 '1').toString()",
           "frevo": {
-            "hasLog": false,
-            "items": [
-              "string:1 's-1'"
-            ],
-            "log": "",
-            "stage": "ok"
+            "error": "HAPI-0274: ",
+            "exception": "java.lang.UnsupportedOperationException",
+            "stage": "eval"
           },
           "hapi": {
             "error": "HAPI-0274: ",
@@ -14125,7 +13980,7 @@
             "stage": "ok"
           },
           "id": "path.quantity.020#29",
-          "verdict": "disagree",
+          "verdict": "agree",
           "worker": "server"
         },
         {
@@ -14158,12 +14013,9 @@
         {
           "expr": "(60.0 '/min' * 1 '1').toString()",
           "frevo": {
-            "hasLog": false,
-            "items": [
-              "string:1.0000000000000000000000000000002 's-1'"
-            ],
-            "log": "",
-            "stage": "ok"
+            "error": "HAPI-0274: ",
+            "exception": "java.lang.UnsupportedOperationException",
+            "stage": "eval"
           },
           "hapi": {
             "error": "HAPI-0274: ",
@@ -14179,7 +14031,7 @@
             "stage": "ok"
           },
           "id": "path.quantity.020#30",
-          "verdict": "disagree",
+          "verdict": "agree",
           "worker": "server"
         },
         {
@@ -14212,12 +14064,9 @@
         {
           "expr": "(1 'g/m' * 1 '1').toString()",
           "frevo": {
-            "hasLog": false,
-            "items": [
-              "string:1 'g.m-1'"
-            ],
-            "log": "",
-            "stage": "ok"
+            "error": "HAPI-0274: ",
+            "exception": "java.lang.UnsupportedOperationException",
+            "stage": "eval"
           },
           "hapi": {
             "error": "HAPI-0274: ",
@@ -14233,7 +14082,7 @@
             "stage": "ok"
           },
           "id": "path.quantity.020#31",
-          "verdict": "disagree",
+          "verdict": "agree",
           "worker": "server"
         },
         {
@@ -14266,12 +14115,9 @@
         {
           "expr": "(1 'kg.m/s2' * 1 '1').toString()",
           "frevo": {
-            "hasLog": false,
-            "items": [
-              "string:1000 'g.m.s-2'"
-            ],
-            "log": "",
-            "stage": "ok"
+            "error": "HAPI-0274: ",
+            "exception": "java.lang.UnsupportedOperationException",
+            "stage": "eval"
           },
           "hapi": {
             "error": "HAPI-0274: ",
@@ -14287,7 +14133,7 @@
             "stage": "ok"
           },
           "id": "path.quantity.020#32",
-          "verdict": "disagree",
+          "verdict": "agree",
           "worker": "server"
         },
         {
@@ -14320,12 +14166,9 @@
         {
           "expr": "(1 '10*3/uL' * 1 '1').toString()",
           "frevo": {
-            "hasLog": false,
-            "items": [
-              "string:1000000000000 'm-3'"
-            ],
-            "log": "",
-            "stage": "ok"
+            "error": "HAPI-0274: ",
+            "exception": "java.lang.UnsupportedOperationException",
+            "stage": "eval"
           },
           "hapi": {
             "error": "HAPI-0274: ",
@@ -14341,7 +14184,7 @@
             "stage": "ok"
           },
           "id": "path.quantity.020#33",
-          "verdict": "disagree",
+          "verdict": "agree",
           "worker": "server"
         },
         {
@@ -14374,12 +14217,9 @@
         {
           "expr": "(1 '[ppth]' * 1 '1').toString()",
           "frevo": {
-            "hasLog": false,
-            "items": [
-              "string:0.001 'null'"
-            ],
-            "log": "",
-            "stage": "ok"
+            "error": "HAPI-0274: ",
+            "exception": "java.lang.UnsupportedOperationException",
+            "stage": "eval"
           },
           "hapi": {
             "error": "HAPI-0274: ",
@@ -14395,7 +14235,7 @@
             "stage": "ok"
           },
           "id": "path.quantity.020#34",
-          "verdict": "disagree",
+          "verdict": "agree",
           "worker": "server"
         },
         {
@@ -14428,12 +14268,9 @@
         {
           "expr": "(1 '10*-3' * 1 '1').toString()",
           "frevo": {
-            "hasLog": false,
-            "items": [
-              "string:0.001 'null'"
-            ],
-            "log": "",
-            "stage": "ok"
+            "error": "HAPI-0274: ",
+            "exception": "java.lang.UnsupportedOperationException",
+            "stage": "eval"
           },
           "hapi": {
             "error": "HAPI-0274: ",
@@ -14449,7 +14286,7 @@
             "stage": "ok"
           },
           "id": "path.quantity.020#35",
-          "verdict": "disagree",
+          "verdict": "agree",
           "worker": "server"
         },
         {
@@ -14482,12 +14319,9 @@
         {
           "expr": "(1 '{tablets}' * 1 '1').toString()",
           "frevo": {
-            "hasLog": false,
-            "items": [
-              "string:1 'null'"
-            ],
-            "log": "",
-            "stage": "ok"
+            "error": "HAPI-0274: ",
+            "exception": "java.lang.UnsupportedOperationException",
+            "stage": "eval"
           },
           "hapi": {
             "error": "HAPI-0274: ",
@@ -14503,7 +14337,7 @@
             "stage": "ok"
           },
           "id": "path.quantity.020#36",
-          "verdict": "disagree",
+          "verdict": "agree",
           "worker": "server"
         },
         {
@@ -14536,12 +14370,9 @@
         {
           "expr": "(1 '[iU]' * 1 '1').toString()",
           "frevo": {
-            "hasLog": false,
-            "items": [
-              "string:1 'null'"
-            ],
-            "log": "",
-            "stage": "ok"
+            "error": "HAPI-0274: ",
+            "exception": "java.lang.UnsupportedOperationException",
+            "stage": "eval"
           },
           "hapi": {
             "error": "HAPI-0274: ",
@@ -14557,7 +14388,7 @@
             "stage": "ok"
           },
           "id": "path.quantity.020#37",
-          "verdict": "disagree",
+          "verdict": "agree",
           "worker": "server"
         },
         {
@@ -14590,12 +14421,9 @@
         {
           "expr": "(1 'm/s.s' * 1 '1').toString()",
           "frevo": {
-            "hasLog": false,
-            "items": [
-              "string:1 'm'"
-            ],
-            "log": "",
-            "stage": "ok"
+            "error": "HAPI-0274: ",
+            "exception": "java.lang.UnsupportedOperationException",
+            "stage": "eval"
           },
           "hapi": {
             "error": "HAPI-0274: ",
@@ -14611,7 +14439,7 @@
             "stage": "ok"
           },
           "id": "path.quantity.020#38",
-          "verdict": "disagree",
+          "verdict": "agree",
           "worker": "server"
         },
         {
@@ -14644,12 +14472,9 @@
         {
           "expr": "(1 'm/(s.s)' * 1 '1').toString()",
           "frevo": {
-            "hasLog": false,
-            "items": [
-              "string:1 'm.s-2'"
-            ],
-            "log": "",
-            "stage": "ok"
+            "error": "HAPI-0274: ",
+            "exception": "java.lang.UnsupportedOperationException",
+            "stage": "eval"
           },
           "hapi": {
             "error": "HAPI-0274: ",
@@ -14665,7 +14490,7 @@
             "stage": "ok"
           },
           "id": "path.quantity.020#39",
-          "verdict": "disagree",
+          "verdict": "agree",
           "worker": "server"
         },
         {
@@ -14698,12 +14523,9 @@
         {
           "expr": "(1 '1' * 1 '1').toString()",
           "frevo": {
-            "hasLog": false,
-            "items": [
-              "string:1 'null'"
-            ],
-            "log": "",
-            "stage": "ok"
+            "error": "HAPI-0274: ",
+            "exception": "java.lang.UnsupportedOperationException",
+            "stage": "eval"
           },
           "hapi": {
             "error": "HAPI-0274: ",
@@ -14719,7 +14541,7 @@
             "stage": "ok"
           },
           "id": "path.quantity.020#40",
-          "verdict": "disagree",
+          "verdict": "agree",
           "worker": "server"
         },
         {
@@ -14752,12 +14574,9 @@
         {
           "expr": "(-5.5 'mg' * 1 '1').toString()",
           "frevo": {
-            "hasLog": false,
-            "items": [
-              "string:0.0055 'g'"
-            ],
-            "log": "",
-            "stage": "ok"
+            "error": "HAPI-0274: ",
+            "exception": "java.lang.UnsupportedOperationException",
+            "stage": "eval"
           },
           "hapi": {
             "error": "HAPI-0274: ",
@@ -14773,7 +14592,7 @@
             "stage": "ok"
           },
           "id": "path.quantity.020#41",
-          "verdict": "disagree",
+          "verdict": "agree",
           "worker": "server"
         },
         {
@@ -14807,12 +14626,9 @@
         {
           "expr": "1 '[pi]' * 1 'm'",
           "frevo": {
-            "hasLog": false,
-            "items": [
-              "Quantity:3.1415926535897932384626433832795028841971693993751058209749445923||http://unitsofmeasure.org|m"
-            ],
-            "log": "",
-            "stage": "ok"
+            "error": "HAPI-0274: ",
+            "exception": "java.lang.UnsupportedOperationException",
+            "stage": "eval"
           },
           "hapi": {
             "error": "HAPI-0274: ",
@@ -14829,7 +14645,7 @@
           },
           "id": "path.quantity.020#42",
           "note": "the [pi] factor carries 65 significant digits",
-          "verdict": "disagree",
+          "verdict": "agree",
           "worker": "server"
         },
         {
@@ -14863,12 +14679,9 @@
         {
           "expr": "2 '[pi]' * 1 '1'",
           "frevo": {
-            "hasLog": false,
-            "items": [
-              "Quantity:6.2831853071795864769252867665590057683943387987502116419498891846||http://unitsofmeasure.org|"
-            ],
-            "log": "",
-            "stage": "ok"
+            "error": "HAPI-0274: ",
+            "exception": "java.lang.UnsupportedOperationException",
+            "stage": "eval"
           },
           "hapi": {
             "error": "HAPI-0274: ",
@@ -14885,7 +14698,7 @@
           },
           "id": "path.quantity.020#43",
           "note": "the [pi] factor carries 65 significant digits",
-          "verdict": "disagree",
+          "verdict": "agree",
           "worker": "server"
         },
         {
@@ -14919,12 +14732,9 @@
         {
           "expr": "1 '[pi]' = 1 '1'",
           "frevo": {
-            "hasLog": false,
-            "items": [
-              "boolean:false"
-            ],
-            "log": "",
-            "stage": "ok"
+            "error": "HAPI-0274: ",
+            "exception": "java.lang.UnsupportedOperationException",
+            "stage": "eval"
           },
           "hapi": {
             "error": "HAPI-0274: ",
@@ -14941,7 +14751,7 @@
           },
           "id": "path.quantity.020#44",
           "note": "the [pi] factor carries 65 significant digits",
-          "verdict": "disagree",
+          "verdict": "agree",
           "worker": "server"
         },
         {
@@ -14975,12 +14785,9 @@
         {
           "expr": "1 '[pi]' / 1 '1'",
           "frevo": {
-            "hasLog": false,
-            "items": [
-              "Quantity:3.14159265358979323846264||http://unitsofmeasure.org|"
-            ],
-            "log": "",
-            "stage": "ok"
+            "error": "HAPI-0274: ",
+            "exception": "java.lang.UnsupportedOperationException",
+            "stage": "eval"
           },
           "hapi": {
             "error": "HAPI-0274: ",
@@ -14997,7 +14804,7 @@
           },
           "id": "path.quantity.020#45",
           "note": "the [pi] factor carries 65 significant digits",
-          "verdict": "disagree",
+          "verdict": "agree",
           "worker": "server"
         },
         {
@@ -15031,12 +14838,9 @@
         {
           "expr": "(1 '[pi]' * 1 '1').value",
           "frevo": {
-            "hasLog": false,
-            "items": [
-              "decimal:3.1415926535897932384626433832795028841971693993751058209749445923"
-            ],
-            "log": "",
-            "stage": "ok"
+            "error": "HAPI-0274: ",
+            "exception": "java.lang.UnsupportedOperationException",
+            "stage": "eval"
           },
           "hapi": {
             "error": "HAPI-0274: ",
@@ -15053,7 +14857,7 @@
           },
           "id": "path.quantity.020#46",
           "note": "the [pi] factor carries 65 significant digits",
-          "verdict": "disagree",
+          "verdict": "agree",
           "worker": "server"
         },
         {
@@ -15087,12 +14891,9 @@
         {
           "expr": "1 '[pi]' < 4 '1'",
           "frevo": {
-            "hasLog": false,
-            "items": [
-              "boolean:true"
-            ],
-            "log": "",
-            "stage": "ok"
+            "error": "HAPI-0274: ",
+            "exception": "java.lang.UnsupportedOperationException",
+            "stage": "eval"
           },
           "hapi": {
             "error": "HAPI-0274: ",
@@ -15109,15 +14910,15 @@
           },
           "id": "path.quantity.020#47",
           "note": "the [pi] factor carries 65 significant digits",
-          "verdict": "disagree",
+          "verdict": "agree",
           "worker": "server"
         }
       ],
-      "verdict": "disagree"
+      "verdict": "agree"
     },
     "path.quantity.021": {
-      "agree": 56,
-      "disagree": 36,
+      "agree": 92,
+      "disagree": 0,
       "disagree_documented": 0,
       "hapi_unreachable": 0,
       "probes": [
@@ -15151,12 +14952,9 @@
         {
           "expr": "2.0 'cm' * 2.0 'm'",
           "frevo": {
-            "hasLog": false,
-            "items": [
-              "Quantity:0.040||http://unitsofmeasure.org|m2"
-            ],
-            "log": "",
-            "stage": "ok"
+            "error": "HAPI-0274: ",
+            "exception": "java.lang.UnsupportedOperationException",
+            "stage": "eval"
           },
           "hapi": {
             "error": "HAPI-0274: ",
@@ -15172,7 +14970,7 @@
             "stage": "ok"
           },
           "id": "path.quantity.021#01",
-          "verdict": "disagree",
+          "verdict": "agree",
           "worker": "server"
         },
         {
@@ -15205,12 +15003,9 @@
         {
           "expr": "2 'cm' * 2 'm'",
           "frevo": {
-            "hasLog": false,
-            "items": [
-              "Quantity:0.04||http://unitsofmeasure.org|m2"
-            ],
-            "log": "",
-            "stage": "ok"
+            "error": "HAPI-0274: ",
+            "exception": "java.lang.UnsupportedOperationException",
+            "stage": "eval"
           },
           "hapi": {
             "error": "HAPI-0274: ",
@@ -15226,7 +15021,7 @@
             "stage": "ok"
           },
           "id": "path.quantity.021#02",
-          "verdict": "disagree",
+          "verdict": "agree",
           "worker": "server"
         },
         {
@@ -15259,12 +15054,9 @@
         {
           "expr": "2 'm' * 3 'm'",
           "frevo": {
-            "hasLog": false,
-            "items": [
-              "Quantity:6||http://unitsofmeasure.org|m2"
-            ],
-            "log": "",
-            "stage": "ok"
+            "error": "HAPI-0274: ",
+            "exception": "java.lang.UnsupportedOperationException",
+            "stage": "eval"
           },
           "hapi": {
             "error": "HAPI-0274: ",
@@ -15280,7 +15072,7 @@
             "stage": "ok"
           },
           "id": "path.quantity.021#03",
-          "verdict": "disagree",
+          "verdict": "agree",
           "worker": "server"
         },
         {
@@ -15313,12 +15105,9 @@
         {
           "expr": "2 'm/s' * 3 's'",
           "frevo": {
-            "hasLog": false,
-            "items": [
-              "Quantity:6||http://unitsofmeasure.org|m"
-            ],
-            "log": "",
-            "stage": "ok"
+            "error": "HAPI-0274: ",
+            "exception": "java.lang.UnsupportedOperationException",
+            "stage": "eval"
           },
           "hapi": {
             "error": "HAPI-0274: ",
@@ -15334,7 +15123,7 @@
             "stage": "ok"
           },
           "id": "path.quantity.021#04",
-          "verdict": "disagree",
+          "verdict": "agree",
           "worker": "server"
         },
         {
@@ -15367,12 +15156,9 @@
         {
           "expr": "2 'g' * 3 '1'",
           "frevo": {
-            "hasLog": false,
-            "items": [
-              "Quantity:6||http://unitsofmeasure.org|g"
-            ],
-            "log": "",
-            "stage": "ok"
+            "error": "HAPI-0274: ",
+            "exception": "java.lang.UnsupportedOperationException",
+            "stage": "eval"
           },
           "hapi": {
             "error": "HAPI-0274: ",
@@ -15388,7 +15174,7 @@
             "stage": "ok"
           },
           "id": "path.quantity.021#05",
-          "verdict": "disagree",
+          "verdict": "agree",
           "worker": "server"
         },
         {
@@ -15421,12 +15207,9 @@
         {
           "expr": "2 'm' * 3 '{tablets}'",
           "frevo": {
-            "hasLog": false,
-            "items": [
-              "Quantity:6||http://unitsofmeasure.org|m"
-            ],
-            "log": "",
-            "stage": "ok"
+            "error": "HAPI-0274: ",
+            "exception": "java.lang.UnsupportedOperationException",
+            "stage": "eval"
           },
           "hapi": {
             "error": "HAPI-0274: ",
@@ -15442,7 +15225,7 @@
             "stage": "ok"
           },
           "id": "path.quantity.021#06",
-          "verdict": "disagree",
+          "verdict": "agree",
           "worker": "server"
         },
         {
@@ -15475,12 +15258,9 @@
         {
           "expr": "2 'kg' * 3 '[lb_av]'",
           "frevo": {
-            "hasLog": false,
-            "items": [
-              "Quantity:2721554.22||http://unitsofmeasure.org|g2"
-            ],
-            "log": "",
-            "stage": "ok"
+            "error": "HAPI-0274: ",
+            "exception": "java.lang.UnsupportedOperationException",
+            "stage": "eval"
           },
           "hapi": {
             "error": "HAPI-0274: ",
@@ -15496,7 +15276,7 @@
             "stage": "ok"
           },
           "id": "path.quantity.021#07",
-          "verdict": "disagree",
+          "verdict": "agree",
           "worker": "server"
         },
         {
@@ -15529,12 +15309,9 @@
         {
           "expr": "2 'mm[Hg]' * 3 'm2'",
           "frevo": {
-            "hasLog": false,
-            "items": [
-              "Quantity:799932||http://unitsofmeasure.org|g.m.s-2"
-            ],
-            "log": "",
-            "stage": "ok"
+            "error": "HAPI-0274: ",
+            "exception": "java.lang.UnsupportedOperationException",
+            "stage": "eval"
           },
           "hapi": {
             "error": "HAPI-0274: ",
@@ -15550,7 +15327,7 @@
             "stage": "ok"
           },
           "id": "path.quantity.021#08",
-          "verdict": "disagree",
+          "verdict": "agree",
           "worker": "server"
         },
         {
@@ -15583,12 +15360,9 @@
         {
           "expr": "2 '%' * 3 '%'",
           "frevo": {
-            "hasLog": false,
-            "items": [
-              "Quantity:0.0006||http://unitsofmeasure.org|"
-            ],
-            "log": "",
-            "stage": "ok"
+            "error": "HAPI-0274: ",
+            "exception": "java.lang.UnsupportedOperationException",
+            "stage": "eval"
           },
           "hapi": {
             "error": "HAPI-0274: ",
@@ -15604,7 +15378,7 @@
             "stage": "ok"
           },
           "id": "path.quantity.021#09",
-          "verdict": "disagree",
+          "verdict": "agree",
           "worker": "server"
         },
         {
@@ -15637,12 +15411,9 @@
         {
           "expr": "4.0 'g' / 2.0 'm'",
           "frevo": {
-            "hasLog": false,
-            "items": [
-              "Quantity:2.0||http://unitsofmeasure.org|g.m-1"
-            ],
-            "log": "",
-            "stage": "ok"
+            "error": "HAPI-0274: ",
+            "exception": "java.lang.UnsupportedOperationException",
+            "stage": "eval"
           },
           "hapi": {
             "error": "HAPI-0274: ",
@@ -15658,7 +15429,7 @@
             "stage": "ok"
           },
           "id": "path.quantity.021#10",
-          "verdict": "disagree",
+          "verdict": "agree",
           "worker": "server"
         },
         {
@@ -15691,12 +15462,9 @@
         {
           "expr": "1.0 'm' / 1.0 'm'",
           "frevo": {
-            "hasLog": false,
-            "items": [
-              "Quantity:1.0||http://unitsofmeasure.org|"
-            ],
-            "log": "",
-            "stage": "ok"
+            "error": "HAPI-0274: ",
+            "exception": "java.lang.UnsupportedOperationException",
+            "stage": "eval"
           },
           "hapi": {
             "error": "HAPI-0274: ",
@@ -15712,7 +15480,7 @@
             "stage": "ok"
           },
           "id": "path.quantity.021#11",
-          "verdict": "disagree",
+          "verdict": "agree",
           "worker": "server"
         },
         {
@@ -15745,12 +15513,9 @@
         {
           "expr": "(1.0 'm' / 1.0 'm').toString()",
           "frevo": {
-            "hasLog": false,
-            "items": [
-              "string:1.0 'null'"
-            ],
-            "log": "",
-            "stage": "ok"
+            "error": "HAPI-0274: ",
+            "exception": "java.lang.UnsupportedOperationException",
+            "stage": "eval"
           },
           "hapi": {
             "error": "HAPI-0274: ",
@@ -15766,7 +15531,7 @@
             "stage": "ok"
           },
           "id": "path.quantity.021#12",
-          "verdict": "disagree",
+          "verdict": "agree",
           "worker": "server"
         },
         {
@@ -15799,12 +15564,9 @@
         {
           "expr": "2 'g' / 4 'g'",
           "frevo": {
-            "hasLog": false,
-            "items": [
-              "Quantity:0.50||http://unitsofmeasure.org|"
-            ],
-            "log": "",
-            "stage": "ok"
+            "error": "HAPI-0274: ",
+            "exception": "java.lang.UnsupportedOperationException",
+            "stage": "eval"
           },
           "hapi": {
             "error": "HAPI-0274: ",
@@ -15820,7 +15582,7 @@
             "stage": "ok"
           },
           "id": "path.quantity.021#13",
-          "verdict": "disagree",
+          "verdict": "agree",
           "worker": "server"
         },
         {
@@ -15853,12 +15615,9 @@
         {
           "expr": "1 'm' / 3 's'",
           "frevo": {
-            "hasLog": false,
-            "items": [
-              "Quantity:0.3||http://unitsofmeasure.org|m.s-1"
-            ],
-            "log": "",
-            "stage": "ok"
+            "error": "HAPI-0274: ",
+            "exception": "java.lang.UnsupportedOperationException",
+            "stage": "eval"
           },
           "hapi": {
             "error": "HAPI-0274: ",
@@ -15874,7 +15633,7 @@
             "stage": "ok"
           },
           "id": "path.quantity.021#14",
-          "verdict": "disagree",
+          "verdict": "agree",
           "worker": "server"
         },
         {
@@ -15907,12 +15666,9 @@
         {
           "expr": "6 'km' / 2 'h'",
           "frevo": {
-            "hasLog": false,
-            "items": [
-              "Quantity:0.8333333333333333333333333333334||http://unitsofmeasure.org|m.s-1"
-            ],
-            "log": "",
-            "stage": "ok"
+            "error": "HAPI-0274: ",
+            "exception": "java.lang.UnsupportedOperationException",
+            "stage": "eval"
           },
           "hapi": {
             "error": "HAPI-0274: ",
@@ -15928,7 +15684,7 @@
             "stage": "ok"
           },
           "id": "path.quantity.021#15",
-          "verdict": "disagree",
+          "verdict": "agree",
           "worker": "server"
         },
         {
@@ -15961,12 +15717,9 @@
         {
           "expr": "6 'kg.m' / 2 's'",
           "frevo": {
-            "hasLog": false,
-            "items": [
-              "Quantity:3000||http://unitsofmeasure.org|g.m.s-1"
-            ],
-            "log": "",
-            "stage": "ok"
+            "error": "HAPI-0274: ",
+            "exception": "java.lang.UnsupportedOperationException",
+            "stage": "eval"
           },
           "hapi": {
             "error": "HAPI-0274: ",
@@ -15982,7 +15735,7 @@
             "stage": "ok"
           },
           "id": "path.quantity.021#16",
-          "verdict": "disagree",
+          "verdict": "agree",
           "worker": "server"
         },
         {
@@ -16015,12 +15768,9 @@
         {
           "expr": "6 'g/m' / 2 'm/s'",
           "frevo": {
-            "hasLog": false,
-            "items": [
-              "Quantity:3||http://unitsofmeasure.org|g.m-2.s"
-            ],
-            "log": "",
-            "stage": "ok"
+            "error": "HAPI-0274: ",
+            "exception": "java.lang.UnsupportedOperationException",
+            "stage": "eval"
           },
           "hapi": {
             "error": "HAPI-0274: ",
@@ -16036,7 +15786,7 @@
             "stage": "ok"
           },
           "id": "path.quantity.021#17",
-          "verdict": "disagree",
+          "verdict": "agree",
           "worker": "server"
         },
         {
@@ -16069,12 +15819,9 @@
         {
           "expr": "6 'g/m' / 3 's'",
           "frevo": {
-            "hasLog": false,
-            "items": [
-              "Quantity:2.00||http://unitsofmeasure.org|g.m-1.s-1"
-            ],
-            "log": "",
-            "stage": "ok"
+            "error": "HAPI-0274: ",
+            "exception": "java.lang.UnsupportedOperationException",
+            "stage": "eval"
           },
           "hapi": {
             "error": "HAPI-0274: ",
@@ -16090,7 +15837,7 @@
             "stage": "ok"
           },
           "id": "path.quantity.021#18",
-          "verdict": "disagree",
+          "verdict": "agree",
           "worker": "server"
         },
         {
@@ -16123,12 +15870,9 @@
         {
           "expr": "6 'm' / 3 's/m'",
           "frevo": {
-            "hasLog": false,
-            "items": [
-              "Quantity:2||http://unitsofmeasure.org|m2.s-1"
-            ],
-            "log": "",
-            "stage": "ok"
+            "error": "HAPI-0274: ",
+            "exception": "java.lang.UnsupportedOperationException",
+            "stage": "eval"
           },
           "hapi": {
             "error": "HAPI-0274: ",
@@ -16144,7 +15888,7 @@
             "stage": "ok"
           },
           "id": "path.quantity.021#19",
-          "verdict": "disagree",
+          "verdict": "agree",
           "worker": "server"
         },
         {
@@ -16177,12 +15921,9 @@
         {
           "expr": "6 'm.s' / 3 'g'",
           "frevo": {
-            "hasLog": false,
-            "items": [
-              "Quantity:2.00||http://unitsofmeasure.org|g-1.m.s"
-            ],
-            "log": "",
-            "stage": "ok"
+            "error": "HAPI-0274: ",
+            "exception": "java.lang.UnsupportedOperationException",
+            "stage": "eval"
           },
           "hapi": {
             "error": "HAPI-0274: ",
@@ -16198,7 +15939,7 @@
             "stage": "ok"
           },
           "id": "path.quantity.021#20",
-          "verdict": "disagree",
+          "verdict": "agree",
           "worker": "server"
         },
         {
@@ -16231,12 +15972,9 @@
         {
           "expr": "6 '1' / 3 'm'",
           "frevo": {
-            "hasLog": false,
-            "items": [
-              "Quantity:2.00||http://unitsofmeasure.org|m-1"
-            ],
-            "log": "",
-            "stage": "ok"
+            "error": "HAPI-0274: ",
+            "exception": "java.lang.UnsupportedOperationException",
+            "stage": "eval"
           },
           "hapi": {
             "error": "HAPI-0274: ",
@@ -16252,7 +15990,7 @@
             "stage": "ok"
           },
           "id": "path.quantity.021#21",
-          "verdict": "disagree",
+          "verdict": "agree",
           "worker": "server"
         },
         {
@@ -16285,12 +16023,9 @@
         {
           "expr": "6 '10*3' / 3 '1'",
           "frevo": {
-            "hasLog": false,
-            "items": [
-              "Quantity:2000||http://unitsofmeasure.org|"
-            ],
-            "log": "",
-            "stage": "ok"
+            "error": "HAPI-0274: ",
+            "exception": "java.lang.UnsupportedOperationException",
+            "stage": "eval"
           },
           "hapi": {
             "error": "HAPI-0274: ",
@@ -16306,7 +16041,7 @@
             "stage": "ok"
           },
           "id": "path.quantity.021#22",
-          "verdict": "disagree",
+          "verdict": "agree",
           "worker": "server"
         },
         {
@@ -16339,12 +16074,9 @@
         {
           "expr": "2.0 'cm' * 2.0 'm' = 0.040 'm2'",
           "frevo": {
-            "hasLog": false,
-            "items": [
-              "boolean:true"
-            ],
-            "log": "",
-            "stage": "ok"
+            "error": "HAPI-0274: ",
+            "exception": "java.lang.UnsupportedOperationException",
+            "stage": "eval"
           },
           "hapi": {
             "error": "HAPI-0274: ",
@@ -16360,7 +16092,7 @@
             "stage": "ok"
           },
           "id": "path.quantity.021#23",
-          "verdict": "disagree",
+          "verdict": "agree",
           "worker": "server"
         },
         {
@@ -16393,12 +16125,9 @@
         {
           "expr": "4.0 'g' / 2.0 'm' = 2 'g/m'",
           "frevo": {
-            "hasLog": false,
-            "items": [
-              "boolean:true"
-            ],
-            "log": "",
-            "stage": "ok"
+            "error": "HAPI-0274: ",
+            "exception": "java.lang.UnsupportedOperationException",
+            "stage": "eval"
           },
           "hapi": {
             "error": "HAPI-0274: ",
@@ -16414,7 +16143,7 @@
             "stage": "ok"
           },
           "id": "path.quantity.021#24",
-          "verdict": "disagree",
+          "verdict": "agree",
           "worker": "server"
         },
         {
@@ -16447,12 +16176,9 @@
         {
           "expr": "1.0 'm' / 1.0 'm' = 1 '1'",
           "frevo": {
-            "hasLog": false,
-            "items": [
-              "boolean:true"
-            ],
-            "log": "",
-            "stage": "ok"
+            "error": "HAPI-0274: ",
+            "exception": "java.lang.UnsupportedOperationException",
+            "stage": "eval"
           },
           "hapi": {
             "error": "HAPI-0274: ",
@@ -16468,7 +16194,7 @@
             "stage": "ok"
           },
           "id": "path.quantity.021#25",
-          "verdict": "disagree",
+          "verdict": "agree",
           "worker": "server"
         },
         {
@@ -16497,10 +16223,9 @@
         {
           "expr": "1 'm' / 0 's'",
           "frevo": {
-            "hasLog": false,
-            "items": [],
-            "log": "",
-            "stage": "ok"
+            "error": "HAPI-0274: ",
+            "exception": "java.lang.UnsupportedOperationException",
+            "stage": "eval"
           },
           "hapi": {
             "error": "HAPI-0274: ",
@@ -16514,7 +16239,7 @@
             "stage": "ok"
           },
           "id": "path.quantity.021#26",
-          "verdict": "disagree",
+          "verdict": "agree",
           "worker": "server"
         },
         {
@@ -16547,12 +16272,9 @@
         {
           "expr": "0 'm' / 0 's'",
           "frevo": {
-            "hasLog": false,
-            "items": [
-              "Quantity:0||http://unitsofmeasure.org|m.s-1"
-            ],
-            "log": "",
-            "stage": "ok"
+            "error": "HAPI-0274: ",
+            "exception": "java.lang.UnsupportedOperationException",
+            "stage": "eval"
           },
           "hapi": {
             "error": "HAPI-0274: ",
@@ -16568,7 +16290,7 @@
             "stage": "ok"
           },
           "id": "path.quantity.021#27",
-          "verdict": "disagree",
+          "verdict": "agree",
           "worker": "server"
         },
         {
@@ -16692,8 +16414,8 @@
         {
           "expr": "Parameters.parameter.where(name = 'u1').value * 1 'm'",
           "frevo": {
-            "error": "Error processing unit 'null.m': The unit 'null' is unknown' at position 0 (@char 50)",
-            "offset": 46,
+            "error": "HAPI-0274: ",
+            "exception": "java.lang.UnsupportedOperationException",
             "stage": "eval"
           },
           "hapi": {
@@ -16708,7 +16430,7 @@
           },
           "id": "path.quantity.021#31",
           "input": "local:parameters-quantities-nonucum.xml",
-          "verdict": "disagree",
+          "verdict": "agree",
           "worker": "server"
         },
         {
@@ -16735,7 +16457,8 @@
         {
           "expr": "Parameters.parameter.where(name = 'u1').value / 1 'm'",
           "frevo": {
-            "error": "Cannot invoke \"String.contains(java.lang.CharSequence)\" because the return value of \"org.fhir.ucum.Pair.getCode()\" is null",
+            "error": "HAPI-0274: ",
+            "exception": "java.lang.UnsupportedOperationException",
             "stage": "eval"
           },
           "hapi": {
@@ -16750,7 +16473,7 @@
           },
           "id": "path.quantity.021#32",
           "input": "local:parameters-quantities-nonucum.xml",
-          "verdict": "disagree",
+          "verdict": "agree",
           "worker": "server"
         },
         {
@@ -16777,7 +16500,8 @@
         {
           "expr": "1 'm' / Parameters.parameter.where(name = 'u1').value",
           "frevo": {
-            "error": "Cannot invoke \"String.contains(java.lang.CharSequence)\" because the return value of \"org.fhir.ucum.Pair.getCode()\" is null",
+            "error": "HAPI-0274: ",
+            "exception": "java.lang.UnsupportedOperationException",
             "stage": "eval"
           },
           "hapi": {
@@ -16792,7 +16516,7 @@
           },
           "id": "path.quantity.021#33",
           "input": "local:parameters-quantities-nonucum.xml",
-          "verdict": "disagree",
+          "verdict": "agree",
           "worker": "server"
         },
         {
@@ -16822,10 +16546,9 @@
         {
           "expr": "Parameters.parameter.where(name = 'u1').value / 0 'm'",
           "frevo": {
-            "hasLog": false,
-            "items": [],
-            "log": "",
-            "stage": "ok"
+            "error": "HAPI-0274: ",
+            "exception": "java.lang.UnsupportedOperationException",
+            "stage": "eval"
           },
           "hapi": {
             "error": "HAPI-0274: ",
@@ -16840,7 +16563,7 @@
           },
           "id": "path.quantity.021#34",
           "input": "local:parameters-quantities-nonucum.xml",
-          "verdict": "disagree",
+          "verdict": "agree",
           "worker": "server"
         },
         {
@@ -16867,7 +16590,8 @@
         {
           "expr": "Parameters.parameter.where(name = 'u0').value / 0 'm'",
           "frevo": {
-            "error": "Cannot invoke \"String.contains(java.lang.CharSequence)\" because the return value of \"org.fhir.ucum.Pair.getCode()\" is null",
+            "error": "HAPI-0274: ",
+            "exception": "java.lang.UnsupportedOperationException",
             "stage": "eval"
           },
           "hapi": {
@@ -16882,7 +16606,7 @@
           },
           "id": "path.quantity.021#35",
           "input": "local:parameters-quantities-nonucum.xml",
-          "verdict": "disagree",
+          "verdict": "agree",
           "worker": "server"
         },
         {
@@ -16916,12 +16640,9 @@
         {
           "expr": "Parameters.parameter.where(name = 'u1').value = 1 '1'",
           "frevo": {
-            "hasLog": false,
-            "items": [
-              "boolean:true"
-            ],
-            "log": "",
-            "stage": "ok"
+            "error": "HAPI-0274: ",
+            "exception": "java.lang.UnsupportedOperationException",
+            "stage": "eval"
           },
           "hapi": {
             "error": "HAPI-0274: ",
@@ -16938,7 +16659,7 @@
           },
           "id": "path.quantity.021#36",
           "input": "local:parameters-quantities-nonucum.xml",
-          "verdict": "disagree",
+          "verdict": "agree",
           "worker": "server"
         },
         {
@@ -16972,12 +16693,9 @@
         {
           "expr": "1 '' = 1 '1'",
           "frevo": {
-            "hasLog": false,
-            "items": [
-              "boolean:true"
-            ],
-            "log": "",
-            "stage": "ok"
+            "error": "HAPI-0274: ",
+            "exception": "java.lang.UnsupportedOperationException",
+            "stage": "eval"
           },
           "hapi": {
             "error": "HAPI-0274: ",
@@ -16994,7 +16712,7 @@
           },
           "id": "path.quantity.021#37",
           "note": "an empty unit literal",
-          "verdict": "disagree",
+          "verdict": "agree",
           "worker": "server"
         },
         {
@@ -17021,7 +16739,8 @@
         {
           "expr": "1 '' / 1 'm'",
           "frevo": {
-            "error": "Cannot invoke \"String.contains(java.lang.CharSequence)\" because the return value of \"org.fhir.ucum.Pair.getCode()\" is null",
+            "error": "HAPI-0274: ",
+            "exception": "java.lang.UnsupportedOperationException",
             "stage": "eval"
           },
           "hapi": {
@@ -17036,7 +16755,7 @@
           },
           "id": "path.quantity.021#38",
           "note": "an empty unit literal",
-          "verdict": "disagree",
+          "verdict": "agree",
           "worker": "server"
         },
         {
@@ -17384,12 +17103,9 @@
         {
           "expr": "(2 'cm' * 1 'm').code",
           "frevo": {
-            "hasLog": false,
-            "items": [
-              "code:m2"
-            ],
-            "log": "",
-            "stage": "ok"
+            "error": "HAPI-0274: ",
+            "exception": "java.lang.UnsupportedOperationException",
+            "stage": "eval"
           },
           "hapi": {
             "error": "HAPI-0274: ",
@@ -17406,15 +17122,15 @@
           },
           "id": "path.quantity.021#46",
           "note": "a quantity literal's elements",
-          "verdict": "disagree",
+          "verdict": "agree",
           "worker": "server"
         }
       ],
-      "verdict": "disagree"
+      "verdict": "agree"
     },
     "path.quantity.022": {
-      "agree": 32,
-      "disagree": 26,
+      "agree": 58,
+      "disagree": 0,
       "disagree_documented": 0,
       "hapi_unreachable": 0,
       "probes": [
@@ -17448,12 +17164,9 @@
         {
           "expr": "1 'cm' = 1 's'",
           "frevo": {
-            "hasLog": false,
-            "items": [
-              "boolean:false"
-            ],
-            "log": "",
-            "stage": "ok"
+            "error": "HAPI-0274: ",
+            "exception": "java.lang.UnsupportedOperationException",
+            "stage": "eval"
           },
           "hapi": {
             "error": "HAPI-0274: ",
@@ -17469,7 +17182,7 @@
             "stage": "ok"
           },
           "id": "path.quantity.022#01",
-          "verdict": "disagree",
+          "verdict": "agree",
           "worker": "server"
         },
         {
@@ -17502,12 +17215,9 @@
         {
           "expr": "1 'g' != 1 'm'",
           "frevo": {
-            "hasLog": false,
-            "items": [
-              "boolean:true"
-            ],
-            "log": "",
-            "stage": "ok"
+            "error": "HAPI-0274: ",
+            "exception": "java.lang.UnsupportedOperationException",
+            "stage": "eval"
           },
           "hapi": {
             "error": "HAPI-0274: ",
@@ -17523,7 +17233,7 @@
             "stage": "ok"
           },
           "id": "path.quantity.022#02",
-          "verdict": "disagree",
+          "verdict": "agree",
           "worker": "server"
         },
         {
@@ -17556,12 +17266,9 @@
         {
           "expr": "1 'cm' ~ 1 's'",
           "frevo": {
-            "hasLog": false,
-            "items": [
-              "boolean:false"
-            ],
-            "log": "",
-            "stage": "ok"
+            "error": "HAPI-0274: ",
+            "exception": "java.lang.UnsupportedOperationException",
+            "stage": "eval"
           },
           "hapi": {
             "error": "HAPI-0274: ",
@@ -17577,7 +17284,7 @@
             "stage": "ok"
           },
           "id": "path.quantity.022#03",
-          "verdict": "disagree",
+          "verdict": "agree",
           "worker": "server"
         },
         {
@@ -17610,12 +17317,9 @@
         {
           "expr": "4.0000 'g' = 4000.0 'mg'",
           "frevo": {
-            "hasLog": false,
-            "items": [
-              "boolean:true"
-            ],
-            "log": "",
-            "stage": "ok"
+            "error": "HAPI-0274: ",
+            "exception": "java.lang.UnsupportedOperationException",
+            "stage": "eval"
           },
           "hapi": {
             "error": "HAPI-0274: ",
@@ -17631,7 +17335,7 @@
             "stage": "ok"
           },
           "id": "path.quantity.022#04",
-          "verdict": "disagree",
+          "verdict": "agree",
           "worker": "server"
         },
         {
@@ -17664,12 +17368,9 @@
         {
           "expr": "4 'g' = 4000 'mg'",
           "frevo": {
-            "hasLog": false,
-            "items": [
-              "boolean:true"
-            ],
-            "log": "",
-            "stage": "ok"
+            "error": "HAPI-0274: ",
+            "exception": "java.lang.UnsupportedOperationException",
+            "stage": "eval"
           },
           "hapi": {
             "error": "HAPI-0274: ",
@@ -17685,7 +17386,7 @@
             "stage": "ok"
           },
           "id": "path.quantity.022#05",
-          "verdict": "disagree",
+          "verdict": "agree",
           "worker": "server"
         },
         {
@@ -17718,12 +17419,9 @@
         {
           "expr": "1 '[in_i]' = 2.54 'cm'",
           "frevo": {
-            "hasLog": false,
-            "items": [
-              "boolean:true"
-            ],
-            "log": "",
-            "stage": "ok"
+            "error": "HAPI-0274: ",
+            "exception": "java.lang.UnsupportedOperationException",
+            "stage": "eval"
           },
           "hapi": {
             "error": "HAPI-0274: ",
@@ -17739,7 +17437,7 @@
             "stage": "ok"
           },
           "id": "path.quantity.022#06",
-          "verdict": "disagree",
+          "verdict": "agree",
           "worker": "server"
         },
         {
@@ -17772,12 +17470,9 @@
         {
           "expr": "1 'L' = 1000 'mL'",
           "frevo": {
-            "hasLog": false,
-            "items": [
-              "boolean:true"
-            ],
-            "log": "",
-            "stage": "ok"
+            "error": "HAPI-0274: ",
+            "exception": "java.lang.UnsupportedOperationException",
+            "stage": "eval"
           },
           "hapi": {
             "error": "HAPI-0274: ",
@@ -17793,7 +17488,7 @@
             "stage": "ok"
           },
           "id": "path.quantity.022#07",
-          "verdict": "disagree",
+          "verdict": "agree",
           "worker": "server"
         },
         {
@@ -17826,12 +17521,9 @@
         {
           "expr": "1 'h' = 60 'min'",
           "frevo": {
-            "hasLog": false,
-            "items": [
-              "boolean:true"
-            ],
-            "log": "",
-            "stage": "ok"
+            "error": "HAPI-0274: ",
+            "exception": "java.lang.UnsupportedOperationException",
+            "stage": "eval"
           },
           "hapi": {
             "error": "HAPI-0274: ",
@@ -17847,7 +17539,7 @@
             "stage": "ok"
           },
           "id": "path.quantity.022#08",
-          "verdict": "disagree",
+          "verdict": "agree",
           "worker": "server"
         },
         {
@@ -17880,12 +17572,9 @@
         {
           "expr": "1 'a' = 365.25 'd'",
           "frevo": {
-            "hasLog": false,
-            "items": [
-              "boolean:true"
-            ],
-            "log": "",
-            "stage": "ok"
+            "error": "HAPI-0274: ",
+            "exception": "java.lang.UnsupportedOperationException",
+            "stage": "eval"
           },
           "hapi": {
             "error": "HAPI-0274: ",
@@ -17901,7 +17590,7 @@
             "stage": "ok"
           },
           "id": "path.quantity.022#09",
-          "verdict": "disagree",
+          "verdict": "agree",
           "worker": "server"
         },
         {
@@ -17934,12 +17623,9 @@
         {
           "expr": "1 'kg' = 1000 'g'",
           "frevo": {
-            "hasLog": false,
-            "items": [
-              "boolean:true"
-            ],
-            "log": "",
-            "stage": "ok"
+            "error": "HAPI-0274: ",
+            "exception": "java.lang.UnsupportedOperationException",
+            "stage": "eval"
           },
           "hapi": {
             "error": "HAPI-0274: ",
@@ -17955,7 +17641,7 @@
             "stage": "ok"
           },
           "id": "path.quantity.022#10",
-          "verdict": "disagree",
+          "verdict": "agree",
           "worker": "server"
         },
         {
@@ -17988,12 +17674,9 @@
         {
           "expr": "1 'g/L' = 1000 'mg/L'",
           "frevo": {
-            "hasLog": false,
-            "items": [
-              "boolean:true"
-            ],
-            "log": "",
-            "stage": "ok"
+            "error": "HAPI-0274: ",
+            "exception": "java.lang.UnsupportedOperationException",
+            "stage": "eval"
           },
           "hapi": {
             "error": "HAPI-0274: ",
@@ -18009,7 +17692,7 @@
             "stage": "ok"
           },
           "id": "path.quantity.022#11",
-          "verdict": "disagree",
+          "verdict": "agree",
           "worker": "server"
         },
         {
@@ -18042,12 +17725,9 @@
         {
           "expr": "185 '[lb_av]' = 83914.58845 'g'",
           "frevo": {
-            "hasLog": false,
-            "items": [
-              "boolean:true"
-            ],
-            "log": "",
-            "stage": "ok"
+            "error": "HAPI-0274: ",
+            "exception": "java.lang.UnsupportedOperationException",
+            "stage": "eval"
           },
           "hapi": {
             "error": "HAPI-0274: ",
@@ -18063,7 +17743,7 @@
             "stage": "ok"
           },
           "id": "path.quantity.022#12",
-          "verdict": "disagree",
+          "verdict": "agree",
           "worker": "server"
         },
         {
@@ -18096,12 +17776,9 @@
         {
           "expr": "100 '%' = 1 '1'",
           "frevo": {
-            "hasLog": false,
-            "items": [
-              "boolean:true"
-            ],
-            "log": "",
-            "stage": "ok"
+            "error": "HAPI-0274: ",
+            "exception": "java.lang.UnsupportedOperationException",
+            "stage": "eval"
           },
           "hapi": {
             "error": "HAPI-0274: ",
@@ -18117,7 +17794,7 @@
             "stage": "ok"
           },
           "id": "path.quantity.022#13",
-          "verdict": "disagree",
+          "verdict": "agree",
           "worker": "server"
         },
         {
@@ -18150,12 +17827,9 @@
         {
           "expr": "1 '10*3' = 1000 '1'",
           "frevo": {
-            "hasLog": false,
-            "items": [
-              "boolean:true"
-            ],
-            "log": "",
-            "stage": "ok"
+            "error": "HAPI-0274: ",
+            "exception": "java.lang.UnsupportedOperationException",
+            "stage": "eval"
           },
           "hapi": {
             "error": "HAPI-0274: ",
@@ -18171,7 +17845,7 @@
             "stage": "ok"
           },
           "id": "path.quantity.022#14",
-          "verdict": "disagree",
+          "verdict": "agree",
           "worker": "server"
         },
         {
@@ -18204,12 +17878,9 @@
         {
           "expr": "60 '/min' = 1 '/s'",
           "frevo": {
-            "hasLog": false,
-            "items": [
-              "boolean:true"
-            ],
-            "log": "",
-            "stage": "ok"
+            "error": "HAPI-0274: ",
+            "exception": "java.lang.UnsupportedOperationException",
+            "stage": "eval"
           },
           "hapi": {
             "error": "HAPI-0274: ",
@@ -18225,7 +17896,7 @@
             "stage": "ok"
           },
           "id": "path.quantity.022#15",
-          "verdict": "disagree",
+          "verdict": "agree",
           "worker": "server"
         },
         {
@@ -18258,12 +17929,9 @@
         {
           "expr": "4 'g' = 4040 'mg'",
           "frevo": {
-            "hasLog": false,
-            "items": [
-              "boolean:false"
-            ],
-            "log": "",
-            "stage": "ok"
+            "error": "HAPI-0274: ",
+            "exception": "java.lang.UnsupportedOperationException",
+            "stage": "eval"
           },
           "hapi": {
             "error": "HAPI-0274: ",
@@ -18279,7 +17947,7 @@
             "stage": "ok"
           },
           "id": "path.quantity.022#16",
-          "verdict": "disagree",
+          "verdict": "agree",
           "worker": "server"
         },
         {
@@ -18312,12 +17980,9 @@
         {
           "expr": "1 'mo' = 30 'd'",
           "frevo": {
-            "hasLog": false,
-            "items": [
-              "boolean:false"
-            ],
-            "log": "",
-            "stage": "ok"
+            "error": "HAPI-0274: ",
+            "exception": "java.lang.UnsupportedOperationException",
+            "stage": "eval"
           },
           "hapi": {
             "error": "HAPI-0274: ",
@@ -18333,7 +17998,7 @@
             "stage": "ok"
           },
           "id": "path.quantity.022#17",
-          "verdict": "disagree",
+          "verdict": "agree",
           "worker": "server"
         },
         {
@@ -18366,12 +18031,9 @@
         {
           "expr": "1 'mg/dL' = 10 'mg/L'",
           "frevo": {
-            "hasLog": false,
-            "items": [
-              "boolean:false"
-            ],
-            "log": "",
-            "stage": "ok"
+            "error": "HAPI-0274: ",
+            "exception": "java.lang.UnsupportedOperationException",
+            "stage": "eval"
           },
           "hapi": {
             "error": "HAPI-0274: ",
@@ -18387,7 +18049,7 @@
             "stage": "ok"
           },
           "id": "path.quantity.022#18",
-          "verdict": "disagree",
+          "verdict": "agree",
           "worker": "server"
         },
         {
@@ -18420,12 +18082,9 @@
         {
           "expr": "10 'mg/L' = 1 'mg/dL'",
           "frevo": {
-            "hasLog": false,
-            "items": [
-              "boolean:false"
-            ],
-            "log": "",
-            "stage": "ok"
+            "error": "HAPI-0274: ",
+            "exception": "java.lang.UnsupportedOperationException",
+            "stage": "eval"
           },
           "hapi": {
             "error": "HAPI-0274: ",
@@ -18441,7 +18100,7 @@
             "stage": "ok"
           },
           "id": "path.quantity.022#19",
-          "verdict": "disagree",
+          "verdict": "agree",
           "worker": "server"
         },
         {
@@ -18474,12 +18133,9 @@
         {
           "expr": "60.0 '/min' = 1 '/s'",
           "frevo": {
-            "hasLog": false,
-            "items": [
-              "boolean:false"
-            ],
-            "log": "",
-            "stage": "ok"
+            "error": "HAPI-0274: ",
+            "exception": "java.lang.UnsupportedOperationException",
+            "stage": "eval"
           },
           "hapi": {
             "error": "HAPI-0274: ",
@@ -18495,7 +18151,7 @@
             "stage": "ok"
           },
           "id": "path.quantity.022#20",
-          "verdict": "disagree",
+          "verdict": "agree",
           "worker": "server"
         },
         {
@@ -18528,12 +18184,9 @@
         {
           "expr": "1 'kg' < 2000 'g'",
           "frevo": {
-            "hasLog": false,
-            "items": [
-              "boolean:true"
-            ],
-            "log": "",
-            "stage": "ok"
+            "error": "HAPI-0274: ",
+            "exception": "java.lang.UnsupportedOperationException",
+            "stage": "eval"
           },
           "hapi": {
             "error": "HAPI-0274: ",
@@ -18549,7 +18202,7 @@
             "stage": "ok"
           },
           "id": "path.quantity.022#21",
-          "verdict": "disagree",
+          "verdict": "agree",
           "worker": "server"
         },
         {
@@ -18582,12 +18235,9 @@
         {
           "expr": "4 'g' < 4040 'mg'",
           "frevo": {
-            "hasLog": false,
-            "items": [
-              "boolean:true"
-            ],
-            "log": "",
-            "stage": "ok"
+            "error": "HAPI-0274: ",
+            "exception": "java.lang.UnsupportedOperationException",
+            "stage": "eval"
           },
           "hapi": {
             "error": "HAPI-0274: ",
@@ -18603,7 +18253,7 @@
             "stage": "ok"
           },
           "id": "path.quantity.022#22",
-          "verdict": "disagree",
+          "verdict": "agree",
           "worker": "server"
         },
         {
@@ -18636,12 +18286,9 @@
         {
           "expr": "1 'mo' < 30 'd'",
           "frevo": {
-            "hasLog": false,
-            "items": [
-              "boolean:false"
-            ],
-            "log": "",
-            "stage": "ok"
+            "error": "HAPI-0274: ",
+            "exception": "java.lang.UnsupportedOperationException",
+            "stage": "eval"
           },
           "hapi": {
             "error": "HAPI-0274: ",
@@ -18657,7 +18304,7 @@
             "stage": "ok"
           },
           "id": "path.quantity.022#23",
-          "verdict": "disagree",
+          "verdict": "agree",
           "worker": "server"
         },
         {
@@ -18690,12 +18337,9 @@
         {
           "expr": "6 days < 1 week",
           "frevo": {
-            "hasLog": false,
-            "items": [
-              "boolean:true"
-            ],
-            "log": "",
-            "stage": "ok"
+            "error": "HAPI-0274: ",
+            "exception": "java.lang.UnsupportedOperationException",
+            "stage": "eval"
           },
           "hapi": {
             "error": "HAPI-0274: ",
@@ -18711,7 +18355,7 @@
             "stage": "ok"
           },
           "id": "path.quantity.022#24",
-          "verdict": "disagree",
+          "verdict": "agree",
           "worker": "server"
         },
         {
@@ -18744,12 +18388,9 @@
         {
           "expr": "1 'cm' < 1 's'",
           "frevo": {
-            "hasLog": false,
-            "items": [
-              "boolean:true"
-            ],
-            "log": "",
-            "stage": "ok"
+            "error": "HAPI-0274: ",
+            "exception": "java.lang.UnsupportedOperationException",
+            "stage": "eval"
           },
           "hapi": {
             "error": "HAPI-0274: ",
@@ -18765,7 +18406,7 @@
             "stage": "ok"
           },
           "id": "path.quantity.022#25",
-          "verdict": "disagree",
+          "verdict": "agree",
           "worker": "server"
         },
         {
@@ -18798,12 +18439,9 @@
         {
           "expr": "1 'kg' ~ 1000 'g'",
           "frevo": {
-            "hasLog": false,
-            "items": [
-              "boolean:true"
-            ],
-            "log": "",
-            "stage": "ok"
+            "error": "HAPI-0274: ",
+            "exception": "java.lang.UnsupportedOperationException",
+            "stage": "eval"
           },
           "hapi": {
             "error": "HAPI-0274: ",
@@ -18819,7 +18457,7 @@
             "stage": "ok"
           },
           "id": "path.quantity.022#26",
-          "verdict": "disagree",
+          "verdict": "agree",
           "worker": "server"
         },
         {
@@ -18955,11 +18593,11 @@
           "worker": "server"
         }
       ],
-      "verdict": "disagree"
+      "verdict": "agree"
     },
     "path.quantity.023": {
-      "agree": 30,
-      "disagree": 26,
+      "agree": 56,
+      "disagree": 0,
       "disagree_documented": 0,
       "hapi_unreachable": 0,
       "probes": [
@@ -18987,8 +18625,8 @@
         {
           "expr": "1 'Cel' * 1 'm'",
           "frevo": {
-            "error": "Not handled yet (special unit with offset from 0 at intersect) (@char 11)",
-            "offset": 8,
+            "error": "HAPI-0274: ",
+            "exception": "java.lang.UnsupportedOperationException",
             "stage": "eval"
           },
           "hapi": {
@@ -19002,7 +18640,7 @@
             "stage": "eval"
           },
           "id": "path.quantity.023#01",
-          "verdict": "disagree",
+          "verdict": "agree",
           "worker": "server"
         },
         {
@@ -19029,8 +18667,8 @@
         {
           "expr": "1 '[degF]' * 1 'm'",
           "frevo": {
-            "error": "Not handled yet (special unit with offset from 0 at intersect) (@char 14)",
-            "offset": 11,
+            "error": "HAPI-0274: ",
+            "exception": "java.lang.UnsupportedOperationException",
             "stage": "eval"
           },
           "hapi": {
@@ -19044,7 +18682,7 @@
             "stage": "eval"
           },
           "id": "path.quantity.023#02",
-          "verdict": "disagree",
+          "verdict": "agree",
           "worker": "server"
         },
         {
@@ -19071,8 +18709,8 @@
         {
           "expr": "1 '[degRe]' * 1 'm'",
           "frevo": {
-            "error": "Not handled yet (special unit) (@char 15)",
-            "offset": 12,
+            "error": "HAPI-0274: ",
+            "exception": "java.lang.UnsupportedOperationException",
             "stage": "eval"
           },
           "hapi": {
@@ -19086,7 +18724,7 @@
             "stage": "eval"
           },
           "id": "path.quantity.023#03",
-          "verdict": "disagree",
+          "verdict": "agree",
           "worker": "server"
         },
         {
@@ -19113,8 +18751,8 @@
         {
           "expr": "1 '[hp\\'_X]' * 1 'm'",
           "frevo": {
-            "error": "Error processing unit '[hp''_X].m': The unit '[hp''_X]' is unknown' at position 0 (@char 16)",
-            "offset": 13,
+            "error": "HAPI-0274: ",
+            "exception": "java.lang.UnsupportedOperationException",
             "stage": "eval"
           },
           "hapi": {
@@ -19128,7 +18766,7 @@
             "stage": "eval"
           },
           "id": "path.quantity.023#04",
-          "verdict": "disagree",
+          "verdict": "agree",
           "worker": "server"
         },
         {
@@ -19155,8 +18793,8 @@
         {
           "expr": "1 '[hp\\'_C]' * 1 'm'",
           "frevo": {
-            "error": "Error processing unit '[hp''_C].m': The unit '[hp''_C]' is unknown' at position 0 (@char 16)",
-            "offset": 13,
+            "error": "HAPI-0274: ",
+            "exception": "java.lang.UnsupportedOperationException",
             "stage": "eval"
           },
           "hapi": {
@@ -19170,7 +18808,7 @@
             "stage": "eval"
           },
           "id": "path.quantity.023#05",
-          "verdict": "disagree",
+          "verdict": "agree",
           "worker": "server"
         },
         {
@@ -19197,8 +18835,8 @@
         {
           "expr": "1 '[hp\\'_M]' * 1 'm'",
           "frevo": {
-            "error": "Error processing unit '[hp''_M].m': The unit '[hp''_M]' is unknown' at position 0 (@char 16)",
-            "offset": 13,
+            "error": "HAPI-0274: ",
+            "exception": "java.lang.UnsupportedOperationException",
             "stage": "eval"
           },
           "hapi": {
@@ -19212,7 +18850,7 @@
             "stage": "eval"
           },
           "id": "path.quantity.023#06",
-          "verdict": "disagree",
+          "verdict": "agree",
           "worker": "server"
         },
         {
@@ -19239,8 +18877,8 @@
         {
           "expr": "1 '[hp\\'_Q]' * 1 'm'",
           "frevo": {
-            "error": "Error processing unit '[hp''_Q].m': The unit '[hp''_Q]' is unknown' at position 0 (@char 16)",
-            "offset": 13,
+            "error": "HAPI-0274: ",
+            "exception": "java.lang.UnsupportedOperationException",
             "stage": "eval"
           },
           "hapi": {
@@ -19254,7 +18892,7 @@
             "stage": "eval"
           },
           "id": "path.quantity.023#07",
-          "verdict": "disagree",
+          "verdict": "agree",
           "worker": "server"
         },
         {
@@ -19281,8 +18919,8 @@
         {
           "expr": "1 'B[10.nV]' * 1 'm'",
           "frevo": {
-            "error": "Not handled yet (special unit) (@char 16)",
-            "offset": 13,
+            "error": "HAPI-0274: ",
+            "exception": "java.lang.UnsupportedOperationException",
             "stage": "eval"
           },
           "hapi": {
@@ -19296,7 +18934,7 @@
             "stage": "eval"
           },
           "id": "path.quantity.023#08",
-          "verdict": "disagree",
+          "verdict": "agree",
           "worker": "server"
         },
         {
@@ -19323,8 +18961,8 @@
         {
           "expr": "1 '[m/s2/Hz^(1/2)]' * 1 'm'",
           "frevo": {
-            "error": "Error processing unit '[m/s2/Hz^(1/2)].m': The unit '[m' is unknown' at position 0 (@char 23)",
-            "offset": 20,
+            "error": "HAPI-0274: ",
+            "exception": "java.lang.UnsupportedOperationException",
             "stage": "eval"
           },
           "hapi": {
@@ -19338,7 +18976,7 @@
             "stage": "eval"
           },
           "id": "path.quantity.023#09",
-          "verdict": "disagree",
+          "verdict": "agree",
           "worker": "server"
         },
         {
@@ -19371,12 +19009,9 @@
         {
           "expr": "1 '[pH]' = 1 'mol/L'",
           "frevo": {
-            "hasLog": false,
-            "items": [
-              "boolean:true"
-            ],
-            "log": "",
-            "stage": "ok"
+            "error": "HAPI-0274: ",
+            "exception": "java.lang.UnsupportedOperationException",
+            "stage": "eval"
           },
           "hapi": {
             "error": "HAPI-0274: ",
@@ -19392,7 +19027,7 @@
             "stage": "ok"
           },
           "id": "path.quantity.023#10",
-          "verdict": "disagree",
+          "verdict": "agree",
           "worker": "server"
         },
         {
@@ -19425,12 +19060,9 @@
         {
           "expr": "1 'B' = 1 '1'",
           "frevo": {
-            "hasLog": false,
-            "items": [
-              "boolean:true"
-            ],
-            "log": "",
-            "stage": "ok"
+            "error": "HAPI-0274: ",
+            "exception": "java.lang.UnsupportedOperationException",
+            "stage": "eval"
           },
           "hapi": {
             "error": "HAPI-0274: ",
@@ -19446,7 +19078,7 @@
             "stage": "ok"
           },
           "id": "path.quantity.023#11",
-          "verdict": "disagree",
+          "verdict": "agree",
           "worker": "server"
         },
         {
@@ -19479,12 +19111,9 @@
         {
           "expr": "1 'Np' = 1 '1'",
           "frevo": {
-            "hasLog": false,
-            "items": [
-              "boolean:true"
-            ],
-            "log": "",
-            "stage": "ok"
+            "error": "HAPI-0274: ",
+            "exception": "java.lang.UnsupportedOperationException",
+            "stage": "eval"
           },
           "hapi": {
             "error": "HAPI-0274: ",
@@ -19500,7 +19129,7 @@
             "stage": "ok"
           },
           "id": "path.quantity.023#12",
-          "verdict": "disagree",
+          "verdict": "agree",
           "worker": "server"
         },
         {
@@ -19533,12 +19162,9 @@
         {
           "expr": "1 'B[SPL]' = 2 '10*-5.Pa'",
           "frevo": {
-            "hasLog": false,
-            "items": [
-              "boolean:true"
-            ],
-            "log": "",
-            "stage": "ok"
+            "error": "HAPI-0274: ",
+            "exception": "java.lang.UnsupportedOperationException",
+            "stage": "eval"
           },
           "hapi": {
             "error": "HAPI-0274: ",
@@ -19554,7 +19180,7 @@
             "stage": "ok"
           },
           "id": "path.quantity.023#13",
-          "verdict": "disagree",
+          "verdict": "agree",
           "worker": "server"
         },
         {
@@ -19587,12 +19213,9 @@
         {
           "expr": "1 '%[slope]' = 1 'deg'",
           "frevo": {
-            "hasLog": false,
-            "items": [
-              "boolean:true"
-            ],
-            "log": "",
-            "stage": "ok"
+            "error": "HAPI-0274: ",
+            "exception": "java.lang.UnsupportedOperationException",
+            "stage": "eval"
           },
           "hapi": {
             "error": "HAPI-0274: ",
@@ -19608,7 +19231,7 @@
             "stage": "ok"
           },
           "id": "path.quantity.023#14",
-          "verdict": "disagree",
+          "verdict": "agree",
           "worker": "server"
         },
         {
@@ -19637,10 +19260,9 @@
         {
           "expr": "1 '[p\\'diop]' = 1 'deg'",
           "frevo": {
-            "hasLog": false,
-            "items": [],
-            "log": "",
-            "stage": "ok"
+            "error": "HAPI-0274: ",
+            "exception": "java.lang.UnsupportedOperationException",
+            "stage": "eval"
           },
           "hapi": {
             "error": "HAPI-0274: ",
@@ -19654,7 +19276,7 @@
             "stage": "ok"
           },
           "id": "path.quantity.023#15",
-          "verdict": "disagree",
+          "verdict": "agree",
           "worker": "server"
         },
         {
@@ -19687,12 +19309,9 @@
         {
           "expr": "1 'bit_s' = 1 '1'",
           "frevo": {
-            "hasLog": false,
-            "items": [
-              "boolean:true"
-            ],
-            "log": "",
-            "stage": "ok"
+            "error": "HAPI-0274: ",
+            "exception": "java.lang.UnsupportedOperationException",
+            "stage": "eval"
           },
           "hapi": {
             "error": "HAPI-0274: ",
@@ -19708,7 +19327,7 @@
             "stage": "ok"
           },
           "id": "path.quantity.023#16",
-          "verdict": "disagree",
+          "verdict": "agree",
           "worker": "server"
         },
         {
@@ -19741,12 +19360,9 @@
         {
           "expr": "1 'B[V]' = 1 'V'",
           "frevo": {
-            "hasLog": false,
-            "items": [
-              "boolean:true"
-            ],
-            "log": "",
-            "stage": "ok"
+            "error": "HAPI-0274: ",
+            "exception": "java.lang.UnsupportedOperationException",
+            "stage": "eval"
           },
           "hapi": {
             "error": "HAPI-0274: ",
@@ -19762,7 +19378,7 @@
             "stage": "ok"
           },
           "id": "path.quantity.023#17",
-          "verdict": "disagree",
+          "verdict": "agree",
           "worker": "server"
         },
         {
@@ -19795,12 +19411,9 @@
         {
           "expr": "1 'B[kW]' = 1 'kW'",
           "frevo": {
-            "hasLog": false,
-            "items": [
-              "boolean:true"
-            ],
-            "log": "",
-            "stage": "ok"
+            "error": "HAPI-0274: ",
+            "exception": "java.lang.UnsupportedOperationException",
+            "stage": "eval"
           },
           "hapi": {
             "error": "HAPI-0274: ",
@@ -19816,7 +19429,7 @@
             "stage": "ok"
           },
           "id": "path.quantity.023#18",
-          "verdict": "disagree",
+          "verdict": "agree",
           "worker": "server"
         },
         {
@@ -19849,12 +19462,9 @@
         {
           "expr": "1 'Cel' = 1 'Cel'",
           "frevo": {
-            "hasLog": false,
-            "items": [
-              "boolean:true"
-            ],
-            "log": "",
-            "stage": "ok"
+            "error": "HAPI-0274: ",
+            "exception": "java.lang.UnsupportedOperationException",
+            "stage": "eval"
           },
           "hapi": {
             "error": "HAPI-0274: ",
@@ -19870,7 +19480,7 @@
             "stage": "ok"
           },
           "id": "path.quantity.023#19",
-          "verdict": "disagree",
+          "verdict": "agree",
           "worker": "server"
         },
         {
@@ -19899,10 +19509,9 @@
         {
           "expr": "1 'Cel' = 274.15 'K'",
           "frevo": {
-            "hasLog": false,
-            "items": [],
-            "log": "",
-            "stage": "ok"
+            "error": "HAPI-0274: ",
+            "exception": "java.lang.UnsupportedOperationException",
+            "stage": "eval"
           },
           "hapi": {
             "error": "HAPI-0274: ",
@@ -19916,7 +19525,7 @@
             "stage": "ok"
           },
           "id": "path.quantity.023#20",
-          "verdict": "disagree",
+          "verdict": "agree",
           "worker": "server"
         },
         {
@@ -19942,7 +19551,8 @@
         {
           "expr": "1 'Cel' ~ 274.15 'K'",
           "frevo": {
-            "error": "Cannot invoke \"java.lang.Boolean.booleanValue()\" because the return value of \"org.hl7.fhir.r4.fhirpath.FHIRPathEngine.qtyEquivalent(org.hl7.fhir.r4.model.Quantity, org.hl7.fhir.r4.model.Quantity)\" is null",
+            "error": "HAPI-0274: ",
+            "exception": "java.lang.UnsupportedOperationException",
             "stage": "eval"
           },
           "hapi": {
@@ -19956,7 +19566,7 @@
             "stage": "eval"
           },
           "id": "path.quantity.023#21",
-          "verdict": "disagree",
+          "verdict": "agree",
           "worker": "server"
         },
         {
@@ -19982,7 +19592,8 @@
         {
           "expr": "1 'Cel' < 2 'K'",
           "frevo": {
-            "error": "Cannot invoke \"org.hl7.fhir.r4.model.Base.isPrimitive()\" because the return value of \"java.util.List.get(int)\" is null",
+            "error": "HAPI-0274: ",
+            "exception": "java.lang.UnsupportedOperationException",
             "stage": "eval"
           },
           "hapi": {
@@ -19996,7 +19607,7 @@
             "stage": "eval"
           },
           "id": "path.quantity.023#22",
-          "verdict": "disagree",
+          "verdict": "agree",
           "worker": "server"
         },
         {
@@ -20029,12 +19640,9 @@
         {
           "expr": "1 'Cel'.comparable(1 'K')",
           "frevo": {
-            "hasLog": false,
-            "items": [
-              "boolean:false"
-            ],
-            "log": "",
-            "stage": "ok"
+            "error": "HAPI-0274: ",
+            "exception": "java.lang.UnsupportedOperationException",
+            "stage": "eval"
           },
           "hapi": {
             "error": "HAPI-0274: ",
@@ -20050,7 +19658,7 @@
             "stage": "ok"
           },
           "id": "path.quantity.023#23",
-          "verdict": "disagree",
+          "verdict": "agree",
           "worker": "server"
         },
         {
@@ -20079,10 +19687,9 @@
         {
           "expr": "1 'Cel' / 1 'm'",
           "frevo": {
-            "hasLog": false,
-            "items": [],
-            "log": "",
-            "stage": "ok"
+            "error": "HAPI-0274: ",
+            "exception": "java.lang.UnsupportedOperationException",
+            "stage": "eval"
           },
           "hapi": {
             "error": "HAPI-0274: ",
@@ -20096,7 +19703,7 @@
             "stage": "ok"
           },
           "id": "path.quantity.023#24",
-          "verdict": "disagree",
+          "verdict": "agree",
           "worker": "server"
         },
         {
@@ -20216,8 +19823,8 @@
         {
           "expr": "Parameters.parameter.where(name = 'hx').value * 1 'm'",
           "frevo": {
-            "error": "Not handled yet (special unit) (@char 50)",
-            "offset": 46,
+            "error": "HAPI-0274: ",
+            "exception": "java.lang.UnsupportedOperationException",
             "stage": "eval"
           },
           "hapi": {
@@ -20232,7 +19839,7 @@
           },
           "id": "path.quantity.023#27",
           "input": "local:parameters-quantities-special.xml",
-          "verdict": "disagree",
+          "verdict": "agree",
           "worker": "server"
         },
         {
@@ -20266,12 +19873,9 @@
         {
           "expr": "Parameters.parameter.where(name = 'pd').value = 1 'deg'",
           "frevo": {
-            "hasLog": false,
-            "items": [
-              "boolean:true"
-            ],
-            "log": "",
-            "stage": "ok"
+            "error": "HAPI-0274: ",
+            "exception": "java.lang.UnsupportedOperationException",
+            "stage": "eval"
           },
           "hapi": {
             "error": "HAPI-0274: ",
@@ -20288,15 +19892,15 @@
           },
           "id": "path.quantity.023#28",
           "input": "local:parameters-quantities-special.xml",
-          "verdict": "disagree",
+          "verdict": "agree",
           "worker": "server"
         }
       ],
-      "verdict": "disagree"
+      "verdict": "agree"
     },
     "path.quantity.024": {
-      "agree": 56,
-      "disagree": 56,
+      "agree": 112,
+      "disagree": 0,
       "disagree_documented": 0,
       "hapi_unreachable": 0,
       "probes": [
@@ -20324,8 +19928,8 @@
         {
           "expr": "1 'zzz' * 1 'm'",
           "frevo": {
-            "error": "Error processing unit 'zzz.m': The unit 'zzz' is unknown' at position 0 (@char 11)",
-            "offset": 8,
+            "error": "HAPI-0274: ",
+            "exception": "java.lang.UnsupportedOperationException",
             "stage": "eval"
           },
           "hapi": {
@@ -20339,7 +19943,7 @@
             "stage": "eval"
           },
           "id": "path.quantity.024#01",
-          "verdict": "disagree",
+          "verdict": "agree",
           "worker": "server"
         },
         {
@@ -20366,8 +19970,8 @@
         {
           "expr": "1 'm' * 1 'zzz'",
           "frevo": {
-            "error": "Error processing unit 'm.zzz': The unit 'zzz' is unknown' at position 2 (@char 9)",
-            "offset": 6,
+            "error": "HAPI-0274: ",
+            "exception": "java.lang.UnsupportedOperationException",
             "stage": "eval"
           },
           "hapi": {
@@ -20381,7 +19985,7 @@
             "stage": "eval"
           },
           "id": "path.quantity.024#02",
-          "verdict": "disagree",
+          "verdict": "agree",
           "worker": "server"
         },
         {
@@ -20408,8 +20012,8 @@
         {
           "expr": "1 'm(s' * 1 'm'",
           "frevo": {
-            "error": "Error processing unit 'm(s.m': Expected '/' or '.'' at position 1 (@char 11)",
-            "offset": 8,
+            "error": "HAPI-0274: ",
+            "exception": "java.lang.UnsupportedOperationException",
             "stage": "eval"
           },
           "hapi": {
@@ -20423,7 +20027,7 @@
             "stage": "eval"
           },
           "id": "path.quantity.024#03",
-          "verdict": "disagree",
+          "verdict": "agree",
           "worker": "server"
         },
         {
@@ -20450,8 +20054,8 @@
         {
           "expr": "1 'm' * 1 'm(s'",
           "frevo": {
-            "error": "Error processing unit 'm.m(s': Expected '/' or '.'' at position 3 (@char 9)",
-            "offset": 6,
+            "error": "HAPI-0274: ",
+            "exception": "java.lang.UnsupportedOperationException",
             "stage": "eval"
           },
           "hapi": {
@@ -20465,7 +20069,7 @@
             "stage": "eval"
           },
           "id": "path.quantity.024#04",
-          "verdict": "disagree",
+          "verdict": "agree",
           "worker": "server"
         },
         {
@@ -20492,8 +20096,8 @@
         {
           "expr": "1 '.m' * 1 'm'",
           "frevo": {
-            "error": "Error processing unit '.m.m': unexpected token looking for a symbol or a number' at position 0 (@char 10)",
-            "offset": 7,
+            "error": "HAPI-0274: ",
+            "exception": "java.lang.UnsupportedOperationException",
             "stage": "eval"
           },
           "hapi": {
@@ -20507,7 +20111,7 @@
             "stage": "eval"
           },
           "id": "path.quantity.024#05",
-          "verdict": "disagree",
+          "verdict": "agree",
           "worker": "server"
         },
         {
@@ -20534,8 +20138,8 @@
         {
           "expr": "1 'm' * 1 '.m'",
           "frevo": {
-            "error": "Error processing unit 'm..m': unexpected token looking for a symbol or a number' at position 2 (@char 9)",
-            "offset": 6,
+            "error": "HAPI-0274: ",
+            "exception": "java.lang.UnsupportedOperationException",
             "stage": "eval"
           },
           "hapi": {
@@ -20549,7 +20153,7 @@
             "stage": "eval"
           },
           "id": "path.quantity.024#06",
-          "verdict": "disagree",
+          "verdict": "agree",
           "worker": "server"
         },
         {
@@ -20576,8 +20180,8 @@
         {
           "expr": "1 'm.)' * 1 'm'",
           "frevo": {
-            "error": "Error processing unit 'm.).m': unexpected token looking for a symbol or a number' at position 2 (@char 11)",
-            "offset": 8,
+            "error": "HAPI-0274: ",
+            "exception": "java.lang.UnsupportedOperationException",
             "stage": "eval"
           },
           "hapi": {
@@ -20591,7 +20195,7 @@
             "stage": "eval"
           },
           "id": "path.quantity.024#07",
-          "verdict": "disagree",
+          "verdict": "agree",
           "worker": "server"
         },
         {
@@ -20618,8 +20222,8 @@
         {
           "expr": "1 'm' * 1 'm.)'",
           "frevo": {
-            "error": "Error processing unit 'm.m.)': unexpected token looking for a symbol or a number' at position 4 (@char 9)",
-            "offset": 6,
+            "error": "HAPI-0274: ",
+            "exception": "java.lang.UnsupportedOperationException",
             "stage": "eval"
           },
           "hapi": {
@@ -20633,7 +20237,7 @@
             "stage": "eval"
           },
           "id": "path.quantity.024#08",
-          "verdict": "disagree",
+          "verdict": "agree",
           "worker": "server"
         },
         {
@@ -20660,8 +20264,8 @@
         {
           "expr": "1 '{abc' * 1 'm'",
           "frevo": {
-            "error": "Error processing unit'{abc.m': Annotation contains non-ascii characters (@char 12)",
-            "offset": 9,
+            "error": "HAPI-0274: ",
+            "exception": "java.lang.UnsupportedOperationException",
             "stage": "eval"
           },
           "hapi": {
@@ -20675,7 +20279,7 @@
             "stage": "eval"
           },
           "id": "path.quantity.024#09",
-          "verdict": "disagree",
+          "verdict": "agree",
           "worker": "server"
         },
         {
@@ -20702,8 +20306,8 @@
         {
           "expr": "1 'm' * 1 '{abc'",
           "frevo": {
-            "error": "Error processing unit'm.{abc': Annotation contains non-ascii characters (@char 9)",
-            "offset": 6,
+            "error": "HAPI-0274: ",
+            "exception": "java.lang.UnsupportedOperationException",
             "stage": "eval"
           },
           "hapi": {
@@ -20717,7 +20321,7 @@
             "stage": "eval"
           },
           "id": "path.quantity.024#10",
-          "verdict": "disagree",
+          "verdict": "agree",
           "worker": "server"
         },
         {
@@ -20744,8 +20348,8 @@
         {
           "expr": "1 '+' * 1 'm'",
           "frevo": {
-            "error": "Error processing unit'+.m': unexpected character '.' at position 0: a + or - must be followed by at least one digit (@char 9)",
-            "offset": 6,
+            "error": "HAPI-0274: ",
+            "exception": "java.lang.UnsupportedOperationException",
             "stage": "eval"
           },
           "hapi": {
@@ -20759,7 +20363,7 @@
             "stage": "eval"
           },
           "id": "path.quantity.024#11",
-          "verdict": "disagree",
+          "verdict": "agree",
           "worker": "server"
         },
         {
@@ -20786,8 +20390,8 @@
         {
           "expr": "1 'm' * 1 '+'",
           "frevo": {
-            "error": "Error processing unit'm.+': unexpected character '<U+0000>' at position 2: a + or - must be followed by at least one digit (@char 9)",
-            "offset": 6,
+            "error": "HAPI-0274: ",
+            "exception": "java.lang.UnsupportedOperationException",
             "stage": "eval"
           },
           "hapi": {
@@ -20801,7 +20405,7 @@
             "stage": "eval"
           },
           "id": "path.quantity.024#12",
-          "verdict": "disagree",
+          "verdict": "agree",
           "worker": "server"
         },
         {
@@ -20828,8 +20432,8 @@
         {
           "expr": "1 'm+' * 1 'm'",
           "frevo": {
-            "error": "Error processing unit'm+.m': unexpected character '.' at position 1: a + or - must be followed by at least one digit (@char 10)",
-            "offset": 7,
+            "error": "HAPI-0274: ",
+            "exception": "java.lang.UnsupportedOperationException",
             "stage": "eval"
           },
           "hapi": {
@@ -20843,7 +20447,7 @@
             "stage": "eval"
           },
           "id": "path.quantity.024#13",
-          "verdict": "disagree",
+          "verdict": "agree",
           "worker": "server"
         },
         {
@@ -20870,8 +20474,8 @@
         {
           "expr": "1 'm' * 1 'm+'",
           "frevo": {
-            "error": "Error processing unit'm.m+': unexpected character '<U+0000>' at position 3: a + or - must be followed by at least one digit (@char 9)",
-            "offset": 6,
+            "error": "HAPI-0274: ",
+            "exception": "java.lang.UnsupportedOperationException",
             "stage": "eval"
           },
           "hapi": {
@@ -20885,7 +20489,7 @@
             "stage": "eval"
           },
           "id": "path.quantity.024#14",
-          "verdict": "disagree",
+          "verdict": "agree",
           "worker": "server"
         },
         {
@@ -20912,8 +20516,8 @@
         {
           "expr": "1 'm-x' * 1 'm'",
           "frevo": {
-            "error": "Error processing unit'm-x.m': unexpected character 'x' at position 1: a + or - must be followed by at least one digit (@char 11)",
-            "offset": 8,
+            "error": "HAPI-0274: ",
+            "exception": "java.lang.UnsupportedOperationException",
             "stage": "eval"
           },
           "hapi": {
@@ -20927,7 +20531,7 @@
             "stage": "eval"
           },
           "id": "path.quantity.024#15",
-          "verdict": "disagree",
+          "verdict": "agree",
           "worker": "server"
         },
         {
@@ -20954,8 +20558,8 @@
         {
           "expr": "1 'm' * 1 'm-x'",
           "frevo": {
-            "error": "Error processing unit'm.m-x': unexpected character 'x' at position 3: a + or - must be followed by at least one digit (@char 9)",
-            "offset": 6,
+            "error": "HAPI-0274: ",
+            "exception": "java.lang.UnsupportedOperationException",
             "stage": "eval"
           },
           "hapi": {
@@ -20969,7 +20573,7 @@
             "stage": "eval"
           },
           "id": "path.quantity.024#16",
-          "verdict": "disagree",
+          "verdict": "agree",
           "worker": "server"
         },
         {
@@ -20996,8 +20600,8 @@
         {
           "expr": "1 'm+.' * 1 'm'",
           "frevo": {
-            "error": "Error processing unit'm+..m': unexpected character '.' at position 1: a + or - must be followed by at least one digit (@char 11)",
-            "offset": 8,
+            "error": "HAPI-0274: ",
+            "exception": "java.lang.UnsupportedOperationException",
             "stage": "eval"
           },
           "hapi": {
@@ -21011,7 +20615,7 @@
             "stage": "eval"
           },
           "id": "path.quantity.024#17",
-          "verdict": "disagree",
+          "verdict": "agree",
           "worker": "server"
         },
         {
@@ -21038,8 +20642,8 @@
         {
           "expr": "1 'm' * 1 'm+.'",
           "frevo": {
-            "error": "Error processing unit'm.m+.': unexpected character '.' at position 3: a + or - must be followed by at least one digit (@char 9)",
-            "offset": 6,
+            "error": "HAPI-0274: ",
+            "exception": "java.lang.UnsupportedOperationException",
             "stage": "eval"
           },
           "hapi": {
@@ -21053,7 +20657,7 @@
             "stage": "eval"
           },
           "id": "path.quantity.024#18",
-          "verdict": "disagree",
+          "verdict": "agree",
           "worker": "server"
         },
         {
@@ -21080,8 +20684,8 @@
         {
           "expr": "1 '[[m]]' * 1 'm'",
           "frevo": {
-            "error": "Error processing unit '[[m]].m': Nested [' at position 0 (@char 13)",
-            "offset": 10,
+            "error": "HAPI-0274: ",
+            "exception": "java.lang.UnsupportedOperationException",
             "stage": "eval"
           },
           "hapi": {
@@ -21095,7 +20699,7 @@
             "stage": "eval"
           },
           "id": "path.quantity.024#19",
-          "verdict": "disagree",
+          "verdict": "agree",
           "worker": "server"
         },
         {
@@ -21122,8 +20726,8 @@
         {
           "expr": "1 'm' * 1 '[[m]]'",
           "frevo": {
-            "error": "Error processing unit 'm.[[m]]': Nested [' at position 2 (@char 9)",
-            "offset": 6,
+            "error": "HAPI-0274: ",
+            "exception": "java.lang.UnsupportedOperationException",
             "stage": "eval"
           },
           "hapi": {
@@ -21137,7 +20741,7 @@
             "stage": "eval"
           },
           "id": "path.quantity.024#20",
-          "verdict": "disagree",
+          "verdict": "agree",
           "worker": "server"
         },
         {
@@ -21164,8 +20768,8 @@
         {
           "expr": "1 '[m[' * 1 'm'",
           "frevo": {
-            "error": "Error processing unit '[m[.m': Nested [' at position 0 (@char 11)",
-            "offset": 8,
+            "error": "HAPI-0274: ",
+            "exception": "java.lang.UnsupportedOperationException",
             "stage": "eval"
           },
           "hapi": {
@@ -21179,7 +20783,7 @@
             "stage": "eval"
           },
           "id": "path.quantity.024#21",
-          "verdict": "disagree",
+          "verdict": "agree",
           "worker": "server"
         },
         {
@@ -21206,8 +20810,8 @@
         {
           "expr": "1 'm' * 1 '[m['",
           "frevo": {
-            "error": "Error processing unit 'm.[m[': Nested [' at position 2 (@char 9)",
-            "offset": 6,
+            "error": "HAPI-0274: ",
+            "exception": "java.lang.UnsupportedOperationException",
             "stage": "eval"
           },
           "hapi": {
@@ -21221,7 +20825,7 @@
             "stage": "eval"
           },
           "id": "path.quantity.024#22",
-          "verdict": "disagree",
+          "verdict": "agree",
           "worker": "server"
         },
         {
@@ -21248,8 +20852,8 @@
         {
           "expr": "1 'm[[g]]' * 1 'm'",
           "frevo": {
-            "error": "Error processing unit 'm[[g]].m': Nested [' at position 0 (@char 14)",
-            "offset": 11,
+            "error": "HAPI-0274: ",
+            "exception": "java.lang.UnsupportedOperationException",
             "stage": "eval"
           },
           "hapi": {
@@ -21263,7 +20867,7 @@
             "stage": "eval"
           },
           "id": "path.quantity.024#23",
-          "verdict": "disagree",
+          "verdict": "agree",
           "worker": "server"
         },
         {
@@ -21290,8 +20894,8 @@
         {
           "expr": "1 'm' * 1 'm[[g]]'",
           "frevo": {
-            "error": "Error processing unit 'm.m[[g]]': Nested [' at position 2 (@char 9)",
-            "offset": 6,
+            "error": "HAPI-0274: ",
+            "exception": "java.lang.UnsupportedOperationException",
             "stage": "eval"
           },
           "hapi": {
@@ -21305,7 +20909,7 @@
             "stage": "eval"
           },
           "id": "path.quantity.024#24",
-          "verdict": "disagree",
+          "verdict": "agree",
           "worker": "server"
         },
         {
@@ -21332,8 +20936,8 @@
         {
           "expr": "1 'm]' * 1 'm'",
           "frevo": {
-            "error": "Error processing unit 'm].m': ] without [' at position 0 (@char 10)",
-            "offset": 7,
+            "error": "HAPI-0274: ",
+            "exception": "java.lang.UnsupportedOperationException",
             "stage": "eval"
           },
           "hapi": {
@@ -21347,7 +20951,7 @@
             "stage": "eval"
           },
           "id": "path.quantity.024#25",
-          "verdict": "disagree",
+          "verdict": "agree",
           "worker": "server"
         },
         {
@@ -21374,8 +20978,8 @@
         {
           "expr": "1 'm' * 1 'm]'",
           "frevo": {
-            "error": "Error processing unit 'm.m]': ] without [' at position 2 (@char 9)",
-            "offset": 6,
+            "error": "HAPI-0274: ",
+            "exception": "java.lang.UnsupportedOperationException",
             "stage": "eval"
           },
           "hapi": {
@@ -21389,7 +20993,7 @@
             "stage": "eval"
           },
           "id": "path.quantity.024#26",
-          "verdict": "disagree",
+          "verdict": "agree",
           "worker": "server"
         },
         {
@@ -21416,8 +21020,8 @@
         {
           "expr": "1 'm)m' * 1 'm'",
           "frevo": {
-            "error": "Expression was not parsed completely. Syntax Error? (@char 11)",
-            "offset": 8,
+            "error": "HAPI-0274: ",
+            "exception": "java.lang.UnsupportedOperationException",
             "stage": "eval"
           },
           "hapi": {
@@ -21431,7 +21035,7 @@
             "stage": "eval"
           },
           "id": "path.quantity.024#27",
-          "verdict": "disagree",
+          "verdict": "agree",
           "worker": "server"
         },
         {
@@ -21458,8 +21062,8 @@
         {
           "expr": "1 'm' * 1 'm)m'",
           "frevo": {
-            "error": "Expression was not parsed completely. Syntax Error? (@char 9)",
-            "offset": 6,
+            "error": "HAPI-0274: ",
+            "exception": "java.lang.UnsupportedOperationException",
             "stage": "eval"
           },
           "hapi": {
@@ -21473,7 +21077,7 @@
             "stage": "eval"
           },
           "id": "path.quantity.024#28",
-          "verdict": "disagree",
+          "verdict": "agree",
           "worker": "server"
         },
         {
@@ -21500,8 +21104,8 @@
         {
           "expr": "1 'm)' * 1 'm'",
           "frevo": {
-            "error": "Expression was not parsed completely. Syntax Error? (@char 10)",
-            "offset": 7,
+            "error": "HAPI-0274: ",
+            "exception": "java.lang.UnsupportedOperationException",
             "stage": "eval"
           },
           "hapi": {
@@ -21515,7 +21119,7 @@
             "stage": "eval"
           },
           "id": "path.quantity.024#29",
-          "verdict": "disagree",
+          "verdict": "agree",
           "worker": "server"
         },
         {
@@ -21548,12 +21152,9 @@
         {
           "expr": "1 'm' * 1 'm)'",
           "frevo": {
-            "hasLog": false,
-            "items": [
-              "Quantity:1||http://unitsofmeasure.org|m2"
-            ],
-            "log": "",
-            "stage": "ok"
+            "error": "HAPI-0274: ",
+            "exception": "java.lang.UnsupportedOperationException",
+            "stage": "eval"
           },
           "hapi": {
             "error": "HAPI-0274: ",
@@ -21569,7 +21170,7 @@
             "stage": "ok"
           },
           "id": "path.quantity.024#30",
-          "verdict": "disagree",
+          "verdict": "agree",
           "worker": "server"
         },
         {
@@ -21596,8 +21197,8 @@
         {
           "expr": "1 'm#' * 1 'm'",
           "frevo": {
-            "error": "Error processing unit 'm#.m': unexpected character '#' at position 1 (@char 10)",
-            "offset": 7,
+            "error": "HAPI-0274: ",
+            "exception": "java.lang.UnsupportedOperationException",
             "stage": "eval"
           },
           "hapi": {
@@ -21611,7 +21212,7 @@
             "stage": "eval"
           },
           "id": "path.quantity.024#31",
-          "verdict": "disagree",
+          "verdict": "agree",
           "worker": "server"
         },
         {
@@ -21638,8 +21239,8 @@
         {
           "expr": "1 'm' * 1 'm#'",
           "frevo": {
-            "error": "Error processing unit 'm.m#': unexpected character '#' at position 3 (@char 9)",
-            "offset": 6,
+            "error": "HAPI-0274: ",
+            "exception": "java.lang.UnsupportedOperationException",
             "stage": "eval"
           },
           "hapi": {
@@ -21653,7 +21254,7 @@
             "stage": "eval"
           },
           "id": "path.quantity.024#32",
-          "verdict": "disagree",
+          "verdict": "agree",
           "worker": "server"
         },
         {
@@ -21680,8 +21281,8 @@
         {
           "expr": "1 '' * 1 'm'",
           "frevo": {
-            "error": "Error processing unit 'null.m': The unit 'null' is unknown' at position 0 (@char 8)",
-            "offset": 5,
+            "error": "HAPI-0274: ",
+            "exception": "java.lang.UnsupportedOperationException",
             "stage": "eval"
           },
           "hapi": {
@@ -21695,7 +21296,7 @@
             "stage": "eval"
           },
           "id": "path.quantity.024#33",
-          "verdict": "disagree",
+          "verdict": "agree",
           "worker": "server"
         },
         {
@@ -21722,8 +21323,8 @@
         {
           "expr": "1 'm' * 1 ''",
           "frevo": {
-            "error": "Error processing unit 'm.null': The unit 'null' is unknown' at position 2 (@char 9)",
-            "offset": 6,
+            "error": "HAPI-0274: ",
+            "exception": "java.lang.UnsupportedOperationException",
             "stage": "eval"
           },
           "hapi": {
@@ -21737,7 +21338,7 @@
             "stage": "eval"
           },
           "id": "path.quantity.024#34",
-          "verdict": "disagree",
+          "verdict": "agree",
           "worker": "server"
         },
         {
@@ -21770,12 +21371,9 @@
         {
           "expr": "1 'm2' * 1 'm'",
           "frevo": {
-            "hasLog": false,
-            "items": [
-              "Quantity:1||http://unitsofmeasure.org|m3"
-            ],
-            "log": "",
-            "stage": "ok"
+            "error": "HAPI-0274: ",
+            "exception": "java.lang.UnsupportedOperationException",
+            "stage": "eval"
           },
           "hapi": {
             "error": "HAPI-0274: ",
@@ -21791,7 +21389,7 @@
             "stage": "ok"
           },
           "id": "path.quantity.024#35",
-          "verdict": "disagree",
+          "verdict": "agree",
           "worker": "server"
         },
         {
@@ -21824,12 +21422,9 @@
         {
           "expr": "1 'm' * 1 'm2'",
           "frevo": {
-            "hasLog": false,
-            "items": [
-              "Quantity:1||http://unitsofmeasure.org|m3"
-            ],
-            "log": "",
-            "stage": "ok"
+            "error": "HAPI-0274: ",
+            "exception": "java.lang.UnsupportedOperationException",
+            "stage": "eval"
           },
           "hapi": {
             "error": "HAPI-0274: ",
@@ -21845,7 +21440,7 @@
             "stage": "ok"
           },
           "id": "path.quantity.024#36",
-          "verdict": "disagree",
+          "verdict": "agree",
           "worker": "server"
         },
         {
@@ -21878,12 +21473,9 @@
         {
           "expr": "1 '10*3' * 1 'm'",
           "frevo": {
-            "hasLog": false,
-            "items": [
-              "Quantity:1000||http://unitsofmeasure.org|m"
-            ],
-            "log": "",
-            "stage": "ok"
+            "error": "HAPI-0274: ",
+            "exception": "java.lang.UnsupportedOperationException",
+            "stage": "eval"
           },
           "hapi": {
             "error": "HAPI-0274: ",
@@ -21899,7 +21491,7 @@
             "stage": "ok"
           },
           "id": "path.quantity.024#37",
-          "verdict": "disagree",
+          "verdict": "agree",
           "worker": "server"
         },
         {
@@ -21932,12 +21524,9 @@
         {
           "expr": "1 'm' * 1 '10*3'",
           "frevo": {
-            "hasLog": false,
-            "items": [
-              "Quantity:1000||http://unitsofmeasure.org|m"
-            ],
-            "log": "",
-            "stage": "ok"
+            "error": "HAPI-0274: ",
+            "exception": "java.lang.UnsupportedOperationException",
+            "stage": "eval"
           },
           "hapi": {
             "error": "HAPI-0274: ",
@@ -21953,7 +21542,7 @@
             "stage": "ok"
           },
           "id": "path.quantity.024#38",
-          "verdict": "disagree",
+          "verdict": "agree",
           "worker": "server"
         },
         {
@@ -21979,7 +21568,8 @@
         {
           "expr": "1 'm10000000000' * 1 'm'",
           "frevo": {
-            "error": "For input string: \"10000000000\"",
+            "error": "HAPI-0274: ",
+            "exception": "java.lang.UnsupportedOperationException",
             "stage": "eval"
           },
           "hapi": {
@@ -21993,7 +21583,7 @@
             "stage": "eval"
           },
           "id": "path.quantity.024#39",
-          "verdict": "disagree",
+          "verdict": "agree",
           "worker": "server"
         },
         {
@@ -22019,7 +21609,8 @@
         {
           "expr": "1 'm' * 1 'm10000000000'",
           "frevo": {
-            "error": "For input string: \"10000000000\"",
+            "error": "HAPI-0274: ",
+            "exception": "java.lang.UnsupportedOperationException",
             "stage": "eval"
           },
           "hapi": {
@@ -22033,7 +21624,7 @@
             "stage": "eval"
           },
           "id": "path.quantity.024#40",
-          "verdict": "disagree",
+          "verdict": "agree",
           "worker": "server"
         },
         {
@@ -22059,7 +21650,8 @@
         {
           "expr": "1 '10000000000' * 1 'm'",
           "frevo": {
-            "error": "For input string: \"10000000000\"",
+            "error": "HAPI-0274: ",
+            "exception": "java.lang.UnsupportedOperationException",
             "stage": "eval"
           },
           "hapi": {
@@ -22073,7 +21665,7 @@
             "stage": "eval"
           },
           "id": "path.quantity.024#41",
-          "verdict": "disagree",
+          "verdict": "agree",
           "worker": "server"
         },
         {
@@ -22099,7 +21691,8 @@
         {
           "expr": "1 'm' * 1 '10000000000'",
           "frevo": {
-            "error": "For input string: \"10000000000\"",
+            "error": "HAPI-0274: ",
+            "exception": "java.lang.UnsupportedOperationException",
             "stage": "eval"
           },
           "hapi": {
@@ -22113,7 +21706,7 @@
             "stage": "eval"
           },
           "id": "path.quantity.024#42",
-          "verdict": "disagree",
+          "verdict": "agree",
           "worker": "server"
         },
         {
@@ -22139,7 +21732,8 @@
         {
           "expr": "1 '10000000000' = 1 'm'",
           "frevo": {
-            "error": "For input string: \"10000000000\"",
+            "error": "HAPI-0274: ",
+            "exception": "java.lang.UnsupportedOperationException",
             "stage": "eval"
           },
           "hapi": {
@@ -22153,7 +21747,7 @@
             "stage": "eval"
           },
           "id": "path.quantity.024#43",
-          "verdict": "disagree",
+          "verdict": "agree",
           "worker": "server"
         },
         {
@@ -22179,7 +21773,8 @@
         {
           "expr": "1 '10000000000' = 1 '10000000000'",
           "frevo": {
-            "error": "For input string: \"10000000000\"",
+            "error": "HAPI-0274: ",
+            "exception": "java.lang.UnsupportedOperationException",
             "stage": "eval"
           },
           "hapi": {
@@ -22193,7 +21788,7 @@
             "stage": "eval"
           },
           "id": "path.quantity.024#44",
-          "verdict": "disagree",
+          "verdict": "agree",
           "worker": "server"
         },
         {
@@ -22219,7 +21814,8 @@
         {
           "expr": "1 '10000000000' ~ 1 'm'",
           "frevo": {
-            "error": "For input string: \"10000000000\"",
+            "error": "HAPI-0274: ",
+            "exception": "java.lang.UnsupportedOperationException",
             "stage": "eval"
           },
           "hapi": {
@@ -22233,7 +21829,7 @@
             "stage": "eval"
           },
           "id": "path.quantity.024#45",
-          "verdict": "disagree",
+          "verdict": "agree",
           "worker": "server"
         },
         {
@@ -22259,7 +21855,8 @@
         {
           "expr": "1 '10000000000' < 1 'm'",
           "frevo": {
-            "error": "For input string: \"10000000000\"",
+            "error": "HAPI-0274: ",
+            "exception": "java.lang.UnsupportedOperationException",
             "stage": "eval"
           },
           "hapi": {
@@ -22273,7 +21870,7 @@
             "stage": "eval"
           },
           "id": "path.quantity.024#46",
-          "verdict": "disagree",
+          "verdict": "agree",
           "worker": "server"
         },
         {
@@ -22299,7 +21896,8 @@
         {
           "expr": "1 'm10000000000' / 1 'm'",
           "frevo": {
-            "error": "For input string: \"10000000000\"",
+            "error": "HAPI-0274: ",
+            "exception": "java.lang.UnsupportedOperationException",
             "stage": "eval"
           },
           "hapi": {
@@ -22313,7 +21911,7 @@
             "stage": "eval"
           },
           "id": "path.quantity.024#47",
-          "verdict": "disagree",
+          "verdict": "agree",
           "worker": "server"
         },
         {
@@ -22346,12 +21944,9 @@
         {
           "expr": "1 '10000000000'.comparable(1 'm')",
           "frevo": {
-            "hasLog": false,
-            "items": [
-              "boolean:false"
-            ],
-            "log": "",
-            "stage": "ok"
+            "error": "HAPI-0274: ",
+            "exception": "java.lang.UnsupportedOperationException",
+            "stage": "eval"
           },
           "hapi": {
             "error": "HAPI-0274: ",
@@ -22367,7 +21962,7 @@
             "stage": "ok"
           },
           "id": "path.quantity.024#48",
-          "verdict": "disagree",
+          "verdict": "agree",
           "worker": "server"
         },
         {
@@ -22400,12 +21995,9 @@
         {
           "expr": "1 'cm'.comparable(1 '[s]')",
           "frevo": {
-            "hasLog": false,
-            "items": [
-              "boolean:false"
-            ],
-            "log": "",
-            "stage": "ok"
+            "error": "HAPI-0274: ",
+            "exception": "java.lang.UnsupportedOperationException",
+            "stage": "eval"
           },
           "hapi": {
             "error": "HAPI-0274: ",
@@ -22421,7 +22013,7 @@
             "stage": "ok"
           },
           "id": "path.quantity.024#49",
-          "verdict": "disagree",
+          "verdict": "agree",
           "worker": "server"
         },
         {
@@ -22454,12 +22046,9 @@
         {
           "expr": "1 'cm'.comparable(1 '[in_i]')",
           "frevo": {
-            "hasLog": false,
-            "items": [
-              "boolean:true"
-            ],
-            "log": "",
-            "stage": "ok"
+            "error": "HAPI-0274: ",
+            "exception": "java.lang.UnsupportedOperationException",
+            "stage": "eval"
           },
           "hapi": {
             "error": "HAPI-0274: ",
@@ -22475,7 +22064,7 @@
             "stage": "ok"
           },
           "id": "path.quantity.024#50",
-          "verdict": "disagree",
+          "verdict": "agree",
           "worker": "server"
         },
         {
@@ -22504,10 +22093,9 @@
         {
           "expr": "1 'm(s' = 1 'm'",
           "frevo": {
-            "hasLog": false,
-            "items": [],
-            "log": "",
-            "stage": "ok"
+            "error": "HAPI-0274: ",
+            "exception": "java.lang.UnsupportedOperationException",
+            "stage": "eval"
           },
           "hapi": {
             "error": "HAPI-0274: ",
@@ -22521,7 +22109,7 @@
             "stage": "ok"
           },
           "id": "path.quantity.024#51",
-          "verdict": "disagree",
+          "verdict": "agree",
           "worker": "server"
         },
         {
@@ -22547,7 +22135,8 @@
         {
           "expr": "1 'm(s' ~ 1 'm'",
           "frevo": {
-            "error": "Cannot invoke \"java.lang.Boolean.booleanValue()\" because the return value of \"org.hl7.fhir.r4.fhirpath.FHIRPathEngine.qtyEquivalent(org.hl7.fhir.r4.model.Quantity, org.hl7.fhir.r4.model.Quantity)\" is null",
+            "error": "HAPI-0274: ",
+            "exception": "java.lang.UnsupportedOperationException",
             "stage": "eval"
           },
           "hapi": {
@@ -22561,7 +22150,7 @@
             "stage": "eval"
           },
           "id": "path.quantity.024#52",
-          "verdict": "disagree",
+          "verdict": "agree",
           "worker": "server"
         },
         {
@@ -22594,12 +22183,9 @@
         {
           "expr": "1 'm(s'.comparable(1 'm')",
           "frevo": {
-            "hasLog": false,
-            "items": [
-              "boolean:false"
-            ],
-            "log": "",
-            "stage": "ok"
+            "error": "HAPI-0274: ",
+            "exception": "java.lang.UnsupportedOperationException",
+            "stage": "eval"
           },
           "hapi": {
             "error": "HAPI-0274: ",
@@ -22615,7 +22201,7 @@
             "stage": "ok"
           },
           "id": "path.quantity.024#53",
-          "verdict": "disagree",
+          "verdict": "agree",
           "worker": "server"
         },
         {
@@ -22644,10 +22230,9 @@
         {
           "expr": "1 'm(s' / 1 'm'",
           "frevo": {
-            "hasLog": false,
-            "items": [],
-            "log": "",
-            "stage": "ok"
+            "error": "HAPI-0274: ",
+            "exception": "java.lang.UnsupportedOperationException",
+            "stage": "eval"
           },
           "hapi": {
             "error": "HAPI-0274: ",
@@ -22661,7 +22246,7 @@
             "stage": "ok"
           },
           "id": "path.quantity.024#54",
-          "verdict": "disagree",
+          "verdict": "agree",
           "worker": "server"
         },
         {
@@ -22687,7 +22272,8 @@
         {
           "expr": "1 'm(s' < 1 'm'",
           "frevo": {
-            "error": "Cannot invoke \"org.hl7.fhir.r4.model.Base.isPrimitive()\" because the return value of \"java.util.List.get(int)\" is null",
+            "error": "HAPI-0274: ",
+            "exception": "java.lang.UnsupportedOperationException",
             "stage": "eval"
           },
           "hapi": {
@@ -22701,7 +22287,7 @@
             "stage": "eval"
           },
           "id": "path.quantity.024#55",
-          "verdict": "disagree",
+          "verdict": "agree",
           "worker": "server"
         },
         {
@@ -22734,12 +22320,9 @@
         {
           "expr": "1 'm)' = 1 'm'",
           "frevo": {
-            "hasLog": false,
-            "items": [
-              "boolean:true"
-            ],
-            "log": "",
-            "stage": "ok"
+            "error": "HAPI-0274: ",
+            "exception": "java.lang.UnsupportedOperationException",
+            "stage": "eval"
           },
           "hapi": {
             "error": "HAPI-0274: ",
@@ -22755,15 +22338,15 @@
             "stage": "ok"
           },
           "id": "path.quantity.024#56",
-          "verdict": "disagree",
+          "verdict": "agree",
           "worker": "server"
         }
       ],
-      "verdict": "disagree"
+      "verdict": "agree"
     },
     "path.quantity.025": {
-      "agree": 18,
-      "disagree": 2,
+      "agree": 20,
+      "disagree": 0,
       "disagree_documented": 0,
       "hapi_unreachable": 0,
       "probes": [
@@ -23008,10 +22591,9 @@
         {
           "expr": "(2 'cm' * 1 'm').unit",
           "frevo": {
-            "hasLog": false,
-            "items": [],
-            "log": "",
-            "stage": "ok"
+            "error": "HAPI-0274: ",
+            "exception": "java.lang.UnsupportedOperationException",
+            "stage": "eval"
           },
           "hapi": {
             "error": "HAPI-0274: ",
@@ -23026,7 +22608,7 @@
           },
           "id": "path.quantity.025#06",
           "note": "a quantity the engine builds: its elements",
-          "verdict": "disagree",
+          "verdict": "agree",
           "worker": "server"
         },
         {
@@ -23056,10 +22638,9 @@
         {
           "expr": "(1 '%' * 1 '1').code",
           "frevo": {
-            "hasLog": false,
-            "items": [],
-            "log": "",
-            "stage": "ok"
+            "error": "HAPI-0274: ",
+            "exception": "java.lang.UnsupportedOperationException",
+            "stage": "eval"
           },
           "hapi": {
             "error": "HAPI-0274: ",
@@ -23074,7 +22655,7 @@
           },
           "id": "path.quantity.025#07",
           "note": "a quantity the engine builds: its elements",
-          "verdict": "disagree",
+          "verdict": "agree",
           "worker": "server"
         },
         {
@@ -23204,7 +22785,7 @@
           "worker": "server"
         }
       ],
-      "verdict": "disagree"
+      "verdict": "agree"
     },
     "path.quantity.026": {
       "agree": 10,
@@ -23422,8 +23003,8 @@
       "verdict": "agree"
     },
     "path.quantity.027": {
-      "agree": 42,
-      "disagree": 4,
+      "agree": 46,
+      "disagree": 0,
       "disagree_documented": 0,
       "hapi_unreachable": 0,
       "probes": [
@@ -24254,14 +23835,9 @@
         {
           "expr": "(2 'cm' * 1 'm').children()",
           "frevo": {
-            "hasLog": false,
-            "items": [
-              "decimal:0.02",
-              "uri:http://unitsofmeasure.org",
-              "code:m2"
-            ],
-            "log": "",
-            "stage": "ok"
+            "error": "HAPI-0274: ",
+            "exception": "java.lang.UnsupportedOperationException",
+            "stage": "eval"
           },
           "hapi": {
             "error": "HAPI-0274: ",
@@ -24280,7 +23856,7 @@
           },
           "id": "path.quantity.027#17",
           "note": "Quantity.listChildren order: value, comparator, unit, system, code",
-          "verdict": "disagree",
+          "verdict": "agree",
           "worker": "server"
         },
         {
@@ -24318,14 +23894,9 @@
         {
           "expr": "(2 'cm' * 1 'm').descendants()",
           "frevo": {
-            "hasLog": false,
-            "items": [
-              "decimal:0.02",
-              "uri:http://unitsofmeasure.org",
-              "code:m2"
-            ],
-            "log": "",
-            "stage": "ok"
+            "error": "HAPI-0274: ",
+            "exception": "java.lang.UnsupportedOperationException",
+            "stage": "eval"
           },
           "hapi": {
             "error": "HAPI-0274: ",
@@ -24344,7 +23915,7 @@
           },
           "id": "path.quantity.027#18",
           "note": "Quantity.listChildren order: value, comparator, unit, system, code",
-          "verdict": "disagree",
+          "verdict": "agree",
           "worker": "server"
         },
         {
@@ -24378,12 +23949,9 @@
         {
           "expr": "(2 'cm' * 1 'm').children().count()",
           "frevo": {
-            "hasLog": false,
-            "items": [
-              "integer:3"
-            ],
-            "log": "",
-            "stage": "ok"
+            "error": "HAPI-0274: ",
+            "exception": "java.lang.UnsupportedOperationException",
+            "stage": "eval"
           },
           "hapi": {
             "error": "HAPI-0274: ",
@@ -24400,7 +23968,7 @@
           },
           "id": "path.quantity.027#19",
           "note": "Quantity.listChildren order: value, comparator, unit, system, code",
-          "verdict": "disagree",
+          "verdict": "agree",
           "worker": "server"
         },
         {
@@ -24434,12 +24002,9 @@
         {
           "expr": "(2 'cm' * 1 'm').descendants().count()",
           "frevo": {
-            "hasLog": false,
-            "items": [
-              "integer:3"
-            ],
-            "log": "",
-            "stage": "ok"
+            "error": "HAPI-0274: ",
+            "exception": "java.lang.UnsupportedOperationException",
+            "stage": "eval"
           },
           "hapi": {
             "error": "HAPI-0274: ",
@@ -24456,7 +24021,7 @@
           },
           "id": "path.quantity.027#20",
           "note": "Quantity.listChildren order: value, comparator, unit, system, code",
-          "verdict": "disagree",
+          "verdict": "agree",
           "worker": "server"
         },
         {
@@ -24586,11 +24151,11 @@
           "worker": "server"
         }
       ],
-      "verdict": "disagree"
+      "verdict": "agree"
     },
     "path.quantity.029": {
-      "agree": 2,
-      "disagree": 2,
+      "agree": 4,
+      "disagree": 0,
       "disagree_documented": 0,
       "hapi_unreachable": 0,
       "probes": [
@@ -24626,12 +24191,9 @@
         {
           "expr": "Parameters.parameter.where(value = 1 'mg').count()",
           "frevo": {
-            "hasLog": false,
-            "items": [
-              "integer:0"
-            ],
-            "log": "",
-            "stage": "ok"
+            "error": "HAPI-0274: ",
+            "exception": "java.lang.UnsupportedOperationException",
+            "stage": "eval"
           },
           "hapi": {
             "error": "HAPI-0274: ",
@@ -24649,7 +24211,7 @@
           "id": "path.quantity.029#01",
           "input": "suite:parameters-example-quantities.xml",
           "note": "the failure ends the whole evaluation",
-          "verdict": "disagree",
+          "verdict": "agree",
           "worker": "server"
         },
         {
@@ -24686,12 +24248,9 @@
           "check": "run",
           "expr": "1 'mg' = 1 'mg'",
           "frevo": {
-            "hasLog": false,
-            "items": [
-              "boolean:true"
-            ],
-            "log": "",
-            "stage": "ok"
+            "error": "HAPI-0274: ",
+            "exception": "java.lang.UnsupportedOperationException",
+            "stage": "eval"
           },
           "hapi": {
             "error": "HAPI-0274: ",
@@ -24709,15 +24268,15 @@
           "id": "path.quantity.029#02",
           "input": "suite:patient-example.xml",
           "note": "the check pass never asks the worker",
-          "verdict": "disagree",
+          "verdict": "agree",
           "worker": "server"
         }
       ],
-      "verdict": "disagree"
+      "verdict": "agree"
     },
     "path.quantity.031": {
-      "agree": 9,
-      "disagree": 7,
+      "agree": 16,
+      "disagree": 0,
       "disagree_documented": 0,
       "hapi_unreachable": 0,
       "probes": [
@@ -24751,12 +24310,9 @@
         {
           "expr": "1 'mg' !~ 1 'mg'",
           "frevo": {
-            "hasLog": false,
-            "items": [
-              "boolean:false"
-            ],
-            "log": "",
-            "stage": "ok"
+            "error": "HAPI-0274: ",
+            "exception": "java.lang.UnsupportedOperationException",
+            "stage": "eval"
           },
           "hapi": {
             "error": "HAPI-0274: ",
@@ -24772,7 +24328,7 @@
             "stage": "ok"
           },
           "id": "path.quantity.031#01",
-          "verdict": "disagree",
+          "verdict": "agree",
           "worker": "server"
         },
         {
@@ -24805,12 +24361,9 @@
         {
           "expr": "1 'mg' !~ 2 'mg'",
           "frevo": {
-            "hasLog": false,
-            "items": [
-              "boolean:true"
-            ],
-            "log": "",
-            "stage": "ok"
+            "error": "HAPI-0274: ",
+            "exception": "java.lang.UnsupportedOperationException",
+            "stage": "eval"
           },
           "hapi": {
             "error": "HAPI-0274: ",
@@ -24826,7 +24379,7 @@
             "stage": "ok"
           },
           "id": "path.quantity.031#02",
-          "verdict": "disagree",
+          "verdict": "agree",
           "worker": "server"
         },
         {
@@ -24859,12 +24412,9 @@
         {
           "expr": "1 'cm' !~ 1 's'",
           "frevo": {
-            "hasLog": false,
-            "items": [
-              "boolean:true"
-            ],
-            "log": "",
-            "stage": "ok"
+            "error": "HAPI-0274: ",
+            "exception": "java.lang.UnsupportedOperationException",
+            "stage": "eval"
           },
           "hapi": {
             "error": "HAPI-0274: ",
@@ -24880,7 +24430,7 @@
             "stage": "ok"
           },
           "id": "path.quantity.031#03",
-          "verdict": "disagree",
+          "verdict": "agree",
           "worker": "server"
         },
         {
@@ -24915,12 +24465,9 @@
         {
           "expr": "Parameters.parameter[2] ~ Parameters.parameter[2]",
           "frevo": {
-            "hasLog": false,
-            "items": [
-              "boolean:true"
-            ],
-            "log": "",
-            "stage": "ok"
+            "error": "HAPI-0274: ",
+            "exception": "java.lang.UnsupportedOperationException",
+            "stage": "eval"
           },
           "hapi": {
             "error": "HAPI-0274: ",
@@ -24938,7 +24485,7 @@
           "id": "path.quantity.031#04",
           "input": "suite:parameters-example-quantities.xml",
           "note": "doEquivalent recurses into complex items; doEquals uses compareDeep",
-          "verdict": "disagree",
+          "verdict": "agree",
           "worker": "server"
         },
         {
@@ -24966,7 +24513,8 @@
         {
           "expr": "Parameters.parameter[0] ~ Parameters.parameter[0]",
           "frevo": {
-            "error": "Cannot invoke \"java.lang.Boolean.booleanValue()\" because the return value of \"org.hl7.fhir.r4.fhirpath.FHIRPathEngine.qtyEquivalent(org.hl7.fhir.r4.model.Quantity, org.hl7.fhir.r4.model.Quantity)\" is null",
+            "error": "HAPI-0274: ",
+            "exception": "java.lang.UnsupportedOperationException",
             "stage": "eval"
           },
           "hapi": {
@@ -24982,7 +24530,7 @@
           "id": "path.quantity.031#05",
           "input": "suite:parameters-example-quantities.xml",
           "note": "doEquivalent recurses into complex items; doEquals uses compareDeep",
-          "verdict": "disagree",
+          "verdict": "agree",
           "worker": "server"
         },
         {
@@ -25017,12 +24565,9 @@
         {
           "expr": "Parameters.parameter[2] !~ Parameters.parameter[2]",
           "frevo": {
-            "hasLog": false,
-            "items": [
-              "boolean:false"
-            ],
-            "log": "",
-            "stage": "ok"
+            "error": "HAPI-0274: ",
+            "exception": "java.lang.UnsupportedOperationException",
+            "stage": "eval"
           },
           "hapi": {
             "error": "HAPI-0274: ",
@@ -25040,7 +24585,7 @@
           "id": "path.quantity.031#06",
           "input": "suite:parameters-example-quantities.xml",
           "note": "doEquivalent recurses into complex items; doEquals uses compareDeep",
-          "verdict": "disagree",
+          "verdict": "agree",
           "worker": "server"
         },
         {
@@ -25123,12 +24668,9 @@
         {
           "expr": "Observation ~ Observation",
           "frevo": {
-            "hasLog": false,
-            "items": [
-              "boolean:true"
-            ],
-            "log": "",
-            "stage": "ok"
+            "error": "HAPI-0274: ",
+            "exception": "java.lang.UnsupportedOperationException",
+            "stage": "eval"
           },
           "hapi": {
             "error": "HAPI-0274: ",
@@ -25146,15 +24688,15 @@
           "id": "path.quantity.031#08",
           "input": "suite:observation-example.xml",
           "note": "a whole resource holding a valued quantity",
-          "verdict": "disagree",
+          "verdict": "agree",
           "worker": "server"
         }
       ],
-      "verdict": "disagree"
+      "verdict": "agree"
     },
     "path.quantity.032": {
-      "agree": 44,
-      "disagree": 2,
+      "agree": 46,
+      "disagree": 0,
       "disagree_documented": 0,
       "hapi_unreachable": 0,
       "probes": [
@@ -26090,12 +25632,9 @@
         {
           "expr": "(1).combine(1 'mg') != (2).combine(1 'mg')",
           "frevo": {
-            "hasLog": false,
-            "items": [
-              "boolean:false"
-            ],
-            "log": "",
-            "stage": "ok"
+            "error": "HAPI-0274: ",
+            "exception": "java.lang.UnsupportedOperationException",
+            "stage": "eval"
           },
           "hapi": {
             "error": "HAPI-0274: ",
@@ -26111,7 +25650,7 @@
             "stage": "ok"
           },
           "id": "path.quantity.032#22",
-          "verdict": "disagree",
+          "verdict": "agree",
           "worker": "server"
         },
         {
@@ -26144,12 +25683,9 @@
         {
           "expr": "(1).combine(1 'mg') = (1).combine(1 'mg')",
           "frevo": {
-            "hasLog": false,
-            "items": [
-              "boolean:true"
-            ],
-            "log": "",
-            "stage": "ok"
+            "error": "HAPI-0274: ",
+            "exception": "java.lang.UnsupportedOperationException",
+            "stage": "eval"
           },
           "hapi": {
             "error": "HAPI-0274: ",
@@ -26165,15 +25701,15 @@
             "stage": "ok"
           },
           "id": "path.quantity.032#23",
-          "verdict": "disagree",
+          "verdict": "agree",
           "worker": "server"
         }
       ],
-      "verdict": "disagree"
+      "verdict": "agree"
     },
     "path.quantity.033": {
-      "agree": 1,
-      "disagree": 1,
+      "agree": 2,
+      "disagree": 0,
       "disagree_documented": 0,
       "hapi_unreachable": 0,
       "probes": [
@@ -26202,7 +25738,8 @@
         {
           "expr": "Parameters.parameter[0].value < Parameters.parameter[1].value",
           "frevo": {
-            "error": "Cannot invoke \"org.hl7.fhir.r4.model.Base.isPrimitive()\" because the return value of \"java.util.List.get(int)\" is null",
+            "error": "HAPI-0274: ",
+            "exception": "java.lang.UnsupportedOperationException",
             "stage": "eval"
           },
           "hapi": {
@@ -26218,15 +25755,15 @@
           "id": "path.quantity.033#01",
           "input": "suite:parameters-quantity-unit-text.xml",
           "note": "testLessThan/testLessThan33",
-          "verdict": "disagree",
+          "verdict": "agree",
           "worker": "server"
         }
       ],
-      "verdict": "disagree"
+      "verdict": "agree"
     },
     "path.quantity.034": {
-      "agree": 2,
-      "disagree": 2,
+      "agree": 4,
+      "disagree": 0,
       "disagree_documented": 0,
       "hapi_unreachable": 0,
       "probes": [
@@ -26253,7 +25790,8 @@
         {
           "expr": "1 year >= 1 'a'",
           "frevo": {
-            "error": "Cannot invoke \"org.hl7.fhir.r4.model.Base.isPrimitive()\" because the return value of \"java.util.List.get(int)\" is null",
+            "error": "HAPI-0274: ",
+            "exception": "java.lang.UnsupportedOperationException",
             "stage": "eval"
           },
           "hapi": {
@@ -26267,7 +25805,7 @@
             "stage": "eval"
           },
           "id": "path.quantity.034#01",
-          "verdict": "disagree",
+          "verdict": "agree",
           "worker": "server"
         },
         {
@@ -26300,12 +25838,9 @@
         {
           "expr": "8 days >= 1 week",
           "frevo": {
-            "hasLog": false,
-            "items": [
-              "boolean:true"
-            ],
-            "log": "",
-            "stage": "ok"
+            "error": "HAPI-0274: ",
+            "exception": "java.lang.UnsupportedOperationException",
+            "stage": "eval"
           },
           "hapi": {
             "error": "HAPI-0274: ",
@@ -26321,15 +25856,15 @@
             "stage": "ok"
           },
           "id": "path.quantity.034#02",
-          "verdict": "disagree",
+          "verdict": "agree",
           "worker": "server"
         }
       ],
-      "verdict": "disagree"
+      "verdict": "agree"
     },
     "path.quantity.035": {
-      "agree": 1,
-      "disagree": 1,
+      "agree": 2,
+      "disagree": 0,
       "disagree_documented": 0,
       "hapi_unreachable": 0,
       "probes": [
@@ -26363,12 +25898,9 @@
         {
           "expr": "2 days <= 1 week",
           "frevo": {
-            "hasLog": false,
-            "items": [
-              "boolean:true"
-            ],
-            "log": "",
-            "stage": "ok"
+            "error": "HAPI-0274: ",
+            "exception": "java.lang.UnsupportedOperationException",
+            "stage": "eval"
           },
           "hapi": {
             "error": "HAPI-0274: ",
@@ -26384,11 +25916,11 @@
             "stage": "ok"
           },
           "id": "path.quantity.035#01",
-          "verdict": "disagree",
+          "verdict": "agree",
           "worker": "server"
         }
       ],
-      "verdict": "disagree"
+      "verdict": "agree"
     },
     "path.quantity.036": {
       "agree": 6,
@@ -26508,8 +26040,8 @@
       "verdict": "agree"
     },
     "path.quantity.038": {
-      "agree": 3,
-      "disagree": 3,
+      "agree": 6,
+      "disagree": 0,
       "disagree_documented": 0,
       "hapi_unreachable": 0,
       "probes": [
@@ -26544,12 +26076,9 @@
         {
           "expr": "1 'cm'.comparable(1 '[in_i]')",
           "frevo": {
-            "hasLog": false,
-            "items": [
-              "boolean:true"
-            ],
-            "log": "",
-            "stage": "ok"
+            "error": "HAPI-0274: ",
+            "exception": "java.lang.UnsupportedOperationException",
+            "stage": "eval"
           },
           "hapi": {
             "error": "HAPI-0274: ",
@@ -26566,7 +26095,7 @@
           },
           "id": "path.quantity.038#01",
           "note": "Comparable/Comparable1 to 3",
-          "verdict": "disagree",
+          "verdict": "agree",
           "worker": "server"
         },
         {
@@ -26600,12 +26129,9 @@
         {
           "expr": "1 'cm'.comparable(1 '[s]')",
           "frevo": {
-            "hasLog": false,
-            "items": [
-              "boolean:false"
-            ],
-            "log": "",
-            "stage": "ok"
+            "error": "HAPI-0274: ",
+            "exception": "java.lang.UnsupportedOperationException",
+            "stage": "eval"
           },
           "hapi": {
             "error": "HAPI-0274: ",
@@ -26622,7 +26148,7 @@
           },
           "id": "path.quantity.038#02",
           "note": "Comparable/Comparable1 to 3",
-          "verdict": "disagree",
+          "verdict": "agree",
           "worker": "server"
         },
         {
@@ -26656,12 +26182,9 @@
         {
           "expr": "1 'cm'.comparable(1 's')",
           "frevo": {
-            "hasLog": false,
-            "items": [
-              "boolean:false"
-            ],
-            "log": "",
-            "stage": "ok"
+            "error": "HAPI-0274: ",
+            "exception": "java.lang.UnsupportedOperationException",
+            "stage": "eval"
           },
           "hapi": {
             "error": "HAPI-0274: ",
@@ -26678,15 +26201,15 @@
           },
           "id": "path.quantity.038#03",
           "note": "Comparable/Comparable1 to 3",
-          "verdict": "disagree",
+          "verdict": "agree",
           "worker": "server"
         }
       ],
-      "verdict": "disagree"
+      "verdict": "agree"
     },
     "path.quantity.039": {
-      "agree": 22,
-      "disagree": 8,
+      "agree": 30,
+      "disagree": 0,
       "disagree_documented": 0,
       "hapi_unreachable": 0,
       "probes": [
@@ -26722,13 +26245,9 @@
         {
           "expr": "1 'mg' | 2 'mg'",
           "frevo": {
-            "hasLog": false,
-            "items": [
-              "Quantity:1||http://unitsofmeasure.org|mg",
-              "Quantity:2||http://unitsofmeasure.org|mg"
-            ],
-            "log": "",
-            "stage": "ok"
+            "error": "HAPI-0274: ",
+            "exception": "java.lang.UnsupportedOperationException",
+            "stage": "eval"
           },
           "hapi": {
             "error": "HAPI-0274: ",
@@ -26745,7 +26264,7 @@
             "stage": "ok"
           },
           "id": "path.quantity.039#01",
-          "verdict": "disagree",
+          "verdict": "agree",
           "worker": "server"
         },
         {
@@ -26780,13 +26299,9 @@
         {
           "expr": "(1 'mg').union(2 'mg')",
           "frevo": {
-            "hasLog": false,
-            "items": [
-              "Quantity:1||http://unitsofmeasure.org|mg",
-              "Quantity:2||http://unitsofmeasure.org|mg"
-            ],
-            "log": "",
-            "stage": "ok"
+            "error": "HAPI-0274: ",
+            "exception": "java.lang.UnsupportedOperationException",
+            "stage": "eval"
           },
           "hapi": {
             "error": "HAPI-0274: ",
@@ -26803,7 +26318,7 @@
             "stage": "ok"
           },
           "id": "path.quantity.039#02",
-          "verdict": "disagree",
+          "verdict": "agree",
           "worker": "server"
         },
         {
@@ -26838,13 +26353,9 @@
         {
           "expr": "(1 'mg').combine(2 'mg').distinct()",
           "frevo": {
-            "hasLog": false,
-            "items": [
-              "Quantity:1||http://unitsofmeasure.org|mg",
-              "Quantity:2||http://unitsofmeasure.org|mg"
-            ],
-            "log": "",
-            "stage": "ok"
+            "error": "HAPI-0274: ",
+            "exception": "java.lang.UnsupportedOperationException",
+            "stage": "eval"
           },
           "hapi": {
             "error": "HAPI-0274: ",
@@ -26861,7 +26372,7 @@
             "stage": "ok"
           },
           "id": "path.quantity.039#03",
-          "verdict": "disagree",
+          "verdict": "agree",
           "worker": "server"
         },
         {
@@ -26894,12 +26405,9 @@
         {
           "expr": "(1 'mg').combine(2 'mg').isDistinct()",
           "frevo": {
-            "hasLog": false,
-            "items": [
-              "boolean:true"
-            ],
-            "log": "",
-            "stage": "ok"
+            "error": "HAPI-0274: ",
+            "exception": "java.lang.UnsupportedOperationException",
+            "stage": "eval"
           },
           "hapi": {
             "error": "HAPI-0274: ",
@@ -26915,7 +26423,7 @@
             "stage": "ok"
           },
           "id": "path.quantity.039#04",
-          "verdict": "disagree",
+          "verdict": "agree",
           "worker": "server"
         },
         {
@@ -26944,10 +26452,9 @@
         {
           "expr": "(1 'mg').intersect(2 'mg')",
           "frevo": {
-            "hasLog": false,
-            "items": [],
-            "log": "",
-            "stage": "ok"
+            "error": "HAPI-0274: ",
+            "exception": "java.lang.UnsupportedOperationException",
+            "stage": "eval"
           },
           "hapi": {
             "error": "HAPI-0274: ",
@@ -26961,7 +26468,7 @@
             "stage": "ok"
           },
           "id": "path.quantity.039#05",
-          "verdict": "disagree",
+          "verdict": "agree",
           "worker": "server"
         },
         {
@@ -26994,12 +26501,9 @@
         {
           "expr": "(1 'mg').exclude(2 'mg')",
           "frevo": {
-            "hasLog": false,
-            "items": [
-              "Quantity:1||http://unitsofmeasure.org|mg"
-            ],
-            "log": "",
-            "stage": "ok"
+            "error": "HAPI-0274: ",
+            "exception": "java.lang.UnsupportedOperationException",
+            "stage": "eval"
           },
           "hapi": {
             "error": "HAPI-0274: ",
@@ -27015,7 +26519,7 @@
             "stage": "ok"
           },
           "id": "path.quantity.039#06",
-          "verdict": "disagree",
+          "verdict": "agree",
           "worker": "server"
         },
         {
@@ -27048,12 +26552,9 @@
         {
           "expr": "1 'mg' in 2 'mg'",
           "frevo": {
-            "hasLog": false,
-            "items": [
-              "boolean:false"
-            ],
-            "log": "",
-            "stage": "ok"
+            "error": "HAPI-0274: ",
+            "exception": "java.lang.UnsupportedOperationException",
+            "stage": "eval"
           },
           "hapi": {
             "error": "HAPI-0274: ",
@@ -27069,7 +26570,7 @@
             "stage": "ok"
           },
           "id": "path.quantity.039#07",
-          "verdict": "disagree",
+          "verdict": "agree",
           "worker": "server"
         },
         {
@@ -27102,12 +26603,9 @@
         {
           "expr": "2 'mg' contains 1 'mg'",
           "frevo": {
-            "hasLog": false,
-            "items": [
-              "boolean:false"
-            ],
-            "log": "",
-            "stage": "ok"
+            "error": "HAPI-0274: ",
+            "exception": "java.lang.UnsupportedOperationException",
+            "stage": "eval"
           },
           "hapi": {
             "error": "HAPI-0274: ",
@@ -27123,7 +26621,7 @@
             "stage": "ok"
           },
           "id": "path.quantity.039#08",
-          "verdict": "disagree",
+          "verdict": "agree",
           "worker": "server"
         },
         {
@@ -27435,11 +26933,11 @@
           "worker": "server"
         }
       ],
-      "verdict": "disagree"
+      "verdict": "agree"
     },
     "path.quantity.040": {
-      "agree": 11,
-      "disagree": 5,
+      "agree": 16,
+      "disagree": 0,
       "disagree_documented": 0,
       "hapi_unreachable": 0,
       "probes": [
@@ -27474,12 +26972,9 @@
         {
           "expr": "Observation.value = Observation.value",
           "frevo": {
-            "hasLog": false,
-            "items": [
-              "boolean:true"
-            ],
-            "log": "",
-            "stage": "ok"
+            "error": "HAPI-0274: ",
+            "exception": "java.lang.UnsupportedOperationException",
+            "stage": "eval"
           },
           "hapi": {
             "error": "HAPI-0274: ",
@@ -27496,7 +26991,7 @@
           },
           "id": "path.quantity.040#01",
           "input": "suite:observation-example.xml",
-          "verdict": "disagree",
+          "verdict": "agree",
           "worker": "server"
         },
         {
@@ -27530,12 +27025,9 @@
         {
           "expr": "Observation.value ~ Observation.value",
           "frevo": {
-            "hasLog": false,
-            "items": [
-              "boolean:true"
-            ],
-            "log": "",
-            "stage": "ok"
+            "error": "HAPI-0274: ",
+            "exception": "java.lang.UnsupportedOperationException",
+            "stage": "eval"
           },
           "hapi": {
             "error": "HAPI-0274: ",
@@ -27552,7 +27044,7 @@
           },
           "id": "path.quantity.040#02",
           "input": "suite:observation-example.xml",
-          "verdict": "disagree",
+          "verdict": "agree",
           "worker": "server"
         },
         {
@@ -27633,12 +27125,9 @@
         {
           "expr": "Parameters.parameter.where(name = 'a1').value = Parameters.parameter.where(name = 'a2').value",
           "frevo": {
-            "hasLog": false,
-            "items": [
-              "boolean:true"
-            ],
-            "log": "",
-            "stage": "ok"
+            "error": "HAPI-0274: ",
+            "exception": "java.lang.UnsupportedOperationException",
+            "stage": "eval"
           },
           "hapi": {
             "error": "HAPI-0274: ",
@@ -27656,7 +27145,7 @@
           "id": "path.quantity.040#04",
           "input": "local:parameters-quantities-age.xml",
           "note": "Age and Duration are derived from Quantity",
-          "verdict": "disagree",
+          "verdict": "agree",
           "worker": "server"
         },
         {
@@ -27691,12 +27180,9 @@
         {
           "expr": "Parameters.parameter.where(name = 'a1').value ~ Parameters.parameter.where(name = 'a2').value",
           "frevo": {
-            "hasLog": false,
-            "items": [
-              "boolean:true"
-            ],
-            "log": "",
-            "stage": "ok"
+            "error": "HAPI-0274: ",
+            "exception": "java.lang.UnsupportedOperationException",
+            "stage": "eval"
           },
           "hapi": {
             "error": "HAPI-0274: ",
@@ -27714,7 +27200,7 @@
           "id": "path.quantity.040#05",
           "input": "local:parameters-quantities-age.xml",
           "note": "Age and Duration are derived from Quantity",
-          "verdict": "disagree",
+          "verdict": "agree",
           "worker": "server"
         },
         {
@@ -27749,12 +27235,9 @@
         {
           "expr": "Parameters.parameter.where(name = 'a1').value = Parameters.parameter.where(name = 'd1').value",
           "frevo": {
-            "hasLog": false,
-            "items": [
-              "boolean:true"
-            ],
-            "log": "",
-            "stage": "ok"
+            "error": "HAPI-0274: ",
+            "exception": "java.lang.UnsupportedOperationException",
+            "stage": "eval"
           },
           "hapi": {
             "error": "HAPI-0274: ",
@@ -27772,7 +27255,7 @@
           "id": "path.quantity.040#06",
           "input": "local:parameters-quantities-age.xml",
           "note": "Age and Duration are derived from Quantity",
-          "verdict": "disagree",
+          "verdict": "agree",
           "worker": "server"
         },
         {
@@ -27856,7 +27339,7 @@
           "worker": "server"
         }
       ],
-      "verdict": "disagree"
+      "verdict": "agree"
     },
     "path.strictness.005": {
       "agree": 10,
@@ -31076,14 +30559,12 @@
   },
   "totals": {
     "probes": {
-      "agree": 998,
-      "disagree": 272,
+      "agree": 1270,
       "disagree-documented": 41,
       "hapi-unreachable": 8
     },
     "scenarios": {
-      "agree": 48,
-      "disagree": 20,
+      "agree": 68,
       "disagree-documented": 4
     }
   }
