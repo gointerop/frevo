@@ -97,7 +97,7 @@ all (35 named, 6 partial, 21 differential-only).
 | `differential/probes.py` | the probes, scenario by scenario, with the hand-built inputs. It writes `differential/probes.json` and `differential/inputs/` |
 | `../hapi-fhirpath-differential/` | the Maven probe. It evaluates every probe on HAPI under both workers and writes `differential/hapi-observed.json`. Its README describes the configuration and the outcome format |
 | `src/bin/differential.rs` | runs every probe on Frevo through the oracle seam and writes `differential-results.json` |
-| `differential-results.json` | keyed by scenario id. For each probe it holds Frevo's outcome, HAPI's outcome under the worker the scenario states, HAPI's other worker when that one answers differently, and a verdict |
+| `differential-results.json` | keyed by scenario id. For each probe it holds Frevo's outcome, HAPI's outcome under the worker the scenario states, HAPI's other worker when that one answers differently, and a verdict. A `path.quantity.*` probe has one row per worker, Frevo under that worker against HAPI under it (`path.quantity.028`) |
 
 The verdicts are:
 

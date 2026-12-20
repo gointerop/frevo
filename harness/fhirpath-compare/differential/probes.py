@@ -17,9 +17,11 @@ Probe fields (all but id, scenario and expr optional):
   check     "skip" (default; FhirPathR4 never checks), "run" (check, then evaluate
             if the check passed) or "only"
   worker    the HAPI worker the scenario states: "suite" (default; the
-            TestingUtilities-style SimpleWorkerContext with UCUM, which every
-            path.quantity.* scenario but .019 states) or "server"
-            (HapiWorkerContext, the worker of FhirPathR4)
+            TestingUtilities-style SimpleWorkerContext with UCUM) or "server"
+            (HapiWorkerContext, the worker of FhirPathR4). Every
+            path.quantity.* probe is graded under both workers, whatever this
+            field says (fix-fhirpath-quantity-unit-comparison, design.md
+            section 6)
   settings  {"asCaseSensitive": bool, "asSingleton": bool, "polymorphic": bool}
             (defaults: false, false, false -- the R4 initFlags and FhirPathR4)
   host      a host service, see HOST below; absent means no host service at all
@@ -435,6 +437,11 @@ P(S, "Patient.text.children().count()", input=PAT_NODIV)
 # ================================================================ path.quantity
 S = "path.quantity.015"
 P(S, "1 'cm' < 1 's'")
+# #02-#08: the rest of the DEV-0005 confirmation set (2026-11-21), in the
+# scenario's order, so that it is a committed record.
+for e in ("1 'cm' < 1 'm'", "1 'kg' < 1 'cm'", "1 'cm' = 1 's'", "1 'cm' > 1 's'", "1 'cm' <= 1 's'",
+          "1 'cm' >= 1 's'", "1 'cm' < 1 'cm'"):
+    P(S, e)
 
 S = "path.quantity.017"
 for e in ("1 'zzz' = 1 'zzz'", "1 'zzz' = 1 'cm'", "1 'zzz' = 2 'zzz'", "1 'zzz' != 1 'cm'", "1 'cm' = 1 'zzz'",
@@ -459,7 +466,9 @@ P(S, f"{Q.format('q1')} * 1 'm'", input=QTY_NONUCUM)
 P(S, f"{Q.format('q1')} / 1 'm'", input=QTY_NONUCUM)
 
 S = "path.quantity.019"
-SRV = dict(worker="server", documented="DEV-0029")
+# Frevo reproduces these under its server-facing worker
+# (fix-fhirpath-quantity-unit-comparison): no documented marker any longer.
+SRV = dict(worker="server")
 for e in ("1 'mg' = 1 'mg'", "1 'mg' ~ 1 'mg'", "1 'mg' != 2 'mg'", "6 days < 1 week", "8 days > 1 week",
           "1 'cm' < 1 's'", "2.0 'cm' * 2.0 'm'", "4.0 'g' / 2.0 'm'", "1 'cm'.comparable(1 '[in_i]')",
           "1 'zzz' = 1 'cm'"):
@@ -574,6 +583,83 @@ for q in ("1 'cm'", "1 year", "1 week", "1 ''", "2 'cm' * 1 'm'"):
 P(S, "(1 'cm').children().count()", input=PAT, check="run", note="the check passes children() untyped")
 for e in ("(1 'cm').children().first()", "(1 'cm').children().code"):
     P(S, e, input=PAT, check="run", note="rejected at (@char 22)")
+
+# ---------------------------------------------------------------- the server-facing worker
+# fix-fhirpath-quantity-unit-comparison: the probes design.md section 6 owes,
+# each under both workers, in the order each scenario lists them.
+QTY_NOVALUE = params_xml("parameters-quantities-novalue.xml", [
+    ("n1", '<valueQuantity><unit value="mg"/><system value="http://unitsofmeasure.org"/><code value="mg"/></valueQuantity>'),
+    ("n2", '<valueQuantity><unit value="mg"/><system value="http://unitsofmeasure.org"/><code value="mg"/></valueQuantity>'),
+    ("v1", '<valueQuantity><value value="1"/><unit value="mg"/><system value="http://unitsofmeasure.org"/><code value="mg"/></valueQuantity>'),
+])
+QTY_AGE = params_xml("parameters-quantities-age.xml", [
+    ("a1", '<valueAge><value value="1"/><system value="http://unitsofmeasure.org"/><code value="a"/></valueAge>'),
+    ("a2", '<valueAge><value value="1"/><system value="http://unitsofmeasure.org"/><code value="a"/></valueAge>'),
+    ("d1", '<valueDuration><value value="1"/><system value="http://unitsofmeasure.org"/><code value="a"/></valueDuration>'),
+])
+PQ = "suite:parameters-example-quantities.xml"
+
+S = "path.quantity.029"
+P(S, "Parameters.parameter.where(value = 1 'mg').count()", input=PQ, note="the failure ends the whole evaluation")
+P(S, "1 'mg' = 1 'mg'", input=PAT, check="run", note="the check pass never asks the worker")
+
+S = "path.quantity.031"
+for e in ("1 'mg' !~ 1 'mg'", "1 'mg' !~ 2 'mg'", "1 'cm' !~ 1 's'"):
+    P(S, e)
+for e in ("Parameters.parameter[2] ~ Parameters.parameter[2]", "Parameters.parameter[0] ~ Parameters.parameter[0]",
+          "Parameters.parameter[2] !~ Parameters.parameter[2]", "Parameters.parameter[2] = Parameters.parameter[2]"):
+    P(S, e, input=PQ, note="doEquivalent recurses into complex items; doEquals uses compareDeep")
+P(S, "Observation ~ Observation", input=OBS, note="a whole resource holding a valued quantity")
+
+S = "path.quantity.032"
+for e in ("1 'mg' = {}", "{} != 1 'mg'", "{} ~ 1 'mg'", "{} !~ 1 'mg'",
+          "(1 'mg').combine(2 'mg') = 1 'mg'", "(1 'mg').combine(2 'mg') != 1 'mg'",
+          "(1 'mg').combine(2 'mg') ~ 1 'mg'", "(1 'mg').combine(2 'mg') !~ 1 'mg'",
+          "1 'mg' = 1", "1 'mg' ~ 1"):
+    P(S, e)
+QN = "Parameters.parameter.where(name = '{}').value"
+for a, op, b in (("n1", "=", "n2"), ("n1", "~", "n2"), ("n1", "=", "v1"), ("n1", "~", "v1")):
+    P(S, f"{QN.format(a)} {op} {QN.format(b)}", input=QTY_NOVALUE, note="quantities with no value")
+for e in ("(1).combine(1 'mg') = (2).combine(1 'mg')", "(2).combine(1 'mg') ~ (1 'mg').combine(3)",
+          "(2).combine(1 'mg') !~ (1 'mg').combine(3)",
+          "true or (1 'mg' = 1 'mg')", "false and (1 'mg' = 1 'mg')", "false implies (1 'mg' = 1 'mg')",
+          "iif(false, 1 'mg' = 1 'mg', 'x')",
+          "(1).combine(1 'mg') != (2).combine(1 'mg')", "(1).combine(1 'mg') = (1).combine(1 'mg')"):
+    P(S, e)
+
+S = "path.quantity.033"
+P(S, "Parameters.parameter[0].value < Parameters.parameter[1].value", input="suite:parameters-quantity-unit-text.xml",
+  note="testLessThan/testLessThan33")
+
+S = "path.quantity.034"
+for e in ("1 year >= 1 'a'", "8 days >= 1 week"):
+    P(S, e)
+
+S = "path.quantity.035"
+P(S, "2 days <= 1 week")
+
+S = "path.quantity.036"
+for e in ("{} < 1 'mg'", "(1 'mg').combine(2 'mg') < 3 'mg'", "1 'mg' < 2"):
+    P(S, e)
+
+S = "path.quantity.038"
+for e in ("1 'cm'.comparable(1 '[in_i]')", "1 'cm'.comparable(1 '[s]')", "1 'cm'.comparable(1 's')"):
+    P(S, e, note="Comparable/Comparable1 to 3")
+
+S = "path.quantity.039"
+for e in ("1 'mg' | 2 'mg'", "(1 'mg').union(2 'mg')", "(1 'mg').combine(2 'mg').distinct()",
+          "(1 'mg').combine(2 'mg').isDistinct()", "(1 'mg').intersect(2 'mg')", "(1 'mg').exclude(2 'mg')",
+          "1 'mg' in 2 'mg'", "2 'mg' contains 1 'mg'",
+          "1 'mg' | {}", "(1 'mg').distinct()", "(1 'mg').isDistinct()", "1 'mg' in {}",
+          "(1 'mg').combine(2 'mg').count()", "(1 'mg').subsetOf(1 'mg')", "(1 'mg').supersetOf(2 'mg')"):
+    P(S, e)
+
+S = "path.quantity.040"
+for e in ("Observation.value = Observation.value", "Observation.value ~ Observation.value",
+          "Observation.value < Observation.value"):
+    P(S, e, input=OBS)
+for a, op, b in (("a1", "=", "a2"), ("a1", "~", "a2"), ("a1", "=", "d1"), ("a1", "<", "a2"), ("a1", "<=", "a2")):
+    P(S, f"{QN.format(a)} {op} {QN.format(b)}", input=QTY_AGE, note="Age and Duration are derived from Quantity")
 
 # ================================================================ path.strictness
 S = "path.strictness.005"

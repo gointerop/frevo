@@ -14,6 +14,14 @@
 //! configures HAPI: both `as` rules not enforced, polymorphic names off, no
 //! host service, no application context, no static check, UTC.
 //!
+//! Frevo evaluates each probe under the worker the probe names
+//! (`oracle::engine::HarnessWorker`, `path.quantity.028`). Every
+//! `path.quantity.*` probe is evaluated and graded under **both** workers, each
+//! against HAPI's record for the same worker, one row per worker
+//! (`fix-fhirpath-quantity-unit-comparison`, design.md section 6). Where HAPI's
+//! outcome is `HAPI-0274: `, the `exception` field is compared too
+//! (`path.quantity.029`); for every other failure it is not.
+//!
 //! ```sh
 //! cargo run --release --manifest-path harness/fhirpath-compare/Cargo.toml --bin differential
 //! ```
@@ -31,8 +39,8 @@ use frevo_path::{
     Value,
 };
 use oracle::engine::{
-    EngineError, check_outcome_in_type, evaluate_items, host_base_evaluator, parse_with_host,
-    r4_model, typed_input,
+    EngineError, HarnessWorker, check_outcome_in_type, evaluate_items, host_base_evaluator_for,
+    java_class, parse_with_host, r4_model, typed_input,
 };
 use oracle::input::{self, Document, SuiteInput};
 use oracle::value::ResultItem;
@@ -309,20 +317,33 @@ fn flag(o: &Json, k: &str) -> bool {
     o.get(k).and_then(Json::as_bool).unwrap_or(false)
 }
 
-/// One probe on Frevo.
-fn run(probe: &Json) -> Json {
+/// The worker a probe outcome name stands for.
+fn worker_named(name: &str) -> HarnessWorker {
+    match name {
+        "server" => HarnessWorker::Server,
+        "suite" => HarnessWorker::Suite,
+        other => panic!("probe worker {other:?} is neither \"server\" nor \"suite\""),
+    }
+}
+
+/// HAPI's server-facing failure (`HapiWorkerContext.java:372-374`), the one
+/// outcome whose exception class is graded (`path.quantity.029`).
+const HAPI_0274: &str = "HAPI-0274: ";
+
+/// One probe on Frevo, under `worker`.
+fn run(probe: &Json, worker: HarnessWorker) -> Json {
     let host = probe.get("host").map(|h| Host {
         spec: h.clone(),
         calls: Mutex::new(Vec::new()),
     });
-    let mut out = stages(probe, host.as_ref());
+    let mut out = stages(probe, host.as_ref(), worker);
     if let Some(h) = host {
         out["hostCalls"] = json!(h.calls.into_inner().unwrap());
     }
     out
 }
 
-fn stages(probe: &Json, host: Option<&Host>) -> Json {
+fn stages(probe: &Json, host: Option<&Host>, worker: HarnessWorker) -> Json {
     let host_dyn: Option<&dyn HostServices> = host.map(|h| h as &dyn HostServices);
     let settings = probe.get("settings").cloned().unwrap_or(json!({}));
     let check = probe["check"].as_str().unwrap_or("skip");
@@ -372,7 +393,7 @@ fn stages(probe: &Json, host: Option<&Host>) -> Json {
         }
     }
 
-    let Some(base) = host_base_evaluator() else {
+    let Some(base) = host_base_evaluator_for(worker) else {
         return json!({"stage": "not-implemented", "error": "no R4 type package"});
     };
     let mut ev = base
@@ -403,20 +424,31 @@ fn stages(probe: &Json, host: Option<&Host>) -> Json {
                 };
                 return json!({"stage": "not-implemented", "error": vis(&detail)});
             }
-            Err(e) => return engine_fail("eval", e),
+            Err(e) => {
+                let mut o = engine_fail("eval", e);
+                // The exception class the error identifies (`path.quantity.029`),
+                // asked of the evaluator's own error, which the seam's
+                // `EngineError` does not carry.
+                if let Err(raw) = ev.evaluate(&expr, root.as_ref())
+                    && let Some(class) = java_class(&raw)
+                {
+                    o["exception"] = json!(class);
+                }
+                return o;
+            }
         }
     }
     let has_log = ev.has_log();
     json!({"stage": "ok", "items": items, "hasLog": has_log, "log": vis(&ev.take_log())})
 }
 
-fn run_with_timeout(probe: &Json) -> Json {
+fn run_with_timeout(probe: &Json, worker: HarnessWorker) -> Json {
     let p = probe.clone();
     let (tx, rx) = std::sync::mpsc::channel();
     std::thread::Builder::new()
         .stack_size(512 * 1024 * 1024)
         .spawn(move || {
-            let r = std::panic::catch_unwind(|| run(&p));
+            let r = std::panic::catch_unwind(|| run(&p, worker));
             let _ = tx.send(r);
         })
         .expect("spawn");
@@ -491,6 +523,13 @@ fn agree(grade: &str, frevo: &Json, hapi: &Json) -> bool {
                 // `path.parse.007`). The wording is compared, the position
                 // is not.
                 frevo["error"].as_str() == hapi["error"].as_str().map(strip_lexer_prefix)
+            } else if hapi["error"].as_str() == Some(HAPI_0274) {
+                // `HAPI-0274: ` is graded by its class as well as its text: the
+                // callers dispatch on it (`path.quantity.029`). No other
+                // failure's class is compared.
+                frevo.get("error") == hapi.get("error")
+                    && frevo.get("exception").is_some()
+                    && frevo.get("exception") == hapi.get("exception")
             } else {
                 frevo.get("error") == hapi.get("error")
             }
@@ -518,57 +557,67 @@ fn main() {
     for probe in probes.as_array().expect("probes.json is an array") {
         let id = probe["id"].as_str().unwrap();
         let scenario = probe["scenario"].as_str().unwrap().to_string();
-        let worker = probe["worker"].as_str().unwrap_or("suite");
-        let other = if worker == "suite" { "server" } else { "suite" };
-        let grade = probe["grade"].as_str().unwrap_or("exact");
-        let frevo = run_with_timeout(probe);
+        let named = probe["worker"].as_str().unwrap_or("suite");
+        // Every path.quantity.* probe is graded under both workers; every
+        // other probe under the worker it names, as before.
+        let graded: Vec<&str> = if scenario.starts_with("path.quantity.") {
+            let other = if named == "suite" { "server" } else { "suite" };
+            vec![named, other]
+        } else {
+            vec![named]
+        };
         let h = hapi
             .get(id)
             .unwrap_or_else(|| panic!("{id}: no HAPI observation; rerun the Java probe"));
-        let hapi_graded = &h[worker];
-        let hapi_other = &h[other];
-        let verdict = if agree(grade, &frevo, hapi_graded) {
-            "agree"
-        } else if hapi_graded["stage"] == "input" {
-            // HAPI's own parser refuses the input, so no HAPI evaluation over
-            // it exists and the probe cannot be graded either way.
-            "hapi-unreachable"
-        } else if probe.get("documented").is_some() {
-            "disagree-documented"
-        } else {
-            "disagree"
-        };
-        *totals.entry(verdict).or_default() += 1;
+        for worker in graded {
+            let other = if worker == "suite" { "server" } else { "suite" };
+            let grade = probe["grade"].as_str().unwrap_or("exact");
+            let frevo = run_with_timeout(probe, worker_named(worker));
+            let hapi_graded = &h[worker];
+            let hapi_other = &h[other];
+            let verdict = if agree(grade, &frevo, hapi_graded) {
+                "agree"
+            } else if hapi_graded["stage"] == "input" {
+                // HAPI's own parser refuses the input, so no HAPI evaluation over
+                // it exists and the probe cannot be graded either way.
+                "hapi-unreachable"
+            } else if probe.get("documented").is_some() {
+                "disagree-documented"
+            } else {
+                "disagree"
+            };
+            *totals.entry(verdict).or_default() += 1;
 
-        let mut row = Map::new();
-        row.insert("id".into(), json!(id));
-        for k in [
-            "expr",
-            "input",
-            "check",
-            "settings",
-            "host",
-            "app",
-            "repeat",
-            "grade",
-            "documented",
-            "note",
-        ] {
-            if let Some(v) = probe.get(k) {
-                row.insert(k.into(), v.clone());
+            let mut row = Map::new();
+            row.insert("id".into(), json!(id));
+            for k in [
+                "expr",
+                "input",
+                "check",
+                "settings",
+                "host",
+                "app",
+                "repeat",
+                "grade",
+                "documented",
+                "note",
+            ] {
+                if let Some(v) = probe.get(k) {
+                    row.insert(k.into(), v.clone());
+                }
             }
+            row.insert("worker".into(), json!(worker));
+            row.insert("frevo".into(), frevo);
+            row.insert("hapi".into(), hapi_graded.clone());
+            if !agree("exact", hapi_graded, hapi_other) {
+                row.insert(format!("hapi_{other}_worker"), hapi_other.clone());
+            }
+            row.insert("verdict".into(), json!(verdict));
+            scenarios
+                .entry(scenario.clone())
+                .or_default()
+                .push(Json::Object(row));
         }
-        row.insert("worker".into(), json!(worker));
-        row.insert("frevo".into(), frevo);
-        row.insert("hapi".into(), hapi_graded.clone());
-        if !agree("exact", hapi_graded, hapi_other) {
-            row.insert(format!("hapi_{other}_worker"), hapi_other.clone());
-        }
-        row.insert("verdict".into(), json!(verdict));
-        scenarios
-            .entry(scenario)
-            .or_default()
-            .push(Json::Object(row));
     }
 
     let mut by_scenario = Map::new();
