@@ -1040,3 +1040,27 @@ them is the whole reason that decision is safe to make.
 - **Size:** small.
 - **Status:** open
 - **Reviewed:** 2026-12-19, owner: approved.
+
+### DEBT-0044 — only an over-limit form body is swallowed; `max-swallow-size` is not honoured
+
+- **Area:** server
+- **Origin:** `DEV-0047`, change `fix-server-form-overflow-reset` (server.params.010)
+- **Owed:** Tomcat swallows the unread rest of every request body, up to
+  `server.tomcat.max-swallow-size` (2 MB default), before it ends an
+  exchange. Frevo swallows only the over-limit form body (up to a fixed
+  2 MiB). Any other early answer to a large unread body (for example
+  `POST /fhir/Foo` with a body of 1 MiB to a route that never reads it, or a
+  large `multipart/form-data` `POST`) can still reach the client as a reset,
+  and the key is bound and ignored (it is among "every other `server.*` key",
+  server.start.006, type-check only); also unrecorded: the chunked over-limit
+  read, a partial or stalled body (Frevo gives up after a 10 s idle wait) and
+  `Expect: 100-continue`.
+- **Why deferred:** no HAPI record reaches it (no HAPI instance is available to this change); the scope of the fix is
+  the one case that fails (`server.params.005-f`).
+- **Cost if unpaid:** an intermittent transport error where HAPI delivers its
+  answer, for a client that writes a large body to a route that answers early.
+- **Trigger:** a recorded case or an operator report of such a reset, or a
+  consumer that sets `server.tomcat.max-swallow-size`.
+- **Size:** small.
+- **Status:** open
+- **Reviewed:** 2026-12-20, owner: approved.

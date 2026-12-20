@@ -35,6 +35,7 @@ pub mod decode;
 pub mod form;
 pub mod gzip;
 pub mod java_map;
+pub mod swallow;
 
 use std::collections::HashMap;
 

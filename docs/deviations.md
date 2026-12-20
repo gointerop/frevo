@@ -1770,7 +1770,7 @@ Deviations are expected to concentrate in:
 ### DEV-0047 — `server.*` keys that change HAPI's answers bind and do nothing
 
 - **Area:** server
-- **Scenario IDs:** server.start.023
+- **Scenario IDs:** server.start.023, server.params.010
 - **HAPI 8.12.0 behaviour:** `server.error.*` (`include-message`,
   `include-path`, `include-exception`, `include-stacktrace`,
   `include-binding-errors`, `whitelabel.enabled`, `path`) changes the error
@@ -1778,7 +1778,9 @@ Deviations are expected to concentrate in:
   (`charset`, `enabled`, `force`, `force-request`, `force-response`) changes
   the response charset and bytes; `server.tomcat.uri-encoding` changes how
   the container decodes query parameters; `server.tomcat.max-http-form-post-size`
-  and `max-parameter-count` cap the form-parameter maps.
+  and `max-parameter-count` cap the form-parameter maps;
+  `server.tomcat.max-swallow-size` sets how much of an unread request body
+  Tomcat discards after answering (server.params.010).
 - **Specification requirement:** none.
 - **Chosen behaviour:** Frevo, interim: binds and type-checks each key as
   HAPI does and answers as with its default (`server.server-header` and
@@ -1786,11 +1788,12 @@ Deviations are expected to concentrate in:
   honours them, server.listen.013, .014), until
   `add-server-transport-options`.
 - **Configuration flag:** none.
-- **Debt:** none
+- **Debt:** DEBT-0044
 - **Rationale:** none of these is a security setting; failing to start on a
   cosmetic error-page setting would block deployments that set it.
 - **Normalizer impact:** cases record HAPI's answer and assert Frevo's.
 - **Reviewed:** 2026-12-18, owner: approved with the `add-server-skeleton` proposal.
+  Amended 2026-12-20 (max-swallow-size, server.params.010, DEBT-0044), owner: approved.
 
 ### DEV-0048 — log lines other than the access line are not written
 
