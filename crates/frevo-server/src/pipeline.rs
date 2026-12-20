@@ -319,7 +319,20 @@ impl Pipeline {
                     .ok();
                 (params::Body::ContainerForm(bytes), Body::empty())
             }
-            _ => (params::Body::ContainerForm(None), body),
+            _ => {
+                // declared over the form limit: the container reads none of it, answers, then
+                // swallows the body (server.params.010); a request carrying `Expect` is left
+                // as it was
+                let body = if parts.headers.contains_key(axum::http::header::EXPECT) {
+                    body
+                } else if let Ok(runtime) = tokio::runtime::Handle::try_current() {
+                    runtime.spawn(params::swallow::swallow(body));
+                    Body::empty()
+                } else {
+                    body
+                };
+                (params::Body::ContainerForm(None), body)
+            }
         };
         self.run(started, Request::from_parts(parts, left), Some(read), None)
     }

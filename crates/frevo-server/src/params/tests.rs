@@ -357,3 +357,54 @@ fn names_are_sanitised_and_the_map_rebuilt() {
     let p = run(&Method::GET, Some("a%3Cb=%3C"), &[], b"").unwrap();
     assert_eq!(p.get("a&lt;b").unwrap(), ["<"]);
 }
+
+// covers: server.params.010
+mod swallow_tests {
+    use super::super::swallow::swallow_with;
+    use std::sync::atomic::{AtomicUsize, Ordering};
+    use std::time::Duration;
+
+    const IDLE: Duration = Duration::from_millis(50);
+
+    #[tokio::test]
+    async fn it_ends_with_the_body() {
+        let left = AtomicUsize::new(3);
+        swallow_with(
+            || async {
+                let n = left.load(Ordering::SeqCst);
+                if n == 0 {
+                    return None;
+                }
+                left.store(n - 1, Ordering::SeqCst);
+                Some(10)
+            },
+            100,
+            IDLE,
+        )
+        .await;
+        assert_eq!(left.load(Ordering::SeqCst), 0);
+    }
+
+    #[tokio::test]
+    async fn it_consumes_the_byte_past_the_bound_and_stops_after() {
+        // a body of bound + 1 bytes is read to its end; later bytes are not read
+        let calls = AtomicUsize::new(0);
+        swallow_with(
+            || async {
+                calls.fetch_add(1, Ordering::SeqCst);
+                Some(1)
+            },
+            4,
+            IDLE,
+        )
+        .await;
+        assert_eq!(calls.load(Ordering::SeqCst), 5);
+    }
+
+    #[tokio::test]
+    async fn it_gives_up_after_the_idle_time() {
+        let started = std::time::Instant::now();
+        swallow_with(std::future::pending::<Option<usize>>, 100, IDLE).await;
+        assert!(started.elapsed() >= IDLE);
+    }
+}
