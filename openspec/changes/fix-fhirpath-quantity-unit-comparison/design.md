@@ -23,8 +23,18 @@ dead under both workers.
 
 `hapi-observed.json` shows this exactly. Of 868 probes, 252 differ between the
 two workers: 238 are `HAPI-0274: ` under `server`, all in `path.quantity.*`;
-12 are `path.strictness.005` (`DEV-0026`) and 2 are `path.utility.024`. Every
-other probe is identical under both.
+12 are `path.strictness.005` (`DEV-0026`) and 2 are `path.utility.024#01`,
+`#03` (`memberOf`: `HapiWorkerContext.validateCode` delegates to
+`IValidationSupport`, `HapiWorkerContext.java:231-305`, and answers `false`).
+Every other probe is identical under both. All 238 record
+`"exception": "java.lang.UnsupportedOperationException"`.
+
+The worker this change introduces splits **only the UCUM call sites**. The
+two non-UCUM differences stay as they are, the same under both Frevo workers:
+the type-name retry (`DEV-0026`, amended to say so) and `memberOf`
+(proposed `DEV-0051`, owned by `add-terminology-operations`, which builds the
+validation-support chain the server's `memberOf` really runs against). Both
+are listed in `register-entries.md`.
 
 ## 2. Decision: a worker chosen when an engine is built; the default is server-facing
 
@@ -76,6 +86,7 @@ which error, or whether any error, comes out (`path.quantity.031`, `.033`).
 | `doEquals` → `qtyEqual` `:2190-2192`, `:2258-2265` | not both `instanceof Quantity` → other rules; both values absent → `true`; one absent → `null` | **raise**, before system, code or unit are read |
 | `opEquivalent` / `opNotEquivalent` `:2363-2405` | size mismatch → `false` / `true`; for each left item, right items in order until one matches; stop at the first left item with no match | per pair, `doEquivalent` |
 | `doEquivalent` → `qtyEquivalent` `:2204-2206`, `:2331-2338` | as `qtyEqual`, with a `null` then unboxed (the `NullPointerException` of `path.quantity.009`) | **raise** |
+| `doEquivalent` over two complex items `:2228-2252` | child properties merged in order; a property on one side only, or values on one side only, → `false`; each pair of values recursively | a pair of valued `Quantity` children → `qtyEquivalent` → **raise** (`path.quantity.031`). `doEquals` uses `Base.compareDeep` for complex items (`:2199-2200`) and never recurses into `qtyEqual` |
 | `opLessThan` `:2409-2455` | empty → empty; not exactly one `Quantity` each (by `fhirType()`) → empty; `code` lists equal → compare `value` | **raise** |
 | `opGreater` / `opGreaterOrEqual` `:2457-2502`, `:2554-2600` | as above, with `unit` lists | **raise** |
 | `opLessOrEqual` `:2504-2552` | as above; `lunit`/`runit` both absent or equal → compare values; `lunit` absent and `runit` present → `NullPointerException` (`:2537`) | **raise** |
@@ -94,11 +105,29 @@ shortcut in `comparable()`.
 ## 4. The error
 
 An execution error, message `HAPI-0274: ` exactly (with the trailing space), no
-offset, raised from the evaluation stage only (`path.quantity.029`). It is
-never wrapped as `HAPI-0255: `, and never converted to `HAPI-0256: `, by
-Frevo's evaluate surfaces. The static check pass is unaffected. How the
-server maps it to HTTP belongs to the callers' changes
-(`add-fhirpath-filter-interceptor`, `add-search-core`).
+offset, raised from the evaluation stage only (`path.quantity.029`). It
+**identifies its kind** as `java.lang.UnsupportedOperationException`, which is
+distinct from the `FHIRException`-class kind of every other engine failure.
+The kind is observable in HAPI because the callers dispatch on the class:
+
+- `FhirPathR4.evaluate` (`FhirPathR4.java:66-70`) wraps only `FHIRException`
+  into `FhirPathExecutionException` `HAPI-0255: `. This one passes through
+  unwrapped, so Frevo's evaluate surfaces neither prefix it nor convert it to
+  `HAPI-0256: `.
+- `FhirPathFilterInterceptor` (`FhirPathFilterInterceptor.java:80-84`) turns
+  only `FhirPathExecutionException` into `InvalidRequestException`
+  `HAPI-0327: Error parsing FHIRPath expression: ...` (HTTP 400). This one
+  escapes the catch, and the server's generic handling answers instead
+  (`add-fhirpath-filter-interceptor` reproduces that).
+- `BaseSearchParamExtractor.extractValues` (`:942-948`) catches every
+  `Exception` and throws `InternalErrorException` `HAPI-0504` with the
+  `failedToExtractPaths` text built from `e.toString()`. The path text there
+  therefore ends `java.lang.UnsupportedOperationException: HAPI-0274: `
+  (`add-search-core` reproduces that).
+
+So the error must expose the Java class name (for example an error kind whose
+`java_class()` is `"java.lang.UnsupportedOperationException"`), not merely the
+message. The static check pass is unaffected.
 
 ## 5. UCUM data
 
@@ -119,6 +148,7 @@ the ones the scenario lists, in order:
 | `path.quantity.015#02` to `#08` | `.015` (the rest of the `DEV-0005` confirmation set) |
 | `path.quantity.029#01`, `#02` (`#02` with `check="run"` over `patient-example.xml`) | `.029` |
 | `path.quantity.031#01` to `#03` | `.031` (`!~`) |
+| `path.quantity.031#04` to `#08` | `.031` (`~`/`!~` over complex items, the `=` converse, `Observation ~ Observation`) |
 | `path.quantity.032#01` to `#23` | `.032` |
 | `path.quantity.033#01` (`testLessThan33`'s expression and input) | `.033` |
 | `path.quantity.034#01`, `#02` | `.034` |
@@ -155,7 +185,13 @@ The server-worker outcomes need no UCUM file on either side.
 - for every `path.quantity.*` probe, evaluate and grade under **both**
   workers, against HAPI's record for the same worker;
 - remove `documented="DEV-0029"` from the `path.quantity.019` probes, so each
-  must `agree`.
+  must `agree`;
+- for every `path.quantity.*` probe whose HAPI outcome is a failure, compare
+  the `exception` field (the Java class) as well as stage and message. Frevo's
+  side reports the kind its error identifies (`path.quantity.029`);
+- leave `path.utility.024` and `path.strictness.005` graded under the worker
+  they name today (`suite`). Their server-side differences are `DEV-0051` and
+  `DEV-0026`, not this change's.
 
 **In-process tests** (`crates/frevo-path/tests/path_quantity.rs` and a new
 file if the implementer prefers): `// covers:` one test per scenario
@@ -179,7 +215,7 @@ Derived from the pinned source, not yet observed. Each is owed as a probe
 in section 6. If a probe records something else, the probe wins and the
 scenario is corrected (by the proposer) before implementation:
 
-- `!~` raising (`.031`);
+- `!~` raising, and `~`/`!~` over complex items holding quantities (`.031`);
 - the not-reached cases of `.032`, including the short-circuits and the
   `opEquals`/`opNotEquals` asymmetry;
 - `testLessThan33` under the server-facing worker (`.033#01`);

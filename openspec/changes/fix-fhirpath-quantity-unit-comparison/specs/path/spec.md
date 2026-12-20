@@ -924,7 +924,7 @@ worker, HAPI's and Frevo's, each of these operations raises `HAPI-0274: `
 
 ### Requirement: Quantity operations under the server-facing worker
 
-The engine SHALL evaluate under one of two workers: the **server-facing worker**, which stands for HAPI's `HapiWorkerContext` and is the default, and the **suite worker**, which stands for the UCUM-equipped worker the pinned suite runs with. Under the server-facing worker the engine SHALL fail with `HAPI-0274: ` at exactly the points where HAPI 8.12.0's `FHIRPathEngine` asks `HapiWorkerContext` for its UCUM service, and SHALL answer everywhere else exactly as under the suite worker.
+The engine SHALL evaluate under a server-facing worker (HAPI's `HapiWorkerContext`, the default) or a suite worker (the suite's UCUM-equipped worker), and under the server-facing worker SHALL raise HAPI's `java.lang.UnsupportedOperationException` `HAPI-0274: ` exactly where HAPI's engine asks `HapiWorkerContext` for UCUM; the worker affects nothing but those UCUM call sites (`path.quantity.028`).
 
 #### Scenario: [path.quantity.028] the server-facing worker is the default and the suite worker is an explicit choice
 
@@ -963,7 +963,19 @@ scenario is corrected before implementation.
   strictness settings (`path.strictness.*`), the host service
   (`ServerHostServices` or another, `path.api.007`), the application context
   and the time zone change nothing in `path.quantity.029` to `.042`, and the
-  worker changes nothing outside them
+  worker changes nothing outside the UCUM call sites those scenarios list
+- **AND** HAPI's two workers also differ outside UCUM, and this change does not
+  split those by worker. Type-name lookup retries an upper-case initial
+  lower-cased under both Frevo workers (`path.strictness.005`, `DEV-0026`),
+  although the suite's `BaseWorkerContext` does not. `memberOf` validates under
+  both Frevo workers as under the suite's worker, so
+  `Patient.name.use memberOf 'http://hl7.org/fhir/ValueSet/name-use'` is
+  `true` under both, although `HapiWorkerContext` (over
+  `FhirContext.forR4()`'s default validation support) answers `false`
+  (probes `path.utility.024#01`, `#03`; `HWC:231-305` delegates to
+  `IValidationSupport`). That difference is proposed as `DEV-0051`, owned by
+  `add-terminology-operations`, and these probes stay graded under the
+  `suite` worker
 - **AND** no `hapi.fhir.*` key, environment variable or other setting of the
   server selects the worker, because no HAPI configuration changes what
   `HapiWorkerContext.getUcumService()` does. The suite worker is chosen only by
@@ -985,6 +997,17 @@ scenario is corrected before implementation.
   nothing after it (`HWC:372-374`; every probe of `path.quantity.015`,
   `.017` to `.019` and `.020` to `.027` that differs between the workers
   records exactly this text under `server`)
+- **AND** the error identifies its kind as HAPI's: it reports the Java class
+  `java.lang.UnsupportedOperationException`, distinct from the
+  `FHIRException`-class errors (`PathEngineException`, `FHIRLexerException`)
+  every other evaluation failure of the engine reports. HAPI records that class
+  for all 238 `HAPI-0274: ` outcomes in `hapi-observed.json` (the `exception`
+  field, `server`), and the differential compares that field for every
+  `path.quantity.*` probe. A Frevo error with the right message but an
+  `FHIRException` kind does not satisfy this scenario: the callers that map
+  the failure (`FhirPathR4`, `FhirPathFilterInterceptor`,
+  `BaseSearchParamExtractor`) behave differently by class (design.md
+  section 4)
 - **AND** the error carries no offset (`path.errors.002`): the exception is
   thrown by the worker, not built from an expression node
 - **AND** evaluation never panics (`path.errors.003`) and returns no partial
@@ -1039,7 +1062,8 @@ scenario is corrected before implementation.
 #### Scenario: [path.quantity.031] `~` and `!~` raise for every pair of quantities that both have a value, whatever their units
 
 - **WHEN** `~` or `!~` compares a quantity item with a quantity item, both with
-  a `value`, under the server-facing worker
+  a `value`, under the server-facing worker, directly or as children of the
+  complex items compared
 - **THEN** evaluation fails with `HAPI-0274: `: `doEquivalent` hands two
   quantities to `qtyEquivalent` (`ENGINE:2204-2206`), which asks the worker
   (`ENGINE:2338`) after the same value checks (`ENGINE:2332-2337`).
@@ -1052,6 +1076,36 @@ scenario is corrected before implementation.
   (`opNotEquivalent`, `ENGINE:2385-2405`), so `1 'mg' !~ 1 'mg'`,
   `1 'mg' !~ 2 'mg'` and `1 'cm' !~ 1 's'` fail with `HAPI-0274: `.
   UNVERIFIED, owed probes `path.quantity.031#01` to `#03`
+- **AND** the same holds when the quantities are **children** of the items
+  compared. When neither item is primitive, `doEquivalent` merges their child
+  properties and calls itself on each pair of values (`ENGINE:2228-2250`), so
+  a pair of valued `Quantity` children reaches `qtyEquivalent` and the worker
+  (`ENGINE:2205-2206`, `:2338`), unless an earlier child pair has already
+  answered `false`. Over `parameters-example-quantities.xml`:
+  - `Parameters.parameter[2] ~ Parameters.parameter[2]` (the `1 'tablets'`
+    unit-text parameter) fails with `HAPI-0274: ` under the server-facing
+    worker and is `true` under the suite worker (the unit-text rule,
+    `ENGINE:2349-2358`);
+  - `Parameters.parameter[0] ~ Parameters.parameter[0]` (value `1`, no unit)
+    fails with `HAPI-0274: ` under the server-facing worker and with
+    `path.quantity.009`'s `NullPointerException` under the suite worker;
+  - `Parameters.parameter[2] !~ Parameters.parameter[2]` fails as the `~`
+    form does;
+  - and, the converse, `Parameters.parameter[2] = Parameters.parameter[2]` is
+    `true` under **both** workers, because `doEquals` compares complex items
+    with `Base.compareDeep` (`ENGINE:2199-2200`), which never reaches
+    `qtyEqual`. The same holds for `!=`, `|`, `distinct()` and the other
+    `doEquals` callers of `path.quantity.039` over complex items.
+  The same rule applies to any resource, backbone element or data type that
+  holds a valued quantity (`Range`, `Ratio`, `Observation.referenceRange`, a
+  whole `Observation`). `Observation ~ Observation` over
+  `observation-example.xml` (`185 '[lb_av]'` in `value`) fails with
+  `HAPI-0274: ` under the server-facing worker, provided no child pair before
+  `value` fails or answers `false` first; under the suite worker it is
+  whatever HAPI records. All UNVERIFIED, owed probes `path.quantity.031#04` to
+  `#08` under both workers, in the order listed (`#04` and `#05` the two `~`
+  cases, `#06` the `!~`, `#07` the `=` converse, `#08` the `Observation`
+  case), each graded against HAPI's record for the same worker
 - **AND** a pair the suite worker fails on for another reason fails with
   `HAPI-0274: ` instead, because the worker is asked first: `1 'zzz' ~ 1 'cm'`
   fails with `path.quantity.009`'s `NullPointerException` under the suite
@@ -1300,8 +1354,12 @@ scenario is corrected before implementation.
 #### Scenario: [path.quantity.041] operations that never ask for UCUM are the same under both workers
 
 - **WHEN** an expression is evaluated under the server-facing worker and none
-  of its operations is one of those `path.quantity.030` to `.039` list
-- **THEN** its outcome, a result or a failure, is the suite worker's
+  of its operations reaches a UCUM call site that `path.quantity.030` to
+  `.039` list, including `~` and `!~` over complex items whose children hold
+  valued quantities (`path.quantity.031`)
+- **THEN** its outcome, a result or a failure, is the suite worker's, apart
+  from the non-UCUM differences `path.quantity.028` names (`DEV-0026`,
+  `DEV-0051`), which this change does not split by worker
 - **AND** in particular a quantity literal and its members, `children()` and
   `descendants()` (`path.quantity.021#39`, `#41` to `#45`,
   `path.quantity.025#01` to `#05`, `#10`, `path.quantity.026#01` to `#05`,
@@ -1310,8 +1368,9 @@ scenario is corrected before implementation.
   (`path.boundary.*`), `toQuantity()`, `convertsToQuantity()`, `is` and `as`,
   date arithmetic with a calendar duration, and the static check pass are the
   same under both workers. Every probe outside `path.quantity.*`,
-  `path.strictness.005` and `path.utility.024` records the same outcome under
-  both of HAPI's workers in `hapi-observed.json`
+  `path.strictness.005` (`DEV-0026`) and `path.utility.024#01`, `#03`
+  (`DEV-0051`) records the same outcome under both of HAPI's workers in
+  `hapi-observed.json`
 - **AND** HAPI's own JUnit case agrees: `FhirPathEngineR4Test.testComponentCode`
   (`hapi-fhir-validation/src/test/java/org/hl7/fhir/r4/utils/FhirPathEngineR4Test.java:74-88`,
   at `7ab4c7c7`) evaluates `(Observation.component.value.ofType(FHIR.Quantity))`

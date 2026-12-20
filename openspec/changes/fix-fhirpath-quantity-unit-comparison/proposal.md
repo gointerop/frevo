@@ -40,7 +40,7 @@ The raise points are HAPI's, operator by operator (`path.quantity.030` to
 | Operation | Raises under the server-facing worker when |
 |---|---|
 | `=`, `!=` | the two items are quantities and both have a value, **whatever their units** (`.030`) |
-| `~`, `!~` | the same (`.031`) |
+| `~`, `!~` | the same, also when the quantities are children of the complex items compared (`doEquivalent` recurses; `=` does not) (`.031`) |
 | `<` | two single `Quantity` items whose `code` lists differ (`.033`) |
 | `>`, `>=` | two single `Quantity` items whose `unit` lists differ (`.034`) |
 | `<=` | the left `unit` is present and differs from the right one (`.035`) |
@@ -136,8 +136,17 @@ are not crates of the workspace product.
 | The no-UCUM `null` branch of `FHIRPathEngine` (`:2443-2445` etc.): unreachable under both HAPI workers and both Frevo workers (`path.quantity.015`) | not ported, by design |
 | A specification-semantics dimension check (`DEBT-0001`) | unchanged; its trigger still stands for the suite worker |
 | CQL quantity semantics | `add-cql-engine` |
+| `memberOf` under the server-facing worker (`HapiWorkerContext.validateCode` → `IValidationSupport`; probes `path.utility.024#01`, `#03` answer `false` on HAPI's bare `FhirContext`), and the type-name retry (`DEV-0026`). The worker splits only UCUM | proposed `DEV-0051` (`add-terminology-operations`); `DEV-0026` amended |
 
 ## Questions for the owner
+
+0. **New deviation `DEV-0051` needs approval** (`register-entries.md`
+   section 5). Under HAPI's server-facing worker,
+   `Patient.name.use memberOf 'http://hl7.org/fhir/ValueSet/name-use'` is
+   `false` (validation goes to `IValidationSupport`); under the suite worker,
+   and in Frevo under both workers, it is `true`. The proposal is that Frevo
+   keeps one `memberOf` behaviour until `add-terminology-operations` builds
+   the server's validation-support chain and states the server answer.
 
 1. **Scope.** This change applies every raise point HAPI has under
    `HapiWorkerContext` (including equal units, `*`, `/`, `comparable()` and the
@@ -159,6 +168,8 @@ are not crates of the workspace product.
   operations above. Every existing in-process test of a suite-worker scenario
   must select the suite worker explicitly; no assertion changes.
 - No new dependency, no generated code, no configuration key.
-- Registers: `DEV-0029` rewritten, `DEV-0005` and `DEBT-0001` amended, the
-  2026-11-20 blocker resolved (`register-entries.md`). No new deviation, no
-  known gap.
+- Registers: `DEV-0029` rewritten; `DEV-0005`, `DEV-0026` and `DEBT-0001`
+  amended; the 2026-11-20 blocker resolved; **new `DEV-0051` proposed**
+  (`register-entries.md`). No known gap.
+- The error exposes its Java exception kind (`path.quantity.029`), which the
+  differential compares.

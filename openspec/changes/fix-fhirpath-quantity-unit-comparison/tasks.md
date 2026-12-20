@@ -20,11 +20,15 @@ failing tests. Task 11 is the coordinator's.
   re-run the Java probe. Commit `hapi-observed.json`. If any owed probe
   records an outcome other than the one its scenario states, stop: write it to
   `tasks/blockers.md` for the proposer, and do not adapt the test to it.
-  (`path.quantity.015`, `.029` to `.036`, `.038` to `.040`)
+  (`path.quantity.015`, `.029` to `.036`, `.038` to `.040`; `.031#04`-`#08`
+  for `~` over complex items)
 - [ ] **2. Grade per worker.** In `harness/fhirpath-compare/src/bin/differential.rs`,
   evaluate each probe on Frevo under the worker it names. Grade every
   `path.quantity.*` probe under both workers. Remove `documented="DEV-0029"`
-  from the `path.quantity.019` probes. (`path.quantity.019`, `.028`, `.041`)
+  from the `path.quantity.019` probes. Compare the `exception` field for every
+  failing `path.quantity.*` probe. Leave `path.utility.024` and
+  `path.strictness.005` graded `suite`. (`path.quantity.019`, `.028`, `.029`,
+  `.041`)
 - [ ] **3. In-process tests.** In `crates/frevo-path/tests/`: write a test
   with `// covers:` for each of `path.quantity.028` to `.043`. Rewrite the
   `.015` and `.019` tests to assert both workers. Add the
@@ -45,7 +49,10 @@ failing tests. Task 11 is the coordinator's.
   value-presence checks, before any system, code or unit is read. Keep the
   loop orders of `opEquals`, `opNotEquals`, `opEquivalent`,
   `opNotEquivalent`, `doContains`, `distinct()`, `isDistinct()`, `in` and
-  `contains`. (`path.quantity.029` to `.032`, `.039`, `.040`)
+  `contains`, and `doEquivalent`'s recursion into the children of complex
+  items. The error identifies its kind as
+  `java.lang.UnsupportedOperationException`. (`path.quantity.029` to `.032`,
+  `.039`, `.040`)
 - [ ] **6. Ordered comparisons.** Under the server-facing worker, raise where
   `<` finds differing `code` lists, `>` and `>=` differing `unit` lists, and
   `<=` a present, differing left `unit`. Leave the `lunit` null failure first.
@@ -70,7 +77,8 @@ failing tests. Task 11 is the coordinator's.
   design.md section 8 (none more than 10% slower; report before/after
   medians), clippy, fmt and nextest.
 - [ ] **11. [coordinator] Registers and graph.** Apply `register-entries.md`
-  to `docs/deviations.md`, `docs/tech-debt.md` and `tasks/blockers.md` (any
+  to `docs/deviations.md` (`DEV-0051` only after the owner approves it),
+  `docs/tech-debt.md` and `tasks/blockers.md` (any
   branch may append them). Then, at archive, set
   `fix-fhirpath-quantity-unit-comparison` to `done` in `tasks/graph.yaml` and
   update `docs/inventory.md`.
