@@ -998,13 +998,20 @@ scenario is corrected before implementation.
   `.017` to `.019` and `.020` to `.027` that differs between the workers
   records exactly this text under `server`)
 - **AND** the error identifies its kind as HAPI's: it reports the Java class
-  `java.lang.UnsupportedOperationException`, distinct from the
-  `FHIRException`-class errors (`PathEngineException`, `FHIRLexerException`)
-  every other evaluation failure of the engine reports. HAPI records that class
-  for all 238 `HAPI-0274: ` outcomes in `hapi-observed.json` (the `exception`
-  field, `server`), and the differential compares that field for every
-  `path.quantity.*` probe. A Frevo error with the right message but an
-  `FHIRException` kind does not satisfy this scenario: the callers that map
+  `java.lang.UnsupportedOperationException`, distinct from every other
+  failure kind the engine reports. HAPI records that class for all 238
+  `HAPI-0274: ` outcomes in `hapi-observed.json` (the `exception` field,
+  `server`), and the differential compares that field for exactly those
+  outcomes, every probe whose HAPI outcome is `HAPI-0274: `. The other
+  failures of `path.quantity.*` carry other classes in HAPI's record
+  (`java.lang.NullPointerException` for the `qtyEquivalent` unboxing, the
+  `isPrimitive()`, `Pair.getValue()`/`getCode()` and `lunit` failures,
+  24 probes under `suite` and 2 under `server`;
+  `java.lang.NumberFormatException` for 9 probes of `path.quantity.024`).
+  This scenario does not specify those classes, and their class is not
+  graded here; their messages remain graded as their scenarios state.
+  A Frevo `HAPI-0274: ` error with the right message but any other kind does
+  not satisfy this scenario: the callers that map
   the failure (`FhirPathR4`, `FhirPathFilterInterceptor`,
   `BaseSearchParamExtractor`) behave differently by class (design.md
   section 4)

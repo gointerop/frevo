@@ -107,7 +107,9 @@ shortcut in `comparable()`.
 An execution error, message `HAPI-0274: ` exactly (with the trailing space), no
 offset, raised from the evaluation stage only (`path.quantity.029`). It
 **identifies its kind** as `java.lang.UnsupportedOperationException`, which is
-distinct from the `FHIRException`-class kind of every other engine failure.
+distinct from every other failure kind the engine reports (other failures are
+`FHIRException`-class, or the NullPointerException and NumberFormatException
+failures section 6 lists, whose class this change does not grade).
 The kind is observable in HAPI because the callers dispatch on the class:
 
 - `FhirPathR4.evaluate` (`FhirPathR4.java:66-70`) wraps only `FHIRException`
@@ -186,9 +188,16 @@ The server-worker outcomes need no UCUM file on either side.
   workers, against HAPI's record for the same worker;
 - remove `documented="DEV-0029"` from the `path.quantity.019` probes, so each
   must `agree`;
-- for every `path.quantity.*` probe whose HAPI outcome is a failure, compare
-  the `exception` field (the Java class) as well as stage and message. Frevo's
-  side reports the kind its error identifies (`path.quantity.029`);
+- for every probe whose HAPI outcome is `HAPI-0274: ` (238 under `server`),
+  compare the `exception` field (`java.lang.UnsupportedOperationException`)
+  as well as stage and message. Frevo's side reports the kind its error
+  identifies (`path.quantity.029`). For every other failing probe, the
+  `exception` field is **not** compared. HAPI records
+  `java.lang.NullPointerException` (24 `suite`, 2 `server`) and
+  `java.lang.NumberFormatException` (9, `path.quantity.024`) there, and no
+  scenario states those classes. Stage and message are compared as today.
+  Exposing those classes is left to the callers' changes that observe them
+  (`add-search-core`'s `HAPI-0504` text embeds `e.toString()`);
 - leave `path.utility.024` and `path.strictness.005` graded under the worker
   they name today (`suite`). Their server-side differences are `DEV-0051` and
   `DEV-0026`, not this change's.

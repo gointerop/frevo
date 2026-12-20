@@ -26,7 +26,8 @@ failing tests. Task 11 is the coordinator's.
   evaluate each probe on Frevo under the worker it names. Grade every
   `path.quantity.*` probe under both workers. Remove `documented="DEV-0029"`
   from the `path.quantity.019` probes. Compare the `exception` field for every
-  failing `path.quantity.*` probe. Leave `path.utility.024` and
+  probe whose HAPI outcome is `HAPI-0274: `, and only for those (design.md
+  section 6). Leave `path.utility.024` and
   `path.strictness.005` graded `suite`. (`path.quantity.019`, `.028`, `.029`,
   `.041`)
 - [ ] **3. In-process tests.** In `crates/frevo-path/tests/`: write a test
