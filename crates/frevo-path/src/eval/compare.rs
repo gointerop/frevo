@@ -38,6 +38,7 @@ use super::error::At;
 use super::navigate::fhir_type;
 use super::operand::{self, STRING_TYPES, has_type, is_primitive, text_of};
 use super::temporal;
+use super::worker::Worker;
 
 /// Which of the four operators.
 #[derive(Clone, Copy, PartialEq, Eq)]
@@ -96,6 +97,7 @@ fn value_list(q: &operand::Qty) -> Result<Vec<Value>, EvalError> {
 /// precedence group does not have, `path.errors.002`).
 pub(super) fn op_ordered(
     model: &dyn Model,
+    worker: Worker,
     left: &[Value],
     right: &[Value],
     kind: Ordered,
@@ -109,7 +111,7 @@ pub(super) fn op_ordered(
         return primitives(model, &left[0], &right[0], kind, at);
     }
     if single && fhir_type(&left[0]) == "Quantity" && fhir_type(&right[0]) == "Quantity" {
-        return quantities(model, &left[0], &right[0], kind, at);
+        return quantities(model, worker, &left[0], &right[0], kind, at);
     }
     Ok(Vec::new())
 }
@@ -176,6 +178,7 @@ fn primitives(
 
 fn quantities(
     model: &dyn Model,
+    worker: Worker,
     l: &Value,
     r: &Value,
     kind: Ordered,
@@ -204,8 +207,12 @@ fn quantities(
     };
     if same_units {
         let (lv, rv) = (value_list(&lq)?, value_list(&rq)?);
-        return op_ordered(model, &lv, &rv, kind, at);
+        return op_ordered(model, worker, &lv, &rv, kind, at);
     }
+    // `worker.getUcumService() == null` (`:2443`, `:2490`, `:2540`, `:2588`):
+    // the server-facing worker throws here, once the unit test has failed
+    // (`path.quantity.033` to `.036`).
+    worker.ask_ucum()?;
     // `qtyToCanonicalDecimal` of each side, left first; it answers `null` for
     // a quantity outside the UCUM system or a code the service refuses, and
     // the recursive call then dereferences it.

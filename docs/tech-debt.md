@@ -88,9 +88,12 @@ them is the whole reason that decision is safe to make.
   fixes it upstream and we re-pin; a Frevo consumer asks for specification
   semantics.
 - **Note, owner ruling 2026-11-22 (`DEV-0005`):** through `FhirPathR4`, HAPI
-  raises for quantities with different units, so Frevo is to raise too (change
-  `fix-fhirpath-quantity-unit-comparison`). The cost above then applies only to
-  a UCUM-equipped raw engine such as the HL7 suite's worker.
+  raises for these comparisons, and since change
+  `fix-fhirpath-quantity-unit-comparison` Frevo's default, server-facing
+  worker raises too (`path.quantity.033` to `.035`). The cost above applies
+  only to the suite worker, which in Frevo is the oracle harness. If a later
+  change runs FHIRPath under the suite worker on a user-facing path (for
+  example `add-validator-core`), that change re-evaluates this trigger.
 - **Size:** small. One comparison in the quantity comparison path, plus
   `path.quantity.015` asserted both ways across the flag.
 - **Status:** open

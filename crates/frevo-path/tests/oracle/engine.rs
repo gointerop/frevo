@@ -228,13 +228,87 @@ pub trait SuiteEngine {
 /// a default from a stage or a feature that does not exist would turn a
 /// thousand unrun cases into graded passes and failures that mean nothing,
 /// which is the one thing this seam exists to prevent.
+///
+/// The suite runs under the suite's worker, `TestingUtilities.context()`'s
+/// UCUM-equipped one, so this engine is built with
+/// [`HarnessWorker::Suite`] (`path.quantity.043`).
 pub fn engine_under_test() -> Box<dyn SuiteEngine> {
+    engine_under_test_with_worker(HarnessWorker::Suite)
+}
+
+/// [`engine_under_test`] under an explicit worker. Only
+/// [`HarnessWorker::Suite`] is a run of the suite; an engine under
+/// [`HarnessWorker::Server`] serves the tests of the server-facing scenarios
+/// (`path.quantity.028` to `.042`) and is never graded by `path.oracle.012`.
+#[allow(dead_code)] // used by the worker tests and the differential
+pub fn engine_under_test_with_worker(worker: HarnessWorker) -> Box<dyn SuiteEngine> {
     Box::new(FrontEndEngine {
         config: None,
         parsed: Vec::new(),
         trees: HashMap::new(),
-        evaluator: host_base_evaluator(),
+        evaluator: host_base_evaluator_for(worker),
     })
+}
+
+// ---------------------------------------------------------------------------
+// The worker seam (`fix-fhirpath-quantity-unit-comparison`)
+// ---------------------------------------------------------------------------
+
+/// Which of HAPI's two FHIRPath workers an engine stands for
+/// (`path.quantity.028`).
+#[allow(dead_code)] // `Server` is used by the worker tests and the differential
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum HarnessWorker {
+    /// `HapiWorkerContext`, the worker `FhirPathR4` and
+    /// `SearchParamExtractorR4` build their engine over. Its
+    /// `getUcumService()` throws `UnsupportedOperationException("HAPI-0274: ")`
+    /// (`HapiWorkerContext.java:372-374`). It is the engine's **default**, so an
+    /// engine under it is built with no worker chosen at all.
+    Server,
+    /// The suite's worker, `TestingUtilities.context()`, which holds a
+    /// `UcumEssenceService` over the pinned `ucum-essence.xml`
+    /// (`TestingUtilities.java:89`). It is an explicit choice.
+    Suite,
+}
+
+#[allow(dead_code)] // used by the worker tests and the differential
+impl HarnessWorker {
+    /// The name `hapi-observed.json` records the worker's outcomes under.
+    pub fn probe_name(self) -> &'static str {
+        match self {
+            HarnessWorker::Server => "server",
+            HarnessWorker::Suite => "suite",
+        }
+    }
+}
+
+/// `evaluator` under `worker`: the one place the harness chooses a worker.
+///
+/// [`HarnessWorker::Server`] leaves the evaluator as it was built, because the
+/// server-facing worker is the default (`path.quantity.028`): a test of it
+/// that passes only because this seam selected something would not be a test
+/// of the default.
+///
+/// [`HarnessWorker::Suite`] is the explicit choice: the crate's
+/// [`frevo_path::Worker::Suite`] (task 9 of
+/// `fix-fhirpath-quantity-unit-comparison`).
+#[allow(dead_code)] // used by the worker tests and the differential
+pub fn with_worker(evaluator: Evaluator<'_>, worker: HarnessWorker) -> Evaluator<'_> {
+    match worker {
+        HarnessWorker::Server => evaluator,
+        HarnessWorker::Suite => evaluator.with_worker(frevo_path::Worker::Suite),
+    }
+}
+
+/// The Java exception class an evaluation failure identifies itself as
+/// (`path.quantity.029`): `java.lang.UnsupportedOperationException` for the
+/// server-facing worker's `HAPI-0274: `.
+///
+/// `None` when the error names no class: the crate's
+/// [`EvalError::java_class`] (task 5).
+#[allow(dead_code)] // used by the worker tests and the differential
+pub fn java_class(error: &EvalError) -> Option<String> {
+    error.java_class().map(str::to_owned)
 }
 
 /// The binding for the front end and the evaluator core.
@@ -522,7 +596,7 @@ pub fn evaluate_over_in_zone(
     time_zone_offset_minutes: i32,
 ) -> Result<Vec<Value>, EngineError> {
     let model = sd_model().ok_or(EngineError::NotImplemented)?;
-    Evaluator::new(model)
+    with_worker(Evaluator::new(model), HarnessWorker::Suite)
         .with_time_zone_offset_minutes(time_zone_offset_minutes)
         .evaluate(expr, root)
         .map_err(engine_error)
@@ -542,10 +616,22 @@ pub fn evaluate_over_in_zone(
 /// which the caller reports as `did-not-run`. Clones share the `trace()` log,
 /// so one base evaluator held by an engine gives clear-on-take semantics across
 /// every call that engine makes.
+///
+/// It is under the suite's worker ([`HarnessWorker::Suite`]): every test that
+/// drives the evaluator through it states a suite-worker answer.
 #[allow(dead_code)]
 pub fn host_base_evaluator() -> Option<Evaluator<'static>> {
+    host_base_evaluator_for(HarnessWorker::Suite)
+}
+
+/// [`host_base_evaluator`] under an explicit worker (`path.quantity.028`).
+#[allow(dead_code)]
+pub fn host_base_evaluator_for(worker: HarnessWorker) -> Option<Evaluator<'static>> {
     let model = sd_model()?;
-    Some(Evaluator::new(model).with_time_zone_offset_minutes(SUITE_TIME_ZONE_OFFSET_MINUTES))
+    Some(
+        with_worker(Evaluator::new(model), worker)
+            .with_time_zone_offset_minutes(SUITE_TIME_ZONE_OFFSET_MINUTES),
+    )
 }
 
 /// The pinned R4 type model the harness evaluates over, for a test that must

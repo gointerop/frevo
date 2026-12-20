@@ -40,7 +40,7 @@ impl Run<'_> {
     ) -> Result<Vec<Value>, EvalError> {
         let mut result: Vec<Value> = Vec::new();
         for item in left.iter().chain(right) {
-            if !do_contains(self.model, &result, item, offset)? {
+            if !do_contains(self.model, self.worker, &result, item, offset)? {
                 result.push(item.clone());
             }
         }
@@ -114,7 +114,7 @@ impl Run<'_> {
         for item in items {
             let mut found = false;
             for candidate in within {
-                if do_equals(self.model, item, candidate, offset)? == Some(true) {
+                if do_equals(self.model, self.worker, item, candidate, offset)? == Some(true) {
                     found = true;
                     break;
                 }

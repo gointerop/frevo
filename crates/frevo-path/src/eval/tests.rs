@@ -228,7 +228,12 @@ fn observation() -> Value {
 
 fn eval(text: &str, focus: Option<&Value>) -> Result<Vec<Value>, EvalError> {
     let expr = Expression::parse(text).unwrap_or_else(|e| panic!("{text:?} must parse: {e}"));
-    Evaluator::new(&StubModel).evaluate(&expr, focus)
+    // The tests through this helper state suite-worker answers (the UCUM-backed
+    // `path.quantity.*` cases among them), so the engine selects the suite
+    // worker explicitly; the default is server-facing (`path.quantity.028`).
+    Evaluator::new(&StubModel)
+        .with_worker(super::Worker::Suite)
+        .evaluate(&expr, focus)
 }
 
 fn ok(text: &str, focus: Option<&Value>) -> Vec<String> {

@@ -2548,6 +2548,41 @@
   "expr": "1 'cm' < 1 's'"
  },
  {
+  "id": "path.quantity.015#02",
+  "scenario": "path.quantity.015",
+  "expr": "1 'cm' < 1 'm'"
+ },
+ {
+  "id": "path.quantity.015#03",
+  "scenario": "path.quantity.015",
+  "expr": "1 'kg' < 1 'cm'"
+ },
+ {
+  "id": "path.quantity.015#04",
+  "scenario": "path.quantity.015",
+  "expr": "1 'cm' = 1 's'"
+ },
+ {
+  "id": "path.quantity.015#05",
+  "scenario": "path.quantity.015",
+  "expr": "1 'cm' > 1 's'"
+ },
+ {
+  "id": "path.quantity.015#06",
+  "scenario": "path.quantity.015",
+  "expr": "1 'cm' <= 1 's'"
+ },
+ {
+  "id": "path.quantity.015#07",
+  "scenario": "path.quantity.015",
+  "expr": "1 'cm' >= 1 's'"
+ },
+ {
+  "id": "path.quantity.015#08",
+  "scenario": "path.quantity.015",
+  "expr": "1 'cm' < 1 'cm'"
+ },
+ {
   "id": "path.quantity.017#01",
   "scenario": "path.quantity.017",
   "expr": "1 'zzz' = 1 'zzz'"
@@ -2774,71 +2809,61 @@
   "id": "path.quantity.019#01",
   "scenario": "path.quantity.019",
   "expr": "1 'mg' = 1 'mg'",
-  "worker": "server",
-  "documented": "DEV-0029"
+  "worker": "server"
  },
  {
   "id": "path.quantity.019#02",
   "scenario": "path.quantity.019",
   "expr": "1 'mg' ~ 1 'mg'",
-  "worker": "server",
-  "documented": "DEV-0029"
+  "worker": "server"
  },
  {
   "id": "path.quantity.019#03",
   "scenario": "path.quantity.019",
   "expr": "1 'mg' != 2 'mg'",
-  "worker": "server",
-  "documented": "DEV-0029"
+  "worker": "server"
  },
  {
   "id": "path.quantity.019#04",
   "scenario": "path.quantity.019",
   "expr": "6 days < 1 week",
-  "worker": "server",
-  "documented": "DEV-0029"
+  "worker": "server"
  },
  {
   "id": "path.quantity.019#05",
   "scenario": "path.quantity.019",
   "expr": "8 days > 1 week",
-  "worker": "server",
-  "documented": "DEV-0029"
+  "worker": "server"
  },
  {
   "id": "path.quantity.019#06",
   "scenario": "path.quantity.019",
   "expr": "1 'cm' < 1 's'",
-  "worker": "server",
-  "documented": "DEV-0029"
+  "worker": "server"
  },
  {
   "id": "path.quantity.019#07",
   "scenario": "path.quantity.019",
   "expr": "2.0 'cm' * 2.0 'm'",
-  "worker": "server",
-  "documented": "DEV-0029"
+  "worker": "server"
  },
  {
   "id": "path.quantity.019#08",
   "scenario": "path.quantity.019",
   "expr": "4.0 'g' / 2.0 'm'",
-  "worker": "server",
-  "documented": "DEV-0029"
+  "worker": "server"
  },
  {
   "id": "path.quantity.019#09",
   "scenario": "path.quantity.019",
   "expr": "1 'cm'.comparable(1 '[in_i]')",
-  "worker": "server",
-  "documented": "DEV-0029"
+  "worker": "server"
  },
  {
   "id": "path.quantity.019#10",
   "scenario": "path.quantity.019",
   "expr": "1 'zzz' = 1 'cm'",
-  "worker": "server",
-  "documented": "DEV-0029"
+  "worker": "server"
  },
  {
   "id": "path.quantity.019#11",
@@ -4195,6 +4220,377 @@
   "input": "suite:patient-example.xml",
   "check": "run",
   "note": "rejected at (@char 22)"
+ },
+ {
+  "id": "path.quantity.029#01",
+  "scenario": "path.quantity.029",
+  "expr": "Parameters.parameter.where(value = 1 'mg').count()",
+  "input": "suite:parameters-example-quantities.xml",
+  "note": "the failure ends the whole evaluation"
+ },
+ {
+  "id": "path.quantity.029#02",
+  "scenario": "path.quantity.029",
+  "expr": "1 'mg' = 1 'mg'",
+  "input": "suite:patient-example.xml",
+  "check": "run",
+  "note": "the check pass never asks the worker"
+ },
+ {
+  "id": "path.quantity.031#01",
+  "scenario": "path.quantity.031",
+  "expr": "1 'mg' !~ 1 'mg'"
+ },
+ {
+  "id": "path.quantity.031#02",
+  "scenario": "path.quantity.031",
+  "expr": "1 'mg' !~ 2 'mg'"
+ },
+ {
+  "id": "path.quantity.031#03",
+  "scenario": "path.quantity.031",
+  "expr": "1 'cm' !~ 1 's'"
+ },
+ {
+  "id": "path.quantity.031#04",
+  "scenario": "path.quantity.031",
+  "expr": "Parameters.parameter[2] ~ Parameters.parameter[2]",
+  "input": "suite:parameters-example-quantities.xml",
+  "note": "doEquivalent recurses into complex items; doEquals uses compareDeep"
+ },
+ {
+  "id": "path.quantity.031#05",
+  "scenario": "path.quantity.031",
+  "expr": "Parameters.parameter[0] ~ Parameters.parameter[0]",
+  "input": "suite:parameters-example-quantities.xml",
+  "note": "doEquivalent recurses into complex items; doEquals uses compareDeep"
+ },
+ {
+  "id": "path.quantity.031#06",
+  "scenario": "path.quantity.031",
+  "expr": "Parameters.parameter[2] !~ Parameters.parameter[2]",
+  "input": "suite:parameters-example-quantities.xml",
+  "note": "doEquivalent recurses into complex items; doEquals uses compareDeep"
+ },
+ {
+  "id": "path.quantity.031#07",
+  "scenario": "path.quantity.031",
+  "expr": "Parameters.parameter[2] = Parameters.parameter[2]",
+  "input": "suite:parameters-example-quantities.xml",
+  "note": "doEquivalent recurses into complex items; doEquals uses compareDeep"
+ },
+ {
+  "id": "path.quantity.031#08",
+  "scenario": "path.quantity.031",
+  "expr": "Observation ~ Observation",
+  "input": "suite:observation-example.xml",
+  "note": "a whole resource holding a valued quantity"
+ },
+ {
+  "id": "path.quantity.032#01",
+  "scenario": "path.quantity.032",
+  "expr": "1 'mg' = {}"
+ },
+ {
+  "id": "path.quantity.032#02",
+  "scenario": "path.quantity.032",
+  "expr": "{} != 1 'mg'"
+ },
+ {
+  "id": "path.quantity.032#03",
+  "scenario": "path.quantity.032",
+  "expr": "{} ~ 1 'mg'"
+ },
+ {
+  "id": "path.quantity.032#04",
+  "scenario": "path.quantity.032",
+  "expr": "{} !~ 1 'mg'"
+ },
+ {
+  "id": "path.quantity.032#05",
+  "scenario": "path.quantity.032",
+  "expr": "(1 'mg').combine(2 'mg') = 1 'mg'"
+ },
+ {
+  "id": "path.quantity.032#06",
+  "scenario": "path.quantity.032",
+  "expr": "(1 'mg').combine(2 'mg') != 1 'mg'"
+ },
+ {
+  "id": "path.quantity.032#07",
+  "scenario": "path.quantity.032",
+  "expr": "(1 'mg').combine(2 'mg') ~ 1 'mg'"
+ },
+ {
+  "id": "path.quantity.032#08",
+  "scenario": "path.quantity.032",
+  "expr": "(1 'mg').combine(2 'mg') !~ 1 'mg'"
+ },
+ {
+  "id": "path.quantity.032#09",
+  "scenario": "path.quantity.032",
+  "expr": "1 'mg' = 1"
+ },
+ {
+  "id": "path.quantity.032#10",
+  "scenario": "path.quantity.032",
+  "expr": "1 'mg' ~ 1"
+ },
+ {
+  "id": "path.quantity.032#11",
+  "scenario": "path.quantity.032",
+  "expr": "Parameters.parameter.where(name = 'n1').value = Parameters.parameter.where(name = 'n2').value",
+  "input": "local:parameters-quantities-novalue.xml",
+  "note": "quantities with no value"
+ },
+ {
+  "id": "path.quantity.032#12",
+  "scenario": "path.quantity.032",
+  "expr": "Parameters.parameter.where(name = 'n1').value ~ Parameters.parameter.where(name = 'n2').value",
+  "input": "local:parameters-quantities-novalue.xml",
+  "note": "quantities with no value"
+ },
+ {
+  "id": "path.quantity.032#13",
+  "scenario": "path.quantity.032",
+  "expr": "Parameters.parameter.where(name = 'n1').value = Parameters.parameter.where(name = 'v1').value",
+  "input": "local:parameters-quantities-novalue.xml",
+  "note": "quantities with no value"
+ },
+ {
+  "id": "path.quantity.032#14",
+  "scenario": "path.quantity.032",
+  "expr": "Parameters.parameter.where(name = 'n1').value ~ Parameters.parameter.where(name = 'v1').value",
+  "input": "local:parameters-quantities-novalue.xml",
+  "note": "quantities with no value"
+ },
+ {
+  "id": "path.quantity.032#15",
+  "scenario": "path.quantity.032",
+  "expr": "(1).combine(1 'mg') = (2).combine(1 'mg')"
+ },
+ {
+  "id": "path.quantity.032#16",
+  "scenario": "path.quantity.032",
+  "expr": "(2).combine(1 'mg') ~ (1 'mg').combine(3)"
+ },
+ {
+  "id": "path.quantity.032#17",
+  "scenario": "path.quantity.032",
+  "expr": "(2).combine(1 'mg') !~ (1 'mg').combine(3)"
+ },
+ {
+  "id": "path.quantity.032#18",
+  "scenario": "path.quantity.032",
+  "expr": "true or (1 'mg' = 1 'mg')"
+ },
+ {
+  "id": "path.quantity.032#19",
+  "scenario": "path.quantity.032",
+  "expr": "false and (1 'mg' = 1 'mg')"
+ },
+ {
+  "id": "path.quantity.032#20",
+  "scenario": "path.quantity.032",
+  "expr": "false implies (1 'mg' = 1 'mg')"
+ },
+ {
+  "id": "path.quantity.032#21",
+  "scenario": "path.quantity.032",
+  "expr": "iif(false, 1 'mg' = 1 'mg', 'x')"
+ },
+ {
+  "id": "path.quantity.032#22",
+  "scenario": "path.quantity.032",
+  "expr": "(1).combine(1 'mg') != (2).combine(1 'mg')"
+ },
+ {
+  "id": "path.quantity.032#23",
+  "scenario": "path.quantity.032",
+  "expr": "(1).combine(1 'mg') = (1).combine(1 'mg')"
+ },
+ {
+  "id": "path.quantity.033#01",
+  "scenario": "path.quantity.033",
+  "expr": "Parameters.parameter[0].value < Parameters.parameter[1].value",
+  "input": "suite:parameters-quantity-unit-text.xml",
+  "note": "testLessThan/testLessThan33"
+ },
+ {
+  "id": "path.quantity.034#01",
+  "scenario": "path.quantity.034",
+  "expr": "1 year >= 1 'a'"
+ },
+ {
+  "id": "path.quantity.034#02",
+  "scenario": "path.quantity.034",
+  "expr": "8 days >= 1 week"
+ },
+ {
+  "id": "path.quantity.035#01",
+  "scenario": "path.quantity.035",
+  "expr": "2 days <= 1 week"
+ },
+ {
+  "id": "path.quantity.036#01",
+  "scenario": "path.quantity.036",
+  "expr": "{} < 1 'mg'"
+ },
+ {
+  "id": "path.quantity.036#02",
+  "scenario": "path.quantity.036",
+  "expr": "(1 'mg').combine(2 'mg') < 3 'mg'"
+ },
+ {
+  "id": "path.quantity.036#03",
+  "scenario": "path.quantity.036",
+  "expr": "1 'mg' < 2"
+ },
+ {
+  "id": "path.quantity.038#01",
+  "scenario": "path.quantity.038",
+  "expr": "1 'cm'.comparable(1 '[in_i]')",
+  "note": "Comparable/Comparable1 to 3"
+ },
+ {
+  "id": "path.quantity.038#02",
+  "scenario": "path.quantity.038",
+  "expr": "1 'cm'.comparable(1 '[s]')",
+  "note": "Comparable/Comparable1 to 3"
+ },
+ {
+  "id": "path.quantity.038#03",
+  "scenario": "path.quantity.038",
+  "expr": "1 'cm'.comparable(1 's')",
+  "note": "Comparable/Comparable1 to 3"
+ },
+ {
+  "id": "path.quantity.039#01",
+  "scenario": "path.quantity.039",
+  "expr": "1 'mg' | 2 'mg'"
+ },
+ {
+  "id": "path.quantity.039#02",
+  "scenario": "path.quantity.039",
+  "expr": "(1 'mg').union(2 'mg')"
+ },
+ {
+  "id": "path.quantity.039#03",
+  "scenario": "path.quantity.039",
+  "expr": "(1 'mg').combine(2 'mg').distinct()"
+ },
+ {
+  "id": "path.quantity.039#04",
+  "scenario": "path.quantity.039",
+  "expr": "(1 'mg').combine(2 'mg').isDistinct()"
+ },
+ {
+  "id": "path.quantity.039#05",
+  "scenario": "path.quantity.039",
+  "expr": "(1 'mg').intersect(2 'mg')"
+ },
+ {
+  "id": "path.quantity.039#06",
+  "scenario": "path.quantity.039",
+  "expr": "(1 'mg').exclude(2 'mg')"
+ },
+ {
+  "id": "path.quantity.039#07",
+  "scenario": "path.quantity.039",
+  "expr": "1 'mg' in 2 'mg'"
+ },
+ {
+  "id": "path.quantity.039#08",
+  "scenario": "path.quantity.039",
+  "expr": "2 'mg' contains 1 'mg'"
+ },
+ {
+  "id": "path.quantity.039#09",
+  "scenario": "path.quantity.039",
+  "expr": "1 'mg' | {}"
+ },
+ {
+  "id": "path.quantity.039#10",
+  "scenario": "path.quantity.039",
+  "expr": "(1 'mg').distinct()"
+ },
+ {
+  "id": "path.quantity.039#11",
+  "scenario": "path.quantity.039",
+  "expr": "(1 'mg').isDistinct()"
+ },
+ {
+  "id": "path.quantity.039#12",
+  "scenario": "path.quantity.039",
+  "expr": "1 'mg' in {}"
+ },
+ {
+  "id": "path.quantity.039#13",
+  "scenario": "path.quantity.039",
+  "expr": "(1 'mg').combine(2 'mg').count()"
+ },
+ {
+  "id": "path.quantity.039#14",
+  "scenario": "path.quantity.039",
+  "expr": "(1 'mg').subsetOf(1 'mg')"
+ },
+ {
+  "id": "path.quantity.039#15",
+  "scenario": "path.quantity.039",
+  "expr": "(1 'mg').supersetOf(2 'mg')"
+ },
+ {
+  "id": "path.quantity.040#01",
+  "scenario": "path.quantity.040",
+  "expr": "Observation.value = Observation.value",
+  "input": "suite:observation-example.xml"
+ },
+ {
+  "id": "path.quantity.040#02",
+  "scenario": "path.quantity.040",
+  "expr": "Observation.value ~ Observation.value",
+  "input": "suite:observation-example.xml"
+ },
+ {
+  "id": "path.quantity.040#03",
+  "scenario": "path.quantity.040",
+  "expr": "Observation.value < Observation.value",
+  "input": "suite:observation-example.xml"
+ },
+ {
+  "id": "path.quantity.040#04",
+  "scenario": "path.quantity.040",
+  "expr": "Parameters.parameter.where(name = 'a1').value = Parameters.parameter.where(name = 'a2').value",
+  "input": "local:parameters-quantities-age.xml",
+  "note": "Age and Duration are derived from Quantity"
+ },
+ {
+  "id": "path.quantity.040#05",
+  "scenario": "path.quantity.040",
+  "expr": "Parameters.parameter.where(name = 'a1').value ~ Parameters.parameter.where(name = 'a2').value",
+  "input": "local:parameters-quantities-age.xml",
+  "note": "Age and Duration are derived from Quantity"
+ },
+ {
+  "id": "path.quantity.040#06",
+  "scenario": "path.quantity.040",
+  "expr": "Parameters.parameter.where(name = 'a1').value = Parameters.parameter.where(name = 'd1').value",
+  "input": "local:parameters-quantities-age.xml",
+  "note": "Age and Duration are derived from Quantity"
+ },
+ {
+  "id": "path.quantity.040#07",
+  "scenario": "path.quantity.040",
+  "expr": "Parameters.parameter.where(name = 'a1').value < Parameters.parameter.where(name = 'a2').value",
+  "input": "local:parameters-quantities-age.xml",
+  "note": "Age and Duration are derived from Quantity"
+ },
+ {
+  "id": "path.quantity.040#08",
+  "scenario": "path.quantity.040",
+  "expr": "Parameters.parameter.where(name = 'a1').value <= Parameters.parameter.where(name = 'a2').value",
+  "input": "local:parameters-quantities-age.xml",
+  "note": "Age and Duration are derived from Quantity"
  },
  {
   "id": "path.strictness.005#01",

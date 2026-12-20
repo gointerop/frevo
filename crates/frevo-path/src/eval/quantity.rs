@@ -7,9 +7,11 @@
 //! 73c432b5f43ddbce979978a760ec4aa81e929094.
 //! Original work Copyright HL7, Inc. and contributors, licensed under the
 //! Apache License, Version 2.0.
-//! Modified by the Frevo authors: the worker's UCUM service is the process's
-//! loaded essence data ([`service`], ADR 0006), present in every
-//! configuration (`path.quantity.015`, `.019`, `DEV-0029`); a
+//! Modified by the Frevo authors: the suite worker's UCUM service is the
+//! process's loaded essence data ([`service`], ADR 0006), which only the suite
+//! worker ([`super::Worker::Suite`]) ever asks for; the server-facing worker
+//! raises `HAPI-0274: ` where the engine asks and never loads it
+//! (`path.quantity.015`, `.019`, `.028`, `.042`, `DEV-0029`); a
 //! `NullPointerException` upstream is an execution error carrying the JVM's
 //! text and no offset (`path.errors.002`, `path.errors.003`).
 
@@ -46,10 +48,15 @@ pub fn install_ucum_essence(essence: UcumEssence) -> bool {
     SERVICE.set(Ok(essence)).is_ok()
 }
 
-/// `worker.getUcumService()`: the installed data, else the file
+/// The suite worker's `getUcumService()`: the installed data, else the file
 /// [`UCUM_ESSENCE_ENV`] names, else the fetched copy. Data that cannot be
 /// loaded is an execution error, never the engine's no-UCUM branch
 /// (`path.quantity.015`, `.016`).
+///
+/// Every caller first asks the evaluator's worker
+/// ([`super::worker::Worker::ask_ucum`]), so under the server-facing worker
+/// this is never reached and the data is never initialised
+/// (`path.quantity.042`).
 pub(super) fn service() -> Result<&'static UcumEssence, EvalError> {
     let loaded = SERVICE.get_or_init(|| {
         let path = std::env::var_os(UCUM_ESSENCE_ENV)

@@ -3,7 +3,7 @@
   "server_worker": "ca.uhn.hapi.fhir:hapi-fhir-structures-r4:8.12.0 HapiWorkerContext(FhirContext.forR4())",
   "suite_worker": "SimpleWorkerContext.fromPackage(hl7.fhir.r4.core#4.0.1) + UcumEssenceService",
   "ucum": "ucum-1.0.9.jar",
-  "jvm": "Eclipse Adoptium 25.0.1",
+  "jvm": "Eclipse Adoptium 25.0.5.1",
   "results": {
     "path.boundary.012#01": {
       "suite": {
@@ -6982,6 +6982,123 @@
         "exception": "java.lang.UnsupportedOperationException"
       }
     },
+    "path.quantity.015#02": {
+      "suite": {
+        "stage": "ok",
+        "items": [
+          "boolean:true"
+        ],
+        "hasLog": false,
+        "log": ""
+      },
+      "server": {
+        "stage": "eval",
+        "error": "HAPI-0274: ",
+        "exception": "java.lang.UnsupportedOperationException"
+      }
+    },
+    "path.quantity.015#03": {
+      "suite": {
+        "stage": "ok",
+        "items": [
+          "boolean:false"
+        ],
+        "hasLog": false,
+        "log": ""
+      },
+      "server": {
+        "stage": "eval",
+        "error": "HAPI-0274: ",
+        "exception": "java.lang.UnsupportedOperationException"
+      }
+    },
+    "path.quantity.015#04": {
+      "suite": {
+        "stage": "ok",
+        "items": [
+          "boolean:false"
+        ],
+        "hasLog": false,
+        "log": ""
+      },
+      "server": {
+        "stage": "eval",
+        "error": "HAPI-0274: ",
+        "exception": "java.lang.UnsupportedOperationException"
+      }
+    },
+    "path.quantity.015#05": {
+      "suite": {
+        "stage": "ok",
+        "items": [
+          "boolean:false"
+        ],
+        "hasLog": false,
+        "log": ""
+      },
+      "server": {
+        "stage": "ok",
+        "items": [
+          "boolean:false"
+        ],
+        "hasLog": false,
+        "log": ""
+      }
+    },
+    "path.quantity.015#06": {
+      "suite": {
+        "stage": "ok",
+        "items": [
+          "boolean:true"
+        ],
+        "hasLog": false,
+        "log": ""
+      },
+      "server": {
+        "stage": "ok",
+        "items": [
+          "boolean:true"
+        ],
+        "hasLog": false,
+        "log": ""
+      }
+    },
+    "path.quantity.015#07": {
+      "suite": {
+        "stage": "ok",
+        "items": [
+          "boolean:true"
+        ],
+        "hasLog": false,
+        "log": ""
+      },
+      "server": {
+        "stage": "ok",
+        "items": [
+          "boolean:true"
+        ],
+        "hasLog": false,
+        "log": ""
+      }
+    },
+    "path.quantity.015#08": {
+      "suite": {
+        "stage": "ok",
+        "items": [
+          "boolean:false"
+        ],
+        "hasLog": false,
+        "log": ""
+      },
+      "server": {
+        "stage": "ok",
+        "items": [
+          "boolean:false"
+        ],
+        "hasLog": false,
+        "log": ""
+      }
+    },
     "path.quantity.017#01": {
       "suite": {
         "stage": "ok",
@@ -11432,6 +11549,1055 @@
         "exception": "org.hl7.fhir.exceptions.PathEngineException"
       }
     },
+    "path.quantity.029#01": {
+      "suite": {
+        "stage": "ok",
+        "items": [
+          "integer:0"
+        ],
+        "hasLog": false,
+        "log": ""
+      },
+      "server": {
+        "stage": "eval",
+        "error": "HAPI-0274: ",
+        "exception": "java.lang.UnsupportedOperationException"
+      }
+    },
+    "path.quantity.029#02": {
+      "suite": {
+        "stage": "ok",
+        "items": [
+          "boolean:true"
+        ],
+        "hasLog": false,
+        "log": ""
+      },
+      "server": {
+        "stage": "eval",
+        "error": "HAPI-0274: ",
+        "exception": "java.lang.UnsupportedOperationException"
+      }
+    },
+    "path.quantity.031#01": {
+      "suite": {
+        "stage": "ok",
+        "items": [
+          "boolean:false"
+        ],
+        "hasLog": false,
+        "log": ""
+      },
+      "server": {
+        "stage": "eval",
+        "error": "HAPI-0274: ",
+        "exception": "java.lang.UnsupportedOperationException"
+      }
+    },
+    "path.quantity.031#02": {
+      "suite": {
+        "stage": "ok",
+        "items": [
+          "boolean:true"
+        ],
+        "hasLog": false,
+        "log": ""
+      },
+      "server": {
+        "stage": "eval",
+        "error": "HAPI-0274: ",
+        "exception": "java.lang.UnsupportedOperationException"
+      }
+    },
+    "path.quantity.031#03": {
+      "suite": {
+        "stage": "ok",
+        "items": [
+          "boolean:true"
+        ],
+        "hasLog": false,
+        "log": ""
+      },
+      "server": {
+        "stage": "eval",
+        "error": "HAPI-0274: ",
+        "exception": "java.lang.UnsupportedOperationException"
+      }
+    },
+    "path.quantity.031#04": {
+      "suite": {
+        "stage": "ok",
+        "items": [
+          "boolean:true"
+        ],
+        "hasLog": false,
+        "log": ""
+      },
+      "server": {
+        "stage": "eval",
+        "error": "HAPI-0274: ",
+        "exception": "java.lang.UnsupportedOperationException"
+      }
+    },
+    "path.quantity.031#05": {
+      "suite": {
+        "stage": "eval",
+        "error": "Cannot invoke \"java.lang.Boolean.booleanValue()\" because the return value of \"org.hl7.fhir.r4.fhirpath.FHIRPathEngine.qtyEquivalent(org.hl7.fhir.r4.model.Quantity, org.hl7.fhir.r4.model.Quantity)\" is null",
+        "exception": "java.lang.NullPointerException"
+      },
+      "server": {
+        "stage": "eval",
+        "error": "HAPI-0274: ",
+        "exception": "java.lang.UnsupportedOperationException"
+      }
+    },
+    "path.quantity.031#06": {
+      "suite": {
+        "stage": "ok",
+        "items": [
+          "boolean:false"
+        ],
+        "hasLog": false,
+        "log": ""
+      },
+      "server": {
+        "stage": "eval",
+        "error": "HAPI-0274: ",
+        "exception": "java.lang.UnsupportedOperationException"
+      }
+    },
+    "path.quantity.031#07": {
+      "suite": {
+        "stage": "ok",
+        "items": [
+          "boolean:true"
+        ],
+        "hasLog": false,
+        "log": ""
+      },
+      "server": {
+        "stage": "ok",
+        "items": [
+          "boolean:true"
+        ],
+        "hasLog": false,
+        "log": ""
+      }
+    },
+    "path.quantity.031#08": {
+      "suite": {
+        "stage": "ok",
+        "items": [
+          "boolean:true"
+        ],
+        "hasLog": false,
+        "log": ""
+      },
+      "server": {
+        "stage": "eval",
+        "error": "HAPI-0274: ",
+        "exception": "java.lang.UnsupportedOperationException"
+      }
+    },
+    "path.quantity.032#01": {
+      "suite": {
+        "stage": "ok",
+        "items": [],
+        "hasLog": false,
+        "log": ""
+      },
+      "server": {
+        "stage": "ok",
+        "items": [],
+        "hasLog": false,
+        "log": ""
+      }
+    },
+    "path.quantity.032#02": {
+      "suite": {
+        "stage": "ok",
+        "items": [],
+        "hasLog": false,
+        "log": ""
+      },
+      "server": {
+        "stage": "ok",
+        "items": [],
+        "hasLog": false,
+        "log": ""
+      }
+    },
+    "path.quantity.032#03": {
+      "suite": {
+        "stage": "ok",
+        "items": [
+          "boolean:false"
+        ],
+        "hasLog": false,
+        "log": ""
+      },
+      "server": {
+        "stage": "ok",
+        "items": [
+          "boolean:false"
+        ],
+        "hasLog": false,
+        "log": ""
+      }
+    },
+    "path.quantity.032#04": {
+      "suite": {
+        "stage": "ok",
+        "items": [
+          "boolean:true"
+        ],
+        "hasLog": false,
+        "log": ""
+      },
+      "server": {
+        "stage": "ok",
+        "items": [
+          "boolean:true"
+        ],
+        "hasLog": false,
+        "log": ""
+      }
+    },
+    "path.quantity.032#05": {
+      "suite": {
+        "stage": "ok",
+        "items": [
+          "boolean:false"
+        ],
+        "hasLog": false,
+        "log": ""
+      },
+      "server": {
+        "stage": "ok",
+        "items": [
+          "boolean:false"
+        ],
+        "hasLog": false,
+        "log": ""
+      }
+    },
+    "path.quantity.032#06": {
+      "suite": {
+        "stage": "ok",
+        "items": [
+          "boolean:true"
+        ],
+        "hasLog": false,
+        "log": ""
+      },
+      "server": {
+        "stage": "ok",
+        "items": [
+          "boolean:true"
+        ],
+        "hasLog": false,
+        "log": ""
+      }
+    },
+    "path.quantity.032#07": {
+      "suite": {
+        "stage": "ok",
+        "items": [
+          "boolean:false"
+        ],
+        "hasLog": false,
+        "log": ""
+      },
+      "server": {
+        "stage": "ok",
+        "items": [
+          "boolean:false"
+        ],
+        "hasLog": false,
+        "log": ""
+      }
+    },
+    "path.quantity.032#08": {
+      "suite": {
+        "stage": "ok",
+        "items": [
+          "boolean:true"
+        ],
+        "hasLog": false,
+        "log": ""
+      },
+      "server": {
+        "stage": "ok",
+        "items": [
+          "boolean:true"
+        ],
+        "hasLog": false,
+        "log": ""
+      }
+    },
+    "path.quantity.032#09": {
+      "suite": {
+        "stage": "ok",
+        "items": [
+          "boolean:false"
+        ],
+        "hasLog": false,
+        "log": ""
+      },
+      "server": {
+        "stage": "ok",
+        "items": [
+          "boolean:false"
+        ],
+        "hasLog": false,
+        "log": ""
+      }
+    },
+    "path.quantity.032#10": {
+      "suite": {
+        "stage": "ok",
+        "items": [
+          "boolean:false"
+        ],
+        "hasLog": false,
+        "log": ""
+      },
+      "server": {
+        "stage": "ok",
+        "items": [
+          "boolean:false"
+        ],
+        "hasLog": false,
+        "log": ""
+      }
+    },
+    "path.quantity.032#11": {
+      "suite": {
+        "stage": "ok",
+        "items": [
+          "boolean:true"
+        ],
+        "hasLog": false,
+        "log": ""
+      },
+      "server": {
+        "stage": "ok",
+        "items": [
+          "boolean:true"
+        ],
+        "hasLog": false,
+        "log": ""
+      }
+    },
+    "path.quantity.032#12": {
+      "suite": {
+        "stage": "ok",
+        "items": [
+          "boolean:true"
+        ],
+        "hasLog": false,
+        "log": ""
+      },
+      "server": {
+        "stage": "ok",
+        "items": [
+          "boolean:true"
+        ],
+        "hasLog": false,
+        "log": ""
+      }
+    },
+    "path.quantity.032#13": {
+      "suite": {
+        "stage": "ok",
+        "items": [],
+        "hasLog": false,
+        "log": ""
+      },
+      "server": {
+        "stage": "ok",
+        "items": [],
+        "hasLog": false,
+        "log": ""
+      }
+    },
+    "path.quantity.032#14": {
+      "suite": {
+        "stage": "eval",
+        "error": "Cannot invoke \"java.lang.Boolean.booleanValue()\" because the return value of \"org.hl7.fhir.r4.fhirpath.FHIRPathEngine.qtyEquivalent(org.hl7.fhir.r4.model.Quantity, org.hl7.fhir.r4.model.Quantity)\" is null",
+        "exception": "java.lang.NullPointerException"
+      },
+      "server": {
+        "stage": "eval",
+        "error": "Cannot invoke \"java.lang.Boolean.booleanValue()\" because the return value of \"org.hl7.fhir.r4.fhirpath.FHIRPathEngine.qtyEquivalent(org.hl7.fhir.r4.model.Quantity, org.hl7.fhir.r4.model.Quantity)\" is null",
+        "exception": "java.lang.NullPointerException"
+      }
+    },
+    "path.quantity.032#15": {
+      "suite": {
+        "stage": "ok",
+        "items": [
+          "boolean:false"
+        ],
+        "hasLog": false,
+        "log": ""
+      },
+      "server": {
+        "stage": "ok",
+        "items": [
+          "boolean:false"
+        ],
+        "hasLog": false,
+        "log": ""
+      }
+    },
+    "path.quantity.032#16": {
+      "suite": {
+        "stage": "ok",
+        "items": [
+          "boolean:false"
+        ],
+        "hasLog": false,
+        "log": ""
+      },
+      "server": {
+        "stage": "ok",
+        "items": [
+          "boolean:false"
+        ],
+        "hasLog": false,
+        "log": ""
+      }
+    },
+    "path.quantity.032#17": {
+      "suite": {
+        "stage": "ok",
+        "items": [
+          "boolean:true"
+        ],
+        "hasLog": false,
+        "log": ""
+      },
+      "server": {
+        "stage": "ok",
+        "items": [
+          "boolean:true"
+        ],
+        "hasLog": false,
+        "log": ""
+      }
+    },
+    "path.quantity.032#18": {
+      "suite": {
+        "stage": "ok",
+        "items": [
+          "boolean:true"
+        ],
+        "hasLog": false,
+        "log": ""
+      },
+      "server": {
+        "stage": "ok",
+        "items": [
+          "boolean:true"
+        ],
+        "hasLog": false,
+        "log": ""
+      }
+    },
+    "path.quantity.032#19": {
+      "suite": {
+        "stage": "ok",
+        "items": [
+          "boolean:false"
+        ],
+        "hasLog": false,
+        "log": ""
+      },
+      "server": {
+        "stage": "ok",
+        "items": [
+          "boolean:false"
+        ],
+        "hasLog": false,
+        "log": ""
+      }
+    },
+    "path.quantity.032#20": {
+      "suite": {
+        "stage": "ok",
+        "items": [
+          "boolean:true"
+        ],
+        "hasLog": false,
+        "log": ""
+      },
+      "server": {
+        "stage": "ok",
+        "items": [
+          "boolean:true"
+        ],
+        "hasLog": false,
+        "log": ""
+      }
+    },
+    "path.quantity.032#21": {
+      "suite": {
+        "stage": "ok",
+        "items": [
+          "string:x"
+        ],
+        "hasLog": false,
+        "log": ""
+      },
+      "server": {
+        "stage": "ok",
+        "items": [
+          "string:x"
+        ],
+        "hasLog": false,
+        "log": ""
+      }
+    },
+    "path.quantity.032#22": {
+      "suite": {
+        "stage": "ok",
+        "items": [
+          "boolean:false"
+        ],
+        "hasLog": false,
+        "log": ""
+      },
+      "server": {
+        "stage": "eval",
+        "error": "HAPI-0274: ",
+        "exception": "java.lang.UnsupportedOperationException"
+      }
+    },
+    "path.quantity.032#23": {
+      "suite": {
+        "stage": "ok",
+        "items": [
+          "boolean:true"
+        ],
+        "hasLog": false,
+        "log": ""
+      },
+      "server": {
+        "stage": "eval",
+        "error": "HAPI-0274: ",
+        "exception": "java.lang.UnsupportedOperationException"
+      }
+    },
+    "path.quantity.033#01": {
+      "suite": {
+        "stage": "eval",
+        "error": "Cannot invoke \"org.hl7.fhir.r4.model.Base.isPrimitive()\" because the return value of \"java.util.List.get(int)\" is null",
+        "exception": "java.lang.NullPointerException"
+      },
+      "server": {
+        "stage": "eval",
+        "error": "HAPI-0274: ",
+        "exception": "java.lang.UnsupportedOperationException"
+      }
+    },
+    "path.quantity.034#01": {
+      "suite": {
+        "stage": "eval",
+        "error": "Cannot invoke \"org.hl7.fhir.r4.model.Base.isPrimitive()\" because the return value of \"java.util.List.get(int)\" is null",
+        "exception": "java.lang.NullPointerException"
+      },
+      "server": {
+        "stage": "eval",
+        "error": "HAPI-0274: ",
+        "exception": "java.lang.UnsupportedOperationException"
+      }
+    },
+    "path.quantity.034#02": {
+      "suite": {
+        "stage": "ok",
+        "items": [
+          "boolean:true"
+        ],
+        "hasLog": false,
+        "log": ""
+      },
+      "server": {
+        "stage": "eval",
+        "error": "HAPI-0274: ",
+        "exception": "java.lang.UnsupportedOperationException"
+      }
+    },
+    "path.quantity.035#01": {
+      "suite": {
+        "stage": "ok",
+        "items": [
+          "boolean:true"
+        ],
+        "hasLog": false,
+        "log": ""
+      },
+      "server": {
+        "stage": "eval",
+        "error": "HAPI-0274: ",
+        "exception": "java.lang.UnsupportedOperationException"
+      }
+    },
+    "path.quantity.036#01": {
+      "suite": {
+        "stage": "ok",
+        "items": [],
+        "hasLog": false,
+        "log": ""
+      },
+      "server": {
+        "stage": "ok",
+        "items": [],
+        "hasLog": false,
+        "log": ""
+      }
+    },
+    "path.quantity.036#02": {
+      "suite": {
+        "stage": "ok",
+        "items": [],
+        "hasLog": false,
+        "log": ""
+      },
+      "server": {
+        "stage": "ok",
+        "items": [],
+        "hasLog": false,
+        "log": ""
+      }
+    },
+    "path.quantity.036#03": {
+      "suite": {
+        "stage": "ok",
+        "items": [],
+        "hasLog": false,
+        "log": ""
+      },
+      "server": {
+        "stage": "ok",
+        "items": [],
+        "hasLog": false,
+        "log": ""
+      }
+    },
+    "path.quantity.038#01": {
+      "suite": {
+        "stage": "ok",
+        "items": [
+          "boolean:true"
+        ],
+        "hasLog": false,
+        "log": ""
+      },
+      "server": {
+        "stage": "eval",
+        "error": "HAPI-0274: ",
+        "exception": "java.lang.UnsupportedOperationException"
+      }
+    },
+    "path.quantity.038#02": {
+      "suite": {
+        "stage": "ok",
+        "items": [
+          "boolean:false"
+        ],
+        "hasLog": false,
+        "log": ""
+      },
+      "server": {
+        "stage": "eval",
+        "error": "HAPI-0274: ",
+        "exception": "java.lang.UnsupportedOperationException"
+      }
+    },
+    "path.quantity.038#03": {
+      "suite": {
+        "stage": "ok",
+        "items": [
+          "boolean:false"
+        ],
+        "hasLog": false,
+        "log": ""
+      },
+      "server": {
+        "stage": "eval",
+        "error": "HAPI-0274: ",
+        "exception": "java.lang.UnsupportedOperationException"
+      }
+    },
+    "path.quantity.039#01": {
+      "suite": {
+        "stage": "ok",
+        "items": [
+          "Quantity:1||http://unitsofmeasure.org|mg",
+          "Quantity:2||http://unitsofmeasure.org|mg"
+        ],
+        "hasLog": false,
+        "log": ""
+      },
+      "server": {
+        "stage": "eval",
+        "error": "HAPI-0274: ",
+        "exception": "java.lang.UnsupportedOperationException"
+      }
+    },
+    "path.quantity.039#02": {
+      "suite": {
+        "stage": "ok",
+        "items": [
+          "Quantity:1||http://unitsofmeasure.org|mg",
+          "Quantity:2||http://unitsofmeasure.org|mg"
+        ],
+        "hasLog": false,
+        "log": ""
+      },
+      "server": {
+        "stage": "eval",
+        "error": "HAPI-0274: ",
+        "exception": "java.lang.UnsupportedOperationException"
+      }
+    },
+    "path.quantity.039#03": {
+      "suite": {
+        "stage": "ok",
+        "items": [
+          "Quantity:1||http://unitsofmeasure.org|mg",
+          "Quantity:2||http://unitsofmeasure.org|mg"
+        ],
+        "hasLog": false,
+        "log": ""
+      },
+      "server": {
+        "stage": "eval",
+        "error": "HAPI-0274: ",
+        "exception": "java.lang.UnsupportedOperationException"
+      }
+    },
+    "path.quantity.039#04": {
+      "suite": {
+        "stage": "ok",
+        "items": [
+          "boolean:true"
+        ],
+        "hasLog": false,
+        "log": ""
+      },
+      "server": {
+        "stage": "eval",
+        "error": "HAPI-0274: ",
+        "exception": "java.lang.UnsupportedOperationException"
+      }
+    },
+    "path.quantity.039#05": {
+      "suite": {
+        "stage": "ok",
+        "items": [],
+        "hasLog": false,
+        "log": ""
+      },
+      "server": {
+        "stage": "eval",
+        "error": "HAPI-0274: ",
+        "exception": "java.lang.UnsupportedOperationException"
+      }
+    },
+    "path.quantity.039#06": {
+      "suite": {
+        "stage": "ok",
+        "items": [
+          "Quantity:1||http://unitsofmeasure.org|mg"
+        ],
+        "hasLog": false,
+        "log": ""
+      },
+      "server": {
+        "stage": "eval",
+        "error": "HAPI-0274: ",
+        "exception": "java.lang.UnsupportedOperationException"
+      }
+    },
+    "path.quantity.039#07": {
+      "suite": {
+        "stage": "ok",
+        "items": [
+          "boolean:false"
+        ],
+        "hasLog": false,
+        "log": ""
+      },
+      "server": {
+        "stage": "eval",
+        "error": "HAPI-0274: ",
+        "exception": "java.lang.UnsupportedOperationException"
+      }
+    },
+    "path.quantity.039#08": {
+      "suite": {
+        "stage": "ok",
+        "items": [
+          "boolean:false"
+        ],
+        "hasLog": false,
+        "log": ""
+      },
+      "server": {
+        "stage": "eval",
+        "error": "HAPI-0274: ",
+        "exception": "java.lang.UnsupportedOperationException"
+      }
+    },
+    "path.quantity.039#09": {
+      "suite": {
+        "stage": "ok",
+        "items": [
+          "Quantity:1||http://unitsofmeasure.org|mg"
+        ],
+        "hasLog": false,
+        "log": ""
+      },
+      "server": {
+        "stage": "ok",
+        "items": [
+          "Quantity:1||http://unitsofmeasure.org|mg"
+        ],
+        "hasLog": false,
+        "log": ""
+      }
+    },
+    "path.quantity.039#10": {
+      "suite": {
+        "stage": "ok",
+        "items": [
+          "Quantity:1||http://unitsofmeasure.org|mg"
+        ],
+        "hasLog": false,
+        "log": ""
+      },
+      "server": {
+        "stage": "ok",
+        "items": [
+          "Quantity:1||http://unitsofmeasure.org|mg"
+        ],
+        "hasLog": false,
+        "log": ""
+      }
+    },
+    "path.quantity.039#11": {
+      "suite": {
+        "stage": "ok",
+        "items": [
+          "boolean:true"
+        ],
+        "hasLog": false,
+        "log": ""
+      },
+      "server": {
+        "stage": "ok",
+        "items": [
+          "boolean:true"
+        ],
+        "hasLog": false,
+        "log": ""
+      }
+    },
+    "path.quantity.039#12": {
+      "suite": {
+        "stage": "ok",
+        "items": [
+          "boolean:false"
+        ],
+        "hasLog": false,
+        "log": ""
+      },
+      "server": {
+        "stage": "ok",
+        "items": [
+          "boolean:false"
+        ],
+        "hasLog": false,
+        "log": ""
+      }
+    },
+    "path.quantity.039#13": {
+      "suite": {
+        "stage": "ok",
+        "items": [
+          "integer:2"
+        ],
+        "hasLog": false,
+        "log": ""
+      },
+      "server": {
+        "stage": "ok",
+        "items": [
+          "integer:2"
+        ],
+        "hasLog": false,
+        "log": ""
+      }
+    },
+    "path.quantity.039#14": {
+      "suite": {
+        "stage": "ok",
+        "items": [
+          "boolean:true"
+        ],
+        "hasLog": false,
+        "log": ""
+      },
+      "server": {
+        "stage": "ok",
+        "items": [
+          "boolean:true"
+        ],
+        "hasLog": false,
+        "log": ""
+      }
+    },
+    "path.quantity.039#15": {
+      "suite": {
+        "stage": "ok",
+        "items": [
+          "boolean:false"
+        ],
+        "hasLog": false,
+        "log": ""
+      },
+      "server": {
+        "stage": "ok",
+        "items": [
+          "boolean:false"
+        ],
+        "hasLog": false,
+        "log": ""
+      }
+    },
+    "path.quantity.040#01": {
+      "suite": {
+        "stage": "ok",
+        "items": [
+          "boolean:true"
+        ],
+        "hasLog": false,
+        "log": ""
+      },
+      "server": {
+        "stage": "eval",
+        "error": "HAPI-0274: ",
+        "exception": "java.lang.UnsupportedOperationException"
+      }
+    },
+    "path.quantity.040#02": {
+      "suite": {
+        "stage": "ok",
+        "items": [
+          "boolean:true"
+        ],
+        "hasLog": false,
+        "log": ""
+      },
+      "server": {
+        "stage": "eval",
+        "error": "HAPI-0274: ",
+        "exception": "java.lang.UnsupportedOperationException"
+      }
+    },
+    "path.quantity.040#03": {
+      "suite": {
+        "stage": "ok",
+        "items": [
+          "boolean:false"
+        ],
+        "hasLog": false,
+        "log": ""
+      },
+      "server": {
+        "stage": "ok",
+        "items": [
+          "boolean:false"
+        ],
+        "hasLog": false,
+        "log": ""
+      }
+    },
+    "path.quantity.040#04": {
+      "suite": {
+        "stage": "ok",
+        "items": [
+          "boolean:true"
+        ],
+        "hasLog": false,
+        "log": ""
+      },
+      "server": {
+        "stage": "eval",
+        "error": "HAPI-0274: ",
+        "exception": "java.lang.UnsupportedOperationException"
+      }
+    },
+    "path.quantity.040#05": {
+      "suite": {
+        "stage": "ok",
+        "items": [
+          "boolean:true"
+        ],
+        "hasLog": false,
+        "log": ""
+      },
+      "server": {
+        "stage": "eval",
+        "error": "HAPI-0274: ",
+        "exception": "java.lang.UnsupportedOperationException"
+      }
+    },
+    "path.quantity.040#06": {
+      "suite": {
+        "stage": "ok",
+        "items": [
+          "boolean:true"
+        ],
+        "hasLog": false,
+        "log": ""
+      },
+      "server": {
+        "stage": "eval",
+        "error": "HAPI-0274: ",
+        "exception": "java.lang.UnsupportedOperationException"
+      }
+    },
+    "path.quantity.040#07": {
+      "suite": {
+        "stage": "ok",
+        "items": [],
+        "hasLog": false,
+        "log": ""
+      },
+      "server": {
+        "stage": "ok",
+        "items": [],
+        "hasLog": false,
+        "log": ""
+      }
+    },
+    "path.quantity.040#08": {
+      "suite": {
+        "stage": "ok",
+        "items": [],
+        "hasLog": false,
+        "log": ""
+      },
+      "server": {
+        "stage": "ok",
+        "items": [],
+        "hasLog": false,
+        "log": ""
+      }
+    },
     "path.strictness.005#01": {
       "suite": {
         "stage": "eval",
@@ -12529,24 +13695,24 @@
     "path.string.025#31": {
       "suite": {
         "stage": "eval",
-        "error": "java.util.concurrent.ExecutionException: java.util.regex.PatternSyntaxException: Illegal character range near index 7<U+000D><U+000A>(?s)[a--b]<U+000D><U+000A>       ^",
+        "error": "java.util.concurrent.ExecutionException: java.util.regex.PatternSyntaxException: Illegal character range near index 7<U+000A>(?s)[a--b]<U+000A>       ^",
         "exception": "java.lang.RuntimeException"
       },
       "server": {
         "stage": "eval",
-        "error": "java.util.concurrent.ExecutionException: java.util.regex.PatternSyntaxException: Illegal character range near index 7<U+000D><U+000A>(?s)[a--b]<U+000D><U+000A>       ^",
+        "error": "java.util.concurrent.ExecutionException: java.util.regex.PatternSyntaxException: Illegal character range near index 7<U+000A>(?s)[a--b]<U+000A>       ^",
         "exception": "java.lang.RuntimeException"
       }
     },
     "path.string.025#32": {
       "suite": {
         "stage": "eval",
-        "error": "java.util.concurrent.ExecutionException: java.util.regex.PatternSyntaxException: Unclosed group near index 6<U+000D><U+000A>(?s)(a",
+        "error": "java.util.concurrent.ExecutionException: java.util.regex.PatternSyntaxException: Unclosed group near index 6<U+000A>(?s)(a",
         "exception": "java.lang.RuntimeException"
       },
       "server": {
         "stage": "eval",
-        "error": "java.util.concurrent.ExecutionException: java.util.regex.PatternSyntaxException: Unclosed group near index 6<U+000D><U+000A>(?s)(a",
+        "error": "java.util.concurrent.ExecutionException: java.util.regex.PatternSyntaxException: Unclosed group near index 6<U+000A>(?s)(a",
         "exception": "java.lang.RuntimeException"
       }
     },

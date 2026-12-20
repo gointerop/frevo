@@ -50,10 +50,17 @@
 //! execution error -- never a panic (`path.errors.003`) -- with no offset
 //! (`path.errors.002`) and the JVM's message as HAPI's run records it, exactly.
 //!
-//! `path.quantity.019` is the Frevo side of `DEV-0029`: HAPI's server-facing
-//! worker raises `HAPI-0274: ` wherever the engine consults UCUM, and Frevo
-//! answers as the suite's worker does in every configuration. Its UCUM-dependent
-//! assertions stay red until the unit algebra exists (task 43).
+//! # The two workers (`fix-fhirpath-quantity-unit-comparison`)
+//!
+//! Every scenario here but `path.quantity.015` and `.019` states the suite
+//! worker's answer, so every engine these tests build is the oracle harness's,
+//! which is under the suite worker (`tests/oracle/engine.rs`,
+//! `HarnessWorker::Suite`, `path.quantity.043`). `path.quantity.015` and
+//! `.019` assert both workers: HAPI's server-facing worker
+//! (`HapiWorkerContext`, the engine's default, `path.quantity.028`) raises
+//! `HAPI-0274: ` wherever the engine consults UCUM, and Frevo reproduces it
+//! under its server-facing worker (`path.quantity.029`). The operator-by-
+//! operator rules are `path_quantity_worker.rs`.
 //!
 //! # The unit algebra (`path.quantity.016`, `.020`-`.024`)
 //!
@@ -80,7 +87,9 @@ use std::path::{Path, PathBuf};
 use std::sync::OnceLock;
 
 use oracle::engine::{
-    CaseContext, EngineConfig, EngineError, StrictnessFlags, SuiteEngine, engine_under_test,
+    CaseContext, EngineConfig, EngineError, HarnessWorker, StrictnessFlags, SuiteEngine,
+    engine_under_test, evaluate_items, host_base_evaluator_for, java_class, parse_with_host,
+    typed_input,
 };
 use oracle::input::{self, Document, SuiteInput};
 use oracle::run::{self, CaseReport, CaseStatus, RunReport};
@@ -382,6 +391,63 @@ const NPE_PAIR_CODE_CONTAINS: &str = "Cannot invoke \"String.contains(java.lang.
 /// `UcumEssenceService` parameter (`path.quantity.018`).
 fn npe_pair_get_value(parameter: &str) -> String {
     format!("Cannot invoke \"org.fhir.ucum.Pair.getValue()\" because \"{parameter}\" is null")
+}
+
+/// `Msg.code(274)`, what `HapiWorkerContext.getUcumService()` throws
+/// (HapiWorkerContext.java:372-374).
+const HAPI_0274: &str = "HAPI-0274: ";
+
+/// `expr` over `inp` under the server-facing worker, unchecked, as
+/// `FhirPathR4.evaluate` runs it: the items, or the failure's message, offset
+/// and the Java class it identifies (`path.quantity.029`).
+fn server_outcome(
+    expr: &str,
+    inp: Option<&SuiteInput>,
+) -> Result<Vec<ResultItem>, (String, Option<usize>, Option<String>)> {
+    let ev = host_base_evaluator_for(HarnessWorker::Server)
+        .expect("the pinned R4 type package must be present");
+    let parsed = parse_with_host(expr, None).unwrap_or_else(|e| panic!("{expr:?} must parse: {e}"));
+    let root = inp.map(|i| typed_input(i).unwrap_or_else(|| panic!("{}: no typed tree", i.file)));
+    match ev.evaluate(&parsed, root.as_ref()) {
+        Ok(_) => Ok(evaluate_items(&ev, &parsed, root.as_ref())
+            .unwrap_or_else(|e| panic!("{expr:?} answered once and then failed: {e}"))),
+        Err(e) => {
+            assert!(
+                !e.is_unsupported(),
+                "{expr:?}: the evaluator does not implement what this needs: {e:?}"
+            );
+            let class = java_class(&e);
+            match oracle::engine::eval_error(e) {
+                EngineError::Diagnostic { message, offset } => Err((message, offset, class)),
+                other => panic!("{expr:?}: not a graded diagnostic: {other}"),
+            }
+        }
+    }
+}
+
+/// `expr` over `inp` fails under the server-facing worker with exactly
+/// `HAPI-0274: `, no offset, identified as
+/// `java.lang.UnsupportedOperationException` (`path.quantity.029`).
+fn expect_hapi_0274_over(expr: &str, inp: Option<&SuiteInput>) {
+    match server_outcome(expr, inp) {
+        Ok(items) => panic!(
+            "{expr:?} must fail with `HAPI-0274: ` under the server-facing worker, as \
+             HapiWorkerContext.getUcumService() throws, but it answered {items:?}"
+        ),
+        Err((message, offset, class)) => {
+            assert_eq!(message, HAPI_0274, "{expr:?}: the message, exactly");
+            assert_eq!(offset, None, "{expr:?}: the worker's failure has no offset");
+            assert_eq!(
+                class.as_deref(),
+                Some("java.lang.UnsupportedOperationException"),
+                "{expr:?}: the error identifies its kind as HAPI's"
+            );
+        }
+    }
+}
+
+fn expect_hapi_0274(expr: &str) {
+    expect_hapi_0274_over(expr, None);
 }
 
 /// A hand-built `Parameters` whose `parameter[i]` is the i-th
@@ -1006,29 +1072,75 @@ fn ucum_essence_path() -> PathBuf {
 // covers: path.quantity.015
 #[test]
 fn comparing_incommensurable_units_returns_a_boolean_and_not_an_error() {
-    // DEV-0005, resolved as HAPI's behaviour. `qtyToCanonicalDecimal` returns
-    // the canonical *value* and throws the canonical *unit* away
-    // (FHIRPathEngine.java:2301-2313), and the comparison that follows is
-    // between two bare decimals with no dimension check. So `1 'cm'` becomes
-    // 0.01 metres, `1 's'` stays 1 second, and `0.01 < 1` is true. The shared
-    // engine is configured with the pinned data, which is the only UCUM state
-    // Frevo has.
+    // DEV-0005, resolved as HAPI's behaviour. Under the suite worker, which has
+    // the UCUM data, `qtyToCanonicalDecimal` returns the canonical *value* and
+    // throws the canonical *unit* away (FHIRPathEngine.java:2301-2313), and the
+    // comparison that follows is between two bare decimals with no dimension
+    // check. So `1 'cm'` becomes 0.01 metres, `1 's'` stays 1 second, and
+    // `0.01 < 1` is true. These engines are the oracle harness's, under the
+    // suite worker.
     assert_eq!(
         eval("1 'cm' < 1 's'"),
         boolean(true),
-        "0.01 metres compared against 1 second is true, because only the          magnitudes are compared"
+        "0.01 metres compared against 1 second is true, because only the \
+         magnitudes are compared"
     );
     // A boolean, not an error and not empty.
     assert_eq!(eval("(1 'cm' < 1 's').empty()"), boolean(false));
+    // The rest of the DEV-0005 confirmation set (2026-11-21), under the same
+    // worker: probes path.quantity.015#02 to #08, `suite`.
+    for (expr, expected) in [
+        ("1 'cm' < 1 'm'", true),
+        ("1 'kg' < 1 'cm'", false),
+        ("1 'cm' = 1 's'", false),
+        ("1 'cm' > 1 's'", false),
+        ("1 'cm' <= 1 's'", true),
+        ("1 'cm' >= 1 's'", true),
+        ("1 'cm' < 1 'cm'", false),
+    ] {
+        assert_eq!(
+            eval(expr),
+            boolean(expected),
+            "{expr:?} under the suite worker"
+        );
+    }
+
+    // The same eight under the server-facing worker (probes
+    // path.quantity.015#01 to #08, `server`): `<` compares the `code` lists,
+    // which differ, and so asks the worker (path.quantity.033); `=` asks it for
+    // any two valued quantities (path.quantity.030).
+    for expr in [
+        "1 'cm' < 1 's'",
+        "1 'cm' < 1 'm'",
+        "1 'kg' < 1 'cm'",
+        "1 'cm' = 1 's'",
+    ] {
+        expect_hapi_0274(expr);
+    }
+    // `>`, `>=` and `<=` compare the `unit` lists, which two quoted-code
+    // literals do not have, so they compare the values without asking it
+    // (path.quantity.034, .035); `1 'cm' < 1 'cm'` has equal code lists.
+    for (expr, expected) in [
+        ("1 'cm' > 1 's'", false),
+        ("1 'cm' <= 1 's'", true),
+        ("1 'cm' >= 1 's'", true),
+        ("1 'cm' < 1 'cm'", false),
+    ] {
+        assert_eq!(
+            server_outcome(expr, None),
+            Ok(boolean(expected)),
+            "{expr:?} under the server-facing worker answers as the suite worker"
+        );
+    }
 
     // The engine's other branch, for a worker whose `getUcumService()` is
     // null (`makeBoolean(false)` when the code or unit lists differ,
     // FHIRPathEngine.java:2443-2445, :2490-2492, :2540-2542, :2588-2590), is
-    // reached by neither HAPI configuration and is not reachable in Frevo,
-    // which has no configuration without UCUM data, so the spec does not
-    // grade it. What is graded is that Frevo cannot silently fall into it:
-    // UCUM data that cannot be loaded is a failure, never an engine that
-    // treats units as incomparable (path.quantity.016).
+    // reached by neither HAPI worker and by neither Frevo worker, so the spec
+    // does not grade it. What is graded is that Frevo cannot silently fall
+    // into it: under the suite worker UCUM data that cannot be loaded is a
+    // failure, never an engine that treats units as incomparable
+    // (path.quantity.016), and the server-facing worker raises instead.
     let mut oracle = ucum_oracle_under_test();
     let absent = input::repo_path("oracles/fhir-test-cases/fetched/ucum/does-not-exist.xml");
     expect_load_failure(&mut *oracle, "an absent UCUM file", &absent);
@@ -1501,118 +1613,173 @@ fn a_quantity_whose_system_is_not_ucum_is_not_canonicalised() {
 
 // covers: path.quantity.019
 #[test]
-fn frevo_answers_as_the_suite_worker_where_hapis_server_worker_raises_hapi_0274() {
+fn under_the_server_facing_worker_every_ucum_consulting_quantity_operation_raises_hapi_0274() {
     // HAPI's server-facing engine (`FhirPathR4`, `SearchParamExtractorR4`) runs
     // on `HapiWorkerContext`, whose `getUcumService()` throws
     // `UnsupportedOperationException("HAPI-0274: ")`
     // (HapiWorkerContext.java:372-374), so every quantity operation that
-    // consults UCUM raises there. That half is differential-only, against a
-    // live HAPI 8.12.0. This test is Frevo's half: in every configuration it
-    // answers as the suite's worker does (`DEV-0029`, pending the owner), and
-    // the operations that never consult UCUM answer the same under both
-    // workers.
+    // consults UCUM raises there. Frevo reproduces every one of these under its
+    // server-facing worker (the owner's ruling of 2026-11-22 on DEV-0005, "Do
+    // as hapi does"; DEV-0029 resolved as HAPI's behaviour), and answers as the
+    // suite's worker wherever HAPI's server-facing engine does not ask. Probes
+    // path.quantity.019#01 to #18, graded under `server` with no documented
+    // marker.
     let quantities = load_input("parameters-example-quantities.xml");
     let unit_text = load_input("parameters-quantity-unit-text.xml");
 
-    // --- never consults the worker: the same answer under both workers ----
+    // --- consults UCUM: `HAPI-0274: ` under the server-facing worker, the ---
+    // --- suite worker's answer under the suite worker -----------------------
 
-    // `comparable()` with equal codes is true without asking UCUM
-    // (`funcComparable`, FHIRPathEngine.java:4628-4630).
-    assert_eq!(eval("1 'cm'.comparable(2 'cm')"), boolean(true));
-    // A quantity with no system, or no code, is not comparable (:4622-4627).
-    assert_eq!(
-        eval_over(
-            // The argument is evaluated against the focus (:4613), so the
-            // other quantity is reached through `%resource`.
-            "Parameters.parameter[2].value.comparable(%resource.parameter[3].value)",
-            Some(&quantities)
-        ),
-        boolean(false),
-        "two `tablets` quantities with no system are not comparable"
-    );
-    assert_eq!(
-        eval("1 year.comparable(1 'cm')"),
-        boolean(false),
-        "`1 year` has no system and no code"
-    );
-
-    // Ordered comparisons whose `unit` lists are equal answer by value
-    // (path.quantity.013).
-    expect_case("testLessOrEqual", "testLessOrEqual30");
-    expect_case("testGreaterThan", "testGreaterThan30");
-    assert_eq!(
-        eval_over(
-            "Parameters.parameter[0].value <= Parameters.parameter[1].value",
-            Some(&unit_text)
-        ),
-        boolean(true)
-    );
-    assert_eq!(
-        eval_over(
-            "Parameters.parameter[1].value > Parameters.parameter[0].value",
-            Some(&unit_text)
-        ),
-        boolean(true)
-    );
-
-    // `<=` with no `unit` on the left and one on the right fails *before* the
-    // worker is consulted, under both workers: `lunit.equals(runit)` on a null
-    // `lunit` (FHIRPathEngine.java:2533-2538) is a NullPointerException, not
-    // `HAPI-0274: `. Frevo returns an execution error with no offset.
-    let message = expect_execution_error_over(
-        "Parameters.parameter[0].value <= Parameters.parameter[2].value",
-        Some(&quantities),
-    );
-    assert!(
-        !message.contains("HAPI-0274"),
-        "the `<=` failure is the NullPointerException, not the worker's: {message:?}"
-    );
-    // The JVM's helpful NullPointerException text naming the local `lunit`,
-    // as HAPI 8.12.0 under JDK 25 records it under both workers
-    // (`path.quantity.019#17`, `#18`; `path.compare.014`).
-    assert_eq!(
-        message, NPE_LUNIT_EQUALS,
-        "the `<=` failure's text, exactly"
-    );
-    assert_eq!(
-        expect_execution_error_over("1 'kg' <= 1 year", None),
-        NPE_LUNIT_EQUALS,
-        "`1 'kg' <= 1 year`, the same NullPointerException"
-    );
-    // --- consults UCUM: HAPI's server worker raises `HAPI-0274: `, Frevo ----
-    // --- answers as the suite's worker. These need the unit algebra (task 43).
-
-    // `qtyEqual` / `qtyEquivalent` for two valued quantities (:2265, :2338).
-    assert_eq!(eval("1 'mg' = 1 'mg'"), boolean(true));
-    assert_eq!(eval("4.0000 'g' = 4000.0 'mg'"), boolean(true));
-    assert_eq!(eval("4 'g' ~ 4040 'mg'"), boolean(true));
-    // Ordered comparisons whose code or unit lists differ (:2443, :2490).
-    assert_eq!(eval("6 days < 1 week"), boolean(true));
-    assert_eq!(eval("8 days > 1 week"), boolean(true));
-    assert_eq!(eval("1 'cm' < 1 's'"), boolean(true));
-    // `*` and `/` of two quantities (:2793, :3013).
+    // `qtyEqual` / `qtyEquivalent` for two valued quantities (:2265, :2338),
+    // whatever their units (#01 to #03).
+    for (expr, suite) in [
+        ("1 'mg' = 1 'mg'", true),
+        ("1 'mg' ~ 1 'mg'", true),
+        ("1 'mg' != 2 'mg'", true),
+        ("4.0000 'g' = 4000.0 'mg'", true),
+        ("4 'g' ~ 4040 'mg'", true),
+    ] {
+        expect_hapi_0274(expr);
+        assert_eq!(
+            eval(expr),
+            boolean(suite),
+            "{expr:?} under the suite worker"
+        );
+    }
+    // Ordered comparisons whose code or unit lists differ (:2443, :2490):
+    // #04 to #06.
+    for (expr, suite) in [
+        ("6 days < 1 week", true),
+        ("8 days > 1 week", true),
+        ("1 'cm' < 1 's'", true),
+    ] {
+        expect_hapi_0274(expr);
+        assert_eq!(
+            eval(expr),
+            boolean(suite),
+            "{expr:?} under the suite worker"
+        );
+    }
+    // `*` and `/` of two quantities (:2793, :3013): #07, #08.
+    expect_hapi_0274("2.0 'cm' * 2.0 'm'");
+    expect_hapi_0274("4.0 'g' / 2.0 'm'");
     assert_eq!(eval("2.0 'cm' * 2.0 'm' = 0.040 'm2'"), boolean(true));
     assert_eq!(eval("4.0 'g' / 2.0 'm' = 2 'g/m'"), boolean(true));
-    // `comparable()` with two UCUM codes that differ (:4631).
+    // `comparable()` with two UCUM codes that differ (:4631): #09.
+    expect_hapi_0274("1 'cm'.comparable(1 '[in_i]')");
+    expect_hapi_0274("1 'cm'.comparable(1 's')");
     assert_eq!(eval("1 'cm'.comparable(1 '[in_i]')"), boolean(true));
     assert_eq!(eval("1 'cm'.comparable(1 's')"), boolean(false));
+    // testLessThan33 (path.quantity.013).
+    expect_hapi_0274_over(
+        "Parameters.parameter[0].value < Parameters.parameter[1].value",
+        Some(&unit_text),
+    );
 
     // And every operation of path.quantity.017, .018 and .020 to .024 that
     // reaches one of those calls, including the fallbacks for an unknown,
     // special or non-UCUM unit, which HAPI's server worker takes only after
-    // it has been asked (:2265, :2338, :2443, :2793, :3013). Frevo answers as
-    // the suite's worker, and a failure is the suite worker's, never
-    // `HAPI-0274: `.
+    // it has been asked (:2265, :2338, :2443, :2793, :3013): #10.
+    for expr in [
+        "1 'zzz' = 1 'cm'",
+        "1 'Cel' = 1 'Cel'",
+        "1 'mg/dL' = 10 'mg/L'",
+        "2 'm' * 3 'm'",
+        "1 year < 2 'a'",
+    ] {
+        expect_hapi_0274(expr);
+    }
     assert_eq!(eval("1 'zzz' = 1 'cm'"), empty());
     assert_eq!(eval("1 'Cel' = 1 'Cel'"), boolean(true));
     assert_eq!(eval("1 'mg/dL' = 10 'mg/L'"), boolean(false));
     assert_eq!(eval("2 'm' * 3 'm'"), ucum_result("6", Some("m2")));
-    let message = expect_execution_error_over("1 year < 2 'a'", None);
-    assert!(
-        !message.contains("HAPI-0274"),
-        "Frevo answers as the suite worker, not the server worker: {message:?}"
+    assert_eq!(
+        expect_execution_error_over("1 year < 2 'a'", None),
+        NPE_LIST_GET_IS_PRIMITIVE,
+        "the suite worker's failure for `1 year < 2 'a'`"
     );
-    assert_eq!(message, NPE_LIST_GET_IS_PRIMITIVE);
+
+    // --- never consults the worker: the same answer under both workers ----
+    // (#11 to #16)
+
+    // `comparable()` with equal codes is true without asking UCUM
+    // (`funcComparable`, FHIRPathEngine.java:4628-4630); no system, or no
+    // code, is not comparable (:4622-4627).
+    for (expr, expected) in [
+        ("1 'cm'.comparable(2 'cm')", true),
+        ("1 'cm'.comparable(1 'cm')", true),
+        ("1 year.comparable(1 'a')", false),
+        ("1 year.comparable(1 'cm')", false),
+        // Ordered comparisons whose code or unit lists are equal.
+        ("1 'cm' <= 2 'cm'", true),
+        ("2 'cm' > 1 'cm'", true),
+        ("1 'cm' < 2 'cm'", true),
+    ] {
+        assert_eq!(
+            eval(expr),
+            boolean(expected),
+            "{expr:?} under the suite worker"
+        );
+        assert_eq!(
+            server_outcome(expr, None),
+            Ok(boolean(expected)),
+            "{expr:?} under the server-facing worker"
+        );
+    }
+    // The argument is evaluated against the focus (:4613), so the other
+    // quantity is reached through `%resource`.
+    let tablets = "Parameters.parameter[2].value.comparable(%resource.parameter[3].value)";
+    assert_eq!(
+        eval_over(tablets, Some(&quantities)),
+        boolean(false),
+        "two `tablets` quantities with no system are not comparable"
+    );
+    assert_eq!(
+        server_outcome(tablets, Some(&quantities)),
+        Ok(boolean(false))
+    );
+
+    // testLessOrEqual30 and testGreaterThan30 (path.quantity.013), equal unit
+    // lists: `true` under both workers.
+    expect_case("testLessOrEqual", "testLessOrEqual30");
+    expect_case("testGreaterThan", "testGreaterThan30");
+    for expr in [
+        "Parameters.parameter[0].value <= Parameters.parameter[1].value",
+        "Parameters.parameter[1].value > Parameters.parameter[0].value",
+    ] {
+        assert_eq!(eval_over(expr, Some(&unit_text)), boolean(true));
+        assert_eq!(server_outcome(expr, Some(&unit_text)), Ok(boolean(true)));
+    }
+
+    // `<=` with no `unit` on the left and one on the right fails *before* the
+    // worker is consulted, under both workers: `lunit.equals(runit)` on a null
+    // `lunit` (FHIRPathEngine.java:2533-2538) is a NullPointerException, not
+    // `HAPI-0274: ` (#17, #18; path.compare.014). An execution error with the
+    // JVM's text and no offset.
+    for (expr, inp) in [
+        ("1 'kg' <= 1 year", None),
+        (
+            "Parameters.parameter[0].value <= Parameters.parameter[2].value",
+            Some(&quantities),
+        ),
+    ] {
+        assert_eq!(
+            expect_execution_error_over(expr, inp),
+            NPE_LUNIT_EQUALS,
+            "{expr:?} under the suite worker"
+        );
+        match server_outcome(expr, inp) {
+            Ok(items) => panic!("{expr:?} must fail under the server-facing worker: {items:?}"),
+            Err((message, offset, _)) => {
+                assert_eq!(
+                    message, NPE_LUNIT_EQUALS,
+                    "{expr:?}: the NullPointerException comes first under the server-facing \
+                     worker too, not `HAPI-0274: `"
+                );
+                assert_eq!(offset, None, "{expr:?}: no offset");
+            }
+        }
+    }
 }
 
 // ---------------------------------------------------------------------------

@@ -29,6 +29,7 @@ use crate::seam::value::{Decimal, Value};
 use super::navigate::fhir_type;
 use super::operand::{self, STRING_TYPES, has_type, is_primitive, is_quantity, text_of};
 use super::temporal;
+use super::worker::Worker;
 use super::{Context, EvalError, NodeId, Run};
 
 impl Run<'_> {
@@ -96,6 +97,9 @@ impl Run<'_> {
             return Ok(vec![Value::Boolean(true)]);
         }
         if s1 == operand::UCUM_SYSTEM {
+            // `worker.getUcumService() != null` (`:4631`): the server-facing
+            // worker throws here, and only here (`path.quantity.038`).
+            self.worker.ask_ucum()?;
             // `isComparable`, whose `getCanonicalUnits` re-wraps every
             // exception as `UcumException`, which is caught (`:4632-4636`).
             let _ = offset;
@@ -216,6 +220,7 @@ fn decimal(text: &str) -> Result<Decimal, EvalError> {
 /// compared (`path.quantity.020`, `.022`).
 fn qty_compare(
     model: &dyn Model,
+    worker: Worker,
     left: &Value,
     right: &Value,
     equivalent: bool,
@@ -228,9 +233,12 @@ fn qty_compare(
     let (Some(lv), Some(rv)) = (&l.value, &r.value) else {
         return Ok(None);
     };
-    // `worker.getUcumService() != null`, which holds in every Frevo
-    // configuration (`DEV-0029`): both sides are canonicalised, left first,
-    // before either is looked at, so an exception from either escapes.
+    // `worker.getUcumService() != null` (`:2265`, `:2338`): the server-facing
+    // worker throws here, before the system, code or unit is read
+    // (`path.quantity.029` to `.032`). Under the suite worker both sides are
+    // canonicalised, left first, before either is looked at, so an exception
+    // from either escapes.
+    worker.ask_ucum()?;
     let dl = super::quantity::canonical_pair(&l)?;
     let dr = super::quantity::canonical_pair(&r)?;
     if let (Some((lv, lc)), Some((rv, rc))) = (dl, dr) {
@@ -258,9 +266,9 @@ fn qty_compare(
     let a = Value::Decimal(decimal(lv)?);
     let b = Value::Decimal(decimal(rv)?);
     if equivalent {
-        do_equivalent(model, &a, &b, offset).map(Some)
+        do_equivalent(model, worker, &a, &b, offset).map(Some)
     } else {
-        do_equals(model, &a, &b, offset)
+        do_equals(model, worker, &a, &b, offset)
     }
 }
 
@@ -269,12 +277,13 @@ fn qty_compare(
 /// `offset` is where a failure is attributed.
 pub(super) fn do_equals(
     model: &dyn Model,
+    worker: Worker,
     left: &Value,
     right: &Value,
     offset: usize,
 ) -> Result<Option<bool>, EvalError> {
     if is_quantity(model, left) && is_quantity(model, right) {
-        return qty_compare(model, left, right, false, offset);
+        return qty_compare(model, worker, left, right, false, offset);
     }
     if let Some((l, r)) = both_dates(left, right)? {
         return Ok(temporal::equals_using_fhir_rules(&l, &r));
@@ -300,6 +309,7 @@ pub(super) fn do_equals(
 /// already decided it.
 pub(super) fn op_equals(
     model: &dyn Model,
+    worker: Worker,
     left: &[Value],
     right: &[Value],
     negate: bool,
@@ -314,7 +324,7 @@ pub(super) fn op_equals(
     let mut res = true;
     let mut nil = false;
     for (l, r) in left.iter().zip(right) {
-        match do_equals(model, l, r, offset)? {
+        match do_equals(model, worker, l, r, offset)? {
             None => nil = true,
             Some(eq) if eq == negate => {
                 res = false;
@@ -372,6 +382,7 @@ fn round_half_up(d: &Decimal, scale: u32) -> Option<Unscaled> {
 /// raises a `NullPointerException`; it is an execution error here.
 pub(super) fn do_equivalent(
     model: &dyn Model,
+    worker: Worker,
     left: &Value,
     right: &Value,
     offset: usize,
@@ -392,15 +403,15 @@ pub(super) fn do_equivalent(
     const DO_EQUALS: &str = "doEquals(org.hl7.fhir.r4.model.Base, org.hl7.fhir.r4.model.Base)";
     if is_quantity(model, left) && is_quantity(model, right) {
         return unboxed(
-            qty_compare(model, left, right, true, offset)?,
+            qty_compare(model, worker, left, right, true, offset)?,
             QTY_EQUIVALENT,
         );
     }
     if has_type(left, &["integer"]) && has_type(right, &["integer"]) {
-        return unboxed(do_equals(model, left, right, offset)?, DO_EQUALS);
+        return unboxed(do_equals(model, worker, left, right, offset)?, DO_EQUALS);
     }
     if has_type(left, &["boolean"]) && has_type(right, &["boolean"]) {
-        return unboxed(do_equals(model, left, right, offset)?, DO_EQUALS);
+        return unboxed(do_equals(model, worker, left, right, offset)?, DO_EQUALS);
     }
     let numeric = ["integer", "decimal", "unsignedInt", "positiveInt"];
     if has_type(left, &numeric) && has_type(right, &numeric) {
@@ -469,7 +480,7 @@ pub(super) fn do_equivalent(
             return Ok(false);
         }
         for (a, b) in l.into_iter().zip(r) {
-            if !do_equivalent(model, a, b, offset)? {
+            if !do_equivalent(model, worker, a, b, offset)? {
                 return Ok(false);
             }
         }
@@ -482,6 +493,7 @@ pub(super) fn do_equivalent(
 /// **some** right item, so order does not matter.
 pub(super) fn op_equivalent(
     model: &dyn Model,
+    worker: Worker,
     left: &[Value],
     right: &[Value],
     negate: bool,
@@ -494,7 +506,7 @@ pub(super) fn op_equivalent(
     for l in left {
         let mut found = false;
         for r in right {
-            if do_equivalent(model, l, r, offset)? {
+            if do_equivalent(model, worker, l, r, offset)? {
                 found = true;
                 break;
             }
@@ -511,12 +523,13 @@ pub(super) fn op_equivalent(
 /// when `doEquals` answers `true`; a `null` answer is not a match.
 pub(super) fn do_contains(
     model: &dyn Model,
+    worker: Worker,
     list: &[Value],
     item: &Value,
     offset: usize,
 ) -> Result<bool, EvalError> {
     for test in list {
-        if do_equals(model, test, item, offset)? == Some(true) {
+        if do_equals(model, worker, test, item, offset)? == Some(true) {
             return Ok(true);
         }
     }
