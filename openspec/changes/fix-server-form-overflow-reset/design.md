@@ -20,37 +20,43 @@ is therefore delivered.
 
 ## 2. The fix
 
-A helper `params::swallow(body, already_read)` polls the body's frames
+Tomcat answers first and swallows afterwards (`Http11InputBuffer.endRequest`,
+`IdentityInputFilter.end`): the answer is never delayed by the client's
+remaining body. Frevo does the same. In the arm of `Pipeline::serve` that does
+not read a body declared over `MAX_FORM_POST_SIZE`, the unread `Body` is handed
+to a spawned task, `params::swallow`, which polls its frames
 (`axum::body::HttpBody::poll_frame`; no new dependency) and discards them until
-the end of the body or until `MAX_SWALLOW_SIZE` (2 MiB) bytes were discarded.
-It runs in the two over-limit arms of `Pipeline::serve`: the declared-over-limit
-arm (all of the body is unread) and the chunked read that exceeded the limit.
-Polling the body is skipped when the request carries `Expect` (hyper would send
-`100 Continue`, which Tomcat does not send for a refused expectation).
+the body ends or more than `MAX_SWALLOW_SIZE` (2 MiB) bytes were discarded
+(counted from zero, so the 2 MiB + 1 bytes of `005-f` are all consumed), or a
+10 s idle timeout passes (a stalled client holds neither the answer nor the
+server). The handler gets an empty body. A body larger than the bound is left
+unread beyond it; hyper closes the connection then, as Tomcat does.
 
-A body larger than the swallow size is left unread beyond it; hyper closes the
-connection then, as Tomcat does.
+A request carrying `Expect` is left as it is today (not swallowed).
 
 ## 3. Scope
 
-Only the form body path is changed. Tomcat swallows every unread request body;
-the same reset can hit other early answers (a large body to a route that does
-not read it). That is recorded as `DEBT-0044` with the trigger "a recorded
-case, or an operator report, where an early answer to a body over a few
-hundred KiB is reset". `server.tomcat.max-swallow-size` is bound and ignored
-(`DEV-0047` lists the keys that do nothing; the entry gains this key).
+Only a `Content-Length` form body declared over the limit (the framing of
+`005-f`) is in scope and has a scenario. Unrecorded, so owed to a later change
+when HAPI records exist (`DEBT-0044`, proposed): the chunked over-limit read,
+a partial or stalled body, `Expect: 100-continue` (Tomcat 10.1's
+`continueResponseTiming`), swallowing of other unread bodies, and
+`server.tomcat.max-swallow-size`, which is bound and ignored. The last needs
+the owner's approval of an amendment to `DEV-0047` (register-entries.md); until
+then it is in `DEBT-0044` only.
 
 ## 4. Tests
 
 - `server.params.010`: `crates/frevo-server/tests/body_swallow.rs` posts the
   `005-f` request (2097153 bytes, `Content-Length`, whole body written before
-  any read) 30 times to one running `frevo` and requires the recorded answer
-  of `005-f` (status `400`, `not-supported`, `parameters [[]]`) each time. It
-  fails on the current code (reproduced).
-- A unit test for `swallow` (ends at the body's end; stops at the bound).
+  any read) 30 times to one running `frevo` and requires `005-f`'s recorded
+  answer each time. It fails on the current code (reproduced).
+- Unit tests for `swallow`: ends at the body's end; stops past the bound;
+  consumes exactly 2 MiB + 1 bytes.
 - `005-f` and `005-f-at` stay graded against HAPI, unmodified.
 
 ## 5. Alternatives rejected
 
-A lingering close in hyper (axum's `serve` has no such knob); `Connection:
-close` plus a write shutdown before reading (changes headers HAPI does not send).
+A lingering close in hyper (axum's `serve` has no such knob); swallowing before
+answering (delays the answer; a stalled client would block it); `Connection:
+close` plus a write shutdown (changes headers HAPI does not send).

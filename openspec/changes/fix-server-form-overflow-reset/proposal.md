@@ -16,11 +16,13 @@ of a body (up to `maxSwallowSize`, 2 MB) before it ends the exchange.
 
 ## What changes
 
-`crates/frevo-server` swallows (reads and discards) an over-limit form body, up
-to 2 MiB, before answering, in both over-limit arms of `Pipeline::serve`, except
-when the request carries `Expect`. The answer is unchanged; it is now always
-delivered (`server.params.010`). Wider swallowing and
-`server.tomcat.max-swallow-size` are recorded as `DEBT-0044` (proposed).
+`crates/frevo-server` answers a `Content-Length` form body declared over the
+limit as today, and reads and discards that body, up to 2 MiB, after the answer
+(in a spawned task), as Tomcat does. The answer is unchanged; it is now always
+delivered (`server.params.010`). Chunked bodies, `Expect`, partial bodies,
+wider swallowing and `server.tomcat.max-swallow-size` are unrecorded and go to
+`DEBT-0044` (proposed); a `DEV-0047` amendment is proposed to the owner
+(register-entries.md).
 
 No deviation and no known gap: Frevo matches the answer `server.params.005`
 already requires. Tests and oracle are untouched.
