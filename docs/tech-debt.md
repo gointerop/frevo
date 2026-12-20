@@ -1050,7 +1050,8 @@ them is the whole reason that decision is safe to make.
   large `multipart/form-data` `POST`) can still reach the client as a reset,
   and the key is bound and ignored (it is among "every other `server.*` key",
   server.start.006, type-check only); also unrecorded: the chunked over-limit
-  read, a partial or stalled body and `Expect: 100-continue`.
+  read, a partial or stalled body (Frevo gives up after a 10 s idle wait) and
+  `Expect: 100-continue`.
 - **Why deferred:** no HAPI record reaches it (no HAPI instance is available to this change); the scope of the fix is
   the one case that fails (`server.params.005-f`).
 - **Cost if unpaid:** an intermittent transport error where HAPI delivers its
