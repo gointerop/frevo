@@ -1044,7 +1044,7 @@ them is the whole reason that decision is safe to make.
 ### DEBT-0044 — only an over-limit form body is swallowed; `max-swallow-size` is not honoured
 
 - **Area:** server
-- **Origin:** `fix-server-form-overflow-reset` (server.params.010)
+- **Origin:** `DEV-0047`, change `fix-server-form-overflow-reset` (server.params.010)
 - **Owed:** Tomcat swallows the unread rest of every request body, up to
   `server.tomcat.max-swallow-size` (2 MB default), before it ends an
   exchange. Frevo swallows only the over-limit form body (up to a fixed
@@ -1063,4 +1063,4 @@ them is the whole reason that decision is safe to make.
   consumer that sets `server.tomcat.max-swallow-size`.
 - **Size:** small.
 - **Status:** open
-- **Reviewed:** proposed 2026-12-20, awaits the owner.
+- **Reviewed:** 2026-12-20, owner: approved.
