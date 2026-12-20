@@ -10,3 +10,5 @@ No file under `crates/` is edited before `review.md` reads `APPROVED`.
   (`server.params.010`, `.005`).
 - [x] 3. Gates: filtered `params_005_f` 50 times in Docker, the `frevo-server`
   tests, clippy, fmt.
+
+All tasks done; PR gointerop/frevo#57, CI green. Awaiting the owner on DEBT-0044 and the DEV-0047 amendment.
