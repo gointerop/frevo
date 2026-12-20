@@ -289,19 +289,14 @@ impl HarnessWorker {
 /// that passes only because this seam selected something would not be a test
 /// of the default.
 ///
-/// [`HarnessWorker::Suite`] is the explicit choice. Until tasks 4 and 9 of
-/// `fix-fhirpath-quantity-unit-comparison` give the crate a worker choice there
-/// is nothing to select, and every evaluator answers as the suite's worker does
-/// (the `DEV-0029` behaviour this change replaces), so the arm returns the
-/// evaluator unchanged. Task 9 binds it to the crate's suite-worker selection;
-/// once the default is server-facing, every suite-worker scenario's test goes
-/// red until it does.
+/// [`HarnessWorker::Suite`] is the explicit choice: the crate's
+/// [`frevo_path::Worker::Suite`] (task 9 of
+/// `fix-fhirpath-quantity-unit-comparison`).
 #[allow(dead_code)] // used by the worker tests and the differential
 pub fn with_worker(evaluator: Evaluator<'_>, worker: HarnessWorker) -> Evaluator<'_> {
     match worker {
         HarnessWorker::Server => evaluator,
-        // Unbound until task 9: the crate has no worker choice to call yet.
-        HarnessWorker::Suite => evaluator,
+        HarnessWorker::Suite => evaluator.with_worker(frevo_path::Worker::Suite),
     }
 }
 
@@ -309,14 +304,11 @@ pub fn with_worker(evaluator: Evaluator<'_>, worker: HarnessWorker) -> Evaluator
 /// (`path.quantity.029`): `java.lang.UnsupportedOperationException` for the
 /// server-facing worker's `HAPI-0274: `.
 ///
-/// `None` when the error names no class. Until task 5 gives the crate's error a
-/// kind to read there is nothing to bind this to, so every error answers
-/// `None`, and a test or probe that requires the class is red for exactly that
-/// reason. The binding is task 5's.
+/// `None` when the error names no class: the crate's
+/// [`EvalError::java_class`] (task 5).
 #[allow(dead_code)] // used by the worker tests and the differential
 pub fn java_class(error: &EvalError) -> Option<String> {
-    let _unbound_until_task_5 = error;
-    None
+    error.java_class().map(str::to_owned)
 }
 
 /// The binding for the front end and the evaluator core.

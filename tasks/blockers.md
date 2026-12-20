@@ -7345,3 +7345,26 @@ compared), in `crates/frevo-server/tests/common/wire.rs` and `harness/normalize.
 `make_cases.py`, and both cases were re-recorded (`run.py record`; self-test differing is still
 only GAP-0001's `config.placeholder.016-d`). A scan of both records finds no other Spring error
 document without the rule. `params_005_l`, `params_005_m` and `log_002_k` pass.
+
+## 2026-12-19 - `fix-fhirpath-quantity-unit-comparison` - tasks 4 to 9: two crate-internal unit tests build their engine with no worker and state suite-worker answers
+
+Tasks 4 to 9 are implemented. Every test of 8aa3e84 passes (`path_quantity_worker`,
+`path_quantity_no_ucum`, `path_quantity`), and so does every other integration test of
+`frevo-path`, `fhirpath_oracle` included. Two unit tests in `crates/frevo-path/src/eval/tests.rs`
+are now red, and only because the default worker is server-facing (`path.quantity.028`):
+
+- `eval::tests::equality_reaches_the_decimal_rule_and_the_canonical_quantity_rule` asserts
+  `1 'mg' = 1 'mg'`, `4 'g' = 4000 'mg'`, `4 'g' = 4040 'mg'` and `1 'cm' = 1 's'` answer
+  booleans (suite-worker answers, `path.quantity.022`);
+- `eval::tests::every_unimplemented_function_is_unsupported_and_never_empty` asserts
+  `1 'cm'.comparable(1 '[in_i]')` is `true` (suite-worker answer, `path.quantity.014`).
+
+Both go through the file's `eval` helper (`tests.rs:229-232`), which builds
+`Evaluator::new(&StubModel)`. Task 3 and design.md section 6 say existing tests of suite-worker
+scenarios change only their engine construction, but task 3 did not reach this file, and the
+implementer may not edit tests.
+
+**Decision needed (oracle-builder):** in that helper, build the engine with the suite worker,
+`Evaluator::new(&StubModel).with_worker(super::Worker::Suite)` (the `Worker` the crate now exports),
+changing no assertion. Until then `cargo test -p frevo-path --lib` has these two failures, and task
+10 cannot be ticked.

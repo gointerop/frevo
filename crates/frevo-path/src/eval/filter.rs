@@ -315,8 +315,8 @@ impl Run<'_> {
         let other = self.execute(context, &this, self.param(id, 0)?, true)?;
         let mut result: Vec<Value> = Vec::new();
         for item in focus {
-            if !do_contains(self.model, &result, item, offset)?
-                && do_contains(self.model, &other, item, offset)?
+            if !do_contains(self.model, self.worker, &result, item, offset)?
+                && do_contains(self.model, self.worker, &other, item, offset)?
             {
                 result.push(item.clone());
             }
@@ -336,7 +336,7 @@ impl Run<'_> {
         let other = self.execute(context, focus, self.param(id, 0)?, true)?;
         let mut result = Vec::new();
         for item in focus {
-            if !do_contains(self.model, &other, item, offset)? {
+            if !do_contains(self.model, self.worker, &other, item, offset)? {
                 result.push(item.clone());
             }
         }

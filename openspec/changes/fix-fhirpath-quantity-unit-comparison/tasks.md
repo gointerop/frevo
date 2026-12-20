@@ -41,11 +41,11 @@ failing tests. Task 11 is the coordinator's.
 
 ## Phase B — implementation
 
-- [ ] **4. The worker choice.** Add a worker to engine construction, with
+- [x] **4. The worker choice.** Add a worker to engine construction, with
   server-facing as the default and suite chosen explicitly. Export it. Keep
   it independent of `EngineSettings`, host services, application context and
   time zone. (`path.quantity.028`)
-- [ ] **5. Equality and equivalence.** Under the server-facing worker, raise
+- [x] **5. Equality and equivalence.** Under the server-facing worker, raise
   `HAPI-0274: ` where `qtyEqual` and `qtyEquivalent` ask the worker: after the
   value-presence checks, before any system, code or unit is read. Keep the
   loop orders of `opEquals`, `opNotEquals`, `opEquivalent`,
@@ -54,19 +54,19 @@ failing tests. Task 11 is the coordinator's.
   items. The error identifies its kind as
   `java.lang.UnsupportedOperationException`. (`path.quantity.029` to `.032`,
   `.039`, `.040`)
-- [ ] **6. Ordered comparisons.** Under the server-facing worker, raise where
+- [x] **6. Ordered comparisons.** Under the server-facing worker, raise where
   `<` finds differing `code` lists, `>` and `>=` differing `unit` lists, and
   `<=` a present, differing left `unit`. Leave the `lunit` null failure first.
   (`path.quantity.033` to `.036`, `.040`)
-- [ ] **7. `*`, `/` and `comparable()`.** Raise after the size and type
+- [x] **7. `*`, `/` and `comparable()`.** Raise after the size and type
   checks, and in `comparable()` only for two different UCUM codes.
   (`path.quantity.037`, `.038`)
-- [ ] **8. No UCUM data under the server-facing worker.** Under the
+- [x] **8. No UCUM data under the server-facing worker.** Under the
   server-facing worker, evaluation never initialises the essence data. Update
   the provenance and "Modified by" headers that cite `DEV-0029` as "UCUM in
   every configuration" (`src/eval/quantity.rs` and any other).
   (`path.quantity.042`)
-- [ ] **9. The suite worker where the suite runs.** The oracle harness
+- [x] **9. The suite worker where the suite runs.** The oracle harness
   (`tests/oracle/engine.rs`) and the differential bin's suite-graded probes
   build their engines with the suite worker. (`path.quantity.043`)
 

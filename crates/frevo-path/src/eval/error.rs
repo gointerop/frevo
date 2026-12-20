@@ -29,6 +29,12 @@ use std::fmt;
 use crate::seam::node::NodeError;
 pub(crate) use crate::syntax::ast::At;
 
+/// `Msg.code(274)`: the code, a colon and one space, and nothing after it.
+const HAPI_0274: &str = "HAPI-0274: ";
+
+/// The class `HapiWorkerContext.getUcumService()` throws.
+const UNSUPPORTED_OPERATION: &str = "java.lang.UnsupportedOperationException";
+
 /// An evaluation did not produce a result.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum EvalError {
@@ -85,6 +91,34 @@ impl EvalError {
         EvalError::Execution {
             message: message.into(),
             offset: None,
+        }
+    }
+
+    /// `HapiWorkerContext.getUcumService()`'s
+    /// `new UnsupportedOperationException(Msg.code(274))`: the message is
+    /// exactly `HAPI-0274: `, with no offset, and the error identifies its kind
+    /// as `java.lang.UnsupportedOperationException` ([`EvalError::java_class`],
+    /// `path.quantity.029`).
+    pub(crate) fn no_ucum_service() -> Self {
+        EvalError::plain(HAPI_0274)
+    }
+
+    /// The Java exception class this failure stands for, where the kind is
+    /// observable upstream: `java.lang.UnsupportedOperationException` for the
+    /// server-facing worker's `HAPI-0274: ` ([`EvalError::no_ucum_service`]),
+    /// which `FhirPathR4` does not wrap and `FhirPathFilterInterceptor` does not
+    /// catch (`path.quantity.029`). `None` for every other failure, whose class
+    /// this crate does not report.
+    ///
+    /// No other failure the engine raises carries the message `HAPI-0274: `
+    /// with no offset, so that message is the kind.
+    pub fn java_class(&self) -> Option<&'static str> {
+        match self {
+            EvalError::Execution {
+                message,
+                offset: None,
+            } if message == HAPI_0274 => Some(UNSUPPORTED_OPERATION),
+            _ => None,
         }
     }
 

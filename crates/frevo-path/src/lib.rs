@@ -41,7 +41,7 @@ pub use check::{
 pub use eval::{
     EngineSettings, EvalError, Evaluator, InvalidVersion, PathError, UCUM_ESSENCE_ENV,
     UCUM_ESSENCE_NAMESPACE, UcumBaseUnit, UcumError, UcumEssence, UcumFunction, UcumLoadError,
-    UcumPrefix, UcumUnit, install_ucum_essence,
+    UcumPrefix, UcumUnit, Worker, install_ucum_essence,
 };
 
 pub use seam::host::{ConstantMode, FunctionDetails, HostError, HostServices};
